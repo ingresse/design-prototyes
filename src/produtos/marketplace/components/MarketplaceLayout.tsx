@@ -1,6 +1,10 @@
-import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import type { Selection } from "react-aria-components";
+import { Button as AriaButton } from "react-aria-components";
 import ingresseLogoLight from "../assets/ingresse-logo-light.svg";
-import { ArrowLeft, HelpCircle, Share07 } from "@untitledui/icons";
+import { ArrowLeft, ChevronDown, HelpCircle, LogOut01, Share07, Ticket01, User01 } from "@untitledui/icons";
+import { Avatar } from "@/components/base/avatar/avatar";
+import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { useTheme } from "@/providers/theme-provider";
 import { cx } from "@/utils/cx";
 
@@ -55,8 +59,12 @@ interface MarketplaceLayoutProps {
     onBack?: () => void;
     /** Nome do usuário logado. Ausente = exibe o botão "Acessar conta". */
     usuario?: string;
+    /** E-mail do usuário logado, mostrado no topo do menu da conta. */
+    email?: string;
     /** Handler do botão de conta (abre o login). */
     onAcessar?: () => void;
+    /** Handler do "Sair" no menu da conta. */
+    onSair?: () => void;
     /**
      * Evento da compra. Presente, o subheader vira a barra do evento (miniatura, nome, quando e onde) e as duas barras do topo
      * ganham ao fundo a capa do evento desfocada sob 70% de preto; o conteúdo sobe sobre esse fundo com os cantos de cima
@@ -92,12 +100,91 @@ export function accentVars(accent?: string): CSSProperties | undefined {
 // tela do fluxo. Variante clara porque o header é escuro.
 const INGRESSE_LOGO = ingresseLogoLight;
 
+const IDIOMAS = [
+    { id: "pt", sigla: "PT", nome: "Português", bandeira: "/novo-site/assets/flags/br.svg" },
+    { id: "en", sigla: "EN", nome: "English", bandeira: "/novo-site/assets/flags/us.svg" },
+    { id: "es", sigla: "ES", nome: "Español", bandeira: "/novo-site/assets/flags/es.svg" },
+];
+
+const iniciais = (nome: string) =>
+    nome
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((p) => p[0])
+        .filter((_, i, a) => i === 0 || i === a.length - 1)
+        .join("")
+        .toUpperCase();
+
+/** Avatar do usuário logado: abre o menu da conta (nome, e-mail, atalhos e sair). */
+function MenuDaConta({ usuario, email, onSair }: { usuario: string; email?: string; onSair?: () => void }) {
+    return (
+        <Dropdown.Root>
+            <AriaButton
+                aria-label={`Conta de ${usuario}`}
+                className={({ isFocusVisible }) =>
+                    cx("cursor-pointer rounded-full outline-focus-ring transition duration-100 ease-linear hover:opacity-80", isFocusVisible && "outline-2 outline-offset-2")
+                }
+            >
+                <Avatar size="sm" initials={iniciais(usuario)} alt={usuario} />
+            </AriaButton>
+            <Dropdown.Popover className="w-64">
+                <div className="flex items-center gap-3 border-b border-secondary px-4 py-3">
+                    <Avatar size="md" initials={iniciais(usuario)} alt="" />
+                    <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-primary">{usuario}</p>
+                        {email && <p className="truncate text-sm text-tertiary">{email}</p>}
+                    </div>
+                </div>
+                <Dropdown.Menu aria-label="Conta">
+                    <Dropdown.Item icon={Ticket01}>Meus ingressos</Dropdown.Item>
+                    <Dropdown.Item icon={User01}>Minha conta</Dropdown.Item>
+                    <Dropdown.Separator />
+                    <Dropdown.Item icon={LogOut01} onAction={onSair}>
+                        Sair
+                    </Dropdown.Item>
+                </Dropdown.Menu>
+            </Dropdown.Popover>
+        </Dropdown.Root>
+    );
+}
+
+/** Seletor de idioma: bandeira e sigla do idioma atual, lista com os três idiomas. */
+function SeletorDeIdioma() {
+    const [selecao, setSelecao] = useState<Selection>(new Set(["pt"]));
+    const atual = IDIOMAS.find((i) => selecao !== "all" && selecao.has(i.id)) ?? IDIOMAS[0];
+    return (
+        <Dropdown.Root>
+            <AriaButton
+                aria-label={`Idioma: ${atual.nome}`}
+                className={({ isFocusVisible }) =>
+                    cx(
+                        "flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-semibold text-white outline-focus-ring transition duration-100 ease-linear hover:bg-white/10",
+                        isFocusVisible && "outline-2 outline-offset-2",
+                    )
+                }
+            >
+                <img src={atual.bandeira} alt="" className="size-4 rounded-full object-cover" />
+                {atual.sigla}
+                <ChevronDown className="size-4" aria-hidden="true" />
+            </AriaButton>
+            <Dropdown.Popover className="w-48">
+                <Dropdown.Menu aria-label="Idioma" selectionMode="single" disallowEmptySelection selectedKeys={selecao} onSelectionChange={setSelecao}>
+                    {IDIOMAS.map((i) => (
+                        <Dropdown.Item key={i.id} id={i.id} avatarUrl={i.bandeira} label={i.nome} />
+                    ))}
+                </Dropdown.Menu>
+            </Dropdown.Popover>
+        </Dropdown.Root>
+    );
+}
+
 /**
  * Chrome do checkout Ingresse: barra superior escura (marca + usuário + país)
  * e subheader claro (voltar + título + selo, ações Compartilhar / Preciso de ajuda).
  * Reaproveitado por todas as telas do produto Marketplace.
  */
-export function MarketplaceLayout({ title, badge, logo, accent, onBack, usuario, onAcessar, evento, children }: MarketplaceLayoutProps) {
+export function MarketplaceLayout({ title, badge, logo, accent, onBack, usuario, email, onAcessar, onSair, evento, children }: MarketplaceLayoutProps) {
     useForceLightMode();
 
     return (
@@ -117,22 +204,15 @@ export function MarketplaceLayout({ title, badge, logo, accent, onBack, usuario,
                     ) : (
                         <img src={INGRESSE_LOGO} alt="Ingresse" className="h-6 w-auto md:h-8" />
                     )}
-                    <div className="flex items-center gap-3 text-sm text-white">
+                    <div className="flex items-center gap-2 text-sm text-white">
+                        <SeletorDeIdioma />
                         {usuario ? (
-                            <button type="button" onClick={onAcessar} className="flex items-center gap-1.5 font-semibold transition hover:opacity-80">
-                                {usuario}
-                                <svg viewBox="0 0 12 8" className="size-2.5" fill="none" aria-hidden="true">
-                                    <path d="M1 1.5 6 6.5l5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                                </svg>
-                            </button>
+                            <MenuDaConta usuario={usuario} email={email} onSair={onSair} />
                         ) : (
-                            <button type="button" onClick={onAcessar} className="font-semibold transition hover:opacity-80">
+                            <button type="button" onClick={onAcessar} className="rounded-md px-2 py-1.5 font-semibold transition duration-100 ease-linear hover:bg-white/10">
                                 Acessar conta
                             </button>
                         )}
-                        <span className="text-base leading-none" aria-label="Brasil">
-                            🇧🇷
-                        </span>
                     </div>
                 </div>
             </header>

@@ -25,7 +25,7 @@ import { precoExtraDoItem, TAXA_PRODUTO_PADRAO } from "../data/combos";
 import type { Beneficio, ComboDinamico, ComboDinamicoView, ComboFixo, DataEvento, Item, PerguntaEvento, Produto, Quantitativo, TaxaProduto, TaxaServico } from "../data/combos";
 import { DEFAULT_CONFIG, STORAGE_KEY, decodeConfig, resolverLinkCurto, type EventConfig } from "../data/config";
 import { comissarioDoCodigo, conferirPasskey, eventoParaConfig, loteNoLink, passkeysDoItem, passkeysValidas } from "../data/plataforma";
-import { criarPedidoComOrigem, descontoDoCupom, listaDeEsperaAberta, entrar, lerColecao, lerSessao, motivoDoCupomInvalido, slugificar, useSessao, useVendidos, type Atribuicao, type Evento as EventoBanco, type ItemPedido, type Pedido as PedidoBanco } from "@/plataforma";
+import { criarPedidoComOrigem, descontoDoCupom, listaDeEsperaAberta, entrar, sair, lerColecao, lerSessao, motivoDoCupomInvalido, slugificar, useSessao, useVendidos, type Atribuicao, type Evento as EventoBanco, type ItemPedido, type Pedido as PedidoBanco } from "@/plataforma";
 import {
     brl,
     escalar,
@@ -1166,7 +1166,12 @@ export function SelecaoEAtribuicao({ evento }: { evento?: EventoBanco } = {}) {
             accent={config.corDestaque || undefined}
             onBack={etapa === "selecao" && config.exibirVoltar === false ? undefined : voltarEtapa}
             usuario={usuario ?? undefined}
+            email={sessao?.email}
             onAcessar={() => !usuario && setLoginOpen(true)}
+            onSair={() => {
+                sair();
+                setUsuario(null);
+            }}
             evento={evento ? barraDoEvento(evento, config.capa) : undefined}
         >
             {etapa === "atribuicao" ? (
