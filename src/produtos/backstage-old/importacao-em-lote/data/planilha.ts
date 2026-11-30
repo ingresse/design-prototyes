@@ -8,19 +8,28 @@ import * as XLSX from "xlsx";
 import { chaveSessao, type Grupo, type Ingresso, type Sessao } from "./estrutura";
 
 /* ------------------------------ Modelo ------------------------------ */
+/* O modelo segue o formato que a operação já usa (abas Sessões, Grupos e Ingressos, nessa ordem;
+   lotes repetidos lado a lado, sem número). Só as colunas de estrutura entram; as demais são ignoradas. */
 
 export const ABAS = ["Sessões", "Grupos", "Ingressos"] as const;
 export type Aba = (typeof ABAS)[number] | "Arquivo";
 
-/** Só o que monta a estrutura: o nome do ingresso, o grupo dele e os lotes. Regras de venda ficam fora da planilha. */
-const COLUNAS_INGRESSO = ["Nome do ingresso", "Grupo"] as const;
-const CAMPOS_LOTE = ["Nome", "Estoque", "Valor", "Data limite"] as const;
+/** Só o que monta a estrutura: o grupo do ingresso e o nome dele, mais os lotes. Regras de venda ficam fora. */
+const COLUNAS_INGRESSO = ["Nome do Grupo", "Nome do Ingresso"] as const;
+const CAMPOS_LOTE = ["Nome do lote", "Estoque", "Valor", "Data limite"] as const;
+type CampoLote = (typeof CAMPOS_LOTE)[number];
 
-/** Apelidos comuns de cada coluna: reconhecer o cabeçalho "quase certo" e dizer qual é o nome esperado. */
+/** Outros nomes que aparecem nas planilhas para a mesma coluna. Reconhecidos sem erro. */
+const SINONIMOS: Record<string, string[]> = {
+    "Nome do Grupo": ["grupo"],
+    "Nome do Ingresso": ["ingresso"],
+    "Nome do grupo": ["grupo"],
+};
+/** Nomes "quase certos": a coluna é lida, mas a pessoa é avisada do nome esperado. */
 const APELIDOS: Record<string, string[]> = {
-    "Nome do ingresso": ["ingresso", "nome", "ticket", "nome ingresso"],
-    Grupo: ["grupos", "setor", "group"],
-    "Nome do grupo": ["grupo", "nome", "setor"],
+    "Nome do Grupo": ["grupos", "setor", "nome do setor", "group"],
+    "Nome do Ingresso": ["nome", "ticket", "nome ingresso", "tipo de ingresso"],
+    "Nome do grupo": ["nome", "setor", "nome do setor"],
     Data: ["dia", "date"],
 };
 
@@ -30,42 +39,69 @@ const SESSOES_BASE = [
     ["Data", "Sessão 1", "Sessão 2", "Sessão 3"],
     ["18/12/2026", "10:00", "11:30", "15:00"],
 ];
-const GRUPOS_BASE = [["Nome do grupo"], ["Arquibancada"], ["Cadeira Inferior"]];
+const SETORES = ["Arquibancada", "Cadeira Inferior"];
+const GRUPOS_BASE = [["Nome do grupo"], ...[1, 2, 3].flatMap((s) => SETORES.map((g) => [`Sessão ${s} - ${g}`]))];
 
 const cabecalhoIngressos = (lotes = 2) => [
     ...COLUNAS_INGRESSO,
-    ...Array.from({ length: lotes }, (_, i) => CAMPOS_LOTE.map((c) => `Lote ${i + 1} - ${c}`)).flat(),
+    ...Array.from({ length: lotes }, () => ["Nome do lote", "Estoque", "Valor", "Data limite (Opcional)"]).flat(),
 ];
 
+const PRECOS: Record<string, [number, number, number]> = {
+    "Arquibancada|Inteira": [500, 80, 100],
+    "Arquibancada|Meia-entrada": [300, 40, 50],
+    "Cadeira Inferior|Inteira": [400, 120, 150],
+    "Cadeira Inferior|Meia-entrada": [200, 60, 75],
+};
 const INGRESSOS_BASE: (string | number)[][] = [
     cabecalhoIngressos(),
-    ["Inteira", "Arquibancada", "1º lote", 500, 80, "10/12/2026 23:59", "2º lote", 500, 100, ""],
-    ["Meia-entrada", "Arquibancada", "1º lote", 300, 40, "10/12/2026 23:59", "2º lote", 300, 50, ""],
-    ["Inteira", "Cadeira Inferior", "1º lote", 400, 120, "10/12/2026 23:59", "2º lote", 400, 150, ""],
-    ["Meia-entrada", "Cadeira Inferior", "1º lote", 200, 60, "10/12/2026 23:59", "2º lote", 200, 75, ""],
+    ...[1, 2, 3].flatMap((s) =>
+        SETORES.flatMap((g) =>
+            ["Inteira", "Meia-entrada"].map((i) => {
+                const [estoque, v1, v2] = PRECOS[`${g}|${i}`];
+                return [`Sessão ${s} - ${g}`, i, "Lote 1", estoque, v1, "10/12/2026 23:59", "Lote 2", estoque, v2, ""];
+            }),
+        ),
+    ),
 ];
 
 const LEIA_ANTES = [
     ["Como preencher"],
     [""],
-    ["Sessões", "Uma linha por data. Os horários ficam nas colunas Sessão 1, Sessão 2 e assim por diante. Data em dd/mm/aaaa e horário em hh:mm."],
-    ["Grupos", "Um grupo por linha, como Arquibancada ou Cadeira Inferior. Cada grupo é criado em todas as sessões."],
+    ["Sessões", "Uma linha por data, com os horários nas colunas Sessão 1, Sessão 2… Data em dd/mm/aaaa e horário em hh:mm."],
+    ["Ordem das sessões", "As sessões são numeradas linha por linha, da esquerda para a direita: a 1ª da linha 2 é a Sessão 1, e assim por diante."],
     [
-        "Ingressos",
-        "Um ingresso por linha, com o nome do grupo igual ao da aba Grupos. Os lotes ficam na mesma linha, lado a lado: nome, estoque, valor e data limite.",
+        "Grupos",
+        'Um grupo por linha. Para colocar o grupo em uma sessão só, comece o nome com "Sessão N - ", como "Sessão 1 - Arquibancada". Sem esse começo, o grupo entra em todas as sessões.',
     ],
-    ["Lotes", "Para mais lotes, repita as 4 colunas com o número seguinte (Lote 3 - Nome, Lote 3 - Estoque…). Data limite é opcional."],
-    ["Estoque", "Só números, sem R$ (ex.: 500)."],
-    ["Valor", "Em reais, com ou sem R$ (ex.: 80 ou R$ 80,00)."],
+    ["Ingressos", "Um ingresso por linha, com o nome do grupo igual ao da aba Grupos."],
+    ["Lotes", "Ficam na mesma linha do ingresso, lado a lado: Nome do lote, Estoque, Valor e Data limite (Opcional). Para mais lotes, repita essas 4 colunas."],
+    ["Outras colunas", "As outras colunas, como quantidade por usuário, tipo e transferência, não são usadas aqui. Pode deixar como estão."],
+    ["Estoque", "Só números, sem R$. Exemplo: 500."],
+    ["Valor", "Em reais, com ou sem R$. Exemplo: 80 ou R$ 80,00."],
     [""],
-    ["Importante", "Se a planilha tiver algum erro, nada é criado. Ela só cria itens novos: o que já existe no evento não é apagado nem alterado."],
+    ["Importante", "Se a planilha tiver algum erro, nada é criado. A planilha só cria itens novos: nada do que já existe no evento é apagado ou alterado."],
 ];
 
 export type CenarioPlanilha =
-    "valida" | "com-aviso" | "modelo-antigo" | "aba-ausente" | "datas" | "colunas" | "lotes" | "grupo-inexistente" | "estoque-moeda" | "varios";
+    | "valida"
+    | "formato-operacao"
+    | "abas-sem-nome"
+    | "com-aviso"
+    | "modelo-antigo"
+    | "aba-ausente"
+    | "datas"
+    | "colunas"
+    | "lotes"
+    | "grupo-inexistente"
+    | "sessao-inexistente"
+    | "estoque-moeda"
+    | "varios";
 
 export const CENARIOS_PLANILHA: Array<{ id: CenarioPlanilha; rotulo: string }> = [
-    { id: "valida", rotulo: "Planilha certa (3 sessões, 2 grupos, 4 ingressos)" },
+    { id: "valida", rotulo: "Planilha certa (3 sessões, 6 grupos, 12 ingressos)" },
+    { id: "formato-operacao", rotulo: "Formato da operação (com colunas a mais)" },
+    { id: "abas-sem-nome", rotulo: "Abas Planilha1, Planilha2, Planilha3" },
     { id: "com-aviso", rotulo: "Certa, com um aviso" },
     { id: "modelo-antigo", rotulo: "Modelo antigo (abas em inglês)" },
     { id: "aba-ausente", rotulo: "Sem a aba Grupos" },
@@ -73,22 +109,50 @@ export const CENARIOS_PLANILHA: Array<{ id: CenarioPlanilha; rotulo: string }> =
     { id: "colunas", rotulo: "Coluna faltando e cabeçalho diferente" },
     { id: "lotes", rotulo: "Lotes fora da estrutura" },
     { id: "grupo-inexistente", rotulo: "Grupo que não está na aba Grupos" },
+    { id: "sessao-inexistente", rotulo: "Grupo de uma sessão que não existe" },
     { id: "estoque-moeda", rotulo: "Estoque em formato de moeda" },
     { id: "varios", rotulo: "Vários erros juntos" },
 ];
 
 const copia = <T>(m: T[][]) => m.map((l) => [...l]);
 
+/** Colunas que a operação usa e que esta tela ignora (formato real das planilhas). */
+const EXTRAS_INGRESSO = [
+    "Quantidade máxima por usuário",
+    "Quantidade mínima por usuário",
+    "Descrição (Opcional)",
+    "Item vendido",
+    "Tipo",
+    "Transferência",
+    "Tipo do portador",
+    "Pagamento de taxas",
+];
+const EXTRAS_VALORES = ["6", "3", "", "Ingresso", "Inteira", "Somente na compra", "Usuário ou dependente", "Comprador"];
+
 /** Monta o arquivo do modelo ou de um dos exemplos. */
 export function montarPlanilha(cenario: CenarioPlanilha = "valida"): XLSX.WorkBook {
     let sessoes = copia(SESSOES_BASE);
-    const grupos = copia(GRUPOS_BASE);
+    let grupos = copia(GRUPOS_BASE);
     let ingressos = copia(INGRESSOS_BASE);
     let nomes: [string, string, string] = ["Sessões", "Grupos", "Ingressos"];
     let semGrupos = false;
     let moeda = false;
+    let leiaAntes = true;
 
     switch (cenario) {
+        case "formato-operacao":
+            // Como as planilhas reais: grupos com estoque, acesso e tipo; ingressos com colunas de regra no meio; valor com ponto.
+            leiaAntes = false;
+            grupos = grupos.map((l, r) =>
+                r === 0 ? [...l, "Estoque", "Nome do acesso (Opcional)", "Tipo"] : [...l, 220, `Portão ${"ABCDEF"[r - 1]}`, "Código QR"],
+            );
+            ingressos = ingressos.map((l, r) => [l[0], l[1], ...(r === 0 ? EXTRAS_INGRESSO : EXTRAS_VALORES), ...l.slice(2)]);
+            ingressos[2][2 + EXTRAS_INGRESSO.length + 6] = "37.5";
+            break;
+        case "abas-sem-nome":
+            nomes = ["Planilha1", "Planilha2", "Planilha3"];
+            leiaAntes = false;
+            break;
         case "com-aviso":
             ingressos[3][5] = "20/12/2026 23:59";
             break;
@@ -105,19 +169,22 @@ export function montarPlanilha(cenario: CenarioPlanilha = "valida"): XLSX.WorkBo
             ];
             break;
         case "colunas":
-            // "Grupo" escrito como "Setor" e a coluna "Lote 2 - Valor" apagada.
-            ingressos[0][1] = "Setor";
+            // "Nome do Grupo" escrito como "Setor" e o "Valor" do lote 2 apagado.
+            ingressos[0][0] = "Setor";
             ingressos = ingressos.map((l) => l.filter((_, i) => i !== 8));
             break;
         case "lotes":
             // Estoque e valor do lote 2 trocados no cabeçalho + lote 2 sem estoque numa linha.
-            ingressos[0][7] = "Lote 2 - Valor";
-            ingressos[0][8] = "Lote 2 - Estoque";
+            ingressos[0][7] = "Valor";
+            ingressos[0][8] = "Estoque";
             ingressos[2][8] = "";
             ingressos[2][7] = 50;
             break;
         case "grupo-inexistente":
-            ingressos[4][1] = "Cadeira Inferor";
+            ingressos[4][0] = "Sessão 1 - Cadeira Inferor";
+            break;
+        case "sessao-inexistente":
+            grupos.push(["Sessão 4 - Arquibancada"]);
             break;
         case "estoque-moeda":
             moeda = true;
@@ -127,13 +194,13 @@ export function montarPlanilha(cenario: CenarioPlanilha = "valida"): XLSX.WorkBo
                 ["Data", "Sessão 1", "Sessão 2", "Sessão 3"],
                 ["18/12/2026", "10:00", "11h30", "15:00"],
             ];
-            ingressos[4][1] = "Cadeira Inferor";
+            ingressos[4][0] = "Sessão 1 - Cadeira Inferor";
             moeda = true;
             break;
     }
 
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(LEIA_ANTES), "Leia antes");
+    if (leiaAntes) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(LEIA_ANTES), "Leia antes");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sessoes), nomes[0]);
     if (!semGrupos) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(grupos), nomes[1]);
     const ws = XLSX.utils.aoa_to_sheet(ingressos);
@@ -157,6 +224,8 @@ export function montarPlanilha(cenario: CenarioPlanilha = "valida"): XLSX.WorkBo
 
 const NOMES_ARQUIVO: Record<CenarioPlanilha, string> = {
     valida: "ingressos-selecao-feminina.xlsx",
+    "formato-operacao": "importacao_evento_futebol_AWA.xlsx",
+    "abas-sem-nome": "ingressos-abas-sem-nome.xlsx",
     "com-aviso": "ingressos-selecao-feminina-v2.xlsx",
     "modelo-antigo": "importacao_evento_futebol_modelo_AWA.xlsx",
     "aba-ausente": "ingressos-sem-grupos.xlsx",
@@ -164,6 +233,7 @@ const NOMES_ARQUIVO: Record<CenarioPlanilha, string> = {
     colunas: "ingressos-colunas.xlsx",
     lotes: "ingressos-lotes.xlsx",
     "grupo-inexistente": "ingressos-grupos.xlsx",
+    "sessao-inexistente": "ingressos-sessao-4.xlsx",
     "estoque-moeda": "ingressos-estoque.xlsx",
     varios: "ingressos-revisar.xlsx",
 };
@@ -198,10 +268,22 @@ export interface Problema {
     naPlanilha?: string;
 }
 
+export interface GrupoPrevia {
+    /** Nome como está na planilha (é por ele que os ingressos apontam o grupo). */
+    nome: string;
+    /** Nome sem o "Sessão N - ", como aparece no evento. */
+    exibicao: string;
+    /** Sessão do prefixo "Sessão N - "; sem prefixo, o grupo entra em todas. */
+    sessao: number | null;
+}
+
 export interface Previa {
-    sessoes: Array<{ data: string; hora: string }>;
-    grupos: string[];
+    /** Na ordem de leitura da aba Sessões (linha por linha, da esquerda para a direita): Sessão 1, 2, 3… */
+    sessoes: Array<{ data: string; hora: string; numero: number }>;
+    grupos: GrupoPrevia[];
     ingressos: Array<Ingresso & { grupo: string }>;
+    /** A planilha trouxe colunas de regra (quantidade por usuário, tipo, transferência…) que não são lidas aqui. */
+    colunasIgnoradas: string[];
 }
 
 export interface ResultadoLeitura {
@@ -301,14 +383,18 @@ function lerInteiro(c: Celula): number | null {
     return /^\d+$/.test(t) ? Number(t) : null;
 }
 
+/** Aceita 80, 80,00, R$ 80,00, 1.234,56 e também o ponto como decimal (37.5, R$ 0.00), que aparece nas planilhas da operação. */
 function lerValor(c: Celula): number | null {
     if (!c) return null;
     if (c.t === "n" && typeof c.v === "number") return c.v;
     const t = String(c.v ?? "")
         .replace(/R\$\s?/i, "")
         .trim();
-    if (!/^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+(,\d{1,2})?$/.test(t)) return null;
-    return Number(t.replace(/\./g, "").replace(",", "."));
+    if (/^\d+$/.test(t)) return Number(t);
+    if (/^\d{1,3}(\.\d{3})*,\d{1,2}$|^\d+,\d{1,2}$/.test(t)) return Number(t.replace(/\./g, "").replace(",", "."));
+    if (/^\d+\.\d{1,2}$/.test(t)) return Number(t);
+    if (/^\d{1,3}(\.\d{3})+$/.test(t)) return Number(t.replace(/\./g, ""));
+    return null;
 }
 
 const valorEmData = (dataHora: string) => {
@@ -320,7 +406,7 @@ const valorEmData = (dataHora: string) => {
 /** Lê o arquivo e valida tudo de uma vez, para a pessoa corrigir todos os pontos numa rodada só. */
 export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<ResultadoLeitura> {
     const problemas: Problema[] = [];
-    const previa: Previa = { sessoes: [], grupos: [], ingressos: [] };
+    const previa: Previa = { sessoes: [], grupos: [], ingressos: [], colunasIgnoradas: [] };
     let seq = 0;
     const add = (p: Omit<Problema, "id">) => problemas.push({ ...p, id: `p${seq++}` });
     const fim = () => ({ problemas, previa, estrutura: null });
@@ -339,42 +425,74 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
         return fim();
     }
 
-    /* Abas */
-    const porNome = new Map(wb.SheetNames.map((n) => [normal(n), n]));
-    const faltando = ABAS.filter((a) => !porNome.has(normal(a)));
+    /* Abas: pelo nome (sem acento, singular ou plural); se os nomes não baterem, pela ordem (1ª Sessões, 2ª Grupos, 3ª Ingressos). */
+    const SINONIMOS_ABA: Record<(typeof ABAS)[number], string[]> = {
+        Sessões: ["sessoes", "sessao"],
+        Grupos: ["grupos", "grupo"],
+        Ingressos: ["ingressos", "ingresso"],
+    };
+    const nomesAbas = wb.SheetNames;
+    const porNome = new Map(nomesAbas.map((n) => [normal(n), n]));
+    const achada = (a: (typeof ABAS)[number]) => SINONIMOS_ABA[a].map((x) => porNome.get(x)).find(Boolean);
+    const antigas = ["sessions", "groups", "tickets", "tiers"].filter((n) => porNome.has(n));
+    if (antigas.length >= 2) {
+        add({
+            gravidade: "erro",
+            aba: "Arquivo",
+            codigo: "modelo-antigo",
+            titulo: "Essa planilha segue o modelo antigo",
+            comoCorrigir: "As abas estão em inglês (sessions, groups, tickets). Baixe a planilha modelo, copie os dados para ela e envie de novo.",
+            naPlanilha: `Abas: ${nomesAbas.join(", ")}`,
+        });
+        return fim();
+    }
+    const nomeDaAba: Partial<Record<(typeof ABAS)[number], string>> = {};
+    ABAS.forEach((a) => (nomeDaAba[a] = achada(a)));
+    const faltando = ABAS.filter((a) => !nomeDaAba[a]);
     if (faltando.length) {
-        const antigas = ["sessions", "groups", "tickets", "tiers"].filter((n) => porNome.has(n));
-        if (antigas.length >= 2) {
+        // Nenhum nome bateu e há pelo menos 3 abas de dados: lê pela ordem, como a operação costuma mandar.
+        const dados = nomesAbas.filter((n) => !/^leia/.test(normal(n)));
+        if (faltando.length === ABAS.length && dados.length >= 3) {
+            ABAS.forEach((a, k) => (nomeDaAba[a] = dados[k]));
             add({
-                gravidade: "erro",
+                gravidade: "aviso",
                 aba: "Arquivo",
-                codigo: "modelo-antigo",
-                titulo: "Essa planilha segue o modelo antigo",
-                comoCorrigir: "As abas estão em inglês (sessions, groups, tickets). Baixe o modelo novo, copie os dados para ele e envie de novo.",
-                naPlanilha: `Abas: ${wb.SheetNames.join(", ")}`,
+                codigo: "abas-pela-ordem",
+                titulo: "Abas lidas pela ordem",
+                comoCorrigir:
+                    "Os nomes das abas são diferentes do modelo. Lemos a 1ª como Sessões, a 2ª como Grupos e a 3ª como Ingressos. Confira na revisão se está certo.",
+                naPlanilha: `Abas: ${nomesAbas.join(", ")}`,
             });
         } else {
-            for (const aba of faltando) {
+            for (const a of faltando) {
                 add({
                     gravidade: "erro",
                     aba: "Arquivo",
                     codigo: "aba-ausente",
-                    titulo: `Falta a aba ${aba}`,
-                    comoCorrigir: "A planilha precisa das abas Sessões, Grupos e Ingressos, com esses nomes. Confira no modelo.",
-                    naPlanilha: `Abas: ${wb.SheetNames.join(", ")}`,
+                    titulo: `Falta a aba ${a}`,
+                    comoCorrigir: "A planilha precisa das abas Sessões, Grupos e Ingressos, nessa ordem. Confira no modelo.",
+                    naPlanilha: `Abas: ${nomesAbas.join(", ")}`,
                 });
             }
+            return fim();
         }
-        return fim();
     }
-    const aba = (a: (typeof ABAS)[number]) => wb.Sheets[porNome.get(normal(a))!];
+    const aba = (a: (typeof ABAS)[number]) => wb.Sheets[nomeDaAba[a]!];
+    /** Cabeçalho sem acento, sem "(opcional)" e sem pontos, para comparar nomes de coluna. */
+    const chave = (t: string) =>
+        normal(t)
+            .replace(/\(opcional\)/g, "")
+            .replace(/\./g, "")
+            .replace(/\s+/g, " ")
+            .trim();
 
     /** Acha as colunas pelo nome; aponta coluna com nome diferente (apelido) ou ausente. */
     const mapearColunas = (abaNome: (typeof ABAS)[number], cab: Celula[], esperadas: readonly string[]) => {
         const idx: Record<string, number> = {};
         const usadas = new Set<number>();
         for (const col of esperadas) {
-            const i = cab.findIndex((c, k) => !usadas.has(k) && normal(texto(c)) === normal(col));
+            const aceitos = [col, ...(SINONIMOS[col] ?? [])].map(chave);
+            const i = cab.findIndex((c, k) => !usadas.has(k) && aceitos.includes(chave(texto(c))));
             if (i >= 0) {
                 idx[col] = i;
                 usadas.add(i);
@@ -382,8 +500,8 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
         }
         for (const col of esperadas) {
             if (idx[col] !== undefined) continue;
-            const apelidos = (APELIDOS[col] ?? []).map(normal);
-            const i = cab.findIndex((c, k) => !usadas.has(k) && apelidos.includes(normal(texto(c)).replace(/\./g, "").replace(/\s+/g, " ")));
+            const apelidos = (APELIDOS[col] ?? []).map(chave);
+            const i = cab.findIndex((c, k) => !usadas.has(k) && apelidos.includes(chave(texto(c))));
             if (i >= 0) {
                 idx[col] = i;
                 usadas.add(i);
@@ -430,6 +548,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
         });
     }
     const existentesChave = new Set(existentes.map(chaveSessao));
+    let numeroSessao = 0;
     const vistas = new Set<string>();
     ls.slice(1).forEach((l, k) => {
         const r = k + 1;
@@ -452,6 +571,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
         for (const ch of colsHora) {
             const c = l[ch.i];
             if (vazia(c)) continue;
+            const numero = ++numeroSessao;
             const hora = lerHora(c);
             if (!hora) {
                 add({
@@ -498,7 +618,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 });
                 continue;
             }
-            previa.sessoes.push({ data, hora });
+            previa.sessoes.push({ data, hora, numero });
         }
     });
     if (!previa.sessoes.length && !problemas.some((p) => p.aba === "Sessões")) {
@@ -511,15 +631,17 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
         });
     }
 
-    /* Grupos */
+    /* Grupos: só o nome. "Sessão N - X" põe o grupo só na sessão N; sem prefixo, em todas. Outras colunas são ignoradas. */
     const lg = linhas(aba("Grupos"));
     const colG = mapearColunas("Grupos", lg[0] ?? [], ["Nome do grupo"]);
+    const totalSessoes = numeroSessao;
+    const sessoesOk = !problemas.some((p) => p.aba === "Sessões" && p.gravidade === "erro");
     if (colG["Nome do grupo"] !== undefined) {
         lg.slice(1).forEach((l, k) => {
             const c = l[colG["Nome do grupo"]];
             if (vazia(c)) return;
             const nome = texto(c);
-            if (previa.grupos.some((g) => normal(g) === normal(nome))) {
+            if (previa.grupos.some((g) => normal(g.nome) === normal(nome))) {
                 add({
                     gravidade: "erro",
                     aba: "Grupos",
@@ -528,12 +650,27 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     coluna: "Nome do grupo",
                     celula: ref(k + 1, colG["Nome do grupo"]),
                     titulo: "Grupo repetido",
-                    comoCorrigir: `“${nome}” aparece mais de uma vez. Cada grupo entra uma vez só e é criado em todas as sessões.`,
+                    comoCorrigir: `“${nome}” aparece mais de uma vez. Deixe só uma linha para ele.`,
                     naPlanilha: nome,
                 });
                 return;
             }
-            previa.grupos.push(nome);
+            const m = nome.match(/^sess[aã]o\s*(\d+)\s*[-–—:]\s*(.+)$/i);
+            const sessao = m ? Number(m[1]) : null;
+            if (sessao !== null && sessoesOk && (sessao < 1 || sessao > totalSessoes)) {
+                add({
+                    gravidade: "erro",
+                    aba: "Grupos",
+                    codigo: "grupo-sessao-inexistente",
+                    linha: k + 2,
+                    coluna: "Nome do grupo",
+                    celula: ref(k + 1, colG["Nome do grupo"]),
+                    titulo: `Sessão ${sessao} não existe na aba Sessões`,
+                    comoCorrigir: `A aba Sessões tem ${totalSessoes === 1 ? "1 sessão" : `${totalSessoes} sessões`}, contadas linha por linha, da esquerda para a direita. Corrija o número no nome do grupo ou inclua a sessão que falta.`,
+                    naPlanilha: nome,
+                });
+            }
+            previa.grupos.push({ nome, exibicao: m ? m[2].trim() : nome, sessao });
         });
     }
     if (!previa.grupos.length && !problemas.some((p) => p.aba === "Grupos")) {
@@ -551,52 +688,74 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
     const cabI = li[0] ?? [];
     const colI = mapearColunas("Ingressos", cabI, COLUNAS_INGRESSO);
 
-    // Lotes: grupos de 4 colunas "Lote N - Campo", lado a lado e nesta ordem.
-    const lotes = new Map<number, Partial<Record<(typeof CAMPOS_LOTE)[number], number>> & { ordem: string[]; primeira: number }>();
+    // Lotes, lado a lado: "Nome do lote · Estoque · Valor · Data limite (Opcional)", repetidos sem número (formato da operação),
+    // ou "Lote N - Campo". Um lote novo começa no "Nome do lote" ou quando um campo se repete.
+    type ColsLote = Partial<Record<CampoLote, number>> & { ordem: CampoLote[]; primeira: number };
+    const lotes: ColsLote[] = [];
+    const CAMPO_POR_CHAVE: Record<string, CampoLote> = {
+        "nome do lote": "Nome do lote",
+        nome: "Nome do lote",
+        estoque: "Estoque",
+        valor: "Valor",
+        "data limite": "Data limite",
+    };
     cabI.forEach((c, i) => {
-        const m = normal(texto(c)).match(/^lote\s*(\d+)\s*[-–—:]?\s*(nome|estoque|valor|data limite)$/);
-        if (!m) return;
-        const n = +m[1];
-        const campo = CAMPOS_LOTE.find((x) => normal(x) === m[2])!;
-        const l = lotes.get(n) ?? { ordem: [], primeira: i };
-        l[campo] = i;
-        l.ordem.push(campo);
-        lotes.set(n, l);
+        if (Object.values(colI).includes(i)) return;
+        const m = chave(texto(c)).match(/^(?:lote\s*(\d+)\s*[-–—:]?\s*)?(nome do lote|nome|estoque|valor|data limite)$/);
+        if (!m || (m[2] === "nome" && !m[1])) return;
+        const campo = CAMPO_POR_CHAVE[m[2]];
+        const numero = m[1] ? Number(m[1]) : null;
+        let atual = numero !== null ? lotes[numero - 1] : lotes.at(-1);
+        if (numero === null && (!atual || campo === "Nome do lote" || atual[campo] !== undefined)) atual = undefined;
+        if (!atual) {
+            atual = { ordem: [], primeira: i };
+            if (numero !== null) lotes[numero - 1] = atual;
+            else lotes.push(atual);
+        }
+        atual[campo] = i;
+        atual.ordem.push(campo);
     });
-    const numeros = [...lotes.keys()].sort((a, b) => a - b);
-    if (!numeros.length) {
+    const colunaLote = (n: number, campo: CampoLote) => `${campo} do lote ${n}`;
+    // O que não é estrutura (quantidade por usuário, tipo, transferência…) fica de fora, sem erro.
+    previa.colunasIgnoradas = cabI
+        .map((c, i) => ({ t: texto(c), i }))
+        .filter(({ t, i }) => t && !Object.values(colI).includes(i) && !lotes.some((l) => l && Object.values(l).includes(i)))
+        .map(({ t }) => t);
+
+    if (!lotes.length) {
         add({
             gravidade: "erro",
             aba: "Ingressos",
             codigo: "sem-lotes",
             linha: 1,
             titulo: "Faltam as colunas de lote",
-            comoCorrigir: "Cada lote usa 4 colunas: Lote 1 - Nome, Lote 1 - Estoque, Lote 1 - Valor e Lote 1 - Data limite.",
+            comoCorrigir: "Cada lote usa 4 colunas, lado a lado: Nome do lote, Estoque, Valor e Data limite (Opcional).",
         });
     }
-    numeros.forEach((n, k) => {
-        if (n !== k + 1) {
+    lotes.forEach((l, k) => {
+        const n = k + 1;
+        if (!l) {
             add({
                 gravidade: "erro",
                 aba: "Ingressos",
                 codigo: "lote-sequencia",
                 linha: 1,
                 coluna: `Lote ${n}`,
-                titulo: `Falta o lote ${k + 1} antes do lote ${n}`,
+                titulo: `Falta o lote ${n}`,
                 comoCorrigir: "Numere os lotes em sequência: 1, 2, 3…",
             });
+            return;
         }
-        const l = lotes.get(n)!;
-        for (const campo of ["Nome", "Estoque", "Valor"] as const) {
+        for (const campo of ["Nome do lote", "Estoque", "Valor"] as const) {
             if (l[campo] === undefined) {
                 add({
                     gravidade: "erro",
                     aba: "Ingressos",
                     codigo: "lote-coluna-ausente",
                     linha: 1,
-                    coluna: `Lote ${n} - ${campo}`,
-                    titulo: `Falta a coluna Lote ${n} - ${campo}`,
-                    comoCorrigir: "Cada lote precisa das colunas de nome, estoque e valor. Data limite é opcional.",
+                    coluna: colunaLote(n, campo),
+                    titulo: `Falta a coluna ${campo} do lote ${n}`,
+                    comoCorrigir: "Cada lote precisa das colunas Nome do lote, Estoque e Valor, lado a lado. Data limite é opcional.",
                 });
             }
         }
@@ -610,19 +769,25 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 coluna: `Lote ${n}`,
                 celula: ref(0, l.primeira),
                 titulo: `Colunas do lote ${n} fora de ordem`,
-                comoCorrigir: "Deixe as colunas de cada lote lado a lado, nesta ordem: nome, estoque, valor e data limite.",
+                comoCorrigir: "Deixe as colunas de cada lote lado a lado, nesta ordem: Nome do lote, Estoque, Valor e Data limite.",
                 naPlanilha: l.ordem.join(", "),
             });
         }
     });
 
-    const primeiraSessao = previa.sessoes.map((s) => valorEmData(`${s.data} ${s.hora}`)).sort()[0];
+    const inicioSessao = new Map(previa.sessoes.map((s) => [s.numero, valorEmData(`${s.data} ${s.hora}`)]));
+    const primeiraSessao = [...inicioSessao.values()].sort()[0];
     const chavesIngresso = new Set<string>();
+    const colGrupo = colI["Nome do Grupo"];
+    const colNome = colI["Nome do Ingresso"];
 
     li.slice(1).forEach((l, k) => {
         const r = k + 1;
         const linha = r + 1;
         if (vaziaLinha(l)) return;
+        // Linha só com colunas de regra (sem grupo, ingresso nem lote) é ignorada.
+        const relevantes = [colGrupo, colNome, ...lotes.flatMap((x) => (x ? CAMPOS_LOTE.map((c) => x[c]) : []))].filter((i): i is number => i !== undefined);
+        if (relevantes.every((i) => vazia(l[i]))) return;
         let ok = true;
         const erro = (codigo: string, coluna: string, i: number | undefined, titulo: string, comoCorrigir: string) => {
             ok = false;
@@ -638,50 +803,52 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 naPlanilha: i !== undefined ? comoAparece(l[i]) || undefined : undefined,
             });
         };
-        const val = (col: string) => (colI[col] !== undefined ? texto(l[colI[col]]) : "");
 
-        const nome = val("Nome do ingresso");
-        if (colI["Nome do ingresso"] !== undefined && !nome)
-            erro("obrigatorio", "Nome do ingresso", colI["Nome do ingresso"], "Nome do ingresso em branco", "Preencha o nome que aparece para quem compra.");
+        const nome = colNome !== undefined ? texto(l[colNome]) : "";
+        if (colNome !== undefined && !nome)
+            erro("obrigatorio", "Nome do Ingresso", colNome, "Nome do ingresso em branco", "Preencha o nome que aparece para quem compra.");
 
-        const grupo = val("Grupo");
-        if (colI.Grupo !== undefined) {
-            if (!grupo) erro("obrigatorio", "Grupo", colI.Grupo, "Grupo em branco", "Preencha com um grupo da aba Grupos.");
-            else if (previa.grupos.length && !previa.grupos.some((g) => normal(g) === normal(grupo)))
+        const grupoTexto = colGrupo !== undefined ? texto(l[colGrupo]) : "";
+        const grupo = previa.grupos.find((g) => normal(g.nome) === normal(grupoTexto));
+        if (colGrupo !== undefined) {
+            if (!grupoTexto) erro("obrigatorio", "Nome do Grupo", colGrupo, "Grupo em branco", "Preencha com um grupo da aba Grupos.");
+            else if (previa.grupos.length && !grupo)
                 erro(
                     "grupo-inexistente",
-                    "Grupo",
-                    colI.Grupo,
+                    "Nome do Grupo",
+                    colGrupo,
                     "Grupo não está na aba Grupos",
-                    `Use o nome igual ao da aba Grupos (${previa.grupos.join(", ")}) ou inclua o grupo lá.`,
+                    "Use o nome igual ao da aba Grupos, com o mesmo começo “Sessão N - ”, ou inclua o grupo lá.",
                 );
         }
+        // A data limite é comparada com a sessão do grupo (ou com a primeira, se o grupo vale para todas).
+        const inicio = grupo?.sessao ? (inicioSessao.get(grupo.sessao) ?? primeiraSessao) : primeiraSessao;
 
         const lotesIngresso: Ingresso["lotes"] = [];
-        for (const n of numeros) {
-            const cols = lotes.get(n)!;
+        lotes.forEach((cols, idx) => {
+            const n = idx + 1;
             // Coluna do lote faltando já virou erro no cabeçalho: não repete o mesmo problema em cada linha.
-            if (cols.Nome === undefined || cols.Estoque === undefined || cols.Valor === undefined) continue;
-            const cel = (c: (typeof CAMPOS_LOTE)[number]) => (cols[c] !== undefined ? l[cols[c]!] : undefined);
-            const usados = CAMPOS_LOTE.filter((c) => !vazia(cel(c)));
-            if (!usados.length) continue;
-            const faltam = (["Nome", "Estoque", "Valor"] as const).filter((c) => cols[c] !== undefined && vazia(cel(c)));
+            if (!cols || cols["Nome do lote"] === undefined || cols.Estoque === undefined || cols.Valor === undefined) return;
+            const cel = (c: CampoLote) => (cols[c] !== undefined ? l[cols[c]!] : undefined);
+            if (CAMPOS_LOTE.every((c) => vazia(cel(c)))) return;
+            const faltam = (["Nome do lote", "Estoque", "Valor"] as const).filter((c) => vazia(cel(c)));
             if (faltam.length) {
+                const nomes = faltam.map((f) => (f === "Nome do lote" ? "nome" : f.toLowerCase()));
                 erro(
                     "lote-incompleto",
-                    `Lote ${n} - ${faltam[0]}`,
+                    colunaLote(n, faltam[0]),
                     cols[faltam[0]],
                     `Lote ${n} incompleto`,
-                    `${faltam.length > 1 ? "Faltam" : "Falta"} ${faltam.map((f) => f.toLowerCase()).join(" e ")}. Preencha nome, estoque e valor do lote, ou apague as células dele nesta linha.`,
+                    `${faltam.length > 1 ? "Faltam" : "Falta"} ${nomes.join(" e ")}. Preencha nome, estoque e valor do lote, ou apague as células dele nesta linha.`,
                 );
-                continue;
+                return;
             }
             const cEst = cel("Estoque");
             let estoque: number | null = null;
             if (pareceMoeda(cEst)) {
                 erro(
                     "estoque-moeda",
-                    `Lote ${n} - Estoque`,
+                    colunaLote(n, "Estoque"),
                     cols.Estoque,
                     "Estoque em formato de moeda",
                     "O estoque é uma quantidade. Tire o R$ e o formato de moeda da célula e use só números, como 500.",
@@ -691,14 +858,14 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 if (estoque === null)
                     erro(
                         "estoque",
-                        `Lote ${n} - Estoque`,
+                        colunaLote(n, "Estoque"),
                         cols.Estoque,
                         "Estoque precisa ser um número inteiro",
                         "Use só números, sem R$ nem vírgula, como 500.",
                     );
             }
             const valor = lerValor(cel("Valor"));
-            if (valor === null) erro("valor", `Lote ${n} - Valor`, cols.Valor, "Valor fora do formato", "Use um valor em reais, como 80 ou R$ 80,00.");
+            if (valor === null) erro("valor", colunaLote(n, "Valor"), cols.Valor, "Valor fora do formato", "Use um valor em reais, como 80 ou R$ 80,00.");
             let dataLimite = "";
             const cLim = cel("Data limite");
             if (!vazia(cLim)) {
@@ -706,52 +873,51 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 if (!d)
                     erro(
                         "data-limite",
-                        `Lote ${n} - Data limite`,
+                        colunaLote(n, "Data limite"),
                         cols["Data limite"],
                         "Data limite fora do formato",
                         "Use dd/mm/aaaa hh:mm, como 10/12/2026 23:59. Ou deixe em branco.",
                     );
                 else {
                     dataLimite = d;
-                    if (primeiraSessao && valorEmData(d) > primeiraSessao) {
+                    if (inicio && valorEmData(d) > inicio) {
                         add({
                             gravidade: "aviso",
                             aba: "Ingressos",
                             codigo: "data-limite-depois",
                             linha,
-                            coluna: `Lote ${n} - Data limite`,
+                            coluna: colunaLote(n, "Data limite"),
                             celula: ref(r, cols["Data limite"]!),
-                            titulo: "Data limite depois da primeira sessão",
-                            comoCorrigir: "Nessa sessão, o lote fica à venda até o horário dela. Se não for o que você quer, ajuste a data.",
+                            titulo: "Data limite depois do início da sessão",
+                            comoCorrigir: "A data limite é depois do início da sessão. Confira se é isso mesmo.",
                             naPlanilha: d,
                         });
                     }
                 }
             }
-            if (estoque !== null && valor !== null) lotesIngresso.push({ id: `l${n}`, nome: texto(cel("Nome")), estoque, valor, dataLimite });
-        }
-        if (numeros.length && !lotesIngresso.length && ok && !problemas.some((p) => p.codigo === "lote-coluna-ausente"))
-            erro("sem-lote", "Lote 1 - Nome", lotes.get(numeros[0])?.Nome, "Ingresso sem lote", "Preencha pelo menos o lote 1 (nome, estoque e valor).");
+            if (estoque !== null && valor !== null) lotesIngresso.push({ id: `l${n}`, nome: texto(cel("Nome do lote")), estoque, valor, dataLimite });
+        });
+        if (lotes.length && !lotesIngresso.length && ok && !problemas.some((p) => p.codigo === "lote-coluna-ausente"))
+            erro(
+                "sem-lote",
+                colunaLote(1, "Nome do lote"),
+                lotes[0]?.["Nome do lote"],
+                "Ingresso sem lote",
+                "Preencha pelo menos o lote 1 (nome, estoque e valor).",
+            );
 
-        const chave = `${normal(grupo)}|${normal(nome)}`;
-        if (nome && grupo && chavesIngresso.has(chave))
+        const chaveIngresso = `${normal(grupoTexto)}|${normal(nome)}`;
+        if (nome && grupoTexto && chavesIngresso.has(chaveIngresso))
             erro(
                 "ingresso-repetido",
-                "Nome do ingresso",
-                colI["Nome do ingresso"],
+                "Nome do Ingresso",
+                colNome,
                 "Ingresso repetido no mesmo grupo",
-                `Já existe “${nome}” em ${grupo}. Mude o nome ou tire a linha.`,
+                `Já existe “${nome}” em ${grupoTexto}. Mude o nome ou tire a linha.`,
             );
-        chavesIngresso.add(chave);
+        chavesIngresso.add(chaveIngresso);
 
-        if (ok) {
-            previa.ingressos.push({
-                id: `i${r}`,
-                nome,
-                grupo: previa.grupos.find((g) => normal(g) === normal(grupo)) ?? grupo,
-                lotes: lotesIngresso,
-            });
-        }
+        if (ok && grupo) previa.ingressos.push({ id: `i${r}`, nome, grupo: grupo.nome, lotes: lotesIngresso });
     });
     if (li.slice(1).every(vaziaLinha) && !problemas.some((p) => p.aba === "Ingressos")) {
         add({
@@ -763,17 +929,18 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
         });
     }
 
-    // Grupo sem ingresso: não bloqueia, mas vira grupo vazio em todas as sessões.
-    for (const g of previa.grupos) {
-        if (!previa.ingressos.some((i) => i.grupo === g) && !problemas.some((p) => p.gravidade === "erro" && p.aba === "Ingressos")) {
+    // Grupo sem ingresso: não bloqueia, mas é criado vazio.
+    if (!problemas.some((p) => p.gravidade === "erro" && p.aba === "Ingressos")) {
+        for (const g of previa.grupos) {
+            if (previa.ingressos.some((i) => i.grupo === g.nome)) continue;
             add({
                 gravidade: "aviso",
                 aba: "Grupos",
                 codigo: "grupo-vazio",
                 coluna: "Nome do grupo",
-                titulo: `${g} sem ingressos`,
-                comoCorrigir: "O grupo será criado vazio em todas as sessões. Se não for isso, inclua ingressos para ele ou tire o grupo da planilha.",
-                naPlanilha: g,
+                titulo: `${g.nome} sem ingressos`,
+                comoCorrigir: "O grupo será criado vazio. Se não for isso, inclua ingressos para ele ou tire o grupo da planilha.",
+                naPlanilha: g.nome,
             });
         }
     }
@@ -782,7 +949,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
     return { problemas, previa, estrutura: temErro ? null : montarEstrutura(previa) };
 }
 
-/** Cada grupo da planilha é criado em todas as sessões, com os mesmos ingressos e lotes. */
+/** Cada sessão recebe os grupos dela ("Sessão N - X") e os grupos sem prefixo, com os ingressos e lotes de cada grupo. */
 function montarEstrutura(previa: Previa): Sessao[] {
     const base = Date.now().toString(36);
     return previa.sessoes.map((s, si) => {
@@ -791,20 +958,22 @@ function montarEstrutura(previa: Previa): Sessao[] {
             id: sid,
             data: s.data,
             hora: s.hora,
-            grupos: previa.grupos.map((g, gi): Grupo => {
-                const gid = `${sid}-g${gi}`;
-                return {
-                    id: gid,
-                    nome: g,
-                    ingressos: previa.ingressos
-                        .filter((i) => i.grupo === g)
-                        .map(({ grupo: _grupo, ...i }, ii) => ({
-                            ...i,
-                            id: `${gid}-i${ii}`,
-                            lotes: i.lotes.map((l, li) => ({ ...l, id: `${gid}-i${ii}-l${li}` })),
-                        })),
-                };
-            }),
+            grupos: previa.grupos
+                .filter((g) => g.sessao === null || g.sessao === s.numero)
+                .map((g, gi): Grupo => {
+                    const gid = `${sid}-g${gi}`;
+                    return {
+                        id: gid,
+                        nome: g.exibicao,
+                        ingressos: previa.ingressos
+                            .filter((i) => i.grupo === g.nome)
+                            .map(({ grupo: _grupo, ...i }, ii) => ({
+                                ...i,
+                                id: `${gid}-i${ii}`,
+                                lotes: i.lotes.map((l, li) => ({ ...l, id: `${gid}-i${ii}-l${li}` })),
+                            })),
+                    };
+                }),
         };
     });
 }

@@ -98,7 +98,7 @@ const VAZIO = {
     linha1: "Crie os ingressos e deixe",
     linha2: "o evento pronto para venda",
     legenda: "Comece pelos grupos e depois crie os ingressos.",
-    planilha: "Criar por planilha",
+    planilha: "Criar automaticamente",
     manual: "Criar manualmente",
 };
 

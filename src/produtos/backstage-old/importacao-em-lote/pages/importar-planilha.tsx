@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { FileIcon } from "@untitledui/file-icons";
-import { AlertCircle, CheckCircle, XCircle } from "@untitledui/icons";
+import { AlertCircle, CheckCircle, Download01, XCircle } from "@untitledui/icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { FileUpload, getReadableFileSize } from "@/components/application/file-upload/file-upload-base";
 import { Badge } from "@/components/base/badges/badges";
@@ -131,7 +131,7 @@ export function ImportarPlanilha() {
     return (
         <BackstageLayout activeSection="itens" activeItem="catalogo-ingressos">
             <TemaImportacao>
-                <CabecalhoWizard titulo="Criar ingressos por planilha" onVoltar={voltar} acao={acao} />
+                <CabecalhoWizard titulo="Criar ingressos automaticamente" onVoltar={voltar} acao={acao} />
                 <main ref={topoRef} className="flex flex-1 flex-col items-center gap-12 px-6 pt-6 pb-16">
                     <Stepper etapas={ETAPAS} atual={etapa} onIr={(i) => i === 0 && paraEnvio()} />
 
@@ -219,10 +219,11 @@ function EtapaEnviar({
 
             <Cartao
                 titulo="Envie a planilha"
+                apoio="Envie uma planilha e crie sessões, grupos, ingressos e lotes de uma vez."
                 acoes={
                     // O modelo fica no próprio cartão de envio, no canto: as instruções estão na aba "Leia antes" dele.
-                    <Button size="sm" color="secondary" onClick={() => baixarPlanilha()}>
-                        Baixar modelo
+                    <Button size="sm" color="secondary" iconLeading={Download01} onClick={() => baixarPlanilha()}>
+                        Baixar planilha modelo
                     </Button>
                 }
             >
@@ -293,6 +294,7 @@ function Problemas({ problemas, onOutro }: { problemas: Problema[]; onOutro: () 
                 Nada foi criado no evento. Corrija os erros abaixo no Excel ou no Google Planilhas e envie a planilha de novo.
             </Aviso>
             <ListaDeProblemas problemas={problemas} gravidade="erro" />
+
             {avisos.length > 0 && (
                 <div className="flex flex-col gap-3">
                     <p className="text-sm text-tertiary">Avisos: não impedem a criação, mas vale conferir.</p>
@@ -342,20 +344,35 @@ function EtapaRevisar({
     const resumo = contar(resultado.estrutura!);
     const { previa } = resultado;
     const avisos = resultado.problemas.filter((p) => p.gravidade === "aviso");
+    const comPrefixo = previa.grupos.filter((g) => g.sessao !== null);
+    const emTodas = previa.grupos.filter((g) => g.sessao === null);
+    // Textos de apoio por caso (agente de writing): todos com "Sessão N -", nenhum, ou misto.
+    const caso = comPrefixo.length === 0 ? "todas" : emTodas.length === 0 ? "prefixo" : "misto";
+    const lotesPorSessao = previa.ingressos.reduce((n, i) => n + i.lotes.length, 0);
     const metricas: Array<[string, number, string]> = [
         ["Sessões", resumo.sessoes, "Da aba Sessões"],
-        ["Grupos", resumo.grupos, `${plural(previa.grupos.length, "grupo", "grupos")} × ${plural(resumo.sessoes, "sessão", "sessões")}`],
-        ["Ingressos", resumo.ingressos, `${plural(previa.ingressos.length, "ingresso", "ingressos")} em cada sessão`],
         [
-            "Lotes",
-            resumo.lotes,
-            `${plural(
-                previa.ingressos.reduce((n, i) => n + i.lotes.length, 0),
-                "lote",
-                "lotes",
-            )} em cada sessão`,
+            "Grupos",
+            resumo.grupos,
+            caso === "todas"
+                ? `${plural(previa.grupos.length, "grupo", "grupos")} × ${plural(resumo.sessoes, "sessão", "sessões")}`
+                : caso === "prefixo"
+                  ? "Cada um na sua sessão"
+                  : `${comPrefixo.length} em uma sessão + ${emTodas.length} × ${plural(resumo.sessoes, "sessão", "sessões")}`,
         ],
+        [
+            "Ingressos",
+            resumo.ingressos,
+            caso === "todas" ? `${plural(previa.ingressos.length, "ingresso", "ingressos")} em cada sessão` : "Somando todas as sessões",
+        ],
+        ["Lotes", resumo.lotes, caso === "todas" ? `${plural(lotesPorSessao, "lote", "lotes")} em cada sessão` : "Somando todas as sessões"],
     ];
+    const apoioCriado =
+        caso === "todas"
+            ? "Cada grupo entra em todas as sessões, com os mesmos ingressos e lotes."
+            : caso === "prefixo"
+              ? "Cada grupo entra só na sessão indicada no nome dele."
+              : "Grupos com “Sessão N -” no nome entram só nessa sessão. Os outros entram em todas.";
 
     return (
         <>
@@ -370,10 +387,7 @@ function EtapaRevisar({
                 }
             />
 
-            <Cartao
-                titulo={`O que será criado em ${EVENTO_NOME}`}
-                apoio="Cada grupo da planilha é criado em todas as sessões, com os mesmos ingressos e lotes."
-            >
+            <Cartao titulo={`O que será criado em ${EVENTO_NOME}`} apoio={apoioCriado}>
                 <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     {metricas.map(([rotulo, n, apoio]) => (
                         <div key={rotulo} className="flex flex-col gap-1 rounded-xl bg-secondary p-4 ring-1 ring-border-secondary">
@@ -387,6 +401,12 @@ function EtapaRevisar({
                     <p className="mt-4 text-sm text-tertiary">Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</p>
                 )}
             </Cartao>
+
+            {previa.colunasIgnoradas.length > 0 && (
+                <Aviso titulo="Regras de compra, como quantidade por usuário e transferência, não são lidas da planilha.">
+                    Ajuste depois em cada ingresso.
+                </Aviso>
+            )}
 
             {avisos.length > 0 && (
                 <Cartao
@@ -410,9 +430,9 @@ function EtapaRevisar({
                 </ul>
             </Cartao>
 
-            <Cartao titulo="Ingressos e lotes" apoio="Iguais em todas as sessões. Confira valores e estoques.">
+            <Cartao titulo="Ingressos e lotes" apoio="Confira nomes, valores e estoques de cada grupo.">
                 <div className="flex flex-col gap-6">
-                    {previa.grupos.map((g) => {
+                    {previa.grupos.map(({ nome: g }) => {
                         const ingressos = previa.ingressos.filter((i) => i.grupo === g);
                         return (
                             <section key={g} aria-label={g} className="flex flex-col gap-2">
