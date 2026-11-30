@@ -49,7 +49,7 @@ export function ArvoreIngressos({ sessoes }: { sessoes: Sessao[] }) {
                         </span>
                         {sessao.importada && (
                             <Badge size="sm" type="pill-color" color="success">
-                                Importada agora
+                                Criada agora
                             </Badge>
                         )}
                     </h2>

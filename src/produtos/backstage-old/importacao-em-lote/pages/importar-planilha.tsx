@@ -72,7 +72,7 @@ export function ImportarPlanilha() {
         } else if (arquivo.size > LIMITE_BYTES) {
             resultado = problemaDeArquivo(
                 "A planilha passa de 5 MB",
-                "Apague abas e linhas que não fazem parte da importação, como cálculos de apoio, e envie de novo.",
+                "Apague abas e linhas que não fazem parte da criação, como cálculos de apoio, e envie de novo.",
                 getReadableFileSize(arquivo.size),
             );
         } else {
@@ -113,7 +113,7 @@ export function ImportarPlanilha() {
                     <header className="flex items-start gap-3">
                         <ButtonUtility size="sm" color="secondary" icon={ChevronLeft} tooltip="Voltar para Ingressos" onClick={voltar} className="mt-1" />
                         <div className="flex min-w-0 flex-col gap-1">
-                            <h1 className="text-display-xs font-bold text-primary">Importar planilha</h1>
+                            <h1 className="text-display-xs font-bold text-primary">Criar ingressos por planilha</h1>
                             <p className="text-sm text-tertiary">Crie sessões, grupos, ingressos e lotes de uma vez em {EVENTO_NOME}.</p>
                         </div>
                     </header>
@@ -122,12 +122,12 @@ export function ImportarPlanilha() {
                         className="mt-6"
                         orientation="horizontal"
                         items={[
-                            { title: "Enviar planilha", description: "Modelo e arquivo", status: etapa === 1 ? "current" : "complete" },
-                            { title: "Revisar e importar", description: "Confira o que será criado", status: etapa === 2 ? "current" : "incomplete" },
+                            { title: "Enviar planilha", description: "Baixe o modelo e envie", status: etapa === 1 ? "current" : "complete" },
+                            { title: "Revisar e criar", description: "Confira o que será criado", status: etapa === 2 ? "current" : "incomplete" },
                         ]}
                     />
 
-                    {/* Input escondido para "Enviar nova versão" e "Trocar arquivo" (o mesmo da área de envio). */}
+                    {/* Input escondido para "Enviar planilha corrigida" e "Trocar arquivo" (o mesmo da área de envio). */}
                     <input
                         ref={inputRef}
                         type="file"
@@ -192,7 +192,10 @@ export function ImportarPlanilha() {
 const ORIENTACAO = [
     { aba: "Sessões", texto: "Uma linha por data, com os horários nas colunas Sessão 1, Sessão 2… Data em dd/mm/aaaa e horário em hh:mm." },
     { aba: "Grupos", texto: "Um grupo por linha, como Arquibancada. Cada grupo é criado em todas as sessões." },
-    { aba: "Ingressos", texto: "Um ingresso por linha, com o grupo dele. Os lotes ficam lado a lado na mesma linha: nome, estoque, valor e data limite." },
+    {
+        aba: "Ingressos",
+        texto: "Um ingresso por linha, com o grupo igual ao da aba Grupos. Os lotes ficam lado a lado na mesma linha: nome, estoque, valor e data limite.",
+    },
 ];
 
 function EtapaEnviar({
@@ -213,8 +216,8 @@ function EtapaEnviar({
         <>
             {existentes.sessoes > 0 && (
                 <Aviso titulo="Este evento já tem ingressos">
-                    Hoje são {frasePorExtenso(existentes)}. A importação só adiciona o que estiver na planilha: nada do que já existe é apagado ou alterado. Se
-                    a planilha repetir uma sessão do evento, você fica sabendo antes de importar.
+                    O evento já tem {frasePorExtenso(existentes)}. A planilha só cria itens novos: nada do que existe é apagado ou alterado. Se ela repetir uma
+                    sessão do evento, a gente avisa antes de criar.
                 </Aviso>
             )}
 
@@ -236,9 +239,7 @@ function EtapaEnviar({
                         </li>
                     ))}
                 </ol>
-                <p className="mt-4 text-sm text-tertiary">
-                    Nada é criado se a planilha tiver algum erro. A lista do que corrigir aparece aqui, com aba, linha e coluna.
-                </p>
+                <p className="mt-4 text-sm text-tertiary">Se a planilha tiver erro, nada é criado e você vê aqui o que corrigir, com aba, linha e coluna.</p>
             </Cartao>
 
             <Cartao titulo="Envie o arquivo">
@@ -293,19 +294,19 @@ function Problemas({ problemas, onOutro }: { problemas: Problema[]; onOutro: () 
             <Aviso
                 cor="error"
                 papel="alert"
-                titulo={erros.length === 1 ? "Corrija 1 ponto e envie de novo" : `Corrija ${erros.length} pontos e envie de novo`}
+                titulo={erros.length === 1 ? "A planilha tem 1 erro" : `A planilha tem ${erros.length} erros`}
                 acoes={
                     <Button size="md" color="primary" onClick={onOutro}>
-                        Enviar nova versão
+                        Enviar planilha corrigida
                     </Button>
                 }
             >
-                Nada foi criado no evento. Ajuste a planilha no Excel ou no Google Planilhas, salve e envie a nova versão.
+                Nada foi criado no evento. Corrija os erros abaixo no Excel ou no Google Planilhas e envie a planilha de novo.
             </Aviso>
             <ListaDeProblemas problemas={problemas} gravidade="erro" />
             {avisos.length > 0 && (
                 <div className="flex flex-col gap-3">
-                    <p className="text-sm text-tertiary">Também vale conferir. Estes pontos não impedem a importação:</p>
+                    <p className="text-sm text-tertiary">Avisos: não impedem a criação, mas vale conferir.</p>
                     <ListaDeProblemas problemas={problemas} gravidade="aviso" />
                 </div>
             )}
@@ -395,16 +396,14 @@ function EtapaRevisar({
                     ))}
                 </dl>
                 {existentes.sessoes > 0 && (
-                    <p className="mt-4 text-sm text-tertiary">
-                        Vai entrar junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem mudar nada disso.
-                    </p>
+                    <p className="mt-4 text-sm text-tertiary">Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</p>
                 )}
             </Cartao>
 
             {avisos.length > 0 && (
                 <Cartao
                     titulo={avisos.length === 1 ? "Confira 1 aviso" : `Confira ${avisos.length} avisos`}
-                    apoio="Não impedem a importação. Se algo não estiver certo, corrija e envie de novo."
+                    apoio="Não impedem a criação. Se algo estiver errado, corrija a planilha e envie de novo."
                 >
                     <ListaDeProblemas problemas={avisos} gravidade="aviso" />
                 </Cartao>
@@ -493,7 +492,7 @@ function EtapaRevisar({
                             Voltar
                         </Button>
                         <Button size="md" color="primary" onClick={onImportar}>
-                            Importar
+                            Criar ingressos
                         </Button>
                     </div>
                 </div>
@@ -563,10 +562,10 @@ function Processando({
                 <div className="flex flex-col items-start gap-4 sm:flex-row" role="alert">
                     <FeaturedIcon icon={AlertCircle} color="error" theme="outline" size="md" className="shrink-0" />
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
-                        <h2 className="text-md font-semibold text-primary">Não foi possível importar</h2>
+                        <h2 className="text-md font-semibold text-primary">Não foi possível criar os ingressos</h2>
                         <p className="text-sm text-tertiary">
-                            Algo falhou do nosso lado e nada foi criado no evento. Dá para tentar de novo sem risco de duplicar: a planilha continua aqui. Se
-                            repetir, fale com o suporte.
+                            Algo falhou do nosso lado e nada foi criado no evento. Tente de novo: a planilha continua aqui e nada vai duplicar. Se acontecer de
+                            novo, fale com o suporte.
                         </p>
                     </div>
                 </div>
@@ -587,8 +586,8 @@ function Processando({
     return (
         <Cartao>
             <div className="flex flex-col gap-1" aria-live="polite">
-                <h2 className="text-md font-semibold text-primary">Importando…</h2>
-                <p className="text-sm text-tertiary">Fique nesta página até terminar. Leva poucos segundos.</p>
+                <h2 className="text-md font-semibold text-primary">Criando ingressos…</h2>
+                <p className="text-sm text-tertiary">Fique nesta página até terminar.</p>
             </div>
             <ProgressBarBase className="mt-5" value={Math.round((pronto / total) * 100)} />
             <ul className="mt-5 flex flex-col divide-y divide-border-secondary">
@@ -614,7 +613,7 @@ function Processando({
                 })}
             </ul>
             <Badge size="sm" type="modern" color="gray" className="mt-2">
-                Tudo ou nada: se algo falhar, nada é criado
+                Se algo falhar, nada é criado
             </Badge>
         </Cartao>
     );

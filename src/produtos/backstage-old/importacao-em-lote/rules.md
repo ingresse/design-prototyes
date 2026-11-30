@@ -29,20 +29,21 @@ O cenário do evento (sem ou com ingressos) fica no navegador, com a chave `back
 ### Entrada
 - **IML-01** Ao abrir o experimento, o evento em contexto vira Seleção Feminina em Campo e o item Ingressos do menu aponta para cá. Ao sair, o evento anterior volta. _(components/ui-importacao.tsx)_
 - **IML-02** A tela de Ingressos é a de 30/10 (sessões › grupos › ingressos › lotes), sem arrastar para reordenar nem duplicar. _(components/arvore-ingressos.tsx)_
-- **IML-03** "Importar planilha" fica no cabeçalho de Ingressos, como botão secundário, junto das outras ações. Com o evento sem ingressos, o cabeçalho não mostra ações e o estado vazio oferece "Criar manualmente" e "Importar planilha" (primária). _(pages/ingressos.tsx)_
+- **IML-03** O estado vazio segue o padrão do Backstage (o do Gerenciamento de cotas): "Crie os ingressos e deixe" (itálico, cinza) / "o evento pronto para venda" (grande), legenda "Crie sessões, grupos, ingressos e lotes um a um ou tudo de uma vez com uma planilha." e dois botões: "Criar por planilha" (secundário) e "Criar manualmente" (primário, porque aparece em todo evento novo e muitos produtores têm poucas sessões). O cabeçalho mostra as ações também com o evento vazio. _(pages/ingressos.tsx)_
+- **IML-04** O verbo é "criar" do botão ao resultado: "Criar por planilha" (cabeçalho e vazio), "Criar ingressos por planilha" (título), "Revisar e criar" (etapa), "Criar ingressos" (botão da revisão), "Criando ingressos…", "Ingressos criados" e a marca "Criada agora". "Importar planilha" falava do meio (o arquivo), não do resultado; "lote" de "Importação em lote" se confunde com lote de ingresso. Textos definidos com o agente de writing.
 
 ### Fluxo
 - **IML-10** Fluxo em página, em 2 etapas: "Enviar planilha" e "Revisar e importar". O evento vem do contexto (some o passo de colar o ID da ferramenta atual). _(pages/importar-planilha.tsx)_
 - **IML-11** Enviar: "Baixar modelo" fica em destaque logo no começo, com o resumo de cada aba. O modelo tem a aba "Leia antes", com as regras de preenchimento e as opções aceitas.
 - **IML-12** A validação começa ao soltar ou escolher o arquivo, sem botão "Verificar": "Conferindo a planilha…" e, em seguida, a lista do que corrigir ou a revisão.
 - **IML-13** Aceita só .xlsx de até 5 MB. Arquivo de outro tipo ou maior vira erro de arquivo, com o como corrigir (salvar como .xlsx; tirar abas de apoio).
-- **IML-14** Com erro, nada avança: "Corrija N pontos e envie de novo", "Nada foi criado no evento" e "Enviar nova versão". Todos os erros aparecem de uma vez.
+- **IML-14** Com erro, nada avança: "A planilha tem N erros", "Nada foi criado no evento" e "Enviar planilha corrigida". Todos os erros aparecem de uma vez.
 - **IML-15** Cada erro diz onde está (aba, linha, coluna e célula, quando existem), o que é, como corrigir e o que está escrito na planilha. Erros iguais em 3 linhas ou mais viram um item só ("Linhas 2, 3, 4 e 5").
 - **IML-16** Aviso não bloqueia (ex.: data limite do lote depois da primeira sessão; grupo sem ingressos). Aparece na revisão, separado dos erros.
-- **IML-17** Revisão: o arquivo, o que será criado (sessões, grupos, ingressos e lotes, com a conta "2 grupos × 3 sessões"), os avisos, as sessões e os ingressos com regras, valores, estoques e datas limite. Barra fixa no rodapé com o resumo, "Voltar" e "Importar".
+- **IML-17** Revisão: o arquivo, o que será criado (sessões, grupos, ingressos e lotes, com a conta "2 grupos × 3 sessões"), os avisos, as sessões e os ingressos com regras, valores, estoques e datas limite. Barra fixa no rodapé com o resumo, "Voltar" e "Criar ingressos".
 - **IML-18** Importando: progresso por nível (Sessões › Grupos › Ingressos › Lotes) e "Fique nesta página até terminar".
-- **IML-19** Falha no processamento: "Não foi possível importar", "nada foi criado no evento", "Tentar de novo" e "Voltar para a revisão". Nada de código de erro técnico na tela.
-- **IML-20** Sucesso: volta para Ingressos com o aviso "Importação concluída" (o que foi criado e de qual arquivo) e as sessões novas marcadas com "Importada agora".
+- **IML-19** Falha no processamento: "Não foi possível criar os ingressos", "nada foi criado no evento", "Tentar de novo" e "Voltar para a revisão". Nada de código de erro técnico na tela.
+- **IML-20** Sucesso: volta para Ingressos com o aviso "Ingressos criados" (o que foi criado e de qual arquivo) e as sessões novas marcadas com "Criada agora".
 
 ### Validações da planilha _(data/planilha.ts)_
 - **IML-30** Abas Sessões, Grupos e Ingressos, sem diferenciar acento e maiúscula. Abas em inglês (sessions, groups, tickets) viram o erro "Essa planilha segue o modelo antigo".
@@ -68,6 +69,8 @@ O cenário do evento (sem ou com ingressos) fica no navegador, com a chave `back
 - Nomes das abas e colunas em português e o formato dos lotes (4 colunas por lote).
 - Listas de opções de Tipo, Modalidade, Atribuição e Transferência são fictícias.
 - Limite de 5 MB e só .xlsx.
+- Nome "Criar por planilha": quem já usa a ferramenta procura por "importar". Vale um aviso de lançamento e incluir "importar" na busca/ajuda.
+- "Criar manualmente" precisa levar ao primeiro passo real (sessão ou grupo), nunca a um bloqueio como "crie grupos antes".
 - Datas das sessões contra as datas do evento (a ferramenta de hoje bloqueia sessão fora do período do evento): não validado no experimento.
 - Combos e venda vinculada na planilha, e ações em massa depois de importar, ficaram fora.
 

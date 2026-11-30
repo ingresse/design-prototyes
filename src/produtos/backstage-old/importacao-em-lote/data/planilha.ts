@@ -37,7 +37,7 @@ const APELIDOS: Record<string, string[]> = {
     Data: ["dia", "date"],
 };
 
-export const NOME_MODELO = "modelo-importacao-ingressos.xlsx";
+export const NOME_MODELO = "modelo-ingressos-por-planilha.xlsx";
 
 const SESSOES_BASE = [
     ["Data", "Sessão 1", "Sessão 2", "Sessão 3"],
@@ -108,7 +108,7 @@ const LEIA_ANTES = [
     ["Opções aceitas"],
     ...Object.entries(OPCOES).map(([coluna, opcoes]) => [coluna, opcoes.join(", ")]),
     [""],
-    ["Importante", "Nada é criado se a planilha tiver algum erro. A importação só adiciona: o que já existe no evento não é apagado nem alterado."],
+    ["Importante", "Se a planilha tiver algum erro, nada é criado. Ela só cria itens novos: o que já existe no evento não é apagado nem alterado."],
 ];
 
 export type CenarioPlanilha =
@@ -459,7 +459,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     linha: 1,
                     coluna: col,
                     titulo: `Falta a coluna ${col}`,
-                    comoCorrigir: "Inclua a coluna na linha 1 da aba, com esse nome. Confira a posição no modelo.",
+                    comoCorrigir: "Inclua a coluna na linha 1 da aba, com esse nome, como no modelo.",
                 });
             }
         }
@@ -546,7 +546,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     coluna: ch.nome,
                     celula: ref(r, ch.i),
                     titulo: "Essa sessão já existe no evento",
-                    comoCorrigir: `${data} às ${hora} já está cadastrada. Tire essa sessão da planilha: a importação não altera o que já existe.`,
+                    comoCorrigir: `${data} às ${hora} já está no evento. Tire essa sessão da planilha: a criação por planilha não altera o que já existe.`,
                     naPlanilha: hora,
                 });
                 continue;
@@ -623,7 +623,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
             aba: "Ingressos",
             codigo: "sem-lotes",
             linha: 1,
-            titulo: "Nenhuma coluna de lote",
+            titulo: "Faltam as colunas de lote",
             comoCorrigir: "Cada lote usa 4 colunas: Lote 1 - Nome, Lote 1 - Estoque, Lote 1 - Valor e Lote 1 - Data limite.",
         });
     }
@@ -715,7 +715,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
             const v = val(col);
             if (!v) erro("obrigatorio", col, colI[col], `${col} em branco`, `Use uma destas opções: ${OPCOES[col].join(", ")}.`);
             else if (!OPCOES[col].some((o) => normal(o) === normal(v)))
-                erro("opcao", col, colI[col], `${col} fora das opções`, `Use uma destas: ${OPCOES[col].join(", ")}.`);
+                erro("opcao", col, colI[col], `${col} fora das opções`, `Use uma destas opções: ${OPCOES[col].join(", ")}.`);
         }
 
         const minimo = colI["Mínimo por pessoa"] !== undefined ? lerInteiro(l[colI["Mínimo por pessoa"]]) : null;
@@ -724,7 +724,8 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
             ["Mínimo por pessoa", minimo],
             ["Máximo por pessoa", maximo],
         ] as const) {
-            if (colI[col] !== undefined && (v === null || v < 1)) erro("quantidade", col, colI[col], `${col} inválido`, "Use um número inteiro a partir de 1.");
+            if (colI[col] !== undefined && (v === null || v < 1))
+                erro("quantidade", col, colI[col], `${col} precisa ser 1 ou mais`, "Use um número inteiro, sem casas decimais, como 4.");
         }
         if (minimo !== null && maximo !== null && minimo > maximo) {
             erro(
@@ -749,7 +750,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     `Lote ${n} - ${faltam[0]}`,
                     cols[faltam[0]],
                     `Lote ${n} incompleto`,
-                    `Falta ${faltam.map((f) => f.toLowerCase()).join(" e ")}. Preencha nome, estoque e valor do lote, ou apague as células dele nesta linha.`,
+                    `${faltam.length > 1 ? "Faltam" : "Falta"} ${faltam.map((f) => f.toLowerCase()).join(" e ")}. Preencha nome, estoque e valor do lote, ou apague as células dele nesta linha.`,
                 );
                 continue;
             }
@@ -765,10 +766,17 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 );
             } else {
                 estoque = lerInteiro(cEst);
-                if (estoque === null) erro("estoque", `Lote ${n} - Estoque`, cols.Estoque, "Estoque inválido", "Use um número inteiro, como 500.");
+                if (estoque === null)
+                    erro(
+                        "estoque",
+                        `Lote ${n} - Estoque`,
+                        cols.Estoque,
+                        "Estoque precisa ser um número inteiro",
+                        "Use só números, sem R$ nem vírgula, como 500.",
+                    );
             }
             const valor = lerValor(cel("Valor"));
-            if (valor === null) erro("valor", `Lote ${n} - Valor`, cols.Valor, "Valor inválido", "Use um valor em reais, como 80 ou R$ 80,00.");
+            if (valor === null) erro("valor", `Lote ${n} - Valor`, cols.Valor, "Valor fora do formato", "Use um valor em reais, como 80 ou R$ 80,00.");
             let dataLimite = "";
             const cLim = cel("Data limite");
             if (!vazia(cLim)) {
@@ -847,7 +855,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 aba: "Grupos",
                 codigo: "grupo-vazio",
                 coluna: "Nome do grupo",
-                titulo: `${g} não tem ingressos`,
+                titulo: `${g} sem ingressos`,
                 comoCorrigir: "O grupo será criado vazio em todas as sessões. Se não for isso, inclua ingressos para ele ou tire o grupo da planilha.",
                 naPlanilha: g,
             });

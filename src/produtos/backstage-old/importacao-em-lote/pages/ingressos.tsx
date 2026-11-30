@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { Calendar, Ticket01 } from "@untitledui/icons";
+import { Calendar } from "@untitledui/icons";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { EmptyState } from "@/components/application/empty-state/empty-state";
 import { Button } from "@/components/base/buttons/button";
 import { CloseButton } from "@/components/base/buttons/close-button";
 import { BackstageLayout } from "../../components/Backstage";
@@ -36,22 +35,20 @@ export function IngressosImportacao() {
                 <div className="flex min-w-0 flex-1 flex-col px-4 py-6 md:px-6">
                     <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <h1 className="text-display-xs font-bold text-primary">Ingressos</h1>
-                        {!vazio && (
-                            <div className="flex flex-wrap items-center gap-3">
-                                <Button size="md" color="secondary" iconLeading={Calendar} onClick={() => foraDoExperimento("Filtrar por data")}>
-                                    Filtrar por data
-                                </Button>
-                                <Button size="md" color="secondary" onClick={() => foraDoExperimento("Ajustar abertura de vendas")}>
-                                    Ajustar abertura de vendas
-                                </Button>
-                                <Button size="md" color="secondary" onClick={() => navigate(ROTA_IMPORTAR)}>
-                                    Importar planilha
-                                </Button>
-                                <Button size="md" color="primary" onClick={() => foraDoExperimento("Editar grupos")}>
-                                    Editar grupos
-                                </Button>
-                            </div>
-                        )}
+                        <div className="flex flex-wrap items-center gap-3">
+                            <Button size="md" color="secondary" iconLeading={Calendar} onClick={() => foraDoExperimento("Filtrar por data")}>
+                                Filtrar por data
+                            </Button>
+                            <Button size="md" color="secondary" onClick={() => foraDoExperimento("Ajustar abertura de vendas")}>
+                                Ajustar abertura de vendas
+                            </Button>
+                            <Button size="md" color="secondary" onClick={() => navigate(ROTA_IMPORTAR)}>
+                                Criar por planilha
+                            </Button>
+                            <Button size="md" color="primary" onClick={() => foraDoExperimento("Editar grupos")}>
+                                Editar grupos
+                            </Button>
+                        </div>
                     </header>
 
                     <AnimatePresence initial={false}>
@@ -68,10 +65,10 @@ export function IngressosImportacao() {
                                     cor="success"
                                     papel="status"
                                     className="mt-6"
-                                    titulo="Importação concluída"
+                                    titulo="Ingressos criados"
                                     acoes={<CloseButton size="sm" label="Fechar aviso" onPress={() => setImportado(null)} />}
                                 >
-                                    {frasePorExtenso(importado.resumo)} criados a partir de {importado.arquivo}. As sessões novas estão marcadas com “Importada
+                                    {frasePorExtenso(importado.resumo)} criados a partir de {importado.arquivo}. As sessões novas estão marcadas com “Criada
                                     agora”.
                                 </Aviso>
                             </motion.div>
@@ -79,27 +76,7 @@ export function IngressosImportacao() {
                     </AnimatePresence>
 
                     {vazio ? (
-                        <div className="mt-6 flex flex-1 items-center justify-center rounded-2xl bg-secondary px-4 py-16 ring-1 ring-border-secondary">
-                            <EmptyState size="md">
-                                <EmptyState.Header pattern="none">
-                                    <EmptyState.FeaturedIcon icon={Ticket01} color="gray" theme="modern" />
-                                </EmptyState.Header>
-                                <EmptyState.Content>
-                                    <EmptyState.Title>Este evento ainda não tem ingressos</EmptyState.Title>
-                                    <EmptyState.Description>
-                                        Crie sessões, grupos e ingressos um por um ou importe tudo de uma vez com uma planilha.
-                                    </EmptyState.Description>
-                                </EmptyState.Content>
-                                <EmptyState.Footer>
-                                    <Button size="md" color="secondary" onClick={() => foraDoExperimento("Criar manualmente")}>
-                                        Criar manualmente
-                                    </Button>
-                                    <Button size="md" color="primary" onClick={() => navigate(ROTA_IMPORTAR)}>
-                                        Importar planilha
-                                    </Button>
-                                </EmptyState.Footer>
-                            </EmptyState>
-                        </div>
+                        <EstadoSemIngressos onPlanilha={() => navigate(ROTA_IMPORTAR)} onManual={() => foraDoExperimento("Criar manualmente")} />
                     ) : (
                         <div className="mt-6">
                             <ArvoreIngressos key={sessoes.map((s) => s.id).join()} sessoes={sessoes} />
@@ -110,3 +87,40 @@ export function IngressosImportacao() {
         </BackstageLayout>
     );
 }
+
+/* --------------------------- Estado vazio --------------------------- */
+
+/** Textos do vazio (definidos com o agente de writing). */
+const VAZIO = {
+    linha1: "Crie os ingressos e deixe",
+    linha2: "o evento pronto para venda",
+    legenda: "Crie sessões, grupos, ingressos e lotes um a um ou tudo de uma vez com uma planilha.",
+    planilha: "Criar por planilha",
+    manual: "Criar manualmente",
+};
+
+/** Vazio no padrão do Backstage (o mesmo do Gerenciamento de cotas): duas linhas grandes que se sobrepõem,
+ *  legenda com o que dá para fazer aqui e as duas formas de criar. Manual é a primária: aparece em todo evento novo,
+ *  e muitos produtores têm poucas sessões e nenhuma planilha pronta. */
+const EstadoSemIngressos = ({ onPlanilha, onManual }: { onPlanilha: () => void; onManual: () => void }) => (
+    <main className="relative flex flex-1 flex-col items-center justify-center overflow-hidden py-16">
+        <div className="z-10 flex flex-col items-center gap-6 text-center">
+            <div className="flex flex-col items-center gap-4">
+                {/* As duas linhas se sobrepõem 12px, como no Figma das cotas. A primeira é Inter Italic. */}
+                <div className="flex flex-col items-center -space-y-3">
+                    <p className="font-body text-[48px] leading-none tracking-[-0.025em] text-tertiary italic">{VAZIO.linha1}</p>
+                    <h2 className="text-[60px] leading-[72px] font-semibold tracking-[-0.02em] text-primary">{VAZIO.linha2}</h2>
+                </div>
+                <p className="max-w-[520px] text-sm text-tertiary">{VAZIO.legenda}</p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+                <Button size="lg" color="secondary" onClick={onPlanilha}>
+                    {VAZIO.planilha}
+                </Button>
+                <Button size="lg" color="primary" onClick={onManual}>
+                    {VAZIO.manual}
+                </Button>
+            </div>
+        </div>
+    </main>
+);
