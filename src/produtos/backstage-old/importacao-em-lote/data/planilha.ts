@@ -275,13 +275,15 @@ export interface GrupoPrevia {
     exibicao: string;
     /** Sessão do prefixo "Sessão N - "; sem prefixo, o grupo entra em todas. */
     sessao: number | null;
+    /** Linha na aba Grupos. */
+    linha: number;
 }
 
 export interface Previa {
     /** Na ordem de leitura da aba Sessões (linha por linha, da esquerda para a direita): Sessão 1, 2, 3… */
-    sessoes: Array<{ data: string; hora: string; numero: number }>;
+    sessoes: Array<{ data: string; hora: string; numero: number; linha: number }>;
     grupos: GrupoPrevia[];
-    ingressos: Array<Ingresso & { grupo: string }>;
+    ingressos: Array<Ingresso & { grupo: string; linha: number }>;
     /** A planilha trouxe colunas de regra (quantidade por usuário, tipo, transferência…) que não são lidas aqui. */
     colunasIgnoradas: string[];
 }
@@ -618,7 +620,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 });
                 continue;
             }
-            previa.sessoes.push({ data, hora, numero });
+            previa.sessoes.push({ data, hora, numero, linha: r + 1 });
         }
     });
     if (!previa.sessoes.length && !problemas.some((p) => p.aba === "Sessões")) {
@@ -670,7 +672,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     naPlanilha: nome,
                 });
             }
-            previa.grupos.push({ nome, exibicao: m ? m[2].trim() : nome, sessao });
+            previa.grupos.push({ nome, exibicao: m ? m[2].trim() : nome, sessao, linha: k + 2 });
         });
     }
     if (!previa.grupos.length && !problemas.some((p) => p.aba === "Grupos")) {
@@ -917,7 +919,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
             );
         chavesIngresso.add(chaveIngresso);
 
-        if (ok && grupo) previa.ingressos.push({ id: `i${r}`, nome, grupo: grupo.nome, lotes: lotesIngresso });
+        if (ok && grupo) previa.ingressos.push({ id: `i${r}`, nome, grupo: grupo.nome, linha, lotes: lotesIngresso });
     });
     if (li.slice(1).every(vaziaLinha) && !problemas.some((p) => p.aba === "Ingressos")) {
         add({
@@ -967,7 +969,7 @@ function montarEstrutura(previa: Previa): Sessao[] {
                         nome: g.exibicao,
                         ingressos: previa.ingressos
                             .filter((i) => i.grupo === g.nome)
-                            .map(({ grupo: _grupo, ...i }, ii) => ({
+                            .map(({ grupo: _grupo, linha: _linha, ...i }, ii) => ({
                                 ...i,
                                 id: `${gid}-i${ii}`,
                                 lotes: i.lotes.map((l, li) => ({ ...l, id: `${gid}-i${ii}-l${li}` })),
