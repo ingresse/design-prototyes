@@ -299,9 +299,9 @@ export function ControleDeEntrada() {
                 />
 
                 <main className="flex flex-1 flex-col gap-6 px-6 pt-2 pb-10">
-                    {/* Busca e filtros: a sessão primeiro (é o recorte da lista), a busca com mais espaço. */}
-                    <div className="flex flex-col gap-4">
-                        <div className="flex flex-wrap items-end gap-4">
+                    {/* Uma linha só: sessão e busca à esquerda (a busca ocupa o espaço que sobra), filtros à direita. No tablet, quebra mantendo a ordem. */}
+                    <div className="flex flex-wrap items-end gap-3">
+                        <div className="contents">
                             <div className="w-full sm:w-64">
                                 <Select
                                     size="sm"
@@ -322,20 +322,20 @@ export function ControleDeEntrada() {
                                     )}
                                 </Select>
                             </div>
-                            <div className="min-w-[260px] flex-1">
+                            <div className="min-w-[200px] flex-1">
                                 <Input
                                     size="sm"
                                     label="Busca"
                                     icon={SearchLg}
-                                    placeholder="Nome, e-mail, CPF ou código do ingresso"
+                                    placeholder="Nome, e-mail, CPF ou código"
                                     value={busca}
                                     onChange={comReset(setBusca)}
                                     autoFocus
                                 />
                             </div>
                         </div>
-                        <div className="flex flex-wrap items-end gap-4">
-                            <div className="w-full sm:w-36">
+                        <div className="contents">
+                            <div className="w-full sm:w-32">
                                 <Select
                                     size="sm"
                                     label="Plataforma"
@@ -351,7 +351,7 @@ export function ControleDeEntrada() {
                                     )}
                                 </Select>
                             </div>
-                            <div className="w-full sm:w-52">
+                            <div className="w-full sm:w-44">
                                 <Select
                                     size="sm"
                                     label="Grupos e ingressos"
@@ -367,7 +367,7 @@ export function ControleDeEntrada() {
                                     )}
                                 </Select>
                             </div>
-                            <div className="w-full sm:w-36">
+                            <div className="w-full sm:w-32">
                                 <Select
                                     size="sm"
                                     label="Status"
