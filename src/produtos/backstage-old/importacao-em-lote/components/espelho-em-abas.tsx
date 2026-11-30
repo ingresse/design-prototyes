@@ -5,6 +5,7 @@
 import { useState, type ReactNode } from "react";
 import { AlertCircle } from "@untitledui/icons";
 import { Tabs } from "@/components/application/tabs/tabs";
+import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { Badge } from "@/components/base/badges/badges";
 import { cx } from "@/utils/cx";
 import { brl, diaDaSemana } from "../data/estrutura";
@@ -260,13 +261,17 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
                                     <tr key={p.id} className={fundo}>
                                         <td className={marca} />
                                         <td colSpan={colunasTotal - 1} className="px-3 pb-3 whitespace-normal">
-                                            <div className="flex max-w-[860px] items-start gap-2">
-                                                <AlertCircle
-                                                    className={cx(
-                                                        "mt-0.5 size-4 shrink-0",
-                                                        p.gravidade === "erro" ? "text-fg-error-primary" : "text-fg-warning-primary",
-                                                    )}
-                                                    aria-hidden="true"
+                                            {/* Caixinha no desenho do alerta do DS (ícone em destaque + texto), neutra, para a mensagem não se perder na tabela. */}
+                                            <div
+                                                role={p.gravidade === "erro" ? "alert" : "status"}
+                                                className="flex max-w-[880px] items-start gap-3 rounded-xl bg-secondary px-3.5 py-3 ring-1 ring-border-secondary ring-inset"
+                                            >
+                                                <FeaturedIcon
+                                                    icon={AlertCircle}
+                                                    color={p.gravidade === "erro" ? "error" : "warning"}
+                                                    theme="outline"
+                                                    size="sm"
+                                                    className="shrink-0"
                                                 />
                                                 <div className="flex min-w-0 flex-col gap-0.5 text-sm">
                                                     <p>
