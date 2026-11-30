@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { FileIcon } from "@untitledui/file-icons";
-import { AlertCircle, CheckCircle, Download01, XCircle } from "@untitledui/icons";
+import { AlertCircle, CheckCircle, ChevronLeft, Download01, XCircle } from "@untitledui/icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { FileUpload, getReadableFileSize } from "@/components/application/file-upload/file-upload-base";
+import { Tabs } from "@/components/application/tabs/tabs";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
+import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { ProgressBarBase } from "@/components/base/progress-indicators/progress-indicators";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { cx } from "@/utils/cx";
 import { BackstageLayout } from "../../components/Backstage";
-import { Tabs } from "@/components/application/tabs/tabs";
-import { linhaDoGrupo, linhaDoIngresso } from "../components/detalhes-planilha";
+import { COLUNAS_OPCIONAIS, linhaDoGrupo, valorOpcional } from "../components/detalhes-planilha";
 import { ListaDeProblemas } from "../components/lista-de-problemas";
 import { pegarArquivoPendente, useSimulacao } from "../components/painel-simulacao";
-import { Aviso, CabecalhoWizard, Cartao, Girando, ROTA_INGRESSOS, Stepper, TemaImportacao } from "../components/ui-importacao";
+import { Aviso, Cartao, Girando, ROTA_INGRESSOS, TemaImportacao } from "../components/ui-importacao";
 import {
     EVENTO_NOME,
     adicionarImportadas,
@@ -30,23 +31,22 @@ import {
 import { LIMITE_BYTES, baixarPlanilha, lerPlanilha, type Problema, type ResultadoLeitura } from "../data/planilha";
 import type { EstadoRetorno } from "./ingressos";
 
+/* Uma página só, sem wizard: envia a planilha e o espelho do que vai ser criado aparece logo abaixo, na largura
+   toda da tela (referências: Pipedrive, Square, 7shifts e Remote no Mobbin). "Criar ingressos" fica no cabeçalho. */
+
 type Fase =
     | { tipo: "enviar" }
     | { tipo: "lendo"; arquivo: File }
     | { tipo: "problemas"; arquivo: File; resultado: ResultadoLeitura }
     | { tipo: "pronta"; arquivo: File; resultado: ResultadoLeitura }
-    | { tipo: "revisar"; arquivo: File; resultado: ResultadoLeitura }
     | { tipo: "importando"; arquivo: File; resultado: ResultadoLeitura }
     | { tipo: "falhou"; arquivo: File; resultado: ResultadoLeitura };
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-/** Mesmo formato do wizard das cotas ("Grupo · Itens · Cotas · Revisão"). */
-const ETAPAS = ["Planilha", "Revisão"] as const;
-
 const problemaDeArquivo = (titulo: string, comoCorrigir: string, naPlanilha?: string): ResultadoLeitura => ({
     problemas: [{ id: "arq", gravidade: "erro", aba: "Arquivo", codigo: "arquivo", titulo, comoCorrigir, naPlanilha }],
-    previa: { sessoes: [], grupos: [], ingressos: [] },
+    previa: { sessoes: [], grupos: [], ingressos: [], colunasIgnoradas: [] },
     estrutura: null,
 });
 
@@ -58,9 +58,6 @@ export function ImportarPlanilha() {
     const [fase, setFase] = useState<Fase>({ tipo: "enviar" });
     const [tentativa, setTentativa] = useState(0);
     const inputRef = useRef<HTMLInputElement>(null);
-    const topoRef = useRef<HTMLDivElement>(null);
-
-    const sair = () => navigate(ROTA_INGRESSOS);
 
     const ler = async (arquivo: File) => {
         setFase({ tipo: "lendo", arquivo });
@@ -84,7 +81,6 @@ export function ImportarPlanilha() {
         }
         await espera;
         setFase({ tipo: resultado.estrutura ? "pronta" : "problemas", arquivo, resultado });
-        topoRef.current?.scrollIntoView({ behavior: reduzir ? "auto" : "smooth", block: "start" });
     };
 
     // Arquivo enviado pelo painel de simulação.
@@ -97,7 +93,7 @@ export function ImportarPlanilha() {
     const escolherOutro = () => inputRef.current?.click();
 
     const importar = () => {
-        if (fase.tipo !== "revisar" && fase.tipo !== "falhou") return;
+        if (fase.tipo !== "pronta" && fase.tipo !== "falhou") return;
         setTentativa((t) => t + 1);
         setFase({ tipo: "importando", arquivo: fase.arquivo, resultado: fase.resultado });
     };
@@ -108,85 +104,69 @@ export function ImportarPlanilha() {
         navigate(ROTA_INGRESSOS, { state: { importado: { resumo, arquivo: arquivo.name } } satisfies EstadoRetorno });
     };
 
-    const etapa = fase.tipo === "revisar" || fase.tipo === "importando" || fase.tipo === "falhou" ? 1 : 0;
-    const paraEnvio = () => fase.tipo === "revisar" && setFase({ tipo: "pronta", arquivo: fase.arquivo, resultado: fase.resultado });
-    // Como nas cotas: o voltar do cabeçalho volta uma etapa; na primeira, sai do fluxo.
-    const voltar = () =>
-        fase.tipo === "revisar"
-            ? paraEnvio()
-            : fase.tipo === "importando"
-              ? undefined
-              : fase.tipo === "falhou"
-                ? setFase({ tipo: "revisar", arquivo: fase.arquivo, resultado: fase.resultado })
-                : sair();
-    const acao =
-        etapa === 0
-            ? {
-                  label: "Continuar",
-                  desabilitada: fase.tipo !== "pronta",
-                  onClick: () => fase.tipo === "pronta" && setFase({ tipo: "revisar", arquivo: fase.arquivo, resultado: fase.resultado }),
-              }
-            : fase.tipo === "revisar"
-              ? { label: "Criar ingressos", onClick: importar }
-              : undefined;
+    const processando = fase.tipo === "importando" || fase.tipo === "falhou";
 
     return (
         <BackstageLayout activeSection="itens" activeItem="catalogo-ingressos">
             <TemaImportacao>
-                <CabecalhoWizard titulo="Criar ingressos automaticamente" onVoltar={voltar} acao={acao} />
-                <main ref={topoRef} className="flex flex-1 flex-col items-center gap-12 px-6 pt-6 pb-16">
-                    <Stepper etapas={ETAPAS} atual={etapa} onIr={(i) => i === 0 && paraEnvio()} />
+                <CabecalhoPagina
+                    titulo="Criar ingressos automaticamente"
+                    onVoltar={() => navigate(ROTA_INGRESSOS)}
+                    acoes={
+                        <>
+                            <Button size="md" color="secondary" iconLeading={Download01} onClick={() => baixarPlanilha()}>
+                                Baixar planilha modelo
+                            </Button>
+                            <Button size="md" color="primary" isDisabled={fase.tipo !== "pronta"} onClick={importar}>
+                                Criar ingressos
+                            </Button>
+                        </>
+                    }
+                />
 
-                    {/* Input escondido para "Enviar planilha corrigida" e "Trocar arquivo" (o mesmo da área de envio). */}
-                    <input
-                        ref={inputRef}
-                        type="file"
-                        accept=".xlsx"
-                        className="sr-only"
-                        tabIndex={-1}
-                        aria-hidden="true"
-                        onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            e.target.value = "";
-                            if (f) void ler(f);
-                        }}
-                    />
+                {/* Input escondido para "Enviar planilha corrigida" e "Trocar arquivo". */}
+                <input
+                    ref={inputRef}
+                    type="file"
+                    accept=".xlsx"
+                    className="sr-only"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = "";
+                        if (f) void ler(f);
+                    }}
+                />
 
+                <main className="flex min-w-0 flex-1 flex-col gap-6 px-6 pt-2 pb-16">
                     <AnimatePresence mode="wait" initial={false}>
                         <motion.div
-                            key={
-                                fase.tipo === "lendo" || fase.tipo === "problemas" || fase.tipo === "pronta"
-                                    ? "enviar"
-                                    : fase.tipo === "falhou"
-                                      ? "importando"
-                                      : fase.tipo
-                            }
+                            key={processando ? "processando" : "planilha"}
                             initial={reduzir ? false : { opacity: 0, y: 8 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={reduzir ? undefined : { opacity: 0, y: -8 }}
                             transition={{ duration: 0.22, ease: EASE }}
-                            className="flex w-full max-w-[800px] flex-col gap-6"
+                            className="flex min-w-0 flex-col gap-8"
                         >
-                            {(fase.tipo === "enviar" || fase.tipo === "lendo" || fase.tipo === "problemas" || fase.tipo === "pronta") && (
-                                <EtapaEnviar fase={fase} existentes={contar(existentes)} onArquivo={ler} onOutro={escolherOutro} />
-                            )}
-                            {fase.tipo === "revisar" && (
-                                <EtapaRevisar arquivo={fase.arquivo} resultado={fase.resultado} existentes={contar(existentes)} onTrocar={escolherOutro} />
-                            )}
-                            {(fase.tipo === "importando" || fase.tipo === "falhou") && (
-                                <Processando
-                                    key={fase.tipo === "importando" ? `imp-${tentativa}` : "falhou"}
-                                    falhou={fase.tipo === "falhou"}
-                                    resumo={contar(fase.resultado.estrutura!)}
-                                    falhar={falharImportacao}
-                                    onFim={(ok) =>
-                                        ok
-                                            ? concluir(fase.arquivo, fase.resultado)
-                                            : setFase({ tipo: "falhou", arquivo: fase.arquivo, resultado: fase.resultado })
-                                    }
-                                    onTentarDeNovo={importar}
-                                    onRevisar={() => setFase({ tipo: "revisar", arquivo: fase.arquivo, resultado: fase.resultado })}
-                                />
+                            {processando ? (
+                                <div className="mx-auto w-full max-w-[640px]">
+                                    <Processando
+                                        key={fase.tipo === "importando" ? `imp-${tentativa}` : "falhou"}
+                                        falhou={fase.tipo === "falhou"}
+                                        resumo={contar(fase.resultado.estrutura!)}
+                                        falhar={falharImportacao}
+                                        onFim={(ok) =>
+                                            ok
+                                                ? concluir(fase.arquivo, fase.resultado)
+                                                : setFase({ tipo: "falhou", arquivo: fase.arquivo, resultado: fase.resultado })
+                                        }
+                                        onTentarDeNovo={importar}
+                                        onRevisar={() => setFase({ tipo: "pronta", arquivo: fase.arquivo, resultado: fase.resultado })}
+                                    />
+                                </div>
+                            ) : (
+                                <Planilha fase={fase} existentes={contar(existentes)} onArquivo={ler} onOutro={escolherOutro} />
                             )}
                         </motion.div>
                     </AnimatePresence>
@@ -196,9 +176,32 @@ export function ImportarPlanilha() {
     );
 }
 
-/* ------------------------------ Etapa 1: enviar ------------------------------ */
+/** Cabeçalho da página, como o das listagens do Backstage: voltar e título à esquerda, ações à direita. Fica fixo ao rolar. */
+function CabecalhoPagina({ titulo, onVoltar, acoes }: { titulo: string; onVoltar: () => void; acoes: React.ReactNode }) {
+    const [rolou, setRolou] = useState(false);
+    useEffect(() => {
+        const onScroll = () => setRolou(window.scrollY > 8);
+        onScroll();
+        window.addEventListener("scroll", onScroll, { passive: true });
+        return () => window.removeEventListener("scroll", onScroll);
+    }, []);
+    return (
+        <header
+            className={cx(
+                "sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b bg-[var(--importacao-fundo-pagina)] px-6 py-5 transition-colors duration-200 ease-out",
+                rolou ? "border-secondary" : "border-transparent",
+            )}
+        >
+            <ButtonUtility size="sm" color="secondary" icon={ChevronLeft} tooltip="Voltar para Ingressos" onClick={onVoltar} />
+            <h1 className="min-w-0 flex-1 text-display-xs font-bold text-primary">{titulo}</h1>
+            <div className="flex flex-wrap items-center gap-3">{acoes}</div>
+        </header>
+    );
+}
 
-function EtapaEnviar({
+/* ------------------------------ Planilha e espelho ------------------------------ */
+
+function Planilha({
     fase,
     existentes,
     onArquivo,
@@ -219,18 +222,10 @@ function EtapaEnviar({
                 </Aviso>
             )}
 
-            <Cartao
-                titulo="Envie a planilha"
-                apoio="Envie uma planilha e crie sessões, grupos, ingressos e lotes de uma vez."
-                acoes={
-                    // O modelo fica no próprio cartão de envio, no canto: as instruções estão na aba "Leia antes" dele.
-                    <Button size="sm" color="secondary" iconLeading={Download01} onClick={() => baixarPlanilha()}>
-                        Baixar planilha modelo
-                    </Button>
-                }
-            >
-                {fase.tipo === "enviar" ? (
-                    // A área inteira abre a escolha do arquivo, não só o "Clique para enviar". O botão do DS continua sendo o alvo do teclado.
+            {fase.tipo === "enviar" ? (
+                <section aria-label="Envie a planilha" className="flex flex-col gap-3">
+                    <p className="text-sm text-tertiary">Envie uma planilha e crie sessões, grupos, ingressos e lotes de uma vez.</p>
+                    {/* A área inteira abre a escolha do arquivo, não só o "Clique para enviar". */}
                     <div
                         className="cursor-pointer rounded-xl transition duration-100 ease-linear hover:[&_.zona-envio]:bg-secondary hover:[&_.zona-envio]:ring-border-primary"
                         onClick={(e) => {
@@ -240,7 +235,7 @@ function EtapaEnviar({
                         }}
                     >
                         <FileUpload.DropZone
-                            className="zona-envio"
+                            className="zona-envio py-10"
                             accept=".xlsx"
                             allowsMultiple={false}
                             hint="Planilha .xlsx de até 5 MB"
@@ -249,31 +244,32 @@ function EtapaEnviar({
                             onSizeLimitExceed={(files) => files[0] && onArquivo(files[0])}
                         />
                     </div>
-                ) : (
-                    <LinhaArquivo
-                        arquivo={fase.arquivo}
-                        estado={fase.tipo === "lendo" ? "lendo" : fase.tipo === "pronta" ? "ok" : "erro"}
-                        detalhe={
-                            fase.tipo === "lendo"
-                                ? "Conferindo a planilha…"
-                                : fase.tipo === "pronta"
-                                  ? "Planilha sem erros"
-                                  : erros.length === 1
-                                    ? "1 erro para corrigir"
-                                    : `${erros.length} erros para corrigir`
-                        }
-                        acao={
-                            (fase.tipo === "problemas" || fase.tipo === "pronta") && (
-                                <Button size="sm" color="link-gray" onClick={onOutro}>
-                                    Trocar arquivo
-                                </Button>
-                            )
-                        }
-                    />
-                )}
+                </section>
+            ) : (
+                <LinhaArquivo
+                    arquivo={fase.arquivo}
+                    estado={fase.tipo === "lendo" ? "lendo" : fase.tipo === "pronta" ? "ok" : "erro"}
+                    detalhe={
+                        fase.tipo === "lendo"
+                            ? "Conferindo a planilha…"
+                            : fase.tipo === "pronta"
+                              ? "Planilha sem erros"
+                              : erros.length === 1
+                                ? "1 erro para corrigir"
+                                : `${erros.length} erros para corrigir`
+                    }
+                    acao={
+                        fase.tipo !== "lendo" && (
+                            <Button size="sm" color="link-gray" onClick={onOutro}>
+                                Trocar arquivo
+                            </Button>
+                        )
+                    }
+                />
+            )}
 
-                {fase.tipo === "problemas" && <Problemas problemas={fase.resultado.problemas} onOutro={onOutro} />}
-            </Cartao>
+            {fase.tipo === "problemas" && <Problemas problemas={fase.resultado.problemas} onOutro={onOutro} />}
+            {fase.tipo === "pronta" && <Espelho resultado={fase.resultado} existentes={existentes} />}
         </>
     );
 }
@@ -282,7 +278,7 @@ function Problemas({ problemas, onOutro }: { problemas: Problema[]; onOutro: () 
     const erros = problemas.filter((p) => p.gravidade === "erro");
     const avisos = problemas.filter((p) => p.gravidade === "aviso");
     return (
-        <div className="mt-6 flex flex-col gap-6">
+        <div className="flex flex-col gap-6">
             <Aviso
                 cor="error"
                 papel="alert"
@@ -330,22 +326,15 @@ function LinhaArquivo({ arquivo, estado, detalhe, acao }: { arquivo: File; estad
     );
 }
 
-/* --------------------------- Etapa 2: revisar e importar --------------------------- */
+/* ------------------------------ Espelho da planilha ------------------------------ */
 
-function EtapaRevisar({
-    arquivo,
-    resultado,
-    existentes,
-    onTrocar,
-}: {
-    arquivo: File;
-    resultado: ResultadoLeitura;
-    existentes: ResumoEstrutura;
-    onTrocar: () => void;
-}) {
+const TH = "px-3 py-3 text-xs font-semibold whitespace-nowrap text-tertiary first:pl-4 last:pr-4";
+const TD = "px-3 py-3 align-top whitespace-nowrap text-secondary last:pr-4";
+
+function Espelho({ resultado, existentes }: { resultado: ResultadoLeitura; existentes: ResumoEstrutura }) {
+    const [aba, setAba] = useState<"sessoes" | "ingressos">("ingressos");
     const resumo = contar(resultado.estrutura!);
     const { previa } = resultado;
-    const [aba, setAba] = useState<"sessoes" | "ingressos">("sessoes");
     const avisos = resultado.problemas.filter((p) => p.gravidade === "aviso");
     const comPrefixo = previa.grupos.filter((g) => g.sessao !== null);
     const emTodas = previa.grupos.filter((g) => g.sessao === null);
@@ -362,140 +351,153 @@ function EtapaRevisar({
         plural(resumo.ingressos, "ingresso", "ingressos"),
         plural(resumo.lotes, "lote", "lotes"),
     ];
+    // Só as colunas opcionais que vieram preenchidas em algum ingresso.
+    // Tipo igual ao nome do ingresso (Inteira / Inteira) não acrescenta nada: a coluna só entra se algum for diferente.
+    const opcionais = COLUNAS_OPCIONAIS.filter((c) =>
+        previa.ingressos.some((i) => {
+            const v = valorOpcional(i, c.id);
+            return v && !(c.id === "tipo" && v.trim().toLowerCase() === i.nome.trim().toLowerCase());
+        }),
+    );
+    const gruposDaSessao = (numero: number) => previa.grupos.filter((g) => g.sessao === null || g.sessao === numero).length;
 
     return (
         <>
-            <LinhaArquivo
-                arquivo={arquivo}
-                estado="ok"
-                detalhe="Planilha sem erros"
-                acao={
-                    <Button size="sm" color="link-gray" onClick={onTrocar}>
-                        Trocar arquivo
-                    </Button>
-                }
-            />
+            {/* Resumo solto, em linha: o que o evento vai ganhar. */}
+            <section aria-label="Resumo" className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-secondary">O evento vai ganhar</span>
+                    {pilulas.map((p) => (
+                        <Badge key={p} size="lg" type="modern" color="gray" className="tabular-nums">
+                            {p}
+                        </Badge>
+                    ))}
+                </div>
+                <p className="text-sm text-tertiary">
+                    {regra}
+                    {existentes.sessoes > 0 && <> Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</>}
+                </p>
+            </section>
 
             {avisos.length > 0 && (
-                <Cartao
-                    titulo={avisos.length === 1 ? "Confira 1 aviso" : `Confira ${avisos.length} avisos`}
-                    apoio="Não impedem a criação. Se algo estiver errado, corrija a planilha e envie de novo."
-                >
+                <section aria-label="Avisos" className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-1">
+                        <h2 className="text-md font-semibold text-primary">{avisos.length === 1 ? "Confira 1 aviso" : `Confira ${avisos.length} avisos`}</h2>
+                        <p className="text-sm text-tertiary">Não impedem a criação. Se algo estiver errado, corrija a planilha e envie de novo.</p>
+                    </div>
                     <ListaDeProblemas problemas={avisos} gravidade="aviso" />
-                </Cartao>
+                </section>
             )}
 
-            <Cartao>
-                {/* Resumo em pílulas, dentro do cartão e antes das abas. */}
-                <section aria-label="Resumo" className="mb-6 flex flex-col gap-2">
-                    <p className="text-sm font-medium text-secondary">O evento vai ganhar</p>
-                    <ul className="flex flex-wrap gap-2">
-                        {pilulas.map((p) => (
-                            <li key={p}>
-                                <Badge size="lg" type="modern" color="gray" className="tabular-nums">
-                                    {p}
-                                </Badge>
-                            </li>
-                        ))}
-                    </ul>
-                    <p className="text-sm text-tertiary">
-                        {regra}
-                        {existentes.sessoes > 0 && <> Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</>}
-                    </p>
-                </section>
-
+            <section aria-label="Espelho da planilha" className="flex min-w-0 flex-col gap-6">
                 <Tabs selectedKey={aba} onSelectionChange={(k) => setAba(k as "sessoes" | "ingressos")}>
                     <Tabs.List type="underline" size="sm" className="border-b border-secondary">
-                        <Tabs.Item id="sessoes">Sessões</Tabs.Item>
                         <Tabs.Item id="ingressos">Ingressos e lotes</Tabs.Item>
+                        <Tabs.Item id="sessoes">Sessões</Tabs.Item>
                     </Tabs.List>
                 </Tabs>
 
-                <div className="mt-5">
-                    {aba === "sessoes" ? (
-                        <ul className="flex flex-wrap gap-2">
-                            {previa.sessoes.map((s) => (
-                                <li
-                                    key={`${s.data}${s.hora}`}
-                                    className="rounded-lg bg-secondary px-3 py-2 text-sm text-secondary ring-1 ring-border-secondary"
-                                >
-                                    <span className="font-medium text-primary">
-                                        {s.data} às {s.hora}
-                                    </span>{" "}
-                                    <span className="text-tertiary">({diaDaSemana(s.data)})</span>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <div className="flex flex-col gap-6">
-                            {previa.grupos.map((g) => {
-                                const ingressos = previa.ingressos.filter((i) => i.grupo === g.nome);
-                                const detalhes = linhaDoGrupo(g);
-                                return (
-                                    <section key={g.nome} aria-label={g.nome} className="flex flex-col gap-2">
-                                        <div className="flex flex-col">
-                                            <h3 className="text-sm font-semibold text-primary">
-                                                {g.nome}{" "}
-                                                <span className="font-normal text-tertiary">· {plural(ingressos.length, "ingresso", "ingressos")}</span>
-                                            </h3>
-                                            {detalhes && <p className="text-sm text-tertiary">{detalhes}</p>}
-                                        </div>
-                                        {/* Uma linha por lote; o ingresso ocupa as linhas dos lotes dele, com os detalhes embaixo do nome. */}
-                                        <div className="overflow-x-auto rounded-xl ring-1 ring-border-secondary">
-                                            <table className="w-full text-left text-sm">
-                                                <thead className="bg-secondary text-xs text-tertiary">
-                                                    <tr>
-                                                        <th className="px-4 py-2.5 font-semibold">Ingresso</th>
-                                                        <th className="px-4 py-2.5 font-semibold whitespace-nowrap">Lote</th>
-                                                        <th className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">Valor</th>
-                                                        <th className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">Estoque</th>
-                                                        <th className="px-4 py-2.5 font-semibold whitespace-nowrap">Data limite</th>
-                                                    </tr>
-                                                </thead>
-                                                {ingressos.map((i) => {
-                                                    const linha = linhaDoIngresso(i);
-                                                    return (
-                                                        <tbody key={i.id} className="border-t border-secondary first-of-type:border-t-0">
-                                                            {i.lotes.map((l, k) => (
-                                                                <tr key={l.id}>
-                                                                    {k === 0 && (
-                                                                        <td rowSpan={i.lotes.length} className="max-w-[320px] px-4 py-3 align-top">
-                                                                            <span className="block font-medium text-primary">{i.nome}</span>
-                                                                            {linha && <span className="block text-xs text-tertiary">{linha}</span>}
-                                                                            {i.detalhes.descricao && (
-                                                                                <span
-                                                                                    className="block truncate text-xs text-quaternary"
-                                                                                    title={i.detalhes.descricao}
-                                                                                >
-                                                                                    {i.detalhes.descricao}
-                                                                                </span>
+                {aba === "sessoes" ? (
+                    <div className="overflow-x-auto rounded-xl ring-1 ring-border-secondary">
+                        <table className="w-full text-left text-sm">
+                            <thead className="bg-secondary">
+                                <tr>
+                                    <th className={TH}>Sessão</th>
+                                    <th className={TH}>Data</th>
+                                    <th className={TH}>Horário</th>
+                                    <th className={TH}>Dia da semana</th>
+                                    <th className={cx(TH, "text-right")}>Grupos</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border-secondary">
+                                {previa.sessoes.map((s) => (
+                                    <tr key={`${s.data}${s.hora}`}>
+                                        <td className={cx(TD, "pl-4 font-medium text-primary")}>Sessão {s.numero}</td>
+                                        <td className={cx(TD, "tabular-nums")}>{s.data}</td>
+                                        <td className={cx(TD, "tabular-nums")}>{s.hora}</td>
+                                        <td className={TD}>{diaDaSemana(s.data)}</td>
+                                        <td className={cx(TD, "text-right tabular-nums")}>{gruposDaSessao(s.numero)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <div className="flex flex-col gap-8">
+                        {previa.grupos.map((g) => {
+                            const ingressos = previa.ingressos.filter((i) => i.grupo === g.nome);
+                            const detalhes = linhaDoGrupo(g);
+                            return (
+                                <section key={g.nome} aria-label={g.nome} className="flex min-w-0 flex-col gap-3">
+                                    <div className="flex flex-col">
+                                        <h3 className="text-md font-semibold text-primary">
+                                            {g.nome}{" "}
+                                            <span className="text-sm font-normal text-tertiary">· {plural(ingressos.length, "ingresso", "ingressos")}</span>
+                                        </h3>
+                                        {detalhes && <p className="text-sm text-tertiary">{detalhes}</p>}
+                                    </div>
+                                    {/* Uma linha por lote; o ingresso e os detalhes dele ocupam as linhas dos lotes. */}
+                                    <div className="overflow-x-auto rounded-xl ring-1 ring-border-secondary">
+                                        <table className="w-full text-left text-sm">
+                                            <thead className="bg-secondary">
+                                                <tr>
+                                                    <th className={TH}>Ingresso</th>
+                                                    {opcionais.map((c) => (
+                                                        <th key={c.id} className={TH}>
+                                                            {c.rotulo}
+                                                        </th>
+                                                    ))}
+                                                    <th className={TH}>Lote</th>
+                                                    <th className={cx(TH, "text-right")}>Valor</th>
+                                                    <th className={cx(TH, "text-right")}>Estoque</th>
+                                                    <th className={TH}>Data limite</th>
+                                                </tr>
+                                            </thead>
+                                            {ingressos.map((i) => (
+                                                <tbody key={i.id} className="border-t border-secondary first-of-type:border-t-0">
+                                                    {i.lotes.map((l, k) => (
+                                                        <tr key={l.id}>
+                                                            {k === 0 && (
+                                                                <>
+                                                                    <td rowSpan={i.lotes.length} className="max-w-[200px] py-3 pr-3 pl-4 align-top">
+                                                                        <span className="block font-medium whitespace-nowrap text-primary">{i.nome}</span>
+                                                                        {i.detalhes.descricao && (
+                                                                            <span className="block truncate text-xs text-tertiary" title={i.detalhes.descricao}>
+                                                                                {i.detalhes.descricao}
+                                                                            </span>
+                                                                        )}
+                                                                    </td>
+                                                                    {opcionais.map((c) => (
+                                                                        <td
+                                                                            key={c.id}
+                                                                            rowSpan={i.lotes.length}
+                                                                            className={cx(
+                                                                                TD,
+                                                                                "text-tertiary",
+                                                                                c.id === "portador" && "max-w-[120px] whitespace-normal",
                                                                             )}
+                                                                        >
+                                                                            {valorOpcional(i, c.id) ?? "—"}
                                                                         </td>
-                                                                    )}
-                                                                    <td className="px-4 py-3 align-top whitespace-nowrap text-secondary">{l.nome}</td>
-                                                                    <td className="px-4 py-3 text-right align-top whitespace-nowrap text-secondary tabular-nums">
-                                                                        {brl(l.valor)}
-                                                                    </td>
-                                                                    <td className="px-4 py-3 text-right align-top whitespace-nowrap text-secondary tabular-nums">
-                                                                        {l.estoque.toLocaleString("pt-BR")}
-                                                                    </td>
-                                                                    <td className="px-4 py-3 align-top whitespace-nowrap text-tertiary tabular-nums">
-                                                                        {l.dataLimite || "Sem data limite"}
-                                                                    </td>
-                                                                </tr>
-                                                            ))}
-                                                        </tbody>
-                                                    );
-                                                })}
-                                            </table>
-                                        </div>
-                                    </section>
-                                );
-                            })}
-                        </div>
-                    )}
-                </div>
-            </Cartao>
+                                                                    ))}
+                                                                </>
+                                                            )}
+                                                            <td className={TD}>{l.nome}</td>
+                                                            <td className={cx(TD, "text-right tabular-nums")}>{brl(l.valor)}</td>
+                                                            <td className={cx(TD, "text-right tabular-nums")}>{l.estoque.toLocaleString("pt-BR")}</td>
+                                                            <td className={cx(TD, "text-tertiary tabular-nums")}>{l.dataLimite || "Sem data limite"}</td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            ))}
+                                        </table>
+                                    </div>
+                                </section>
+                            );
+                        })}
+                    </div>
+                )}
+            </section>
         </>
     );
 }

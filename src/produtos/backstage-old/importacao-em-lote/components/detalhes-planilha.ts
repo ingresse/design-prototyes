@@ -60,3 +60,45 @@ export function linhaDoGrupo(g: GrupoPrevia) {
         .filter(Boolean)
         .join(" · ");
 }
+
+/** Colunas da tabela de ingressos com os campos opcionais (só entram as que vierem preenchidas em algum ingresso). */
+export const COLUNAS_OPCIONAIS = [
+    { id: "tipo", rotulo: "Tipo" },
+    { id: "quantidade", rotulo: "Por pessoa" },
+    { id: "taxas", rotulo: "Taxa paga por" },
+    { id: "transferencia", rotulo: "Transferência" },
+    { id: "portador", rotulo: "Portador" },
+] as const;
+export type ColunaOpcional = (typeof COLUNAS_OPCIONAIS)[number]["id"];
+
+const CURTO: Record<string, string> = {
+    "somente na compra": "Só na compra",
+    "nunca permitir": "Não permitida",
+    "usuario ou dependente": "Usuário ou dependente",
+    "usuário ou dependente": "Usuário ou dependente",
+    "somente usuario": "Só o usuário",
+    "somente usuário": "Só o usuário",
+};
+const curto = (v?: string) => (v ? (CURTO[v.trim().toLowerCase()] ?? v) : null);
+
+export function valorOpcional(i: Previa["ingressos"][number], coluna: ColunaOpcional): string | null {
+    const d = i.detalhes;
+    switch (coluna) {
+        case "tipo":
+            return d.tipo ?? null;
+        case "quantidade": {
+            const a = n(d.minimo);
+            const b = n(d.maximo);
+            if (a !== null && b !== null) return a === b ? `${a}` : `${a} a ${b}`;
+            if (a !== null) return `Mín. ${a}`;
+            if (b !== null) return `Até ${b}`;
+            return null;
+        }
+        case "taxas":
+            return d.taxas ?? null;
+        case "transferencia":
+            return curto(d.transferencia);
+        case "portador":
+            return curto(d.portador);
+    }
+}
