@@ -35,6 +35,9 @@ import { GrupoDaEquipe } from '../produtos/backstage/equipe-e-comissarios/pages/
 import { CanalDoGrupo } from '../produtos/backstage/equipe-e-comissarios/pages/canal-do-grupo';
 import { RedirecionarComissario } from '../produtos/backstage/equipe-e-comissarios/pages/redirecionar-comissario';
 import { BackstageOldRotas } from '../produtos/backstage-old/components/backstage-old-rotas';
+import { ExperimentoImportacao } from '../produtos/backstage-old/importacao-em-lote/components/ui-importacao';
+import { IngressosImportacao } from '../produtos/backstage-old/importacao-em-lote/pages/ingressos';
+import { ImportarPlanilha } from '../produtos/backstage-old/importacao-em-lote/pages/importar-planilha';
 import { EquipeDeOperacaoV3 } from '../produtos/backstage-old/equipe-de-operacao-v3/pages/EquipeDeOperacaoV3';
 import { CriarGrupoV3 } from '../produtos/backstage-old/equipe-de-operacao-v3/pages/CriarGrupoV3';
 import { DetalheGrupoV3 } from '../produtos/backstage-old/equipe-de-operacao-v3/pages/DetalheGrupoV3';
@@ -295,6 +298,11 @@ export default function App() {
           <Route path="equipe-de-operacao/v3/criar" element={<CriarGrupoV3 />} />
           <Route path="equipe-de-operacao/v3/:grupoId" element={<DetalheGrupoV3 />} />
           <Route path="equipe-de-operacao/v3/:grupoId/editar" element={<CriarGrupoV3 />} />
+          {/* Experimento: Importação em lote por planilha, na tela de Ingressos do evento "Seleção Feminina em Campo". */}
+          <Route path="importacao-em-lote" element={<ExperimentoImportacao />}>
+            <Route index element={<IngressosImportacao />} />
+            <Route path="importar" element={<ImportarPlanilha />} />
+          </Route>
         </Route>
         <Route path="/backstage/bilheteria" element={<PedidosBilheteria />} />
         <Route path="/backstage/bilheteria/vender" element={<VenderIngressos />} />

@@ -607,6 +607,7 @@ const MobileEventNav = ({ activeSection, activeItem, railVariant, onNavigate }: 
 
     const rowBase = "flex items-center gap-3 rounded-lg px-3 py-3 text-left transition duration-100 ease-linear";
     const nav = railVariant === "gestao-operacao" ? EVENT_NAV_GESTAO_OPERACAO : EVENT_NAV;
+    const hrefs = useContext(HrefsDoMenu);
 
     return (
         <div className="flex flex-col gap-0.5">
@@ -628,7 +629,7 @@ const MobileEventNav = ({ activeSection, activeItem, railVariant, onNavigate }: 
                 // Um único destino → a própria seção vira link.
                 if (sec.items.length === 1) {
                     return (
-                        <button key={sec.id} type="button" onClick={() => onNavigate(sec.items[0].href)} className={rowCls}>
+                        <button key={sec.id} type="button" onClick={() => onNavigate(hrefs[sec.items[0].id] ?? sec.items[0].href)} className={rowCls}>
                             <sec.icon className="size-5 shrink-0 text-fg-secondary" />
                             <span className="flex-1 text-sm font-medium">{sec.label}</span>
                             {badge}
@@ -652,7 +653,7 @@ const MobileEventNav = ({ activeSection, activeItem, railVariant, onNavigate }: 
                                     <button
                                         key={it.id}
                                         type="button"
-                                        onClick={() => onNavigate(it.href)}
+                                        onClick={() => onNavigate(hrefs[it.id] ?? it.href)}
                                         className={cx("flex items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm transition duration-100 ease-linear", activeItem === it.id ? "bg-tertiary font-medium text-primary" : "text-secondary hover:bg-tertiary")}
                                     >
                                         <span className="flex-1">{it.label}</span>
@@ -1083,6 +1084,11 @@ interface EventFunctionalitiesListProps {
     railVariant?: RailVariant;
 }
 
+/** Destinos do menu do evento trocados por um experimento (ex.: Ingressos da Importação em lote).
+ *  Fora de um provider, o menu usa os destinos de sempre. */
+const HrefsDoMenu = createContext<Partial<Record<BackstageItem, string>>>({});
+export const HrefsDoMenuProvider = HrefsDoMenu.Provider;
+
 const ACTIVE_CLASS = "bg-tertiary hover:bg-tertiary";
 
 const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: EventFunctionalitiesListProps) => {
@@ -1097,6 +1103,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
     }, [activeSection]);
 
     const itemClass = (id: BackstageItem) => (activeItem === id ? ACTIVE_CLASS : undefined);
+    const hrefs = useContext(HrefsDoMenu);
 
     // Variante "gestao-operacao" — menu usado no contexto da Equipe de operação v3.
     if (railVariant === "gestao-operacao") {
@@ -1117,7 +1124,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
 
                 <TreeView.Item id="itens" textValue="Itens">
                     <TreeView.ItemContent icon={ShoppingCart01}>Itens</TreeView.ItemContent>
-                    <TreeView.Item id="catalogo-ingressos" textValue="Ingressos" href="/backstage/catalogo/ingressos">
+                    <TreeView.Item id="catalogo-ingressos" textValue="Ingressos" href={hrefs["catalogo-ingressos"] ?? "/backstage/catalogo/ingressos"}>
                         <TreeView.ItemContent className={itemClass("catalogo-ingressos")}>Ingressos</TreeView.ItemContent>
                     </TreeView.Item>
                     <TreeView.Item id="catalogo-combos" textValue="Combos">
@@ -1234,7 +1241,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
 
             <TreeView.Item id="itens" textValue="Itens">
                 <TreeView.ItemContent icon={ShoppingCart01}>Itens</TreeView.ItemContent>
-                <TreeView.Item id="catalogo-ingressos" textValue="Ingressos" href="/backstage/catalogo/ingressos">
+                <TreeView.Item id="catalogo-ingressos" textValue="Ingressos" href={hrefs["catalogo-ingressos"] ?? "/backstage/catalogo/ingressos"}>
                     <TreeView.ItemContent className={itemClass("catalogo-ingressos")}>Ingressos</TreeView.ItemContent>
                 </TreeView.Item>
                 <TreeView.Item id="catalogo-combos" textValue="Combos">
