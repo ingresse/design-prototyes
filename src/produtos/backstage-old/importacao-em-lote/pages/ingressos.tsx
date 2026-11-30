@@ -35,20 +35,23 @@ export function IngressosImportacao() {
                 <div className="flex min-w-0 flex-1 flex-col px-4 py-6 md:px-6">
                     <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <h1 className="text-display-xs font-bold text-primary">Ingressos</h1>
-                        <div className="flex flex-wrap items-center gap-3">
-                            <Button size="md" color="secondary" iconLeading={Calendar} onClick={() => foraDoExperimento("Filtrar por data")}>
-                                Filtrar por data
-                            </Button>
-                            <Button size="md" color="secondary" onClick={() => foraDoExperimento("Ajustar abertura de vendas")}>
-                                Ajustar abertura de vendas
-                            </Button>
-                            <Button size="md" color="secondary" onClick={() => navigate(ROTA_IMPORTAR)}>
-                                Criar por planilha
-                            </Button>
-                            <Button size="md" color="primary" onClick={() => foraDoExperimento("Editar grupos")}>
-                                Editar grupos
-                            </Button>
-                        </div>
+                        {/* Com o evento vazio não há o que filtrar nem editar: as ações ficam só no vazio. */}
+                        {!vazio && (
+                            <div className="flex flex-wrap items-center gap-3">
+                                <Button size="md" color="secondary" iconLeading={Calendar} onClick={() => foraDoExperimento("Filtrar por data")}>
+                                    Filtrar por data
+                                </Button>
+                                <Button size="md" color="secondary" onClick={() => foraDoExperimento("Ajustar abertura de vendas")}>
+                                    Ajustar abertura de vendas
+                                </Button>
+                                <Button size="md" color="secondary" onClick={() => navigate(ROTA_IMPORTAR)}>
+                                    Criar por planilha
+                                </Button>
+                                <Button size="md" color="primary" onClick={() => foraDoExperimento("Editar grupos")}>
+                                    Editar grupos
+                                </Button>
+                            </div>
+                        )}
                     </header>
 
                     <AnimatePresence initial={false}>
@@ -76,7 +79,7 @@ export function IngressosImportacao() {
                     </AnimatePresence>
 
                     {vazio ? (
-                        <EstadoSemIngressos onPlanilha={() => navigate(ROTA_IMPORTAR)} onManual={() => foraDoExperimento("Criar manualmente")} />
+                        <EstadoSemIngressos onPlanilha={() => navigate(ROTA_IMPORTAR)} onManual={() => foraDoExperimento("Criar grupos")} />
                     ) : (
                         <div className="mt-6">
                             <ArvoreIngressos key={sessoes.map((s) => s.id).join()} sessoes={sessoes} />
@@ -94,13 +97,13 @@ export function IngressosImportacao() {
 const VAZIO = {
     linha1: "Crie os ingressos e deixe",
     linha2: "o evento pronto para venda",
-    legenda: "Crie sessões, grupos, ingressos e lotes um a um ou tudo de uma vez com uma planilha.",
+    legenda: "Comece pelos grupos, como Arquibancada, e crie os ingressos em cada um.",
     planilha: "Criar por planilha",
-    manual: "Criar manualmente",
+    manual: "Criar grupos",
 };
 
 /** Vazio no padrão do Backstage (o mesmo do Gerenciamento de cotas): duas linhas grandes que se sobrepõem,
- *  legenda com o que dá para fazer aqui e as duas formas de criar. Manual é a primária: aparece em todo evento novo,
+ *  legenda com o que dá para fazer aqui e as duas formas de criar. "Criar grupos" é a primária (o primeiro passo de verdade): aparece em todo evento novo,
  *  e muitos produtores têm poucas sessões e nenhuma planilha pronta. */
 const EstadoSemIngressos = ({ onPlanilha, onManual }: { onPlanilha: () => void; onManual: () => void }) => (
     <main className="relative flex flex-1 flex-col items-center justify-center overflow-hidden py-16">
