@@ -160,7 +160,7 @@ export function SelecaoEAtribuicao({ evento }: { evento?: EventoBanco } = {}) {
 
     const [configLocal, setConfig] = useState<EventConfig>(configInicial);
     const config = configDoBanco ?? configLocal;
-    // Link curto (?e=<id>): resolve o cfg no Redis de forma assíncrona.
+    // Link curto (?e=<id>): resolve o cfg no banco (/api/links) de forma assíncrona.
     const [carregandoLink, setCarregandoLink] = useState(() => !evento && !!params.get("e"));
     useEffect(() => {
         const e = evento ? null : params.get("e");

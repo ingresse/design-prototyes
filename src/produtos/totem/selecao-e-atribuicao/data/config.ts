@@ -158,7 +158,7 @@ export function buildShareUrl(cfg: EventConfig): string {
 }
 
 /**
- * Cria um link curto (id derivado do hash do conteúdo) via /api/links e Redis.
+ * Cria um link curto (id derivado do hash do conteúdo) via /api/links (Supabase).
  * Idempotente: o mesmo config retorna o mesmo id. Cai no link longo (?cfg=) se a API falhar.
  */
 export async function buildShortShareUrl(cfg: EventConfig): Promise<string> {
@@ -178,7 +178,7 @@ export async function buildShortShareUrl(cfg: EventConfig): Promise<string> {
     }
 }
 
-/** Resolve um link curto (?e=<id>) buscando o cfg no Redis. */
+/** Resolve um link curto (?e=<id>) buscando o cfg no banco (/api/links). */
 export async function resolverLinkCurto(id: string): Promise<EventConfig | null> {
     try {
         const res = await fetch(`/api/links?id=${encodeURIComponent(id)}`);

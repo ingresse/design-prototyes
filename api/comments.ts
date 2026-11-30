@@ -1,19 +1,18 @@
 /**
- * Comments API — Vercel Edge Function backed by Upstash Redis.
+ * Comments API — Vercel Edge Function + Supabase (tabelas comentarios e comentario_respostas).
  *
- * Setup:
- *   1. Vercel dashboard → Project → Storage → Connect "Upstash for Redis"
- *      (or any Redis-compatible store that populates the env vars below).
- *   2. Vercel will auto-populate:
- *        UPSTASH_REDIS_REST_URL
- *        UPSTASH_REDIS_REST_TOKEN
- *      (or the equivalent KV_REST_API_URL / KV_REST_API_TOKEN for the
- *      legacy Vercel KV integration — both are supported below).
- *   3. For local development, pull the env vars: `vercel env pull .env.local`
- *      then run `vercel dev` to serve the API alongside Vite.
+ * Setup: SUPABASE_URL e SUPABASE_SECRET_KEY na Vercel (ver api/_supabase.ts).
+ * Local: `vercel dev` serve esta API junto do Vite. Sem ela, os comentários
+ * ficam no localStorage (src/lib/comments).
+ *
+ * GET  /api/comments → Comment[]
+ * POST /api/comments { action: "add", input }                       → Comment (201)
+ * POST /api/comments { action: "remove", id }                       → { ok }
+ * POST /api/comments { action: "addReply", commentId, input }       → CommentReply (201)
+ * POST /api/comments { action: "removeReply", commentId, replyId }  → { ok }
  */
 
-import { Redis } from "@upstash/redis";
+import { ErroDoBanco, eq, json, listarTudo, rest } from "./_supabase";
 
 export const config = { runtime: "edge" };
 
@@ -36,41 +35,52 @@ interface Comment {
     replies: CommentReply[];
 }
 
-const redis = new Redis({
-    url:
-        process.env.UPSTASH_REDIS_REST_URL ??
-        process.env.KV_REST_API_URL ??
-        "",
-    token:
-        process.env.UPSTASH_REDIS_REST_TOKEN ??
-        process.env.KV_REST_API_TOKEN ??
-        "",
+interface LinhaResposta {
+    id: string;
+    texto: string;
+    autor: string;
+    criado_em: string;
+}
+
+interface LinhaComentario {
+    id: string;
+    pathname: string | null;
+    anchor_selector: string;
+    offset_x: number;
+    offset_y: number;
+    texto: string;
+    autor: string;
+    criado_em: string;
+    comentario_respostas?: LinhaResposta[];
+}
+
+const COLUNAS_RESPOSTA = "id,texto,autor,criado_em";
+const COLUNAS = `id,pathname,anchor_selector,offset_x,offset_y,texto,autor,criado_em,comentario_respostas(${COLUNAS_RESPOSTA})`;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const iso = (data: string) => new Date(data).toISOString();
+
+const paraResposta = (r: LinhaResposta): CommentReply => ({ id: r.id, text: r.texto, author: r.autor, createdAt: iso(r.criado_em) });
+
+const paraComentario = (c: LinhaComentario): Comment => ({
+    id: c.id,
+    pathname: c.pathname,
+    anchorSelector: c.anchor_selector,
+    offsetX: c.offset_x,
+    offsetY: c.offset_y,
+    text: c.texto,
+    author: c.autor,
+    createdAt: iso(c.criado_em),
+    replies: (c.comentario_respostas ?? []).map(paraResposta),
 });
-
-const COMMENTS_KEY = "design-prototyes:comments:v1";
-
-function generateId(): string {
-    return crypto.randomUUID();
-}
-
-async function listAll(): Promise<Comment[]> {
-    const data = await redis.get<Comment[]>(COMMENTS_KEY);
-    return Array.isArray(data) ? data : [];
-}
-
-async function writeAll(comments: Comment[]): Promise<void> {
-    await redis.set(COMMENTS_KEY, comments);
-}
-
-function json(data: unknown, status = 200): Response {
-    return new Response(JSON.stringify(data), {
-        status,
-        headers: { "content-type": "application/json" },
-    });
-}
 
 function clamp(value: unknown, max: number): string {
     return String(value ?? "").slice(0, max);
+}
+
+async function listAll(): Promise<Comment[]> {
+    const linhas = await listarTudo<LinhaComentario>(`comentarios?select=${COLUNAS}&order=criado_em,id&comentario_respostas.order=criado_em`);
+    return linhas.map(paraComentario);
 }
 
 export default async function handler(req: Request): Promise<Response> {
@@ -84,56 +94,54 @@ export default async function handler(req: Request): Promise<Response> {
 
         const body = (await req.json()) as Record<string, unknown>;
         const action = body.action as string | undefined;
-        const all = await listAll();
 
         if (action === "add") {
             const input = (body.input ?? {}) as Record<string, unknown>;
-            const comment: Comment = {
-                id: generateId(),
-                pathname: input.pathname == null ? null : String(input.pathname),
-                anchorSelector: String(input.anchorSelector ?? "body"),
-                offsetX: Number(input.offsetX ?? 0),
-                offsetY: Number(input.offsetY ?? 0),
-                text: clamp(input.text, 2000),
-                author: clamp(input.author, 60) || "Anônimo",
-                createdAt: new Date().toISOString(),
-                replies: [],
-            };
-            all.push(comment);
-            await writeAll(all);
-            return json(comment, 201);
+            const [linha] = await rest<LinhaComentario[]>(`comentarios?select=${COLUNAS}`, {
+                method: "POST",
+                body: {
+                    pathname: input.pathname == null ? null : String(input.pathname),
+                    anchor_selector: String(input.anchorSelector ?? "body"),
+                    offset_x: Number(input.offsetX ?? 0) || 0,
+                    offset_y: Number(input.offsetY ?? 0) || 0,
+                    texto: clamp(input.text, 2000),
+                    autor: clamp(input.author, 60) || "Anônimo",
+                },
+                prefer: "return=representation",
+            });
+            return json(paraComentario(linha), 201);
         }
 
         if (action === "remove") {
             const id = String(body.id ?? "");
-            const next = all.filter((c) => c.id !== id);
-            await writeAll(next);
+            // As respostas saem junto (on delete cascade).
+            if (UUID.test(id)) await rest(`comentarios?id=${eq(id)}`, { method: "DELETE" });
             return json({ ok: true });
         }
 
         if (action === "addReply") {
             const commentId = String(body.commentId ?? "");
             const input = (body.input ?? {}) as Record<string, unknown>;
-            const target = all.find((c) => c.id === commentId);
-            if (!target) return new Response("Comment not found", { status: 404 });
-            const reply: CommentReply = {
-                id: generateId(),
-                text: clamp(input.text, 2000),
-                author: clamp(input.author, 60) || "Anônimo",
-                createdAt: new Date().toISOString(),
-            };
-            target.replies.push(reply);
-            await writeAll(all);
-            return json(reply, 201);
+            if (!UUID.test(commentId)) return new Response("Comment not found", { status: 404 });
+            try {
+                const [linha] = await rest<LinhaResposta[]>(`comentario_respostas?select=${COLUNAS_RESPOSTA}`, {
+                    method: "POST",
+                    body: { comentario_id: commentId, texto: clamp(input.text, 2000), autor: clamp(input.author, 60) || "Anônimo" },
+                    prefer: "return=representation",
+                });
+                return json(paraResposta(linha), 201);
+            } catch (err) {
+                // 23503: o comentário não existe (chave estrangeira).
+                if (err instanceof ErroDoBanco && err.codigo === "23503") return new Response("Comment not found", { status: 404 });
+                throw err;
+            }
         }
 
         if (action === "removeReply") {
             const commentId = String(body.commentId ?? "");
             const replyId = String(body.replyId ?? "");
-            const target = all.find((c) => c.id === commentId);
-            if (target) {
-                target.replies = target.replies.filter((r) => r.id !== replyId);
-                await writeAll(all);
+            if (UUID.test(commentId) && UUID.test(replyId)) {
+                await rest(`comentario_respostas?id=${eq(replyId)}&comentario_id=${eq(commentId)}`, { method: "DELETE" });
             }
             return json({ ok: true });
         }

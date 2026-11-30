@@ -21,7 +21,7 @@ Backstage, novo site, link de compra, checkout e carteiras usam **um banco só**
 4. **Carteira web** (`/carteira-web`) e **carteira do app** (`/ingresse-app/ingressos`) mostram os
    ingressos do e-mail que fez login.
 
-Na Vercel o banco é compartilhado (Upstash Redis); no `npm run dev` ele fica no navegador.
+Na Vercel o banco é compartilhado (Supabase, acessado pelas funções de `api/`); no `npm run dev` ele fica no navegador. O schema está em [`supabase/migrations/`](supabase/migrations/).
 
 ## Regras de cada feature
 

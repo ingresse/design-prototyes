@@ -6,7 +6,7 @@ import { SEED, SEED_VERSAO } from "./seed";
 /* ------------------------------------------------------------------ */
 /*  Cliente do banco unificado                                         */
 /*                                                                     */
-/*  Compartilhado: /api/db (Upstash Redis na Vercel). Todo mundo que   */
+/*  Compartilhado: /api/db (Supabase, pela Vercel). Todo mundo que     */
 /*  abre o protótipo vê o mesmo mundo.                                 */
 /*  Local: quando a API não responde (ex.: `npm run dev` sem           */
 /*  `vercel dev`), o mesmo banco vive no localStorage deste navegador. */
