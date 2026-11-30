@@ -255,8 +255,8 @@ function Planilha({
                             : fase.tipo === "pronta"
                               ? "Planilha sem erros"
                               : erros.length === 1
-                                ? "1 erro para corrigir"
-                                : `${erros.length} erros para corrigir`
+                                ? "1 ponto a corrigir"
+                                : `${erros.length} pontos a corrigir`
                     }
                     acao={
                         fase.tipo !== "lendo" && (
@@ -288,7 +288,7 @@ function Problemas({ resultado, onOutro }: { resultado: ResultadoLeitura; onOutr
             <Aviso
                 cor="error"
                 papel="alert"
-                titulo={erros.length === 1 ? "A planilha tem 1 erro" : `A planilha tem ${erros.length} erros`}
+                titulo={erros.length === 1 ? "A planilha tem 1 ponto a corrigir" : `A planilha tem ${erros.length} pontos a corrigir`}
                 acoes={
                     <Button size="md" color="primary" onClick={onOutro}>
                         Enviar planilha corrigida

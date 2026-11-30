@@ -17,7 +17,7 @@ export const TXT_ESPELHO = {
     status: "Status",
     ok: "OK",
     aviso: "Com aviso",
-    erro: "Erro",
+    erro: "A corrigir",
     todas: "Todas as sessões",
     semData: "Sem data limite",
     vazio: "—",
@@ -212,7 +212,7 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
                 <table className="w-full text-left text-sm whitespace-nowrap">
                     <thead>
                         <tr className="border-b border-secondary text-xs text-tertiary">
-                            <th className="w-16 py-3 pr-3 pl-2 font-semibold">{atual.rotuloNumero}</th>
+                            <th className="w-16 py-3 pr-3 pl-3 font-semibold">{atual.rotuloNumero}</th>
                             {atual.colunas.map((c) => (
                                 <th key={c.rotulo} className={cx("px-3 py-3 font-semibold", c.direita && "text-right")}>
                                     {c.rotulo}
@@ -226,15 +226,17 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
                     {atual.linhas.map((l) => {
                         const erro = l.problemas.some((p) => p.gravidade === "erro");
                         const aviso = !erro && l.problemas.length > 0;
-                        const fundo = erro
-                            ? "bg-[color-mix(in_srgb,var(--color-bg-error-primary)_35%,var(--importacao-fundo-pagina))]"
+                        // Sem fundo colorido: a linha com problema ganha só um traço fino à esquerda, o status e o motivo embaixo.
+                        const fundo = "bg-[var(--importacao-fundo-pagina)]";
+                        const marca = erro
+                            ? "shadow-[inset_2px_0_0_var(--color-fg-error-primary)]"
                             : aviso
-                              ? "bg-[color-mix(in_srgb,var(--color-bg-warning-primary)_25%,var(--importacao-fundo-pagina))]"
-                              : "bg-[var(--importacao-fundo-pagina)]";
+                              ? "shadow-[inset_2px_0_0_var(--color-fg-warning-primary)]"
+                              : "";
                         return (
                             <tbody key={l.chave} className="border-b border-secondary">
                                 <tr className={fundo}>
-                                    <td className="py-3 pr-3 pl-2 text-quaternary tabular-nums">{l.numero}</td>
+                                    <td className={cx("py-3 pr-3 pl-3 text-quaternary tabular-nums", marca)}>{l.numero}</td>
                                     {l.celulas.map((c, k) => (
                                         <td
                                             key={k}
@@ -256,7 +258,7 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
                                 {/* O motivo fica embaixo da própria linha: o que está errado, onde e como corrigir. */}
                                 {l.problemas.map((p) => (
                                     <tr key={p.id} className={fundo}>
-                                        <td />
+                                        <td className={marca} />
                                         <td colSpan={colunasTotal - 1} className="px-3 pb-3 whitespace-normal">
                                             <div className="flex max-w-[860px] items-start gap-2">
                                                 <AlertCircle
