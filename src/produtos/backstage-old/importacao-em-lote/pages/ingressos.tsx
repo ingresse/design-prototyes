@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Calendar } from "@untitledui/icons";
-import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import { Button } from "@/components/base/buttons/button";
-import { CloseButton } from "@/components/base/buttons/close-button";
 import { BackstageLayout } from "../../components/Backstage";
 import { ListaIngressos } from "../components/lista-ingressos";
 import { paraTela } from "../data/tela-ingressos";
-import { Aviso, ROTA_IMPORTAR, TemaImportacao } from "../components/ui-importacao";
+import { ROTA_IMPORTAR, TemaImportacao } from "../components/ui-importacao";
 import { frasePorExtenso, useEstrutura, type ResumoEstrutura } from "../data/estrutura";
 
 export interface EstadoRetorno {
@@ -20,7 +18,6 @@ export function IngressosImportacao() {
     const navigate = useNavigate();
     const location = useLocation();
     const { sessoes } = useEstrutura();
-    const [importado, setImportado] = useState((location.state as EstadoRetorno | null)?.importado ?? null);
 
     // O resultado vale para esta visita: ao recarregar, a tela volta ao normal.
     useEffect(() => {
@@ -54,30 +51,6 @@ export function IngressosImportacao() {
                             </div>
                         )}
                     </header>
-
-                    <AnimatePresence initial={false}>
-                        {importado && (
-                            <motion.div
-                                key="importado"
-                                initial={{ opacity: 0, height: 0 }}
-                                animate={{ opacity: 1, height: "auto" }}
-                                exit={{ opacity: 0, height: 0 }}
-                                transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
-                                className="overflow-hidden"
-                            >
-                                <Aviso
-                                    cor="success"
-                                    papel="status"
-                                    className="mt-6"
-                                    titulo="Ingressos criados"
-                                    acoes={<CloseButton size="sm" label="Fechar aviso" onPress={() => setImportado(null)} />}
-                                >
-                                    {frasePorExtenso(importado.resumo)} criados a partir de {importado.arquivo}. As sessões novas estão marcadas com “Criada
-                                    agora”.
-                                </Aviso>
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
 
                     {vazio ? (
                         <EstadoSemIngressos onPlanilha={() => navigate(ROTA_IMPORTAR)} onManual={() => foraDoExperimento("Criar manualmente")} />

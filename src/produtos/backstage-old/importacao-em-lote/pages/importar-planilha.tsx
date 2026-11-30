@@ -374,7 +374,12 @@ function Espelho({ resultado, existentes }: { resultado: ResultadoLeitura; exist
 
 /* ------------------------------ Criando (modal) ------------------------------ */
 
-const NIVEIS = ["sessoes", "grupos", "ingressos", "lotes"] as const;
+const NIVEIS = [
+    ["sessoes", "Sessões"],
+    ["grupos", "Grupos"],
+    ["ingressos", "Ingressos"],
+    ["lotes", "Lotes"],
+] as const;
 
 function ModalCriando({
     falhou,
@@ -391,25 +396,27 @@ function ModalCriando({
     onTentarDeNovo: () => void;
     onFechar: () => void;
 }) {
-    const [pronto, setPronto] = useState(0);
-    const total = NIVEIS.reduce((n, k) => n + resumo[k], 0);
+    const reduzir = useReducedMotion();
+    // Nível em andamento (0 a 3); 4 = tudo pronto.
+    const [atual, setAtual] = useState(0);
 
-    // Simulação do processamento: avança até o fim; com a falha ligada, para no meio.
+    // Simulação: cada nível leva um instante e ganha o check; com a falha ligada, para nos ingressos.
     useEffect(() => {
         if (falhou) return;
-        let feito = 0;
-        const passo = Math.max(1, Math.ceil(total / 18));
+        let nivel = 0;
         const id = window.setInterval(() => {
-            feito = Math.min(total, feito + passo);
-            setPronto(feito);
-            if (falhar && feito >= total / 2) {
+            if (falhar && nivel === 2) {
                 window.clearInterval(id);
-                window.setTimeout(() => onFim(false), 300);
-            } else if (feito >= total) {
-                window.clearInterval(id);
-                window.setTimeout(() => onFim(true), 400);
+                onFim(false);
+                return;
             }
-        }, 140);
+            nivel++;
+            setAtual(nivel);
+            if (nivel === NIVEIS.length) {
+                window.clearInterval(id);
+                window.setTimeout(() => onFim(true), 700);
+            }
+        }, 750);
         return () => window.clearInterval(id);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
@@ -439,13 +446,53 @@ function ModalCriando({
                                 </div>
                             </div>
                         ) : (
-                            <div className="flex flex-col items-center gap-4 py-2 text-center" aria-live="polite">
-                                <LoadingIndicator type="line-spinner" size="md" />
+                            <div className="flex flex-col gap-5" aria-live="polite">
                                 <div className="flex flex-col gap-1">
-                                    <h2 className="text-lg font-semibold text-primary">Criando ingressos…</h2>
+                                    <h2 className="text-lg font-semibold text-primary">
+                                        {atual === NIVEIS.length ? "Ingressos criados" : "Criando ingressos…"}
+                                    </h2>
                                     <p className="text-sm text-tertiary">Fique nesta página até terminar.</p>
                                 </div>
-                                <ProgressBarBase value={Math.round((pronto / total) * 100)} className="mt-1" />
+                                <ul className="flex flex-col gap-3">
+                                    {NIVEIS.map(([k, rotulo], n) => {
+                                        const feito = n < atual;
+                                        const agora = n === atual;
+                                        return (
+                                            <li key={k} className="flex items-center gap-3">
+                                                <span className="flex size-6 shrink-0 items-center justify-center">
+                                                    <AnimatePresence mode="wait" initial={false}>
+                                                        {feito ? (
+                                                            <motion.span
+                                                                key="ok"
+                                                                initial={reduzir ? false : { scale: 0.4, opacity: 0 }}
+                                                                animate={{ scale: 1, opacity: 1 }}
+                                                                transition={{ type: "spring", stiffness: 520, damping: 22 }}
+                                                            >
+                                                                <CheckCircle className="size-6 text-fg-success-primary" aria-hidden="true" />
+                                                            </motion.span>
+                                                        ) : agora ? (
+                                                            <motion.span key="girando" exit={{ opacity: 0 }}>
+                                                                <span className="block size-5 animate-spin rounded-full border-2 border-secondary border-t-fg-brand-primary motion-reduce:animate-none" />
+                                                            </motion.span>
+                                                        ) : (
+                                                            <span key="espera" className="block size-5 rounded-full ring-1 ring-border-primary ring-inset" />
+                                                        )}
+                                                    </AnimatePresence>
+                                                </span>
+                                                <span className={cx("flex-1 text-sm", feito || agora ? "font-medium text-primary" : "text-tertiary")}>
+                                                    {rotulo}
+                                                </span>
+                                                <span
+                                                    className={cx("text-sm tabular-nums transition-colors", feito ? "text-success-primary" : "text-quaternary")}
+                                                >
+                                                    {feito
+                                                        ? `${resumo[k].toLocaleString("pt-BR")} ${k === "sessoes" ? (resumo[k] === 1 ? "criada" : "criadas") : resumo[k] === 1 ? "criado" : "criados"}`
+                                                        : resumo[k].toLocaleString("pt-BR")}
+                                                </span>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
                             </div>
                         )}
                     </div>
