@@ -30,10 +30,14 @@ Tudo é fictício e gerado de forma determinística; recarregar a página volta 
 - **CEN-04** Filtros numa linha só: à esquerda, Sessão e Busca (ocupa o espaço que sobra, com foco ao abrir); à direita, Plataforma, Grupos e ingressos (um controle só: o grupo inteiro ou um ingresso do grupo) e Status (Todos, Não validados, Validados). No tablet, a linha quebra mantendo a ordem. Mudar qualquer filtro volta para a página 1.
 - **CEN-05** A busca procura em nome, e-mail, CPF e código, sem diferenciar acento, maiúscula, ponto ou traço.
 - **CEN-06** Contador: "N ingressos encontrados" (resultado dos filtros) e, à direita, "X de N ingressos validados nesta sessão".
-- **CEN-07** Cada linha tem três blocos: pessoa (nome, e-mail, CPF, plataforma de origem), ingresso (grupo · tipo, código) e validação. No tablet, pessoa e ingresso ficam um embaixo do outro; a partir de 1280 px, lado a lado. _(components/linha-ingresso.tsx)_
-- **CEN-08** O checkbox altera a validação daquele ingresso; não seleciona linhas. Área de toque de 48 px de altura, com o texto "Validar entrada" ou "Validado" + data e hora; abaixo, o canal e quem validou.
-- **CEN-09** Marcar valida e desmarcar desfaz, sem confirmação. Durante a ação, a caixa vira um indicador de progresso, o texto vira "Validando…" ou "Desfazendo…", a linha ganha contorno e o checkbox fica bloqueado. A coluna tem largura fixa: a linha não muda de tamanho entre os estados.
+- **CEN-07** ~~Linha em três blocos com plataforma ao lado do CPF e checkbox de validação.~~ substituída por CEN-14 a CEN-17 em 30/11/2026 (a origem parecia dado da pessoa e o checkbox parecia seleção em lote).
+- **CEN-08** ~~Checkbox com área de 48 px.~~ substituída por CEN-15.
+- **CEN-09** ~~Marcar valida e desmarcar desfaz.~~ substituída por CEN-15 e CEN-16.
 - **CEN-10** Concluído: a linha mostra o novo status e um aviso confirma ("Entrada validada: Nome" / "Validação desfeita: Nome").
+- **CEN-14** A linha segue a lista de grupos do Gerenciamento de cotas: card com borda, 72 px de altura mínima, título em 14 medium e linha de apoio em 14 tertiary. Três colunas: pessoa (nome; e-mail • CPF), ingresso (grupo · tipo; origem • código) e entrada (largura fixa). No tablet, pessoa e ingresso ficam um embaixo do outro; a partir de 1280 px, lado a lado. _(components/linha-ingresso.tsx)_
+- **CEN-17** A origem é do ingresso e vem por extenso na linha do ingresso: "Vendido no site", "Vendido no app", "Vendido na bilheteria", "Vendido no PDV" ou "Cortesia".
+- **CEN-15** Não validado: botão "Validar entrada". Ao clicar, o botão mostra "Validando…" com indicador e a linha ganha contorno; concluído, o botão dá lugar ao selo de validado, com uma transição curta. Na falha, "Não validou" aparece ao lado e o botão vira "Tentar de novo".
+- **CEN-16** Validado: ícone de sucesso, "Validado no Backstage" ou "Validado pelo app" (quem validou aparece ao passar o mouse) e a data e a hora. Ao lado, "Desfazer" discreto, sem confirmação; durante a ação, "Desfazendo…". Na falha, "Não desfez. Tente de novo." embaixo da data.
 - **CEN-11** Com filtro de status ativo, o ingresso que mudou de status continua na lista até a pessoa mudar filtro, busca, sessão ou página: nada some debaixo do cursor.
 - **CEN-12** Paginação no padrão das cotas (25 por página por padrão; 10, 25, 50 ou 100).
 - **CEN-13** Exportar baixa um CSV e Imprimir abre a lista numa janela de impressão. As duas usam o mesmo recorte: todos os ingressos da sessão com os filtros aplicados (todas as páginas). Ficam desabilitadas enquanto carrega, com erro ou sem resultado.
