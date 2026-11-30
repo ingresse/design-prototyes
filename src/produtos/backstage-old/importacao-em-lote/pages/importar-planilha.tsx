@@ -376,24 +376,6 @@ function EtapaRevisar({
                 }
             />
 
-            {/* Resumo em pílulas: o que o evento vai ganhar, sem o cartão grande. */}
-            <section aria-label="Resumo" className="flex flex-col gap-2">
-                <p className="text-sm font-medium text-secondary">O evento vai ganhar</p>
-                <ul className="flex flex-wrap gap-2">
-                    {pilulas.map((p) => (
-                        <li key={p}>
-                            <Badge size="lg" type="modern" color="gray" className="tabular-nums">
-                                {p}
-                            </Badge>
-                        </li>
-                    ))}
-                </ul>
-                <p className="text-sm text-tertiary">
-                    {regra}
-                    {existentes.sessoes > 0 && <> Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</>}
-                </p>
-            </section>
-
             {avisos.length > 0 && (
                 <Cartao
                     titulo={avisos.length === 1 ? "Confira 1 aviso" : `Confira ${avisos.length} avisos`}
@@ -404,6 +386,24 @@ function EtapaRevisar({
             )}
 
             <Cartao>
+                {/* Resumo em pílulas, dentro do cartão e antes das abas. */}
+                <section aria-label="Resumo" className="mb-6 flex flex-col gap-2">
+                    <p className="text-sm font-medium text-secondary">O evento vai ganhar</p>
+                    <ul className="flex flex-wrap gap-2">
+                        {pilulas.map((p) => (
+                            <li key={p}>
+                                <Badge size="lg" type="modern" color="gray" className="tabular-nums">
+                                    {p}
+                                </Badge>
+                            </li>
+                        ))}
+                    </ul>
+                    <p className="text-sm text-tertiary">
+                        {regra}
+                        {existentes.sessoes > 0 && <> Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</>}
+                    </p>
+                </section>
+
                 <Tabs selectedKey={aba} onSelectionChange={(k) => setAba(k as "sessoes" | "ingressos")}>
                     <Tabs.List type="underline" size="sm" className="border-b border-secondary">
                         <Tabs.Item id="sessoes">Sessões</Tabs.Item>
