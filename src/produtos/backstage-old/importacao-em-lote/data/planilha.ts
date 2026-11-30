@@ -12,27 +12,14 @@ import { chaveSessao, type Grupo, type Ingresso, type Sessao } from "./estrutura
 export const ABAS = ["Sessões", "Grupos", "Ingressos"] as const;
 export type Aba = (typeof ABAS)[number] | "Arquivo";
 
-const COLUNAS_INGRESSO = ["Nome do ingresso", "Grupo", "Tipo", "Modalidade", "Atribuição", "Transferência", "Mínimo por pessoa", "Máximo por pessoa"] as const;
+/** Só o que monta a estrutura: o nome do ingresso, o grupo dele e os lotes. Regras de venda ficam fora da planilha. */
+const COLUNAS_INGRESSO = ["Nome do ingresso", "Grupo"] as const;
 const CAMPOS_LOTE = ["Nome", "Estoque", "Valor", "Data limite"] as const;
-
-/** Opções aceitas: HIPÓTESE do experimento, a lista real vem da engenharia. */
-export const OPCOES: Record<"Tipo" | "Modalidade" | "Atribuição" | "Transferência", string[]> = {
-    Tipo: ["Inteira", "Meia-entrada", "Cortesia"],
-    Modalidade: ["Pago", "Gratuito"],
-    Atribuição: ["Na compra", "Depois da compra", "Não exige"],
-    Transferência: ["Permitida", "Não permitida"],
-};
 
 /** Apelidos comuns de cada coluna: reconhecer o cabeçalho "quase certo" e dizer qual é o nome esperado. */
 const APELIDOS: Record<string, string[]> = {
     "Nome do ingresso": ["ingresso", "nome", "ticket", "nome ingresso"],
     Grupo: ["grupos", "setor", "group"],
-    Tipo: ["tipo de ingresso", "type"],
-    Modalidade: ["modalidade de ingresso"],
-    Atribuição: ["regra de atribuicao", "regras de atribuicao", "atribuir"],
-    Transferência: ["regra de transferencia", "regras de transferencia", "transferir"],
-    "Mínimo por pessoa": ["qtd min", "qtd minima", "quantidade minima", "minimo", "min", "minimo por usuario", "qtd. minima"],
-    "Máximo por pessoa": ["qtd max", "qtd maxima", "quantidade maxima", "maximo", "max", "maximo por usuario", "qtd. maxima"],
     "Nome do grupo": ["grupo", "nome", "setor"],
     Data: ["dia", "date"],
 };
@@ -52,44 +39,10 @@ const cabecalhoIngressos = (lotes = 2) => [
 
 const INGRESSOS_BASE: (string | number)[][] = [
     cabecalhoIngressos(),
-    ["Inteira", "Arquibancada", "Inteira", "Pago", "Na compra", "Permitida", 1, 4, "1º lote", 500, 80, "10/12/2026 23:59", "2º lote", 500, 100, ""],
-    [
-        "Meia-entrada",
-        "Arquibancada",
-        "Meia-entrada",
-        "Pago",
-        "Na compra",
-        "Não permitida",
-        1,
-        2,
-        "1º lote",
-        300,
-        40,
-        "10/12/2026 23:59",
-        "2º lote",
-        300,
-        50,
-        "",
-    ],
-    ["Inteira", "Cadeira Inferior", "Inteira", "Pago", "Na compra", "Permitida", 1, 4, "1º lote", 400, 120, "10/12/2026 23:59", "2º lote", 400, 150, ""],
-    [
-        "Meia-entrada",
-        "Cadeira Inferior",
-        "Meia-entrada",
-        "Pago",
-        "Na compra",
-        "Não permitida",
-        1,
-        2,
-        "1º lote",
-        200,
-        60,
-        "10/12/2026 23:59",
-        "2º lote",
-        200,
-        75,
-        "",
-    ],
+    ["Inteira", "Arquibancada", "1º lote", 500, 80, "10/12/2026 23:59", "2º lote", 500, 100, ""],
+    ["Meia-entrada", "Arquibancada", "1º lote", 300, 40, "10/12/2026 23:59", "2º lote", 300, 50, ""],
+    ["Inteira", "Cadeira Inferior", "1º lote", 400, 120, "10/12/2026 23:59", "2º lote", 400, 150, ""],
+    ["Meia-entrada", "Cadeira Inferior", "1º lote", 200, 60, "10/12/2026 23:59", "2º lote", 200, 75, ""],
 ];
 
 const LEIA_ANTES = [
@@ -105,14 +58,11 @@ const LEIA_ANTES = [
     ["Estoque", "Só números, sem R$ (ex.: 500)."],
     ["Valor", "Em reais, com ou sem R$ (ex.: 80 ou R$ 80,00)."],
     [""],
-    ["Opções aceitas"],
-    ...Object.entries(OPCOES).map(([coluna, opcoes]) => [coluna, opcoes.join(", ")]),
-    [""],
     ["Importante", "Se a planilha tiver algum erro, nada é criado. Ela só cria itens novos: o que já existe no evento não é apagado nem alterado."],
 ];
 
 export type CenarioPlanilha =
-    "valida" | "com-aviso" | "modelo-antigo" | "aba-ausente" | "datas" | "colunas" | "lotes" | "minimo-maximo" | "estoque-moeda" | "varios";
+    "valida" | "com-aviso" | "modelo-antigo" | "aba-ausente" | "datas" | "colunas" | "lotes" | "grupo-inexistente" | "estoque-moeda" | "varios";
 
 export const CENARIOS_PLANILHA: Array<{ id: CenarioPlanilha; rotulo: string }> = [
     { id: "valida", rotulo: "Planilha certa (3 sessões, 2 grupos, 4 ingressos)" },
@@ -122,7 +72,7 @@ export const CENARIOS_PLANILHA: Array<{ id: CenarioPlanilha; rotulo: string }> =
     { id: "datas", rotulo: "Data e horário fora do formato" },
     { id: "colunas", rotulo: "Coluna faltando e cabeçalho diferente" },
     { id: "lotes", rotulo: "Lotes fora da estrutura" },
-    { id: "minimo-maximo", rotulo: "Mínimo maior que o máximo" },
+    { id: "grupo-inexistente", rotulo: "Grupo que não está na aba Grupos" },
     { id: "estoque-moeda", rotulo: "Estoque em formato de moeda" },
     { id: "varios", rotulo: "Vários erros juntos" },
 ];
@@ -140,7 +90,7 @@ export function montarPlanilha(cenario: CenarioPlanilha = "valida"): XLSX.WorkBo
 
     switch (cenario) {
         case "com-aviso":
-            ingressos[3][11] = "20/12/2026 23:59";
+            ingressos[3][5] = "20/12/2026 23:59";
             break;
         case "modelo-antigo":
             nomes = ["sessions", "groups", "tickets"];
@@ -155,20 +105,19 @@ export function montarPlanilha(cenario: CenarioPlanilha = "valida"): XLSX.WorkBo
             ];
             break;
         case "colunas":
-            // "Mínimo por pessoa" escrito de outro jeito e "Transferência" apagada.
-            ingressos = ingressos.map((l) => l.filter((_, i) => i !== 5));
-            ingressos[0][5] = "Qtd. mínima";
+            // "Grupo" escrito como "Setor" e a coluna "Lote 2 - Valor" apagada.
+            ingressos[0][1] = "Setor";
+            ingressos = ingressos.map((l) => l.filter((_, i) => i !== 8));
             break;
         case "lotes":
             // Estoque e valor do lote 2 trocados no cabeçalho + lote 2 sem estoque numa linha.
-            ingressos[0][13] = "Lote 2 - Valor";
-            ingressos[0][14] = "Lote 2 - Estoque";
-            ingressos[2][14] = "";
-            ingressos[2][13] = 50;
+            ingressos[0][7] = "Lote 2 - Valor";
+            ingressos[0][8] = "Lote 2 - Estoque";
+            ingressos[2][8] = "";
+            ingressos[2][7] = 50;
             break;
-        case "minimo-maximo":
-            ingressos[1][6] = 6;
-            ingressos[1][7] = 4;
+        case "grupo-inexistente":
+            ingressos[4][1] = "Cadeira Inferor";
             break;
         case "estoque-moeda":
             moeda = true;
@@ -178,8 +127,6 @@ export function montarPlanilha(cenario: CenarioPlanilha = "valida"): XLSX.WorkBo
                 ["Data", "Sessão 1", "Sessão 2", "Sessão 3"],
                 ["18/12/2026", "10:00", "11h30", "15:00"],
             ];
-            ingressos[1][6] = 6;
-            ingressos[1][7] = 4;
             ingressos[4][1] = "Cadeira Inferor";
             moeda = true;
             break;
@@ -193,7 +140,7 @@ export function montarPlanilha(cenario: CenarioPlanilha = "valida"): XLSX.WorkBo
     if (moeda) {
         // Estoque formatado como moeda: o número está certo, mas a célula diz R$ (caso real dos testes).
         for (let r = 1; r < ingressos.length; r++) {
-            for (const c of [9, 13]) {
+            for (const c of [3, 7]) {
                 const cel = ws[XLSX.utils.encode_cell({ r, c })];
                 if (cel) {
                     cel.z = '"R$" #,##0.00';
@@ -201,7 +148,7 @@ export function montarPlanilha(cenario: CenarioPlanilha = "valida"): XLSX.WorkBo
                 }
             }
         }
-        ws[XLSX.utils.encode_cell({ r: 1, c: 9 })] = { t: "s", v: "R$ 500,00" };
+        ws[XLSX.utils.encode_cell({ r: 1, c: 3 })] = { t: "s", v: "R$ 500,00" };
     }
     XLSX.utils.book_append_sheet(wb, ws, nomes[2]);
     if (cenario === "modelo-antigo") XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["tier"]]), "tiers");
@@ -216,7 +163,7 @@ const NOMES_ARQUIVO: Record<CenarioPlanilha, string> = {
     datas: "ingressos-datas.xlsx",
     colunas: "ingressos-colunas.xlsx",
     lotes: "ingressos-lotes.xlsx",
-    "minimo-maximo": "ingressos-limites.xlsx",
+    "grupo-inexistente": "ingressos-grupos.xlsx",
     "estoque-moeda": "ingressos-estoque.xlsx",
     varios: "ingressos-revisar.xlsx",
 };
@@ -710,36 +657,11 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 );
         }
 
-        for (const col of ["Tipo", "Modalidade", "Atribuição", "Transferência"] as const) {
-            if (colI[col] === undefined) continue;
-            const v = val(col);
-            if (!v) erro("obrigatorio", col, colI[col], `${col} em branco`, `Use uma destas opções: ${OPCOES[col].join(", ")}.`);
-            else if (!OPCOES[col].some((o) => normal(o) === normal(v)))
-                erro("opcao", col, colI[col], `${col} fora das opções`, `Use uma destas opções: ${OPCOES[col].join(", ")}.`);
-        }
-
-        const minimo = colI["Mínimo por pessoa"] !== undefined ? lerInteiro(l[colI["Mínimo por pessoa"]]) : null;
-        const maximo = colI["Máximo por pessoa"] !== undefined ? lerInteiro(l[colI["Máximo por pessoa"]]) : null;
-        for (const [col, v] of [
-            ["Mínimo por pessoa", minimo],
-            ["Máximo por pessoa", maximo],
-        ] as const) {
-            if (colI[col] !== undefined && (v === null || v < 1))
-                erro("quantidade", col, colI[col], `${col} precisa ser 1 ou mais`, "Use um número inteiro, sem casas decimais, como 4.");
-        }
-        if (minimo !== null && maximo !== null && minimo > maximo) {
-            erro(
-                "minimo-maximo",
-                "Mínimo por pessoa",
-                colI["Mínimo por pessoa"],
-                "Mínimo maior que o máximo por pessoa",
-                `O mínimo (${minimo}) precisa ser igual ou menor que o máximo (${maximo}). Ajuste um dos dois.`,
-            );
-        }
-
         const lotesIngresso: Ingresso["lotes"] = [];
         for (const n of numeros) {
             const cols = lotes.get(n)!;
+            // Coluna do lote faltando já virou erro no cabeçalho: não repete o mesmo problema em cada linha.
+            if (cols.Nome === undefined || cols.Estoque === undefined || cols.Valor === undefined) continue;
             const cel = (c: (typeof CAMPOS_LOTE)[number]) => (cols[c] !== undefined ? l[cols[c]!] : undefined);
             const usados = CAMPOS_LOTE.filter((c) => !vazia(cel(c)));
             if (!usados.length) continue;
@@ -808,7 +730,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
             }
             if (estoque !== null && valor !== null) lotesIngresso.push({ id: `l${n}`, nome: texto(cel("Nome")), estoque, valor, dataLimite });
         }
-        if (numeros.length && !lotesIngresso.length && ok)
+        if (numeros.length && !lotesIngresso.length && ok && !problemas.some((p) => p.codigo === "lote-coluna-ausente"))
             erro("sem-lote", "Lote 1 - Nome", lotes.get(numeros[0])?.Nome, "Ingresso sem lote", "Preencha pelo menos o lote 1 (nome, estoque e valor).");
 
         const chave = `${normal(grupo)}|${normal(nome)}`;
@@ -827,12 +749,6 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 id: `i${r}`,
                 nome,
                 grupo: previa.grupos.find((g) => normal(g) === normal(grupo)) ?? grupo,
-                tipo: OPCOES.Tipo.find((o) => normal(o) === normal(val("Tipo"))) ?? val("Tipo"),
-                modalidade: OPCOES.Modalidade.find((o) => normal(o) === normal(val("Modalidade"))) ?? val("Modalidade"),
-                atribuicao: OPCOES.Atribuição.find((o) => normal(o) === normal(val("Atribuição"))) ?? val("Atribuição"),
-                transferencia: OPCOES.Transferência.find((o) => normal(o) === normal(val("Transferência"))) ?? val("Transferência"),
-                minimo: minimo ?? 1,
-                maximo: maximo ?? 1,
                 lotes: lotesIngresso,
             });
         }

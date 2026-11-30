@@ -400,7 +400,7 @@ function EtapaRevisar({
                 </ul>
             </Cartao>
 
-            <Cartao titulo="Ingressos e lotes" apoio="Iguais em todas as sessões. Confira valores, estoques e regras.">
+            <Cartao titulo="Ingressos e lotes" apoio="Iguais em todas as sessões. Confira valores e estoques.">
                 <div className="flex flex-col gap-6">
                     {previa.grupos.map((g) => {
                         const ingressos = previa.ingressos.filter((i) => i.grupo === g);
@@ -409,48 +409,39 @@ function EtapaRevisar({
                                 <h3 className="text-sm font-semibold text-primary">
                                     {g} <span className="font-normal text-tertiary">· {plural(ingressos.length, "ingresso", "ingressos")}</span>
                                 </h3>
+                                {/* Uma linha por lote; o ingresso ocupa as linhas dos lotes dele, na mesma ordem da planilha. */}
                                 <div className="overflow-x-auto rounded-xl ring-1 ring-border-secondary">
-                                    <table className="w-full min-w-[720px] text-left text-sm">
+                                    <table className="w-full min-w-[560px] text-left text-sm">
                                         <thead className="bg-secondary text-xs text-tertiary">
                                             <tr>
                                                 <th className="px-4 py-2.5 font-semibold">Ingresso</th>
-                                                <th className="px-4 py-2.5 font-semibold">Regras</th>
-                                                <th className="px-4 py-2.5 font-semibold">Lotes</th>
+                                                <th className="px-4 py-2.5 font-semibold">Lote</th>
+                                                <th className="px-4 py-2.5 text-right font-semibold">Valor</th>
+                                                <th className="px-4 py-2.5 text-right font-semibold">Estoque</th>
+                                                <th className="px-4 py-2.5 font-semibold">Data limite</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-border-secondary">
-                                            {ingressos.map((i) => (
-                                                <tr key={i.id} className="align-top">
-                                                    <td className="px-4 py-3">
-                                                        <span className="block font-medium text-primary">{i.nome}</span>
-                                                        <span className="text-tertiary">
-                                                            {i.tipo} · {i.modalidade}
-                                                        </span>
-                                                    </td>
-                                                    <td className="px-4 py-3 text-tertiary">
-                                                        <span className="block">
-                                                            {i.minimo === i.maximo ? `${i.minimo} por pessoa` : `De ${i.minimo} a ${i.maximo} por pessoa`}
-                                                        </span>
-                                                        <span className="block">Atribuição: {i.atribuicao.toLowerCase()}</span>
-                                                        <span className="block">Transferência: {i.transferencia.toLowerCase()}</span>
-                                                    </td>
-                                                    <td className="px-4 py-3">
-                                                        <ul className="flex flex-col gap-1">
-                                                            {i.lotes.map((l) => (
-                                                                <li key={l.id} className="flex flex-wrap gap-x-2 text-tertiary">
-                                                                    <span className="font-medium text-secondary">{l.nome}</span>
-                                                                    <span className="tabular-nums">{brl(l.valor)}</span>
-                                                                    <span>· {plural(l.estoque, "unidade", "unidades")}</span>
-                                                                    <span>
-                                                                        · {l.dataLimite ? `até ${l.dataLimite.replace(" ", " às ")}` : "sem data limite"}
-                                                                    </span>
-                                                                </li>
-                                                            ))}
-                                                        </ul>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
+                                        {ingressos.map((i) => (
+                                            <tbody key={i.id} className="border-t border-secondary first-of-type:border-t-0">
+                                                {i.lotes.map((l, k) => (
+                                                    <tr key={l.id}>
+                                                        {k === 0 && (
+                                                            <td rowSpan={i.lotes.length} className="px-4 py-3 align-top font-medium text-primary">
+                                                                {i.nome}
+                                                            </td>
+                                                        )}
+                                                        <td className="px-4 py-3 text-secondary">{l.nome}</td>
+                                                        <td className="px-4 py-3 text-right text-secondary tabular-nums">{brl(l.valor)}</td>
+                                                        <td className="px-4 py-3 text-right text-secondary tabular-nums">
+                                                            {l.estoque.toLocaleString("pt-BR")}
+                                                        </td>
+                                                        <td className="px-4 py-3 text-tertiary tabular-nums">
+                                                            {l.dataLimite ? l.dataLimite.replace(" ", " às ") : "—"}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        ))}
                                     </table>
                                 </div>
                             </section>

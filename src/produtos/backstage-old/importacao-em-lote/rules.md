@@ -40,17 +40,17 @@ O cenário do evento (sem ou com ingressos) fica no navegador, com a chave `back
 - **IML-14** Com erro, nada avança: "A planilha tem N erros", "Nada foi criado no evento" e "Enviar planilha corrigida". Todos os erros aparecem de uma vez.
 - **IML-15** Cada erro diz onde está (aba, linha, coluna e célula, quando existem), o que é, como corrigir e o que está escrito na planilha. Erros iguais em 3 linhas ou mais viram um item só ("Linhas 2, 3, 4 e 5").
 - **IML-16** Aviso não bloqueia (ex.: data limite do lote depois da primeira sessão; grupo sem ingressos). Aparece na revisão, separado dos erros.
-- **IML-17** Revisão: o arquivo, "O que será criado em {evento}" (sessões, grupos, ingressos e lotes, com a conta "2 grupos × 3 sessões"), os avisos, as sessões e os ingressos com regras, valores, estoques e datas limite. "Criar ingressos" fica no cabeçalho, no lugar do "Continuar".
+- **IML-17** Revisão: o arquivo, "O que será criado em {evento}" (sessões, grupos, ingressos e lotes, com a conta "2 grupos × 3 sessões"), os avisos, as sessões e os ingressos de cada grupo numa tabela com uma linha por lote (lote, valor, estoque e data limite). "Criar ingressos" fica no cabeçalho, no lugar do "Continuar".
 - **IML-18** Importando: progresso por nível (Sessões › Grupos › Ingressos › Lotes) e "Fique nesta página até terminar".
 - **IML-19** Falha no processamento: "Não foi possível criar os ingressos", "nada foi criado no evento", "Tentar de novo" e "Voltar para a revisão". Nada de código de erro técnico na tela.
 - **IML-20** Sucesso: volta para Ingressos com o aviso "Ingressos criados" (o que foi criado e de qual arquivo) e as sessões novas marcadas com "Criada agora".
 
 ### Validações da planilha _(data/planilha.ts)_
 - **IML-30** Abas Sessões, Grupos e Ingressos, sem diferenciar acento e maiúscula. Abas em inglês (sessions, groups, tickets) viram o erro "Essa planilha segue o modelo antigo".
-- **IML-31** Colunas pelo nome. Coluna com nome parecido (ex.: "Qtd. mínima") vira "Coluna com nome diferente do modelo", com o nome esperado; coluna que não existe vira "Falta a coluna …".
+- **IML-31** Colunas pelo nome. Coluna com nome parecido (ex.: "Setor" no lugar de "Grupo") vira "Coluna com nome diferente do modelo", com o nome esperado; coluna que não existe vira "Falta a coluna …".
 - **IML-32** Sessões: uma linha por data, horários nas colunas Sessão 1, Sessão 2… Data em dd/mm/aaaa e horário em hh:mm (ou célula de data e hora do Excel). Sessão repetida na planilha ou já cadastrada no evento é erro.
 - **IML-33** Grupos: um por linha, sem repetir. Cada grupo é criado em todas as sessões.
-- **IML-34** Ingressos: nome, grupo (igual ao da aba Grupos), tipo, modalidade, atribuição, transferência, mínimo e máximo por pessoa (inteiros a partir de 1, mínimo ≤ máximo). Mesmo nome no mesmo grupo é erro.
+- **IML-34** Ingressos: só o nome do ingresso e o grupo (igual ao da aba Grupos), mais os lotes. A planilha não pede regras de venda (tipo, modalidade, atribuição, transferência, mínimo e máximo por pessoa): monta só a estrutura sessão › grupo › ingresso › lote. Mesmo nome no mesmo grupo é erro.
 - **IML-35** Lotes: 4 colunas por lote, lado a lado, nesta ordem: "Lote N - Nome", "Estoque", "Valor" e "Data limite" (opcional). Lotes numerados em sequência. Lote com nome, estoque ou valor faltando é "Lote N incompleto". Todo ingresso precisa de pelo menos um lote.
 - **IML-36** Estoque é quantidade: texto com R$ ou célula formatada como moeda vira "Estoque em formato de moeda". Valor aceita 80, 80,00 ou R$ 80,00.
 
@@ -67,7 +67,7 @@ O cenário do evento (sem ou com ingressos) fica no navegador, com a chave `back
 - Nova importação só adiciona. Atualizar, substituir ou excluir a estrutura existente pela planilha não está definido; sessão repetida bloqueia.
 - Grupos e ingressos da planilha valem para todas as sessões (é o que a ferramenta de hoje parece fazer: 4 grupos × 9 sessões = 36 grupos).
 - Nomes das abas e colunas em português e o formato dos lotes (4 colunas por lote).
-- Listas de opções de Tipo, Modalidade, Atribuição e Transferência são fictícias.
+- Regras de venda (tipo, modalidade, atribuição, transferência, limites por pessoa) ficam fora da planilha: a confirmar onde e quando são configuradas depois de criar.
 - Limite de 5 MB e só .xlsx.
 - Nome "Criar por planilha": quem já usa a ferramenta procura por "importar". Vale um aviso de lançamento e incluir "importar" na busca/ajuda.
 - "Criar manualmente" precisa levar à criação de grupos (o primeiro passo de verdade). Se abrir "Editar grupos", o título de lá precisa falar em criar quando o evento ainda não tem grupos.

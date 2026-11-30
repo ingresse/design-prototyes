@@ -41,12 +41,6 @@ export interface Lote {
 export interface Ingresso {
     id: string;
     nome: string;
-    tipo: string;
-    modalidade: string;
-    atribuicao: string;
-    transferencia: string;
-    minimo: number;
-    maximo: number;
     lotes: Lote[];
 }
 
@@ -102,15 +96,9 @@ export function frasePorExtenso(r: ResumoEstrutura) {
 /* -------------------- Estrutura já cadastrada (cenário 2) -------------------- */
 
 function estruturaExistente(): Sessao[] {
-    const ingresso = (id: string, nome: string, tipo: string, valor: number): Ingresso => ({
+    const ingresso = (id: string, nome: string, valor: number): Ingresso => ({
         id,
         nome,
-        tipo,
-        modalidade: "Pago",
-        atribuicao: "Na compra",
-        transferencia: "Permitida",
-        minimo: 1,
-        maximo: 4,
         lotes: [
             { id: `${id}-l1`, nome: "1º lote", estoque: 800, valor, dataLimite: "04/12/2026 23:59" },
             { id: `${id}-l2`, nome: "2º lote", estoque: 800, valor: valor + 20, dataLimite: "" },
@@ -125,9 +113,9 @@ function estruturaExistente(): Sessao[] {
                 {
                     id: "ex-s1-arq",
                     nome: "Arquibancada",
-                    ingressos: [ingresso("ex-arq-int", "Inteira", "Inteira", 60), ingresso("ex-arq-meia", "Meia-entrada", "Meia-entrada", 30)],
+                    ingressos: [ingresso("ex-arq-int", "Inteira", 60), ingresso("ex-arq-meia", "Meia-entrada", 30)],
                 },
-                { id: "ex-s1-cad", nome: "Cadeira Superior", ingressos: [ingresso("ex-cad-int", "Inteira", "Inteira", 90)] },
+                { id: "ex-s1-cad", nome: "Cadeira Superior", ingressos: [ingresso("ex-cad-int", "Inteira", 90)] },
             ],
         },
     ];
