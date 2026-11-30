@@ -35,8 +35,8 @@ import { Dot } from "@/components/foundations/dot-icon";
 import { cx } from "@/utils/cx";
 import LogoBlack from "../../../assets/Company logo_black.svg";
 import LogoWhite from "../../../assets/Company logo_white.svg";
-import { AlterarStatusModal, ORDEM_STATUS } from "./eventos/AlterarStatusModal";
-import { EVENTO_STATUS_BADGE_COLOR, EVENTO_STATUS_LABEL, setEventoStatus, useEventoAtual, type EventoStatus } from "./eventos/eventos";
+import { AlterarStatusModal, ORDEM_STATUS } from "../eventos/components/AlterarStatusModal";
+import { EVENTO_STATUS_BADGE_COLOR, EVENTO_STATUS_LABEL, setEventoStatus, useEventoAtual, type EventoStatus } from "../eventos/data/eventos";
 
 /** Logo da Ingresse, clicável, leva para a home do Backstage.
  *  O alvo era a altura da imagem, 20px: no telefone só acertava quem mirasse bem. O padding leva
@@ -47,7 +47,7 @@ const BrandLogo = ({ className }: { className?: string }) => {
     return (
         <button
             type="button"
-            onClick={() => navigate("/backstage")}
+            onClick={() => navigate("/backstage-old")}
             aria-label="Ir para a home do Backstage"
             className="-mx-1 -my-1.5 flex shrink-0 items-center rounded-md px-1 py-3 transition-opacity duration-100 ease-linear hover:opacity-80"
         >
@@ -478,9 +478,9 @@ const PRODUCER_NAV: Array<{
     href?: string;
     children?: Array<{ id: string; label: string }>;
 }> = [
-    { id: "eventos", icon: Calendar, label: "Eventos", href: "/backstage/eventos" },
-    { id: "pedidos", icon: ShoppingCart01, label: "Pedidos", href: "/backstage/pedidos" },
-    { id: "permissao", icon: UsersPlus, label: "Permissão", href: "/backstage/permissao-envio" },
+    { id: "eventos", icon: Calendar, label: "Eventos", href: "/backstage-old/eventos" },
+    { id: "pedidos", icon: ShoppingCart01, label: "Pedidos", href: "/backstage-old/pedidos" },
+    { id: "permissao", icon: UsersPlus, label: "Permissão", href: "/backstage-old/permissao-envio" },
     { id: "produtos", icon: Package, label: "Produtos" },
     {
         id: "publico",
@@ -522,46 +522,46 @@ interface EventNavSection {
 const EVENT_NAV: EventNavSection[] = [
     {
         id: "informacoes-evento", label: "Informações do evento", icon: InfoCircle, items: [
-            { id: "informacoes-gerais", label: "Informações do evento", href: "/backstage/informacoes-evento" },
+            { id: "informacoes-gerais", label: "Informações do evento", href: "/backstage-old/informacoes-evento" },
         ],
     },
-    { id: "equipe-de-operacao", label: "Equipe de operação", icon: UsersPlus, novo: true, items: [{ id: "grupos-operacao", label: "Grupos de operação", href: "/backstage/equipe-de-operacao" }] },
+    { id: "equipe-de-operacao", label: "Equipe de operação", icon: UsersPlus, novo: true, items: [{ id: "grupos-operacao", label: "Grupos de operação", href: "/backstage-old/equipe-de-operacao" }] },
     {
         id: "itens", label: "Itens", icon: ShoppingCart01, items: [
-            { id: "catalogo-ingressos", label: "Ingressos", href: "/backstage/catalogo/ingressos" },
-            { id: "catalogo-combos", label: "Combos", href: "/backstage/catalogo/ingressos" },
-            { id: "catalogo-produtos", label: "Produtos", href: "/backstage/catalogo/ingressos", novo: true },
+            { id: "catalogo-ingressos", label: "Ingressos", href: "/backstage-old/catalogo/ingressos" },
+            { id: "catalogo-combos", label: "Combos", href: "/backstage-old/catalogo/ingressos" },
+            { id: "catalogo-produtos", label: "Produtos", href: "/backstage-old/catalogo/ingressos", novo: true },
         ],
     },
     {
         id: "cortesias", label: "Emissão de ingressos", icon: Ticket01, novo: true, items: [
-            { id: "emissao-cortesias", label: "Cortesia", href: "/backstage/cortesias" },
-            { id: "bilheteria-online", label: "Bilheteria online", href: "/backstage/bilheteria" },
+            { id: "emissao-cortesias", label: "Cortesia", href: "/backstage-old/cortesias" },
+            { id: "bilheteria-online", label: "Bilheteria online", href: "/backstage-old/bilheteria" },
         ],
     },
     {
         id: "relatorios", label: "Relatórios", icon: File03, items: [
-            { id: "vendas-por-grupo", label: "Vendas", href: "/backstage/relatorios/vendas-por-grupo" },
-            { id: "transacoes", label: "Transações", href: "/backstage/relatorios/transacoes" },
-            { id: "acesso", label: "Acesso", href: "/backstage/relatorios/acesso" },
-            { id: "bordero", label: "Borderô", href: "/backstage/relatorios/bordero" },
-            { id: "transferencias", label: "Transferências", href: "/backstage/relatorios/transferencias" },
-            { id: "comparativos", label: "Comparativos", href: "/backstage/relatorios/comparativos", novo: true },
-            { id: "relatorio-questionarios", label: "Questionários", href: "/backstage/relatorios/questionarios" },
-            { id: "relatorio-personalizado", label: "Relatório personalizado", href: "/backstage/relatorios/relatorio-personalizado", ia: true },
+            { id: "vendas-por-grupo", label: "Vendas", href: "/backstage-old/relatorios/vendas-por-grupo" },
+            { id: "transacoes", label: "Transações", href: "/backstage-old/relatorios/transacoes" },
+            { id: "acesso", label: "Acesso", href: "/backstage-old/relatorios/acesso" },
+            { id: "bordero", label: "Borderô", href: "/backstage-old/relatorios/bordero" },
+            { id: "transferencias", label: "Transferências", href: "/backstage-old/relatorios/transferencias" },
+            { id: "comparativos", label: "Comparativos", href: "/backstage-old/relatorios/comparativos", novo: true },
+            { id: "relatorio-questionarios", label: "Questionários", href: "/backstage-old/relatorios/questionarios" },
+            { id: "relatorio-personalizado", label: "Relatório personalizado", href: "/backstage-old/relatorios/relatorio-personalizado", ia: true },
         ],
     },
-    { id: "marketing", label: "Marketing", icon: Announcement01, items: [{ id: "chave-de-acesso", label: "Chave de acesso", href: "/backstage/marketing/chave-de-acesso" }] },
+    { id: "marketing", label: "Marketing", icon: Announcement01, items: [{ id: "chave-de-acesso", label: "Chave de acesso", href: "/backstage-old/marketing/chave-de-acesso" }] },
 ];
 
 // Menu do contexto da Equipe de operação v3 (variante "gestao-operacao").
 const EVENT_NAV_GESTAO_OPERACAO: EventNavSection[] = [
-    { id: "informacoes-evento", label: "Informações do evento", icon: InfoCircle, items: [{ id: "informacoes-gerais", label: "Informações do evento", href: "/backstage/informacoes-evento" }] },
+    { id: "informacoes-evento", label: "Informações do evento", icon: InfoCircle, items: [{ id: "informacoes-gerais", label: "Informações do evento", href: "/backstage-old/informacoes-evento" }] },
     {
         id: "itens", label: "Itens", icon: ShoppingCart01, items: [
-            { id: "catalogo-ingressos", label: "Ingressos", href: "/backstage/catalogo/ingressos" },
-            { id: "catalogo-combos", label: "Combos", href: "/backstage/catalogo/ingressos" },
-            { id: "catalogo-produtos", label: "Produtos", href: "/backstage/catalogo/ingressos", novo: true },
+            { id: "catalogo-ingressos", label: "Ingressos", href: "/backstage-old/catalogo/ingressos" },
+            { id: "catalogo-combos", label: "Combos", href: "/backstage-old/catalogo/ingressos" },
+            { id: "catalogo-produtos", label: "Produtos", href: "/backstage-old/catalogo/ingressos", novo: true },
         ],
     },
     {
@@ -572,25 +572,25 @@ const EVENT_NAV_GESTAO_OPERACAO: EventNavSection[] = [
     },
     {
         id: "cortesias", label: "Cortesias", icon: Ticket01, items: [
-            { id: "emissao-cortesias", label: "Cortesia", href: "/backstage/cortesias" },
-            { id: "bilheteria-online", label: "Bilheteria online", href: "/backstage/bilheteria" },
+            { id: "emissao-cortesias", label: "Cortesia", href: "/backstage-old/cortesias" },
+            { id: "bilheteria-online", label: "Bilheteria online", href: "/backstage-old/bilheteria" },
         ],
     },
     // Primeiro nível, logo abaixo de Cortesias e sem submenu — como no Figma.
     { id: "gerenciamento-cotas", label: "Gerenciamento de cotas", icon: Settings03, items: [] },
     {
         id: "relatorios", label: "Relatórios", icon: File03, items: [
-            { id: "vendas-por-grupo", label: "Vendas", href: "/backstage/relatorios/vendas-por-grupo" },
-            { id: "transacoes", label: "Transações", href: "/backstage/relatorios/transacoes" },
-            { id: "acesso", label: "Acesso", href: "/backstage/relatorios/acesso" },
-            { id: "bordero", label: "Borderô", href: "/backstage/relatorios/bordero" },
-            { id: "transferencias", label: "Transferências", href: "/backstage/relatorios/transferencias" },
-            { id: "comparativos", label: "Comparativos", href: "/backstage/relatorios/comparativos" },
-            { id: "relatorio-questionarios", label: "Questionários", href: "/backstage/relatorios/questionarios" },
-            { id: "relatorio-personalizado", label: "Relatório personalizado", href: "/backstage/relatorios/relatorio-personalizado", ia: true },
+            { id: "vendas-por-grupo", label: "Vendas", href: "/backstage-old/relatorios/vendas-por-grupo" },
+            { id: "transacoes", label: "Transações", href: "/backstage-old/relatorios/transacoes" },
+            { id: "acesso", label: "Acesso", href: "/backstage-old/relatorios/acesso" },
+            { id: "bordero", label: "Borderô", href: "/backstage-old/relatorios/bordero" },
+            { id: "transferencias", label: "Transferências", href: "/backstage-old/relatorios/transferencias" },
+            { id: "comparativos", label: "Comparativos", href: "/backstage-old/relatorios/comparativos" },
+            { id: "relatorio-questionarios", label: "Questionários", href: "/backstage-old/relatorios/questionarios" },
+            { id: "relatorio-personalizado", label: "Relatório personalizado", href: "/backstage-old/relatorios/relatorio-personalizado", ia: true },
         ],
     },
-    { id: "marketing", label: "Marketing", icon: Announcement01, items: [{ id: "chave-de-acesso", label: "Chave de acesso", href: "/backstage/marketing/chave-de-acesso" }] },
+    { id: "marketing", label: "Marketing", icon: Announcement01, items: [{ id: "chave-de-acesso", label: "Chave de acesso", href: "/backstage-old/marketing/chave-de-acesso" }] },
     { id: "coleta-dados", label: "Coleta de dados", icon: ClipboardCheck, items: [] },
 ];
 
@@ -859,16 +859,16 @@ const ProducerRail = ({ activeProducer }: { activeProducer?: string }) => (
                 </button>
             </div>
             <nav className="flex flex-col items-center gap-1">
-                <ProducerRailItem icon={Calendar} label="Eventos" href="/backstage/eventos" isActive={activeProducer === "eventos" || !activeProducer} />
-                <ProducerRailItem icon={UsersPlus} label="Membros" href="/backstage/membros" isActive={activeProducer === "equipe"} />
+                <ProducerRailItem icon={Calendar} label="Eventos" href="/backstage-old/eventos" isActive={activeProducer === "eventos" || !activeProducer} />
+                <ProducerRailItem icon={UsersPlus} label="Membros" href="/backstage-old/membros" isActive={activeProducer === "equipe"} />
                 <ProducerRailItem icon={Bank} label="Finanças" />
                 <ProducerRailItem
                     icon={ShoppingCart01}
                     label="Pedidos"
-                    href="/backstage/pedidos"
+                    href="/backstage-old/pedidos"
                     isActive={activeProducer === "pedidos"}
                 />
-                <ProducerRailItem icon={Users01} label="Público" href="/backstage/publico" isActive={activeProducer === "publico"} />
+                <ProducerRailItem icon={Users01} label="Público" href="/backstage-old/publico" isActive={activeProducer === "publico"} />
                 <ProducerRailItem icon={Settings01} label="Ajustes" />
             </nav>
         </div>
@@ -899,10 +899,10 @@ const EventRail = ({ activeSection, activeItem, railVariant }: EventRailProps) =
 /* ------------------------------------------------------------------ */
 
 const ORG_NAV: Array<{ id: string; icon: ComponentType<{ className?: string }>; label: string; href?: string }> = [
-    { id: "eventos", icon: Calendar, label: "Eventos", href: "/backstage/eventos" },
-    { id: "equipe", icon: UsersPlus, label: "Membros", href: "/backstage/membros" },
+    { id: "eventos", icon: Calendar, label: "Eventos", href: "/backstage-old/eventos" },
+    { id: "equipe", icon: UsersPlus, label: "Membros", href: "/backstage-old/membros" },
     { id: "financas", icon: Bank, label: "Finanças" },
-    { id: "pedidos", icon: ShoppingCart01, label: "Pedidos", href: "/backstage/pedidos" },
+    { id: "pedidos", icon: ShoppingCart01, label: "Pedidos", href: "/backstage-old/pedidos" },
     { id: "publico", icon: Users01, label: "Público" },
     { id: "ajustes", icon: Settings01, label: "Ajustes" },
 ];
@@ -1109,7 +1109,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
                 expandedKeys={expandedKeys}
                 onExpandedChange={(keys: Set<Key>) => setExpandedKeys(new Set(keys))}
             >
-                <TreeView.Item id="informacoes-evento" textValue="Informações do evento" href="/backstage/informacoes-evento">
+                <TreeView.Item id="informacoes-evento" textValue="Informações do evento" href="/backstage-old/informacoes-evento">
                     <TreeView.ItemContent icon={InfoCircle} className={activeSection === "informacoes-evento" ? ACTIVE_CLASS : undefined}>
                         Informações do evento
                     </TreeView.ItemContent>
@@ -1117,7 +1117,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
 
                 <TreeView.Item id="itens" textValue="Itens">
                     <TreeView.ItemContent icon={ShoppingCart01}>Itens</TreeView.ItemContent>
-                    <TreeView.Item id="catalogo-ingressos" textValue="Ingressos" href="/backstage/catalogo/ingressos">
+                    <TreeView.Item id="catalogo-ingressos" textValue="Ingressos" href="/backstage-old/catalogo/ingressos">
                         <TreeView.ItemContent className={itemClass("catalogo-ingressos")}>Ingressos</TreeView.ItemContent>
                     </TreeView.Item>
                     <TreeView.Item id="catalogo-combos" textValue="Combos">
@@ -1126,7 +1126,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
                     <TreeView.Item id="catalogo-produtos" textValue="Produtos">
                         <TreeView.ItemContent className={itemClass("catalogo-produtos")}>Produtos</TreeView.ItemContent>
                     </TreeView.Item>
-                    <TreeView.Item id="catalogo-aberturas" textValue="Aberturas de vendas" href="/backstage/catalogo/aberturas-de-vendas">
+                    <TreeView.Item id="catalogo-aberturas" textValue="Aberturas de vendas" href="/backstage-old/catalogo/aberturas-de-vendas">
                         <TreeView.ItemContent className={itemClass("catalogo-aberturas")}>Aberturas de vendas</TreeView.ItemContent>
                     </TreeView.Item>
                 </TreeView.Item>
@@ -1143,10 +1143,10 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
 
                 <TreeView.Item id="cortesias" textValue="Cortesias">
                     <TreeView.ItemContent icon={Ticket01}>Cortesias</TreeView.ItemContent>
-                    <TreeView.Item id="emissao-cortesias" textValue="Cortesia" href="/backstage/cortesias">
+                    <TreeView.Item id="emissao-cortesias" textValue="Cortesia" href="/backstage-old/cortesias">
                         <TreeView.ItemContent className={itemClass("emissao-cortesias")}>Cortesia</TreeView.ItemContent>
                     </TreeView.Item>
-                    <TreeView.Item id="bilheteria-online" textValue="Bilheteria online" href="/backstage/bilheteria">
+                    <TreeView.Item id="bilheteria-online" textValue="Bilheteria online" href="/backstage-old/bilheteria">
                         <TreeView.ItemContent className={itemClass("bilheteria-online")}>Bilheteria online</TreeView.ItemContent>
                     </TreeView.Item>
                 </TreeView.Item>
@@ -1159,28 +1159,28 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
 
                 <TreeView.Item id="relatorios" textValue="Relatórios">
                     <TreeView.ItemContent icon={File03}>Relatórios</TreeView.ItemContent>
-                    <TreeView.Item id="vendas-por-grupo" textValue="Vendas" href="/backstage/relatorios/vendas-por-grupo">
+                    <TreeView.Item id="vendas-por-grupo" textValue="Vendas" href="/backstage-old/relatorios/vendas-por-grupo">
                         <TreeView.ItemContent className={itemClass("vendas-por-grupo")}>Vendas</TreeView.ItemContent>
                     </TreeView.Item>
-                    <TreeView.Item id="transacoes" textValue="Transações" href="/backstage/relatorios/transacoes">
+                    <TreeView.Item id="transacoes" textValue="Transações" href="/backstage-old/relatorios/transacoes">
                         <TreeView.ItemContent className={itemClass("transacoes")}>Transações</TreeView.ItemContent>
                     </TreeView.Item>
-                    <TreeView.Item id="acesso" textValue="Acesso" href="/backstage/relatorios/acesso">
+                    <TreeView.Item id="acesso" textValue="Acesso" href="/backstage-old/relatorios/acesso">
                         <TreeView.ItemContent className={itemClass("acesso")}>Acesso</TreeView.ItemContent>
                     </TreeView.Item>
-                    <TreeView.Item id="bordero" textValue="Borderô" href="/backstage/relatorios/bordero">
+                    <TreeView.Item id="bordero" textValue="Borderô" href="/backstage-old/relatorios/bordero">
                         <TreeView.ItemContent className={itemClass("bordero")}>Borderô</TreeView.ItemContent>
                     </TreeView.Item>
-                    <TreeView.Item id="transferencias" textValue="Transferências" href="/backstage/relatorios/transferencias">
+                    <TreeView.Item id="transferencias" textValue="Transferências" href="/backstage-old/relatorios/transferencias">
                         <TreeView.ItemContent className={itemClass("transferencias")}>Transferências</TreeView.ItemContent>
                     </TreeView.Item>
-                    <TreeView.Item id="comparativos" textValue="Comparativos" href="/backstage/relatorios/comparativos">
+                    <TreeView.Item id="comparativos" textValue="Comparativos" href="/backstage-old/relatorios/comparativos">
                         <TreeView.ItemContent className={itemClass("comparativos")}>Comparativos</TreeView.ItemContent>
                     </TreeView.Item>
-                    <TreeView.Item id="relatorio-questionarios" textValue="Questionários" href="/backstage/relatorios/questionarios">
+                    <TreeView.Item id="relatorio-questionarios" textValue="Questionários" href="/backstage-old/relatorios/questionarios">
                         <TreeView.ItemContent className={itemClass("relatorio-questionarios")}>Questionários</TreeView.ItemContent>
                     </TreeView.Item>
-                    <TreeView.Item id="relatorio-personalizado" textValue="Relatório personalizado" href="/backstage/relatorios/relatorio-personalizado">
+                    <TreeView.Item id="relatorio-personalizado" textValue="Relatório personalizado" href="/backstage-old/relatorios/relatorio-personalizado">
                         <TreeView.ItemContent
                             className={itemClass("relatorio-personalizado")}
                             action={
@@ -1196,7 +1196,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
 
                 <TreeView.Item id="marketing" textValue="Marketing">
                     <TreeView.ItemContent icon={Announcement01}>Marketing</TreeView.ItemContent>
-                    <TreeView.Item id="chave-de-acesso" textValue="Chave de acesso" href="/backstage/marketing/chave-de-acesso">
+                    <TreeView.Item id="chave-de-acesso" textValue="Chave de acesso" href="/backstage-old/marketing/chave-de-acesso">
                         <TreeView.ItemContent className={itemClass("chave-de-acesso")}>Chave de acesso</TreeView.ItemContent>
                     </TreeView.Item>
                 </TreeView.Item>
@@ -1217,13 +1217,13 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
             expandedKeys={expandedKeys}
             onExpandedChange={(keys: Set<Key>) => setExpandedKeys(new Set(keys))}
         >
-            <TreeView.Item id="informacoes-evento" textValue="Informações do evento" href="/backstage/informacoes-evento">
+            <TreeView.Item id="informacoes-evento" textValue="Informações do evento" href="/backstage-old/informacoes-evento">
                 <TreeView.ItemContent icon={InfoCircle} className={activeSection === "informacoes-evento" ? ACTIVE_CLASS : undefined}>
                     Informações do evento
                 </TreeView.ItemContent>
             </TreeView.Item>
 
-            <TreeView.Item id="equipe-de-operacao" textValue="Equipe de operação" href="/backstage/equipe-de-operacao">
+            <TreeView.Item id="equipe-de-operacao" textValue="Equipe de operação" href="/backstage-old/equipe-de-operacao">
                 <TreeView.ItemContent
                     icon={UsersPlus}
                     className={activeSection === "equipe-de-operacao" ? ACTIVE_CLASS : undefined}
@@ -1234,7 +1234,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
 
             <TreeView.Item id="itens" textValue="Itens">
                 <TreeView.ItemContent icon={ShoppingCart01}>Itens</TreeView.ItemContent>
-                <TreeView.Item id="catalogo-ingressos" textValue="Ingressos" href="/backstage/catalogo/ingressos">
+                <TreeView.Item id="catalogo-ingressos" textValue="Ingressos" href="/backstage-old/catalogo/ingressos">
                     <TreeView.ItemContent className={itemClass("catalogo-ingressos")}>Ingressos</TreeView.ItemContent>
                 </TreeView.Item>
                 <TreeView.Item id="catalogo-combos" textValue="Combos">
@@ -1243,45 +1243,45 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
                 <TreeView.Item id="catalogo-produtos" textValue="Produtos">
                     <TreeView.ItemContent className={itemClass("catalogo-produtos")}>Produtos</TreeView.ItemContent>
                 </TreeView.Item>
-                <TreeView.Item id="catalogo-aberturas" textValue="Aberturas de vendas" href="/backstage/catalogo/aberturas-de-vendas">
+                <TreeView.Item id="catalogo-aberturas" textValue="Aberturas de vendas" href="/backstage-old/catalogo/aberturas-de-vendas">
                     <TreeView.ItemContent className={itemClass("catalogo-aberturas")}>Aberturas de vendas</TreeView.ItemContent>
                 </TreeView.Item>
             </TreeView.Item>
 
             <TreeView.Item id="cortesias" textValue="Emissão de ingressos">
                 <TreeView.ItemContent icon={Ticket01}>Emissão de ingressos</TreeView.ItemContent>
-                <TreeView.Item id="emissao-cortesias" textValue="Cortesia" href="/backstage/cortesias">
+                <TreeView.Item id="emissao-cortesias" textValue="Cortesia" href="/backstage-old/cortesias">
                     <TreeView.ItemContent className={itemClass("emissao-cortesias")}>Cortesia</TreeView.ItemContent>
                 </TreeView.Item>
-                <TreeView.Item id="bilheteria-online" textValue="Bilheteria online" href="/backstage/bilheteria">
+                <TreeView.Item id="bilheteria-online" textValue="Bilheteria online" href="/backstage-old/bilheteria">
                     <TreeView.ItemContent className={itemClass("bilheteria-online")}>Bilheteria online</TreeView.ItemContent>
                 </TreeView.Item>
             </TreeView.Item>
 
             <TreeView.Item id="relatorios" textValue="Relatórios">
                 <TreeView.ItemContent icon={File03}>Relatórios</TreeView.ItemContent>
-                <TreeView.Item id="vendas-por-grupo" textValue="Vendas" href="/backstage/relatorios/vendas-por-grupo">
+                <TreeView.Item id="vendas-por-grupo" textValue="Vendas" href="/backstage-old/relatorios/vendas-por-grupo">
                     <TreeView.ItemContent className={itemClass("vendas-por-grupo")}>Vendas</TreeView.ItemContent>
                 </TreeView.Item>
-                <TreeView.Item id="transacoes" textValue="Transações" href="/backstage/relatorios/transacoes">
+                <TreeView.Item id="transacoes" textValue="Transações" href="/backstage-old/relatorios/transacoes">
                     <TreeView.ItemContent className={itemClass("transacoes")}>Transações</TreeView.ItemContent>
                 </TreeView.Item>
-                <TreeView.Item id="acesso" textValue="Acesso" href="/backstage/relatorios/acesso">
+                <TreeView.Item id="acesso" textValue="Acesso" href="/backstage-old/relatorios/acesso">
                     <TreeView.ItemContent className={itemClass("acesso")}>Acesso</TreeView.ItemContent>
                 </TreeView.Item>
-                <TreeView.Item id="bordero" textValue="Borderô" href="/backstage/relatorios/bordero">
+                <TreeView.Item id="bordero" textValue="Borderô" href="/backstage-old/relatorios/bordero">
                     <TreeView.ItemContent className={itemClass("bordero")}>Borderô</TreeView.ItemContent>
                 </TreeView.Item>
-                <TreeView.Item id="transferencias" textValue="Transferências" href="/backstage/relatorios/transferencias">
+                <TreeView.Item id="transferencias" textValue="Transferências" href="/backstage-old/relatorios/transferencias">
                     <TreeView.ItemContent className={itemClass("transferencias")}>Transferências</TreeView.ItemContent>
                 </TreeView.Item>
-                <TreeView.Item id="comparativos" textValue="Comparativos" href="/backstage/relatorios/comparativos">
+                <TreeView.Item id="comparativos" textValue="Comparativos" href="/backstage-old/relatorios/comparativos">
                     <TreeView.ItemContent className={itemClass("comparativos")}>Comparativos</TreeView.ItemContent>
                 </TreeView.Item>
-                <TreeView.Item id="relatorio-questionarios" textValue="Questionários" href="/backstage/relatorios/questionarios">
+                <TreeView.Item id="relatorio-questionarios" textValue="Questionários" href="/backstage-old/relatorios/questionarios">
                     <TreeView.ItemContent className={itemClass("relatorio-questionarios")}>Questionários</TreeView.ItemContent>
                 </TreeView.Item>
-                <TreeView.Item id="relatorio-personalizado" textValue="Relatório personalizado" href="/backstage/relatorios/relatorio-personalizado">
+                <TreeView.Item id="relatorio-personalizado" textValue="Relatório personalizado" href="/backstage-old/relatorios/relatorio-personalizado">
                     <TreeView.ItemContent
                         className={itemClass("relatorio-personalizado")}
                         action={
@@ -1297,7 +1297,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
 
             <TreeView.Item id="marketing" textValue="Marketing">
                 <TreeView.ItemContent icon={Announcement01}>Marketing</TreeView.ItemContent>
-                <TreeView.Item id="chave-de-acesso" textValue="Chave de acesso" href="/backstage/marketing/chave-de-acesso">
+                <TreeView.Item id="chave-de-acesso" textValue="Chave de acesso" href="/backstage-old/marketing/chave-de-acesso">
                     <TreeView.ItemContent className={itemClass("chave-de-acesso")}>Chave de acesso</TreeView.ItemContent>
                 </TreeView.Item>
             </TreeView.Item>
