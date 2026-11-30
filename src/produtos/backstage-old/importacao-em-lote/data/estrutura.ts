@@ -36,6 +36,8 @@ export interface Lote {
     valor: number;
     /** "dd/mm/aaaa hh:mm" ou vazio. */
     dataLimite: string;
+    /** Lote com erro na planilha: o que está escrito lá, para o espelho mostrar. */
+    bruto?: { estoque: string; valor: string };
 }
 
 export interface Ingresso {

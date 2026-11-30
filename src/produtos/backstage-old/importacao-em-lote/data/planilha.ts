@@ -5,7 +5,7 @@
  */
 
 import * as XLSX from "xlsx";
-import { chaveSessao, type Grupo, type Ingresso, type Sessao } from "./estrutura";
+import { brl, chaveSessao, type Grupo, type Ingresso, type Sessao } from "./estrutura";
 
 /* ------------------------------ Modelo ------------------------------ */
 /* O modelo segue o formato que a operação já usa (abas Sessões, Grupos e Ingressos, nessa ordem;
@@ -298,7 +298,7 @@ export type CampoIngressoOpcional = keyof typeof OPCIONAIS_INGRESSO;
 
 export interface Previa {
     /** Na ordem de leitura da aba Sessões (linha por linha, da esquerda para a direita): Sessão 1, 2, 3… */
-    sessoes: Array<{ data: string; hora: string; numero: number }>;
+    sessoes: Array<{ data: string; hora: string; numero: number; linha: number; coluna: string; valida: boolean }>;
     grupos: GrupoPrevia[];
     ingressos: Array<Ingresso & { grupo: string; linha: number; detalhes: Partial<Record<CampoIngressoOpcional, string>> }>;
     /** A planilha trouxe colunas de regra (quantidade por usuário, tipo, transferência…) que não são lidas aqui. */
@@ -444,6 +444,22 @@ function lerOpcionais<K extends string>(l: Celula[], cols: Partial<Record<K, num
         if (v) out[campo] = v;
     }
     return out;
+}
+
+/** Lote com erro: entra no espelho com o que está escrito na planilha, para a pessoa ver o que corrigir. */
+function loteBruto(n: number, cel: (c: CampoLote) => Celula): Ingresso["lotes"][number] {
+    return {
+        id: `l${n}`,
+        nome: texto(cel("Nome do lote")) || "—",
+        estoque: 0,
+        valor: 0,
+        dataLimite: texto(cel("Data limite")),
+        bruto: {
+            estoque: comoAparece(cel("Estoque")) || "—",
+            // Valor que dá para ler aparece formatado; o que não dá, como está na planilha.
+            valor: lerValor(cel("Valor")) !== null ? brl(lerValor(cel("Valor"))!) : comoAparece(cel("Valor")) || "—",
+        },
+    };
 }
 
 /** Lê o arquivo e valida tudo de uma vez, para a pessoa corrigir todos os pontos numa rodada só. */
@@ -628,11 +644,11 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     comoCorrigir: "Use hh:mm, como 11:30.",
                     naPlanilha: texto(c),
                 });
-                continue;
             }
-            if (!data) continue;
+            // Toda sessão entra no espelho, inclusive a com erro (marcada), para o erro aparecer na linha dela.
+            let valida = !!data && !!hora;
             const chave = `${data} ${hora}`;
-            if (vistas.has(chave)) {
+            if (valida && vistas.has(chave)) {
                 add({
                     gravidade: "erro",
                     aba: "Sessões",
@@ -642,12 +658,12 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     celula: ref(r, ch.i),
                     titulo: "Sessão repetida na planilha",
                     comoCorrigir: `${data} às ${hora} aparece mais de uma vez. Deixe só uma.`,
-                    naPlanilha: hora,
+                    naPlanilha: hora!,
                 });
-                continue;
+                valida = false;
             }
-            vistas.add(chave);
-            if (existentesChave.has(chave)) {
+            if (valida) vistas.add(chave);
+            if (valida && existentesChave.has(chave)) {
                 add({
                     gravidade: "erro",
                     aba: "Sessões",
@@ -657,14 +673,14 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     celula: ref(r, ch.i),
                     titulo: "Essa sessão já existe no evento",
                     comoCorrigir: `${data} às ${hora} já está no evento. Tire essa sessão da planilha: a criação por planilha não altera o que já existe.`,
-                    naPlanilha: hora,
+                    naPlanilha: hora!,
                 });
-                continue;
+                valida = false;
             }
-            previa.sessoes.push({ data, hora, numero });
+            previa.sessoes.push({ data: data ?? (texto(cData) || "—"), hora: hora ?? texto(c), numero, linha: r + 1, coluna: ch.nome, valida });
         }
     });
-    if (!previa.sessoes.length && !problemas.some((p) => p.aba === "Sessões")) {
+    if (!previa.sessoes.some((x) => x.valida) && !problemas.some((p) => p.aba === "Sessões")) {
         add({
             gravidade: "erro",
             aba: "Sessões",
@@ -697,7 +713,6 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     comoCorrigir: `“${nome}” aparece mais de uma vez. Deixe só uma linha para ele.`,
                     naPlanilha: nome,
                 });
-                return;
             }
             const m = nome.match(/^sess[aã]o\s*(\d+)\s*[-–—:]\s*(.+)$/i);
             const sessao = m ? Number(m[1]) : null;
@@ -821,7 +836,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
         }
     });
 
-    const inicioSessao = new Map(previa.sessoes.map((s) => [s.numero, valorEmData(`${s.data} ${s.hora}`)]));
+    const inicioSessao = new Map(previa.sessoes.filter((s) => s.valida).map((s) => [s.numero, valorEmData(`${s.data} ${s.hora}`)]));
     const primeiraSessao = [...inicioSessao.values()].sort()[0];
     const chavesIngresso = new Set<string>();
     const colGrupo = colI["Nome do Grupo"];
@@ -887,6 +902,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     `Lote ${n} incompleto`,
                     `${faltam.length > 1 ? "Faltam" : "Falta"} ${nomes.join(" e ")}. Preencha nome, estoque e valor do lote, ou apague as células dele nesta linha.`,
                 );
+                lotesIngresso.push(loteBruto(n, cel));
                 return;
             }
             const cEst = cel("Estoque");
@@ -942,15 +958,10 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 }
             }
             if (estoque !== null && valor !== null) lotesIngresso.push({ id: `l${n}`, nome: texto(cel("Nome do lote")), estoque, valor, dataLimite });
+            else lotesIngresso.push(loteBruto(n, cel));
         });
-        if (lotes.length && !lotesIngresso.length && ok && !problemas.some((p) => p.codigo === "lote-coluna-ausente"))
-            erro(
-                "sem-lote",
-                colunaLote(1, "Nome do lote"),
-                lotes[0]?.["Nome do lote"],
-                "Ingresso sem lote",
-                "Preencha pelo menos o lote 1 (nome, estoque e valor).",
-            );
+        if (lotes.length && !lotesIngresso.length && !problemas.some((p) => p.codigo === "lote-coluna-ausente"))
+            erro("sem-lote", "Lotes", lotes[0]?.["Nome do lote"], "Ingresso sem lote", "Preencha pelo menos o lote 1 (nome, estoque e valor).");
 
         const chaveIngresso = `${normal(grupoTexto)}|${normal(nome)}`;
         if (nome && grupoTexto && chavesIngresso.has(chaveIngresso))
@@ -963,7 +974,16 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
             );
         chavesIngresso.add(chaveIngresso);
 
-        if (ok && grupo) previa.ingressos.push({ id: `i${r}`, nome, grupo: grupo.nome, linha, lotes: lotesIngresso, detalhes: lerOpcionais(l, opcionaisI) });
+        // Toda linha entra no espelho; as com erro ficam marcadas pelo problema da mesma linha.
+        if (nome || grupoTexto)
+            previa.ingressos.push({
+                id: `i${r}`,
+                nome: nome || "—",
+                grupo: grupo?.nome ?? grupoTexto ?? "—",
+                linha,
+                lotes: lotesIngresso,
+                detalhes: lerOpcionais(l, opcionaisI),
+            });
     });
     if (li.slice(1).every(vaziaLinha) && !problemas.some((p) => p.aba === "Ingressos")) {
         add({
@@ -983,6 +1003,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 gravidade: "aviso",
                 aba: "Grupos",
                 codigo: "grupo-vazio",
+                linha: g.linha,
                 coluna: "Nome do grupo",
                 titulo: `${g.nome} sem ingressos`,
                 comoCorrigir: "O grupo será criado vazio. Se não for isso, inclua ingressos para ele ou tire o grupo da planilha.",

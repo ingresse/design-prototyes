@@ -3,6 +3,7 @@
    Linha com aviso fica marcada e a aba ganha um ponto. Colunas opcionais só aparecem se vierem preenchidas. */
 
 import { useState, type ReactNode } from "react";
+import { AlertCircle } from "@untitledui/icons";
 import { Tabs } from "@/components/application/tabs/tabs";
 import { Badge } from "@/components/base/badges/badges";
 import { cx } from "@/utils/cx";
@@ -16,6 +17,7 @@ export const TXT_ESPELHO = {
     status: "Status",
     ok: "OK",
     aviso: "Com aviso",
+    erro: "Erro",
     todas: "Todas as sessões",
     semData: "Sem data limite",
     vazio: "—",
@@ -31,7 +33,8 @@ interface Coluna {
 interface Linha {
     chave: string;
     numero: ReactNode;
-    aviso: string | null;
+    /** Erros e avisos desta linha da planilha (aparecem embaixo dela). */
+    problemas: Problema[];
     celulas: ReactNode[];
 }
 
@@ -54,23 +57,21 @@ const chip = (v?: string | null) =>
         TXT_ESPELHO.vazio
     );
 
-export function EspelhoEmAbas({ previa, avisos }: { previa: Previa; avisos: Problema[] }) {
-    const [aba, setAba] = useState<Aba>("sessoes");
+export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; problemas: Problema[] }) {
     const T = TXT_ESPELHO;
     const sessaoPorNumero = new Map(previa.sessoes.map((s) => [s.numero, s]));
     const avisoEm = (abaPlanilha: string, linha: number, coluna?: (c: string) => boolean) =>
-        avisos.find((p) => p.aba === abaPlanilha && p.linha === linha && (!coluna || (p.coluna ? coluna(p.coluna) : false)))?.titulo ?? null;
-    const avisoDoGrupo = (nome: string) => avisos.find((p) => p.aba === "Grupos" && p.naPlanilha === nome)?.titulo ?? null;
+        avisos.filter((p) => p.aba === abaPlanilha && p.linha === linha && (!coluna || (p.coluna ? coluna(p.coluna) : false)));
 
     // Colunas opcionais: entram só se algum item da aba tiver o valor.
     const temG = (k: keyof Previa["grupos"][number]["detalhes"]) => previa.grupos.some((g) => g.detalhes[k]);
     const temI = (k: keyof Previa["ingressos"][number]["detalhes"]) => previa.ingressos.some((i) => i.detalhes[k]);
     type ColDef<T> = { col: Coluna; valor: (x: T) => ReactNode; mostrar?: boolean };
-    const montar = <T,>(defs: ColDef<T>[], itens: T[], chave: (x: T, n: number) => string, numero: (x: T) => ReactNode, aviso: (x: T) => string | null) => {
+    const montar = <T,>(defs: ColDef<T>[], itens: T[], chave: (x: T, n: number) => string, numero: (x: T) => ReactNode, aviso: (x: T) => Problema[]) => {
         const visiveis = defs.filter((d) => d.mostrar !== false);
         return {
             colunas: visiveis.map((d) => d.col),
-            linhas: itens.map((x, n) => ({ chave: chave(x, n), numero: numero(x), aviso: aviso(x), celulas: visiveis.map((d) => d.valor(x)) })),
+            linhas: itens.map((x, n) => ({ chave: chave(x, n), numero: numero(x), problemas: aviso(x), celulas: visiveis.map((d) => d.valor(x)) })),
         };
     };
 
@@ -90,7 +91,7 @@ export function EspelhoEmAbas({ previa, avisos }: { previa: Previa; avisos: Prob
                 previa.sessoes,
                 (s) => `s${s.numero}`,
                 (s) => s.numero,
-                () => null,
+                (s) => avisoEm("Sessões", s.linha, (c) => c === "Data" || c === s.coluna),
             ),
         },
         grupos: {
@@ -116,7 +117,7 @@ export function EspelhoEmAbas({ previa, avisos }: { previa: Previa; avisos: Prob
                 previa.grupos,
                 (g) => `g${g.linha}`,
                 (g) => g.linha,
-                (g) => avisoDoGrupo(g.nome),
+                (g) => avisoEm("Grupos", g.linha),
             ),
         },
         ingressos: {
@@ -166,8 +167,8 @@ export function EspelhoEmAbas({ previa, avisos }: { previa: Previa; avisos: Prob
                     { col: { rotulo: "Ingresso" }, valor: ({ i }) => i.nome },
                     { col: { rotulo: "Grupo" }, valor: ({ i }) => i.grupo },
                     { col: { rotulo: "Lote" }, valor: ({ l }) => <span className="font-medium text-primary">{l.nome}</span> },
-                    { col: { rotulo: "Valor", direita: true }, valor: ({ l }) => brl(l.valor) },
-                    { col: { rotulo: "Estoque", direita: true }, valor: ({ l }) => l.estoque.toLocaleString("pt-BR") },
+                    { col: { rotulo: "Valor", direita: true }, valor: ({ l }) => (l.bruto ? l.bruto.valor : brl(l.valor)) },
+                    { col: { rotulo: "Estoque", direita: true }, valor: ({ l }) => (l.bruto ? l.bruto.estoque : l.estoque.toLocaleString("pt-BR")) },
                     { col: { rotulo: "Data limite" }, valor: ({ l }) => l.dataLimite || T.semData },
                 ],
                 previa.ingressos.flatMap((i) => i.lotes.map((l, k) => ({ i, l, k }))),
@@ -178,7 +179,11 @@ export function EspelhoEmAbas({ previa, avisos }: { previa: Previa; avisos: Prob
         },
     };
 
+    const abas = Object.keys(dados) as Aba[];
+    const tem = (id: Aba, g: "erro" | "aviso") => dados[id].linhas.some((l) => l.problemas.some((p) => p.gravidade === g));
+    const [aba, setAba] = useState<Aba>(() => abas.find((id) => tem(id, "erro")) ?? "sessoes");
     const atual = dados[aba];
+    const colunasTotal = atual.colunas.length + 2;
     return (
         <section aria-label="Espelho da planilha" className="flex min-w-0 flex-col gap-4">
             <Tabs selectedKey={aba} onSelectionChange={(k) => setAba(k as Aba)}>
@@ -187,10 +192,13 @@ export function EspelhoEmAbas({ previa, avisos }: { previa: Previa; avisos: Prob
                         <Tabs.Item key={id} id={id} badge={dados[id].linhas.length.toLocaleString("pt-BR")}>
                             <span className="relative">
                                 {T.abas[id]}
-                                {dados[id].linhas.some((l) => l.aviso) && (
+                                {(tem(id, "erro") || tem(id, "aviso")) && (
                                     <span
-                                        aria-label="tem aviso"
-                                        className="absolute -top-0.5 -right-2 size-1.5 rounded-full bg-[var(--color-fg-warning-primary)]"
+                                        aria-label={tem(id, "erro") ? "tem erro" : "tem aviso"}
+                                        className={cx(
+                                            "absolute -top-0.5 -right-2 size-1.5 rounded-full",
+                                            tem(id, "erro") ? "bg-[var(--color-fg-error-primary)]" : "bg-[var(--color-fg-warning-primary)]",
+                                        )}
                                     />
                                 )}
                             </span>
@@ -204,7 +212,7 @@ export function EspelhoEmAbas({ previa, avisos }: { previa: Previa; avisos: Prob
                 <table className="w-full text-left text-sm whitespace-nowrap">
                     <thead>
                         <tr className="border-b border-secondary text-xs text-tertiary">
-                            <th className="w-16 py-3 pr-3 font-semibold">{atual.rotuloNumero}</th>
+                            <th className="w-16 py-3 pr-3 pl-2 font-semibold">{atual.rotuloNumero}</th>
                             {atual.colunas.map((c) => (
                                 <th key={c.rotulo} className={cx("px-3 py-3 font-semibold", c.direita && "text-right")}>
                                     {c.rotulo}
@@ -215,33 +223,71 @@ export function EspelhoEmAbas({ previa, avisos }: { previa: Previa; avisos: Prob
                             </th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-border-secondary">
-                        {atual.linhas.map((l) => (
-                            <tr key={l.chave} className={cx(l.aviso && "bg-warning-primary/20")}>
-                                <td className="py-3 pr-3 text-quaternary tabular-nums">{l.numero}</td>
-                                {l.celulas.map((c, k) => (
-                                    <td
-                                        key={k}
-                                        className={cx(
-                                            "px-3 py-3 text-secondary",
-                                            atual.colunas[k]?.direita && "text-right tabular-nums",
-                                            atual.colunas[k]?.largura,
-                                        )}
-                                    >
-                                        {c}
+                    {atual.linhas.map((l) => {
+                        const erro = l.problemas.some((p) => p.gravidade === "erro");
+                        const aviso = !erro && l.problemas.length > 0;
+                        const fundo = erro
+                            ? "bg-[color-mix(in_srgb,var(--color-bg-error-primary)_35%,var(--importacao-fundo-pagina))]"
+                            : aviso
+                              ? "bg-[color-mix(in_srgb,var(--color-bg-warning-primary)_25%,var(--importacao-fundo-pagina))]"
+                              : "bg-[var(--importacao-fundo-pagina)]";
+                        return (
+                            <tbody key={l.chave} className="border-b border-secondary">
+                                <tr className={fundo}>
+                                    <td className="py-3 pr-3 pl-2 text-quaternary tabular-nums">{l.numero}</td>
+                                    {l.celulas.map((c, k) => (
+                                        <td
+                                            key={k}
+                                            className={cx(
+                                                "px-3 py-3 text-secondary",
+                                                atual.colunas[k]?.direita && "text-right tabular-nums",
+                                                atual.colunas[k]?.largura,
+                                            )}
+                                        >
+                                            {c}
+                                        </td>
+                                    ))}
+                                    <td className={cx("sticky right-0 py-3 pl-3 shadow-[-12px_0_12px_-12px_rgb(0_0_0/0.9)]", fundo)}>
+                                        <Badge size="sm" type="pill-color" color={erro ? "error" : aviso ? "warning" : "success"}>
+                                            {erro ? T.erro : aviso ? T.aviso : T.ok}
+                                        </Badge>
                                     </td>
+                                </tr>
+                                {/* O motivo fica embaixo da própria linha: o que está errado, onde e como corrigir. */}
+                                {l.problemas.map((p) => (
+                                    <tr key={p.id} className={fundo}>
+                                        <td />
+                                        <td colSpan={colunasTotal - 1} className="px-3 pb-3 whitespace-normal">
+                                            <div className="flex max-w-[860px] items-start gap-2">
+                                                <AlertCircle
+                                                    className={cx(
+                                                        "mt-0.5 size-4 shrink-0",
+                                                        p.gravidade === "erro" ? "text-fg-error-primary" : "text-fg-warning-primary",
+                                                    )}
+                                                    aria-hidden="true"
+                                                />
+                                                <div className="flex min-w-0 flex-col gap-0.5 text-sm">
+                                                    <p>
+                                                        <span className="font-semibold text-primary">{p.titulo}.</span>{" "}
+                                                        <span className="text-secondary">{p.comoCorrigir}</span>
+                                                    </p>
+                                                    <p className="text-xs text-tertiary">
+                                                        {[
+                                                            p.coluna && `Coluna ${p.coluna}`,
+                                                            p.celula && `Célula ${p.celula}`,
+                                                            p.naPlanilha && `Na planilha: “${p.naPlanilha}”`,
+                                                        ]
+                                                            .filter(Boolean)
+                                                            .join(" · ")}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
                                 ))}
-                                <td
-                                    className="sticky right-0 bg-[var(--importacao-fundo-pagina)] py-3 pl-3 shadow-[-12px_0_12px_-12px_rgb(0_0_0/0.9)]"
-                                    title={l.aviso ?? undefined}
-                                >
-                                    <Badge size="sm" type="pill-color" color={l.aviso ? "warning" : "success"}>
-                                        {l.aviso ? T.aviso : T.ok}
-                                    </Badge>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
+                            </tbody>
+                        );
+                    })}
                 </table>
             </div>
         </section>

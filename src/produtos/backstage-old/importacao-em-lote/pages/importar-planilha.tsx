@@ -268,15 +268,21 @@ function Planilha({
                 />
             )}
 
-            {fase.tipo === "problemas" && <Problemas problemas={fase.resultado.problemas} onOutro={onOutro} />}
+            {fase.tipo === "problemas" && <Problemas resultado={fase.resultado} onOutro={onOutro} />}
             {fase.tipo === "pronta" && <Espelho resultado={fase.resultado} existentes={existentes} />}
         </>
     );
 }
 
-function Problemas({ problemas, onOutro }: { problemas: Problema[]; onOutro: () => void }) {
+/** Problema que não pertence a uma linha de dados (arquivo, aba, cabeçalho): fica na lista acima das abas. */
+const foraDaLinha = (p: Problema) => p.aba === "Arquivo" || !p.linha || p.linha === 1;
+
+/** Com erro: o resumo, os problemas sem linha e o espelho com cada erro na própria linha. */
+function Problemas({ resultado, onOutro }: { resultado: ResultadoLeitura; onOutro: () => void }) {
+    const { problemas, previa } = resultado;
     const erros = problemas.filter((p) => p.gravidade === "erro");
-    const avisos = problemas.filter((p) => p.gravidade === "aviso");
+    const gerais = problemas.filter(foraDaLinha);
+    const temEspelho = previa.sessoes.length + previa.grupos.length + previa.ingressos.length > 0;
     return (
         <div className="flex flex-col gap-6">
             <Aviso
@@ -289,16 +295,11 @@ function Problemas({ problemas, onOutro }: { problemas: Problema[]; onOutro: () 
                     </Button>
                 }
             >
-                Nada foi criado no evento. Corrija os erros abaixo no Excel ou no Google Planilhas e envie a planilha de novo.
+                Nada foi criado no evento. Corrija no Excel ou no Google Planilhas e envie a planilha de novo. Cada erro aparece na linha da planilha em que
+                está.
             </Aviso>
-            <ListaDeProblemas problemas={problemas} gravidade="erro" />
-
-            {avisos.length > 0 && (
-                <div className="flex flex-col gap-3">
-                    <p className="text-sm text-tertiary">Avisos: não impedem a criação, mas vale conferir.</p>
-                    <ListaDeProblemas problemas={problemas} gravidade="aviso" />
-                </div>
-            )}
+            {gerais.some((p) => p.gravidade === "erro") && <ListaDeProblemas problemas={gerais} gravidade="erro" />}
+            {temEspelho && <EspelhoEmAbas previa={previa} problemas={problemas.filter((p) => !foraDaLinha(p))} />}
         </div>
     );
 }
@@ -341,17 +342,9 @@ function Espelho({ resultado, existentes }: { resultado: ResultadoLeitura; exist
                 <p className="text-sm text-tertiary">Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</p>
             )}
 
-            {avisos.length > 0 && (
-                <section aria-label="Avisos" className="flex flex-col gap-3">
-                    <div className="flex flex-col gap-1">
-                        <h2 className="text-md font-semibold text-primary">{avisos.length === 1 ? "Confira 1 aviso" : `Confira ${avisos.length} avisos`}</h2>
-                        <p className="text-sm text-tertiary">Não impedem a criação. Se algo estiver errado, corrija a planilha e envie de novo.</p>
-                    </div>
-                    <ListaDeProblemas problemas={avisos} gravidade="aviso" />
-                </section>
-            )}
+            {avisos.some(foraDaLinha) && <ListaDeProblemas problemas={avisos.filter(foraDaLinha)} gravidade="aviso" />}
 
-            <EspelhoEmAbas previa={previa} avisos={avisos} />
+            <EspelhoEmAbas previa={previa} problemas={avisos.filter((p) => !foraDaLinha(p))} />
         </>
     );
 }
