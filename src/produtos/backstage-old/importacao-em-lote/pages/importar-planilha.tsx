@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FC } from "react";
 import { useNavigate } from "react-router";
 import { FileIcon } from "@untitledui/file-icons";
-import { AlertCircle, CheckCircle, ChevronLeft, Download01, XCircle } from "@untitledui/icons";
+import { AlertCircle, CalendarDate, Check, CheckCircle, ChevronLeft, Download01, LayersThree01, LayoutGrid01, Ticket01, XCircle } from "@untitledui/icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { FileUpload, getReadableFileSize } from "@/components/application/file-upload/file-upload-base";
 import { LoadingIndicator } from "@/components/application/loading-indicator/loading-indicator";
@@ -358,12 +358,80 @@ function Espelho({ resultado, existentes }: { resultado: ResultadoLeitura; exist
 
 /* ------------------------------ Criando (modal) ------------------------------ */
 
+/** Etapas da criação, na ordem da estrutura. Texto de cada uma: TXT_CRIANDO (agente de writing). */
 const NIVEIS = [
-    ["sessoes", "Sessões"],
-    ["grupos", "Grupos"],
-    ["ingressos", "Ingressos"],
-    ["lotes", "Lotes"],
+    { k: "sessoes", icone: CalendarDate },
+    { k: "grupos", icone: LayoutGrid01 },
+    { k: "ingressos", icone: Ticket01 },
+    { k: "lotes", icone: LayersThree01 },
 ] as const;
+
+const TXT_CRIANDO = {
+    sessoes: (n: number) => (n === 1 ? "Criando 1 sessão…" : `Criando ${n.toLocaleString("pt-BR")} sessões…`),
+    grupos: (n: number) => (n === 1 ? "Criando 1 grupo…" : `Criando ${n.toLocaleString("pt-BR")} grupos…`),
+    ingressos: (n: number) => (n === 1 ? "Criando 1 ingresso…" : `Criando ${n.toLocaleString("pt-BR")} ingressos…`),
+    lotes: (n: number) => (n === 1 ? "Criando 1 lote…" : `Criando ${n.toLocaleString("pt-BR")} lotes…`),
+    fim: "Ingressos criados",
+    apoio: "Fique nesta página até terminar.",
+    voltando: "Voltando para Ingressos…",
+};
+
+/** Anel de progresso em SVG: preenche por etapa, com o ícone da etapa no centro; no fim vira um check. */
+function AnelEtapas({ etapa, total, Icone, pronto }: { etapa: number; total: number; Icone: FC<{ className?: string }>; pronto: boolean }) {
+    const reduzir = useReducedMotion();
+    const R = 34;
+    const C = 2 * Math.PI * R;
+    const fracao = pronto ? 1 : (etapa + 0.5) / total;
+    return (
+        <div className="relative size-24">
+            <svg viewBox="0 0 80 80" className="size-full -rotate-90" aria-hidden="true">
+                <circle cx="40" cy="40" r={R} fill="none" strokeWidth="5" className="stroke-[var(--color-bg-tertiary)]" />
+                <motion.circle
+                    cx="40"
+                    cy="40"
+                    r={R}
+                    fill="none"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                    strokeDasharray={C}
+                    className={pronto ? "stroke-[var(--color-fg-success-primary)]" : "stroke-[var(--color-fg-brand-primary)]"}
+                    initial={false}
+                    animate={{ strokeDashoffset: C * (1 - fracao) }}
+                    transition={{ duration: reduzir ? 0 : 0.6, ease: [0.22, 1, 0.36, 1] }}
+                />
+            </svg>
+            {/* Brilho girando enquanto cria: mostra que está andando mesmo entre uma etapa e outra. */}
+            {!pronto && !reduzir && (
+                <motion.span
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full"
+                    style={{
+                        background: "conic-gradient(from 0deg, transparent 0deg, transparent 300deg, rgb(255 255 255 / 0.18) 350deg, transparent 360deg)",
+                    }}
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 1.4, repeat: Infinity, ease: "linear" }}
+                />
+            )}
+            <div className="absolute inset-0 flex items-center justify-center">
+                <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                        key={pronto ? "ok" : etapa}
+                        initial={reduzir ? false : { scale: 0.5, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={reduzir ? undefined : { scale: 0.5, opacity: 0 }}
+                        transition={pronto ? { type: "spring", stiffness: 480, damping: 20 } : { duration: 0.2 }}
+                    >
+                        {pronto ? (
+                            <Check className="size-9 text-fg-success-primary" strokeWidth={2.5} aria-hidden="true" />
+                        ) : (
+                            <Icone className="size-8 text-fg-secondary" aria-hidden="true" />
+                        )}
+                    </motion.span>
+                </AnimatePresence>
+            </div>
+        </div>
+    );
+}
 
 function ModalCriando({
     falhou,
@@ -381,29 +449,33 @@ function ModalCriando({
     onFechar: () => void;
 }) {
     const reduzir = useReducedMotion();
-    // Nível em andamento (0 a 3); 4 = tudo pronto.
+    // Etapa em andamento (0 a 3); 4 = tudo pronto.
     const [atual, setAtual] = useState(0);
+    const pronto = atual >= NIVEIS.length;
+    const nivel = NIVEIS[Math.min(atual, NIVEIS.length - 1)];
 
-    // Simulação: cada nível leva um instante e ganha o check; com a falha ligada, para nos ingressos.
+    // Simulação: cada etapa leva um instante; com a falha ligada, para nos ingressos.
     useEffect(() => {
         if (falhou) return;
-        let nivel = 0;
+        let n = 0;
         const id = window.setInterval(() => {
-            if (falhar && nivel === 2) {
+            if (falhar && n === 2) {
                 window.clearInterval(id);
                 onFim(false);
                 return;
             }
-            nivel++;
-            setAtual(nivel);
-            if (nivel === NIVEIS.length) {
+            n++;
+            setAtual(n);
+            if (n === NIVEIS.length) {
                 window.clearInterval(id);
-                window.setTimeout(() => onFim(true), 700);
+                window.setTimeout(() => onFim(true), 900);
             }
-        }, 750);
+        }, 1000);
         return () => window.clearInterval(id);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const frase = pronto ? TXT_CRIANDO.fim : TXT_CRIANDO[nivel.k](resumo[nivel.k]);
 
     return (
         <ModalOverlay isOpen isDismissable={falhou} onOpenChange={(aberto) => !aberto && onFechar()}>
@@ -430,53 +502,44 @@ function ModalCriando({
                                 </div>
                             </div>
                         ) : (
-                            <div className="flex flex-col gap-5" aria-live="polite">
-                                <div className="flex flex-col gap-1">
-                                    <h2 className="text-lg font-semibold text-primary">
-                                        {atual === NIVEIS.length ? "Ingressos criados" : "Criando ingressos…"}
-                                    </h2>
-                                    <p className="text-sm text-tertiary">Fique nesta página até terminar.</p>
+                            <div className="flex flex-col items-center gap-5 py-4 text-center">
+                                <AnelEtapas etapa={Math.min(atual, NIVEIS.length - 1)} total={NIVEIS.length} Icone={nivel.icone} pronto={pronto} />
+                                <div className="flex min-h-14 flex-col items-center gap-1">
+                                    {/* A frase da etapa troca no lugar, subindo, como no Pix do Nubank. */}
+                                    <div className="relative h-7 w-full overflow-hidden" aria-live="polite">
+                                        <AnimatePresence mode="popLayout" initial={false}>
+                                            <motion.p
+                                                key={frase}
+                                                className={cx("absolute inset-x-0 text-lg font-semibold", pronto ? "text-primary" : "text-primary")}
+                                                initial={reduzir ? { opacity: 0 } : { y: 22, opacity: 0 }}
+                                                animate={{ y: 0, opacity: 1 }}
+                                                exit={reduzir ? { opacity: 0 } : { y: -22, opacity: 0 }}
+                                                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                                            >
+                                                {frase}
+                                            </motion.p>
+                                        </AnimatePresence>
+                                    </div>
+                                    <p className="text-sm text-tertiary">{pronto ? TXT_CRIANDO.voltando : TXT_CRIANDO.apoio}</p>
                                 </div>
-                                <ul className="flex flex-col gap-3">
-                                    {NIVEIS.map(([k, rotulo], n) => {
-                                        const feito = n < atual;
-                                        const agora = n === atual;
-                                        return (
-                                            <li key={k} className="flex items-center gap-3">
-                                                <span className="flex size-6 shrink-0 items-center justify-center">
-                                                    <AnimatePresence mode="wait" initial={false}>
-                                                        {feito ? (
-                                                            <motion.span
-                                                                key="ok"
-                                                                initial={reduzir ? false : { scale: 0.4, opacity: 0 }}
-                                                                animate={{ scale: 1, opacity: 1 }}
-                                                                transition={{ type: "spring", stiffness: 520, damping: 22 }}
-                                                            >
-                                                                <CheckCircle className="size-6 text-fg-success-primary" aria-hidden="true" />
-                                                            </motion.span>
-                                                        ) : agora ? (
-                                                            <motion.span key="girando" exit={{ opacity: 0 }}>
-                                                                <span className="block size-5 animate-spin rounded-full border-2 border-secondary border-t-fg-brand-primary motion-reduce:animate-none" />
-                                                            </motion.span>
-                                                        ) : (
-                                                            <span key="espera" className="block size-5 rounded-full ring-1 ring-border-primary ring-inset" />
-                                                        )}
-                                                    </AnimatePresence>
-                                                </span>
-                                                <span className={cx("flex-1 text-sm", feito || agora ? "font-medium text-primary" : "text-tertiary")}>
-                                                    {rotulo}
-                                                </span>
-                                                <span
-                                                    className={cx("text-sm tabular-nums transition-colors", feito ? "text-success-primary" : "text-quaternary")}
-                                                >
-                                                    {feito
-                                                        ? `${resumo[k].toLocaleString("pt-BR")} ${k === "sessoes" ? (resumo[k] === 1 ? "criada" : "criadas") : resumo[k] === 1 ? "criado" : "criados"}`
-                                                        : resumo[k].toLocaleString("pt-BR")}
-                                                </span>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
+                                {/* Pontinhos das etapas. */}
+                                <div className="flex items-center gap-1.5" aria-hidden="true">
+                                    {NIVEIS.map((x, n) => (
+                                        <motion.span
+                                            key={x.k}
+                                            className={cx(
+                                                "h-1.5 rounded-full",
+                                                n < atual
+                                                    ? "bg-[var(--color-fg-success-primary)]"
+                                                    : n === atual
+                                                      ? "bg-[var(--color-fg-brand-primary)]"
+                                                      : "bg-[var(--color-bg-tertiary)]",
+                                            )}
+                                            animate={{ width: n === atual && !pronto ? 20 : 6 }}
+                                            transition={{ duration: 0.25 }}
+                                        />
+                                    ))}
+                                </div>
                             </div>
                         )}
                     </div>
