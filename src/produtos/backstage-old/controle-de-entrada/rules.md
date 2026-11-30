@@ -1,0 +1,63 @@
+# Controle de entrada: regras
+
+> **Rotas:** `/backstage-old/controle-de-entrada`
+> **No menu:** Backstage de 30/10 › menu do evento › último item, "Controle de entrada"
+> **Versão em uso:** experimento v1 (nome provisório)
+> **Revisado em:** 2026-11-30
+
+## O que é
+
+Experimento da antiga "Lista de entrada" do Backstage legado, no Backstage como está hoje em
+produção (o mesmo do Gerenciamento de cotas). A equipe da portaria, em notebook ou tablet,
+encontra o ingresso de uma sessão, confere os dados e valida ou desfaz a validação da entrada.
+
+## Dados
+
+| Dado | De onde vem | Grava? |
+| --- | --- | --- |
+| Evento em contexto | `../components/eventos/eventos.ts` (`useEventoAtual`) | não |
+| Sessões do evento | `data/ingressos-entrada.ts`: 3 sessões a partir da data do evento (fictício) | não |
+| Ingressos e validações | `data/ingressos-entrada.ts`: 82 e 37 ingressos nas duas primeiras sessões; a terceira vazia | só em memória |
+
+Tudo é fictício e gerado de forma determinística; recarregar a página volta ao estado inicial.
+
+## Regras
+
+### Comportamento
+- **CEN-01** O item "Controle de entrada" fica no fim do menu do evento (depois de Coleta de dados), sem submenu, como Gerenciamento de cotas. _(../components/Backstage.tsx)_
+- **CEN-02** A tela usa o tema das cotas (escuro, Elza, marca vermelha do AfterDS) e o mesmo cabeçalho fixo: voltar, título e, à direita, Imprimir e Exportar. _(components/ui-entrada.tsx, tema-entrada.css)_
+- **CEN-03** Evento (nome, ID, status/visibilidade) vem do card do evento no menu; a tela não repete. A sessão é o primeiro filtro, com a data, a hora e o total de ingressos de cada sessão. _(pages/controle-de-entrada.tsx)_
+- **CEN-04** Filtros em duas linhas: Sessão e Busca (a mais larga, com foco ao abrir); depois Plataforma, Grupos e ingressos (um controle só: o grupo inteiro ou um ingresso do grupo) e Status (Todos, Não validados, Validados). Mudar qualquer filtro volta para a página 1.
+- **CEN-05** A busca procura em nome, e-mail, CPF e código, sem diferenciar acento, maiúscula, ponto ou traço.
+- **CEN-06** Contador: "N ingressos encontrados" (resultado dos filtros) e, à direita, "X de N ingressos validados nesta sessão".
+- **CEN-07** Cada linha tem três blocos: pessoa (nome, e-mail, CPF, plataforma de origem), ingresso (grupo · tipo, código) e validação. No tablet, pessoa e ingresso ficam um embaixo do outro; a partir de 1280 px, lado a lado. _(components/linha-ingresso.tsx)_
+- **CEN-08** O checkbox altera a validação daquele ingresso; não seleciona linhas. Área de toque de 48 px de altura, com o texto "Validar entrada" ou "Validado" + data e hora; abaixo, o canal e quem validou.
+- **CEN-09** Marcar valida e desmarcar desfaz, sem confirmação. Durante a ação, a caixa vira um indicador de progresso, o texto vira "Validando…" ou "Desfazendo…", a linha ganha contorno e o checkbox fica bloqueado. A coluna tem largura fixa: a linha não muda de tamanho entre os estados.
+- **CEN-10** Concluído: a linha mostra o novo status e um aviso confirma ("Entrada validada: Nome" / "Validação desfeita: Nome").
+- **CEN-11** Com filtro de status ativo, o ingresso que mudou de status continua na lista até a pessoa mudar filtro, busca, sessão ou página: nada some debaixo do cursor.
+- **CEN-12** Paginação no padrão das cotas (25 por página por padrão; 10, 25, 50 ou 100).
+- **CEN-13** Exportar baixa um CSV e Imprimir abre a lista numa janela de impressão. As duas usam o mesmo recorte: todos os ingressos da sessão com os filtros aplicados (todas as páginas). Ficam desabilitadas enquanto carrega, com erro ou sem resultado.
+
+### Estados
+- **CEN-20** Carregando: cinco linhas de esqueleto com o mesmo desenho da linha real (ao abrir, ao trocar de sessão, ao tentar de novo).
+- **CEN-21** Falha ao carregar: "Não foi possível carregar os ingressos", com "Tentar de novo".
+- **CEN-22** Sessão sem ingressos (a terceira sessão): "Esta sessão ainda não tem ingressos". Diferente de busca sem resultado: "Nenhum ingresso com essa busca", com "Limpar filtros".
+- **CEN-23** Falha ao validar ou desfazer: a linha ganha contorno de erro e a mensagem embaixo do checkbox; o aviso explica que o status não mudou e oferece "Tentar de novo".
+- **CEN-24** Mudança vinda do app de validação: a linha atualiza, acende por alguns segundos e um aviso diz quem validou (ou desfez) e onde.
+
+### Simulação (fora do fluxo da operação)
+- **CEN-40** Shift+D (fora de campos de texto) mostra ou esconde o painel de simulação, no canto inferior esquerdo (os avisos ficam no direito): falhar ao carregar, falhar ao validar, falhar ao desfazer, validar ou desfazer um ingresso pelo app e recarregar a lista. _(components/painel-simulacao.tsx)_
+
+## Hipóteses do experimento
+
+- Nome "Controle de entrada" é provisório.
+- Opções de status (Todos, Não validados, Validados) e de plataforma (Site, App, Bilheteria, PDV, Cortesia).
+- Recorte de Exportar e Imprimir: sessão + filtros aplicados, todas as páginas.
+- Campos da validação: data e hora, canal (Backstage ou App de validação) e quem validou (operador ou ponto de entrada).
+- Validar e desfazer sem confirmação; desfazer pode ser feito por quem tem acesso à tela.
+- Atualização vinda do app aparece sem recarregar (mecanismo e frequência a combinar com engenharia).
+
+## Depende de / afeta
+
+- **Depende de:** layout do Backstage de 30/10 (`../components/Backstage.tsx`).
+- **Afeta:** nada fora do Backstage antigo; o Backstage atual não muda.

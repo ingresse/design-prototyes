@@ -1,10 +1,10 @@
 # Backstage antigo: regras do produto
 
 > **Rotas:** `/backstage-old/*`
-> **Revisado em:** 2026-11-25
+> **Revisado em:** 2026-11-30
 
 Guarda telas do Backstage que saíram do produto atual, mas que ainda precisam funcionar como foram
-publicadas. Cada projeto aqui é uma cópia congelada: não recebe as mudanças do Backstage atual.
+publicadas. Cada projeto aqui é uma cópia congelada (ou um experimento feito sobre ela): não recebe as mudanças do Backstage atual.
 
 ## Regras
 
@@ -16,3 +16,4 @@ publicadas. Cada projeto aqui é uma cópia congelada: não recebe as mudanças 
 ## Projetos
 
 - `equipe-de-operacao-v3/`: Gerenciamento de cotas, publicado em 30/10/2026, 12:49.
+- `controle-de-entrada/`: experimento da antiga Lista de entrada, no fim do menu do evento (30/11/2026).

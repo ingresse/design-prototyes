@@ -1,0 +1,57 @@
+/* ------------------------------------------------------------------ */
+/*  Peças visuais do Controle de entrada. Seguem as do Gerenciamento   */
+/*  de cotas (mesma data do Backstage): tema escuro, Elza e marca      */
+/*  vermelha do AfterDS, cabeçalho fixo com voltar e título.           */
+/* ------------------------------------------------------------------ */
+
+import { useEffect, useState, type ReactNode } from "react";
+import { ChevronLeft } from "@untitledui/icons";
+import { ButtonUtility } from "@/components/base/buttons/button-utility";
+import { useTheme } from "@/providers/theme-provider";
+import { cx } from "@/utils/cx";
+import "../tema-entrada.css";
+
+export const TemaEntrada = ({ children, className }: { children: ReactNode; className?: string }) => {
+    useEffect(() => {
+        document.body.classList.add("entrada-aberto");
+        return () => document.body.classList.remove("entrada-aberto");
+    }, []);
+
+    // Como as telas de cotas: o Backstage dessa data é escuro.
+    const { theme, setTheme } = useTheme();
+    useEffect(() => {
+        const anterior = theme;
+        setTheme("dark");
+        return () => setTheme(anterior);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    return <div className={cx("tema-entrada flex min-w-0 flex-1 flex-col", className)}>{children}</div>;
+};
+
+/** Cabeçalho fixo: voltar + título + ações à direita. Ao rolar ganha a linha de separação. */
+export function CabecalhoEntrada({ titulo, apoio, onVoltar, acoes }: { titulo: string; apoio?: ReactNode; onVoltar: () => void; acoes?: ReactNode }) {
+    const [rolou, setRolou] = useState(false);
+    useEffect(() => {
+        const onScroll = () => setRolou(window.scrollY > 8);
+        onScroll();
+        window.addEventListener("scroll", onScroll, { passive: true });
+        return () => window.removeEventListener("scroll", onScroll);
+    }, []);
+
+    return (
+        <header
+            className={cx(
+                "sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b bg-[var(--entrada-fundo-pagina)] px-6 py-5 transition-colors duration-200 ease-out",
+                rolou ? "border-secondary" : "border-transparent",
+            )}
+        >
+            <ButtonUtility size="sm" color="secondary" icon={ChevronLeft} tooltip="Voltar" onClick={onVoltar} />
+            <div className="flex min-w-0 flex-1 flex-col">
+                <h1 className="text-display-xs font-bold text-primary">{titulo}</h1>
+                {apoio && <p className="text-sm text-tertiary">{apoio}</p>}
+            </div>
+            {acoes && <div className="flex items-center gap-3">{acoes}</div>}
+        </header>
+    );
+}

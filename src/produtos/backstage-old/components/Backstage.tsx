@@ -14,6 +14,7 @@ import {
     InfoCircle,
     LayoutLeft,
     LayoutTop,
+    LogIn04,
     LogOut01,
     Menu02,
     Package,
@@ -69,6 +70,7 @@ export type BackstageSection =
     | "estrategias-venda"
     | "gerenciamento-cotas"
     | "coleta-dados"
+    | "controle-de-entrada"
     | "relatorios"
     | "marketing";
 
@@ -97,7 +99,8 @@ export type BackstageItem =
     | "relatorio-personalizado"
     | "relatorio-questionarios"
     | "chave-de-acesso"
-    | "formularios-compra";
+    | "formularios-compra"
+    | "controle-de-entrada";
 
 const DISABLED_KEYS: Key[] = ["catalogo-combos", "catalogo-produtos"];
 
@@ -592,6 +595,8 @@ const EVENT_NAV_GESTAO_OPERACAO: EventNavSection[] = [
     },
     { id: "marketing", label: "Marketing", icon: Announcement01, items: [{ id: "chave-de-acesso", label: "Chave de acesso", href: "/backstage/marketing/chave-de-acesso" }] },
     { id: "coleta-dados", label: "Coleta de dados", icon: ClipboardCheck, items: [] },
+    // Experimento: fim do menu, sem submenu (ver controle-de-entrada/rules.md).
+    { id: "controle-de-entrada", label: "Controle de entrada", icon: LogIn04, items: [{ id: "controle-de-entrada", label: "Controle de entrada", href: "/backstage-old/controle-de-entrada" }] },
 ];
 
 const ItemBadges = ({ item }: { item: EventNavItem }) => (
@@ -1203,6 +1208,13 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
 
                 <TreeView.Item id="coleta-dados" textValue="Coleta de dados">
                     <TreeView.ItemContent icon={ClipboardCheck}>Coleta de dados</TreeView.ItemContent>
+                </TreeView.Item>
+
+                {/* Experimento: no fim do menu, sem submenu, como Gerenciamento de cotas. */}
+                <TreeView.Item id="controle-de-entrada" textValue="Controle de entrada" href="/backstage-old/controle-de-entrada">
+                    <TreeView.ItemContent icon={LogIn04} className={activeSection === "controle-de-entrada" ? ACTIVE_CLASS : undefined}>
+                        Controle de entrada
+                    </TreeView.ItemContent>
                 </TreeView.Item>
             </TreeView>
         );

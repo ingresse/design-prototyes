@@ -38,6 +38,7 @@ import { BackstageOldRotas } from '../produtos/backstage-old/components/backstag
 import { EquipeDeOperacaoV3 } from '../produtos/backstage-old/equipe-de-operacao-v3/pages/EquipeDeOperacaoV3';
 import { CriarGrupoV3 } from '../produtos/backstage-old/equipe-de-operacao-v3/pages/CriarGrupoV3';
 import { DetalheGrupoV3 } from '../produtos/backstage-old/equipe-de-operacao-v3/pages/DetalheGrupoV3';
+import { ControleDeEntrada } from '../produtos/backstage-old/controle-de-entrada/pages/controle-de-entrada';
 import { RelatorioComissarios } from '../produtos/backstage/comissarios/pages/relatorio-comissarios';
 import { ChaveDeAcesso } from '../produtos/backstage/chave-de-acesso/pages/ChaveDeAcesso';
 import { VenderIngressos } from '../produtos/backstage/bilheteria/pages/VenderIngressos';
@@ -295,6 +296,8 @@ export default function App() {
           <Route path="equipe-de-operacao/v3/criar" element={<CriarGrupoV3 />} />
           <Route path="equipe-de-operacao/v3/:grupoId" element={<DetalheGrupoV3 />} />
           <Route path="equipe-de-operacao/v3/:grupoId/editar" element={<CriarGrupoV3 />} />
+          {/* Experimento: Controle de entrada (antiga Lista de entrada), no Backstage de 30/10. */}
+          <Route path="controle-de-entrada" element={<ControleDeEntrada />} />
         </Route>
         <Route path="/backstage/bilheteria" element={<PedidosBilheteria />} />
         <Route path="/backstage/bilheteria/vender" element={<VenderIngressos />} />
