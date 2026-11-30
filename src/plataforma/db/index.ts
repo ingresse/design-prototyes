@@ -132,16 +132,31 @@ function gravarLocal() {
 let iniciado = false;
 /** Gravações em voo: enquanto houver, a sincronização não sobrescreve a tela com dado velho. */
 let pendentes = 0;
+/**
+ * Revisão do banco que esta aba já mostra (ETag do /api/db). Vai no If-None-Match, e a API
+ * responde 304 sem corpo quando nada mudou, em vez de mandar o banco inteiro a cada POLL_MS.
+ */
+let revisao: string | null = null;
 
 async function sincronizar() {
     if (estado.modo === "local") return;
     try {
-        const r = await api<{ meta: { versao?: string } | null; colecoes: Partial<Record<NomeColecao, { id: string }[]>> }>();
+        const res = await fetch(ENDPOINT, { cache: "no-store", headers: revisao ? { "if-none-match": revisao } : {} });
+        if (res.status === 304) {
+            if (estado.erro) emitir({ erro: null });
+            return;
+        }
+        if (!res.ok || !(res.headers.get("content-type") ?? "").includes("application/json")) throw new Error(`API ${res.status}`);
+        const r = (await res.json()) as { meta: { versao?: string } | null; colecoes: Partial<Record<NomeColecao, { id: string }[]>> };
         if (r.meta?.versao !== SEED_VERSAO) {
             await post({ op: "seed", versao: SEED_VERSAO, data: SEED });
             return sincronizar();
         }
-        if (pendentes === 0) emitir({ modo: "compartilhado", tabelas: instagramDaSeed(completarFimDasSessoes(indexar(r.colecoes))), erro: null });
+        // A revisão só fica guardada quando a tela recebe estes dados; com gravação em voo, a próxima consulta busca de novo.
+        if (pendentes === 0) {
+            revisao = res.headers.get("etag");
+            emitir({ modo: "compartilhado", tabelas: instagramDaSeed(completarFimDasSessoes(indexar(r.colecoes))), erro: null });
+        }
     } catch (err) {
         if (estado.modo === "carregando") {
             emitir({ modo: "local", tabelas: lerLocal() ?? indexar(SEED), erro: null });
@@ -184,6 +199,8 @@ export async function salvar<C extends NomeColecao>(col: C, doc: Colecoes[C]): P
         try {
             await post({ op: "put", col, doc: d });
         } catch (err) {
+            // O servidor não mudou: sem revisão, a próxima consulta traz o banco inteiro e desfaz a mudança da tela.
+            revisao = null;
             emitir({ erro: `Não salvou no banco compartilhado (${String(err)})` });
         } finally {
             pendentes--;
@@ -203,7 +220,11 @@ export async function remover(col: NomeColecao, id: string) {
     delete tabela[id];
     emitir({ tabelas: { ...estado.tabelas, [col]: tabela } });
     if (estado.modo === "local") gravarLocal();
-    else await post({ op: "del", col, id }).catch((err) => emitir({ erro: String(err) }));
+    else
+        await post({ op: "del", col, id }).catch((err) => {
+            revisao = null;
+            emitir({ erro: String(err) });
+        });
 }
 
 /** Volta o mundo para a seed. Apaga tudo o que foi criado por todo mundo (no modo compartilhado). */

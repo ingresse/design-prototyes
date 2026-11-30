@@ -5,7 +5,8 @@
  * Cada coleção guarda documentos JSON por id.
  * Coleções: eventos, pedidos, ingressos, usuarios, historico, organizacoes, criacoes, categorias (ver src/plataforma/modelo.ts).
  *
- * GET  /api/db                       → { meta, colecoes: { eventos: [...], ... } }
+ * GET  /api/db                       → { meta, colecoes: { eventos: [...], ... } }, com ETag da revisão
+ *      com If-None-Match = ETag      → 304 sem corpo quando nada mudou (só lê plataforma_meta)
  * GET  /api/db?col=eventos           → [...]
  * POST /api/db { op: "put",  col, doc }          → doc
  * POST /api/db { op: "del",  col, id }           → { ok }
@@ -26,16 +27,22 @@ const MAX_DOC = 200_000;
 const LOTE = 500;
 
 type Doc = { id: string } & Record<string, unknown>;
-type Meta = { versao: string; em: string };
+/** `revisao` sobe a cada gravação em plataforma_documentos (supabase/migrations/20261130150000_revisao_da_plataforma.sql). */
+type Meta = { versao: string; em: string; revisao?: number };
 
-const json = (data: unknown, status = 200) => resposta(data, status, { "cache-control": "no-store" });
+const json = (data: unknown, status = 200, headers: Record<string, string> = {}) => resposta(data, status, { "cache-control": "no-store", ...headers });
+
+/** ETag do banco: muda quando muda a seed ou qualquer documento. Sem a coluna revisao, não há ETag e a resposta vem sempre inteira. */
+const etagDe = (meta: Meta | null) => (meta && typeof meta.revisao === "number" ? `"${meta.versao}:${meta.revisao}"` : null);
 
 const ehColecao = (c: unknown): c is Colecao => typeof c === "string" && (COLECOES as readonly string[]).includes(c);
 const ehDoc = (d: unknown): d is Doc => !!d && typeof d === "object" && typeof (d as Doc).id === "string" && (d as Doc).id.length > 0;
 
 async function lerMeta(): Promise<Meta | null> {
-    const linhas = await rest<Meta[]>("plataforma_meta?select=versao,em&unica=eq.true");
-    return linhas[0] ?? null;
+    // select=* funciona com e sem a coluna revisao.
+    const [linha] = await rest<Meta[]>("plataforma_meta?select=*&unica=eq.true");
+    if (!linha) return null;
+    return { versao: linha.versao, em: linha.em, ...(typeof linha.revisao === "number" ? { revisao: linha.revisao } : {}) };
 }
 
 async function listar(col: Colecao): Promise<Doc[]> {
@@ -79,8 +86,13 @@ export default async function handler(req: Request): Promise<Response> {
                 if (!ehColecao(col)) return json({ error: "coleção inválida" }, 400);
                 return json(await listar(col));
             }
-            const [meta, colecoes] = await Promise.all([lerMeta(), listarTodas()]);
-            return json({ meta, colecoes });
+            // A revisão é lida antes dos documentos: se alguém gravar no meio, a próxima consulta vê revisão nova e busca de novo.
+            const meta = await lerMeta();
+            const etag = etagDe(meta);
+            if (etag && req.headers.get("if-none-match") === etag) {
+                return new Response(null, { status: 304, headers: { etag, "cache-control": "no-store" } });
+            }
+            return json({ meta, colecoes: await listarTodas() }, 200, etag ? { etag } : {});
         }
 
         if (req.method === "POST") {
