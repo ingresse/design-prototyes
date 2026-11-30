@@ -10,6 +10,8 @@ import { ProgressBarBase } from "@/components/base/progress-indicators/progress-
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { cx } from "@/utils/cx";
 import { BackstageLayout } from "../../components/Backstage";
+import { Tabs } from "@/components/application/tabs/tabs";
+import { linhaDoGrupo, linhaDoIngresso } from "../components/detalhes-planilha";
 import { ListaDeProblemas } from "../components/lista-de-problemas";
 import { pegarArquivoPendente, useSimulacao } from "../components/painel-simulacao";
 import { Aviso, CabecalhoWizard, Cartao, Girando, ROTA_INGRESSOS, Stepper, TemaImportacao } from "../components/ui-importacao";
@@ -343,36 +345,23 @@ function EtapaRevisar({
 }) {
     const resumo = contar(resultado.estrutura!);
     const { previa } = resultado;
+    const [aba, setAba] = useState<"sessoes" | "ingressos">("sessoes");
     const avisos = resultado.problemas.filter((p) => p.gravidade === "aviso");
     const comPrefixo = previa.grupos.filter((g) => g.sessao !== null);
     const emTodas = previa.grupos.filter((g) => g.sessao === null);
-    // Textos de apoio por caso (agente de writing): todos com "Sessão N -", nenhum, ou misto.
-    const caso = comPrefixo.length === 0 ? "todas" : emTodas.length === 0 ? "prefixo" : "misto";
-    const lotesPorSessao = previa.ingressos.reduce((n, i) => n + i.lotes.length, 0);
-    const metricas: Array<[string, number, string]> = [
-        ["Sessões", resumo.sessoes, "Da aba Sessões"],
-        [
-            "Grupos",
-            resumo.grupos,
-            caso === "todas"
-                ? `${plural(previa.grupos.length, "grupo", "grupos")} × ${plural(resumo.sessoes, "sessão", "sessões")}`
-                : caso === "prefixo"
-                  ? "Cada um na sua sessão"
-                  : `${comPrefixo.length} em uma sessão + ${emTodas.length} × ${plural(resumo.sessoes, "sessão", "sessões")}`,
-        ],
-        [
-            "Ingressos",
-            resumo.ingressos,
-            caso === "todas" ? `${plural(previa.ingressos.length, "ingresso", "ingressos")} em cada sessão` : "Somando todas as sessões",
-        ],
-        ["Lotes", resumo.lotes, caso === "todas" ? `${plural(lotesPorSessao, "lote", "lotes")} em cada sessão` : "Somando todas as sessões"],
-    ];
-    const apoioCriado =
-        caso === "todas"
-            ? "Cada grupo entra em todas as sessões, com os mesmos ingressos e lotes."
-            : caso === "prefixo"
+    // Regra dos grupos por caso (agente de writing): explica por que o total pode ser maior que as linhas da planilha.
+    const regra =
+        comPrefixo.length === 0
+            ? "Cada grupo entra em todas as sessões."
+            : emTodas.length === 0
               ? "Cada grupo entra só na sessão indicada no nome dele."
               : "Grupos com “Sessão N -” no nome entram só nessa sessão. Os outros entram em todas.";
+    const pilulas = [
+        plural(resumo.sessoes, "sessão", "sessões"),
+        plural(resumo.grupos, "grupo", "grupos"),
+        plural(resumo.ingressos, "ingresso", "ingressos"),
+        plural(resumo.lotes, "lote", "lotes"),
+    ];
 
     return (
         <>
@@ -387,26 +376,23 @@ function EtapaRevisar({
                 }
             />
 
-            <Cartao titulo={`O que será criado em ${EVENTO_NOME}`} apoio={apoioCriado}>
-                <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    {metricas.map(([rotulo, n, apoio]) => (
-                        <div key={rotulo} className="flex flex-col gap-1 rounded-xl bg-secondary p-4 ring-1 ring-border-secondary">
-                            <dt className="text-sm text-tertiary">{rotulo}</dt>
-                            <dd className="text-display-xs font-semibold text-primary tabular-nums">{n.toLocaleString("pt-BR")}</dd>
-                            <dd className="text-xs text-tertiary">{apoio}</dd>
-                        </div>
+            {/* Resumo em pílulas: o que o evento vai ganhar, sem o cartão grande. */}
+            <section aria-label="Resumo" className="flex flex-col gap-2">
+                <p className="text-sm font-medium text-secondary">O evento vai ganhar</p>
+                <ul className="flex flex-wrap gap-2">
+                    {pilulas.map((p) => (
+                        <li key={p}>
+                            <Badge size="lg" type="modern" color="gray" className="tabular-nums">
+                                {p}
+                            </Badge>
+                        </li>
                     ))}
-                </dl>
-                {existentes.sessoes > 0 && (
-                    <p className="mt-4 text-sm text-tertiary">Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</p>
-                )}
-            </Cartao>
-
-            {previa.colunasIgnoradas.length > 0 && (
-                <Aviso titulo="Regras de compra, como quantidade por usuário e transferência, não são lidas da planilha.">
-                    Ajuste depois em cada ingresso.
-                </Aviso>
-            )}
+                </ul>
+                <p className="text-sm text-tertiary">
+                    {regra}
+                    {existentes.sessoes > 0 && <> Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</>}
+                </p>
+            </section>
 
             {avisos.length > 0 && (
                 <Cartao
@@ -417,66 +403,97 @@ function EtapaRevisar({
                 </Cartao>
             )}
 
-            <Cartao titulo="Sessões">
-                <ul className="flex flex-wrap gap-2">
-                    {previa.sessoes.map((s) => (
-                        <li key={`${s.data}${s.hora}`} className="rounded-lg bg-secondary px-3 py-2 text-sm text-secondary ring-1 ring-border-secondary">
-                            <span className="font-medium text-primary">
-                                {s.data} às {s.hora}
-                            </span>{" "}
-                            <span className="text-tertiary">({diaDaSemana(s.data)})</span>
-                        </li>
-                    ))}
-                </ul>
-            </Cartao>
+            <Cartao>
+                <Tabs selectedKey={aba} onSelectionChange={(k) => setAba(k as "sessoes" | "ingressos")}>
+                    <Tabs.List type="underline" size="sm" className="border-b border-secondary">
+                        <Tabs.Item id="sessoes">Sessões</Tabs.Item>
+                        <Tabs.Item id="ingressos">Ingressos e lotes</Tabs.Item>
+                    </Tabs.List>
+                </Tabs>
 
-            <Cartao titulo="Ingressos e lotes" apoio="Confira nomes, valores e estoques de cada grupo.">
-                <div className="flex flex-col gap-6">
-                    {previa.grupos.map(({ nome: g }) => {
-                        const ingressos = previa.ingressos.filter((i) => i.grupo === g);
-                        return (
-                            <section key={g} aria-label={g} className="flex flex-col gap-2">
-                                <h3 className="text-sm font-semibold text-primary">
-                                    {g} <span className="font-normal text-tertiary">· {plural(ingressos.length, "ingresso", "ingressos")}</span>
-                                </h3>
-                                {/* Uma linha por lote; o ingresso ocupa as linhas dos lotes dele, na mesma ordem da planilha. */}
-                                <div className="overflow-x-auto rounded-xl ring-1 ring-border-secondary">
-                                    <table className="w-full min-w-[560px] text-left text-sm">
-                                        <thead className="bg-secondary text-xs text-tertiary">
-                                            <tr>
-                                                <th className="px-4 py-2.5 font-semibold">Ingresso</th>
-                                                <th className="px-4 py-2.5 font-semibold">Lote</th>
-                                                <th className="px-4 py-2.5 text-right font-semibold">Valor</th>
-                                                <th className="px-4 py-2.5 text-right font-semibold">Estoque</th>
-                                                <th className="px-4 py-2.5 font-semibold">Data limite</th>
-                                            </tr>
-                                        </thead>
-                                        {ingressos.map((i) => (
-                                            <tbody key={i.id} className="border-t border-secondary first-of-type:border-t-0">
-                                                {i.lotes.map((l, k) => (
-                                                    <tr key={l.id}>
-                                                        {k === 0 && (
-                                                            <td rowSpan={i.lotes.length} className="px-4 py-3 align-top font-medium text-primary">
-                                                                {i.nome}
-                                                            </td>
-                                                        )}
-                                                        <td className="px-4 py-3 text-secondary">{l.nome}</td>
-                                                        <td className="px-4 py-3 text-right text-secondary tabular-nums">{brl(l.valor)}</td>
-                                                        <td className="px-4 py-3 text-right text-secondary tabular-nums">
-                                                            {l.estoque.toLocaleString("pt-BR")}
-                                                        </td>
-                                                        <td className="px-4 py-3 text-tertiary tabular-nums">
-                                                            {l.dataLimite ? l.dataLimite.replace(" ", " às ") : "—"}
-                                                        </td>
+                <div className="mt-5">
+                    {aba === "sessoes" ? (
+                        <ul className="flex flex-wrap gap-2">
+                            {previa.sessoes.map((s) => (
+                                <li
+                                    key={`${s.data}${s.hora}`}
+                                    className="rounded-lg bg-secondary px-3 py-2 text-sm text-secondary ring-1 ring-border-secondary"
+                                >
+                                    <span className="font-medium text-primary">
+                                        {s.data} às {s.hora}
+                                    </span>{" "}
+                                    <span className="text-tertiary">({diaDaSemana(s.data)})</span>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <div className="flex flex-col gap-6">
+                            {previa.grupos.map((g) => {
+                                const ingressos = previa.ingressos.filter((i) => i.grupo === g.nome);
+                                const detalhes = linhaDoGrupo(g);
+                                return (
+                                    <section key={g.nome} aria-label={g.nome} className="flex flex-col gap-2">
+                                        <div className="flex flex-col">
+                                            <h3 className="text-sm font-semibold text-primary">
+                                                {g.nome}{" "}
+                                                <span className="font-normal text-tertiary">· {plural(ingressos.length, "ingresso", "ingressos")}</span>
+                                            </h3>
+                                            {detalhes && <p className="text-sm text-tertiary">{detalhes}</p>}
+                                        </div>
+                                        {/* Uma linha por lote; o ingresso ocupa as linhas dos lotes dele, com os detalhes embaixo do nome. */}
+                                        <div className="overflow-x-auto rounded-xl ring-1 ring-border-secondary">
+                                            <table className="w-full text-left text-sm">
+                                                <thead className="bg-secondary text-xs text-tertiary">
+                                                    <tr>
+                                                        <th className="px-4 py-2.5 font-semibold">Ingresso</th>
+                                                        <th className="px-4 py-2.5 font-semibold whitespace-nowrap">Lote</th>
+                                                        <th className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">Valor</th>
+                                                        <th className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">Estoque</th>
+                                                        <th className="px-4 py-2.5 font-semibold whitespace-nowrap">Data limite</th>
                                                     </tr>
-                                                ))}
-                                            </tbody>
-                                        ))}
-                                    </table>
-                                </div>
-                            </section>
-                        );
-                    })}
+                                                </thead>
+                                                {ingressos.map((i) => {
+                                                    const linha = linhaDoIngresso(i);
+                                                    return (
+                                                        <tbody key={i.id} className="border-t border-secondary first-of-type:border-t-0">
+                                                            {i.lotes.map((l, k) => (
+                                                                <tr key={l.id}>
+                                                                    {k === 0 && (
+                                                                        <td rowSpan={i.lotes.length} className="max-w-[320px] px-4 py-3 align-top">
+                                                                            <span className="block font-medium text-primary">{i.nome}</span>
+                                                                            {linha && <span className="block text-xs text-tertiary">{linha}</span>}
+                                                                            {i.detalhes.descricao && (
+                                                                                <span
+                                                                                    className="block truncate text-xs text-quaternary"
+                                                                                    title={i.detalhes.descricao}
+                                                                                >
+                                                                                    {i.detalhes.descricao}
+                                                                                </span>
+                                                                            )}
+                                                                        </td>
+                                                                    )}
+                                                                    <td className="px-4 py-3 align-top whitespace-nowrap text-secondary">{l.nome}</td>
+                                                                    <td className="px-4 py-3 text-right align-top whitespace-nowrap text-secondary tabular-nums">
+                                                                        {brl(l.valor)}
+                                                                    </td>
+                                                                    <td className="px-4 py-3 text-right align-top whitespace-nowrap text-secondary tabular-nums">
+                                                                        {l.estoque.toLocaleString("pt-BR")}
+                                                                    </td>
+                                                                    <td className="px-4 py-3 align-top whitespace-nowrap text-tertiary tabular-nums">
+                                                                        {l.dataLimite || "Sem data limite"}
+                                                                    </td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    );
+                                                })}
+                                            </table>
+                                        </div>
+                                    </section>
+                                );
+                            })}
+                        </div>
+                    )}
                 </div>
             </Cartao>
         </>

@@ -76,7 +76,7 @@ const LEIA_ANTES = [
     ],
     ["Ingressos", "Um ingresso por linha, com o nome do grupo igual ao da aba Grupos."],
     ["Lotes", "Ficam na mesma linha do ingresso, lado a lado: Nome do lote, Estoque, Valor e Data limite (Opcional). Para mais lotes, repita essas 4 colunas."],
-    ["Outras colunas", "As outras colunas, como quantidade por usuário, tipo e transferência, não são usadas aqui. Pode deixar como estão."],
+    ["Outras colunas", "Colunas como tipo, quantidade por pessoa, taxa e transferência são opcionais. Quando preenchidas, aparecem na revisão."],
     ["Estoque", "Só números, sem R$. Exemplo: 500."],
     ["Valor", "Em reais, com ou sem R$. Exemplo: 80 ou R$ 80,00."],
     [""],
@@ -275,13 +275,32 @@ export interface GrupoPrevia {
     exibicao: string;
     /** Sessão do prefixo "Sessão N - "; sem prefixo, o grupo entra em todas. */
     sessao: number | null;
+    /** Linha na aba Grupos. */
+    linha: number;
+    /** Colunas opcionais da aba Grupos, mostradas na revisão. */
+    detalhes: Partial<Record<CampoGrupoOpcional, string>>;
 }
+
+/** Colunas opcionais: lidas e mostradas na revisão, sem validação. Se elas serão aplicadas é decisão de produto. */
+export const OPCIONAIS_GRUPO = { estoque: "estoque", acesso: "nome do acesso", tipo: "tipo" } as const;
+export const OPCIONAIS_INGRESSO = {
+    tipo: "tipo",
+    produto: "item vendido",
+    minimo: "quantidade minima por usuario",
+    maximo: "quantidade maxima por usuario",
+    taxas: "pagamento de taxas",
+    transferencia: "transferencia",
+    portador: "tipo do portador",
+    descricao: "descricao",
+} as const;
+export type CampoGrupoOpcional = keyof typeof OPCIONAIS_GRUPO;
+export type CampoIngressoOpcional = keyof typeof OPCIONAIS_INGRESSO;
 
 export interface Previa {
     /** Na ordem de leitura da aba Sessões (linha por linha, da esquerda para a direita): Sessão 1, 2, 3… */
     sessoes: Array<{ data: string; hora: string; numero: number }>;
     grupos: GrupoPrevia[];
-    ingressos: Array<Ingresso & { grupo: string }>;
+    ingressos: Array<Ingresso & { grupo: string; linha: number; detalhes: Partial<Record<CampoIngressoOpcional, string>> }>;
     /** A planilha trouxe colunas de regra (quantidade por usuário, tipo, transferência…) que não são lidas aqui. */
     colunasIgnoradas: string[];
 }
@@ -402,6 +421,30 @@ const valorEmData = (dataHora: string) => {
     const [dd, mm, aa] = d.split("/");
     return `${aa}${mm}${dd}${h ?? ""}`;
 };
+
+/** Acha as colunas opcionais pelo nome (sem acento, sem "(opcional)"), fora das colunas já usadas. */
+function opcionais<K extends string>(cab: Celula[], mapa: Record<K, string>, usadas: Array<number | undefined>): Partial<Record<K, number>> {
+    const chaveCab = (t: string) =>
+        normal(t)
+            .replace(/\(opcional\)/g, "")
+            .replace(/\s+/g, " ")
+            .trim();
+    const out: Partial<Record<K, number>> = {};
+    for (const campo of Object.keys(mapa) as K[]) {
+        const i = cab.findIndex((c, k) => !usadas.includes(k) && !Object.values(out).includes(k) && chaveCab(texto(c)) === mapa[campo]);
+        if (i >= 0) out[campo] = i;
+    }
+    return out;
+}
+
+function lerOpcionais<K extends string>(l: Celula[], cols: Partial<Record<K, number>>): Partial<Record<K, string>> {
+    const out: Partial<Record<K, string>> = {};
+    for (const [campo, i] of Object.entries(cols) as Array<[K, number]>) {
+        const v = texto(l[i]);
+        if (v) out[campo] = v;
+    }
+    return out;
+}
 
 /** Lê o arquivo e valida tudo de uma vez, para a pessoa corrigir todos os pontos numa rodada só. */
 export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<ResultadoLeitura> {
@@ -634,6 +677,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
     /* Grupos: só o nome. "Sessão N - X" põe o grupo só na sessão N; sem prefixo, em todas. Outras colunas são ignoradas. */
     const lg = linhas(aba("Grupos"));
     const colG = mapearColunas("Grupos", lg[0] ?? [], ["Nome do grupo"]);
+    const opcionaisG = opcionais(lg[0] ?? [], OPCIONAIS_GRUPO, [colG["Nome do grupo"]]);
     const totalSessoes = numeroSessao;
     const sessoesOk = !problemas.some((p) => p.aba === "Sessões" && p.gravidade === "erro");
     if (colG["Nome do grupo"] !== undefined) {
@@ -670,7 +714,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     naPlanilha: nome,
                 });
             }
-            previa.grupos.push({ nome, exibicao: m ? m[2].trim() : nome, sessao });
+            previa.grupos.push({ nome, exibicao: m ? m[2].trim() : nome, sessao, linha: k + 2, detalhes: lerOpcionais(l, opcionaisG) });
         });
     }
     if (!previa.grupos.length && !problemas.some((p) => p.aba === "Grupos")) {
@@ -716,10 +760,12 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
         atual.ordem.push(campo);
     });
     const colunaLote = (n: number, campo: CampoLote) => `${campo} do lote ${n}`;
+    const indicesLote = lotes.flatMap((x) => (x ? CAMPOS_LOTE.map((c) => x[c]).filter((i): i is number => i !== undefined) : []));
+    const opcionaisI = opcionais(cabI, OPCIONAIS_INGRESSO, [...Object.values(colI), ...indicesLote]);
     // O que não é estrutura (quantidade por usuário, tipo, transferência…) fica de fora, sem erro.
     previa.colunasIgnoradas = cabI
         .map((c, i) => ({ t: texto(c), i }))
-        .filter(({ t, i }) => t && !Object.values(colI).includes(i) && !lotes.some((l) => l && Object.values(l).includes(i)))
+        .filter(({ t, i }) => t && !Object.values(colI).includes(i) && !indicesLote.includes(i) && !Object.values(opcionaisI).includes(i))
         .map(({ t }) => t);
 
     if (!lotes.length) {
@@ -917,7 +963,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
             );
         chavesIngresso.add(chaveIngresso);
 
-        if (ok && grupo) previa.ingressos.push({ id: `i${r}`, nome, grupo: grupo.nome, lotes: lotesIngresso });
+        if (ok && grupo) previa.ingressos.push({ id: `i${r}`, nome, grupo: grupo.nome, linha, lotes: lotesIngresso, detalhes: lerOpcionais(l, opcionaisI) });
     });
     if (li.slice(1).every(vaziaLinha) && !problemas.some((p) => p.aba === "Ingressos")) {
         add({
@@ -967,7 +1013,7 @@ function montarEstrutura(previa: Previa): Sessao[] {
                         nome: g.exibicao,
                         ingressos: previa.ingressos
                             .filter((i) => i.grupo === g.nome)
-                            .map(({ grupo: _grupo, ...i }, ii) => ({
+                            .map(({ grupo: _grupo, linha: _linha, detalhes: _detalhes, ...i }, ii) => ({
                                 ...i,
                                 id: `${gid}-i${ii}`,
                                 lotes: i.lotes.map((l, li) => ({ ...l, id: `${gid}-i${ii}-l${li}` })),
