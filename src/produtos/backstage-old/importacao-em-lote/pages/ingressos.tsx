@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/base/buttons/button";
 import { CloseButton } from "@/components/base/buttons/close-button";
 import { BackstageLayout } from "../../components/Backstage";
-import { ArvoreIngressos } from "../components/arvore-ingressos";
+import { ListaIngressos } from "../components/lista-ingressos";
+import { paraTela } from "../data/tela-ingressos";
 import { Aviso, ROTA_IMPORTAR, TemaImportacao } from "../components/ui-importacao";
 import { frasePorExtenso, useEstrutura, type ResumoEstrutura } from "../data/estrutura";
 
@@ -82,7 +83,7 @@ export function IngressosImportacao() {
                         <EstadoSemIngressos onPlanilha={() => navigate(ROTA_IMPORTAR)} onManual={() => foraDoExperimento("Criar manualmente")} />
                     ) : (
                         <div className="mt-6">
-                            <ArvoreIngressos key={sessoes.map((s) => s.id).join()} sessoes={sessoes} />
+                            <ListaIngressos key={sessoes.map((s) => s.id).join()} sessoesIniciais={paraTela(sessoes)} />
                         </div>
                     )}
                 </div>

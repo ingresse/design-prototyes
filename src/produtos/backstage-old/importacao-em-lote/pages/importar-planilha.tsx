@@ -4,6 +4,8 @@ import { FileIcon } from "@untitledui/file-icons";
 import { AlertCircle, CheckCircle, ChevronLeft, Download01, XCircle } from "@untitledui/icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { FileUpload, getReadableFileSize } from "@/components/application/file-upload/file-upload-base";
+import { LoadingIndicator } from "@/components/application/loading-indicator/loading-indicator";
+import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { Tabs } from "@/components/application/tabs/tabs";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
@@ -117,7 +119,14 @@ export function ImportarPlanilha() {
                             <Button size="md" color="secondary" iconLeading={Download01} onClick={() => baixarPlanilha()}>
                                 Baixar planilha modelo
                             </Button>
-                            <Button size="md" color="primary" isDisabled={fase.tipo !== "pronta"} onClick={importar}>
+                            <Button
+                                size="md"
+                                color="primary"
+                                isDisabled={fase.tipo !== "pronta"}
+                                isLoading={fase.tipo === "importando"}
+                                showTextWhileLoading
+                                onClick={importar}
+                            >
                                 Criar ingressos
                             </Button>
                         </>
@@ -140,37 +149,28 @@ export function ImportarPlanilha() {
                 />
 
                 <main className="flex min-w-0 flex-1 flex-col gap-6 px-6 pt-2 pb-16">
-                    <AnimatePresence mode="wait" initial={false}>
-                        <motion.div
-                            key={processando ? "processando" : "planilha"}
-                            initial={reduzir ? false : { opacity: 0, y: 8 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={reduzir ? undefined : { opacity: 0, y: -8 }}
-                            transition={{ duration: 0.22, ease: EASE }}
-                            className="flex min-w-0 flex-col gap-8"
-                        >
-                            {processando ? (
-                                <div className="mx-auto w-full max-w-[640px]">
-                                    <Processando
-                                        key={fase.tipo === "importando" ? `imp-${tentativa}` : "falhou"}
-                                        falhou={fase.tipo === "falhou"}
-                                        resumo={contar(fase.resultado.estrutura!)}
-                                        falhar={falharImportacao}
-                                        onFim={(ok) =>
-                                            ok
-                                                ? concluir(fase.arquivo, fase.resultado)
-                                                : setFase({ tipo: "falhou", arquivo: fase.arquivo, resultado: fase.resultado })
-                                        }
-                                        onTentarDeNovo={importar}
-                                        onRevisar={() => setFase({ tipo: "pronta", arquivo: fase.arquivo, resultado: fase.resultado })}
-                                    />
-                                </div>
-                            ) : (
-                                <Planilha fase={fase} existentes={contar(existentes)} onArquivo={ler} onOutro={escolherOutro} />
-                            )}
-                        </motion.div>
-                    </AnimatePresence>
+                    <Planilha
+                        fase={processando ? { tipo: "pronta", arquivo: fase.arquivo, resultado: fase.resultado } : fase}
+                        existentes={contar(existentes)}
+                        onArquivo={ler}
+                        onOutro={escolherOutro}
+                    />
                 </main>
+
+                {/* Criando: um modal com carregamento por cima do espelho; na falha, o mesmo modal explica e oferece tentar de novo. */}
+                {processando && (
+                    <ModalCriando
+                        key={fase.tipo === "importando" ? `imp-${tentativa}` : "falhou"}
+                        falhou={fase.tipo === "falhou"}
+                        resumo={contar(fase.resultado.estrutura!)}
+                        falhar={falharImportacao}
+                        onFim={(ok) =>
+                            ok ? concluir(fase.arquivo, fase.resultado) : setFase({ tipo: "falhou", arquivo: fase.arquivo, resultado: fase.resultado })
+                        }
+                        onTentarDeNovo={importar}
+                        onFechar={() => setFase({ tipo: "pronta", arquivo: fase.arquivo, resultado: fase.resultado })}
+                    />
+                )}
             </TemaImportacao>
         </BackstageLayout>
     );
@@ -372,120 +372,85 @@ function Espelho({ resultado, existentes }: { resultado: ResultadoLeitura; exist
     );
 }
 
-/* ------------------------------ Processamento ------------------------------ */
+/* ------------------------------ Criando (modal) ------------------------------ */
 
-const NIVEIS = [
-    ["sessoes", "Sessões"],
-    ["grupos", "Grupos"],
-    ["ingressos", "Ingressos"],
-    ["lotes", "Lotes"],
-] as const;
+const NIVEIS = ["sessoes", "grupos", "ingressos", "lotes"] as const;
 
-function Processando({
+function ModalCriando({
     falhou,
     resumo,
     falhar,
     onFim,
     onTentarDeNovo,
-    onRevisar,
+    onFechar,
 }: {
     falhou: boolean;
     resumo: ResumoEstrutura;
     falhar: boolean;
     onFim: (ok: boolean) => void;
     onTentarDeNovo: () => void;
-    onRevisar: () => void;
+    onFechar: () => void;
 }) {
-    const [passo, setPasso] = useState(0);
-    const [feitos, setFeitos] = useState(0);
+    const [pronto, setPronto] = useState(0);
+    const total = NIVEIS.reduce((n, k) => n + resumo[k], 0);
 
-    // Sobe nível a nível; com a simulação de falha ligada, para no meio dos ingressos.
+    // Simulação do processamento: avança até o fim; com a falha ligada, para no meio.
     useEffect(() => {
         if (falhou) return;
-        let nivel = 0;
-        let qtd = 0;
+        let feito = 0;
+        const passo = Math.max(1, Math.ceil(total / 18));
         const id = window.setInterval(() => {
-            const alvo = resumo[NIVEIS[nivel][0]];
-            qtd = Math.min(alvo, qtd + Math.max(1, Math.ceil(alvo / 6)));
-            setPasso(nivel);
-            setFeitos(qtd);
-            if (falhar && nivel === 2 && qtd >= alvo / 2) {
+            feito = Math.min(total, feito + passo);
+            setPronto(feito);
+            if (falhar && feito >= total / 2) {
                 window.clearInterval(id);
-                window.setTimeout(() => onFim(false), 400);
-                return;
-            }
-            if (qtd >= alvo) {
-                nivel++;
-                qtd = 0;
-                if (nivel === NIVEIS.length) {
-                    window.clearInterval(id);
-                    window.setTimeout(() => onFim(true), 500);
-                }
+                window.setTimeout(() => onFim(false), 300);
+            } else if (feito >= total) {
+                window.clearInterval(id);
+                window.setTimeout(() => onFim(true), 400);
             }
         }, 140);
         return () => window.clearInterval(id);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    if (falhou) {
-        return (
-            <Cartao>
-                <div className="flex flex-col items-start gap-4 sm:flex-row" role="alert">
-                    <FeaturedIcon icon={AlertCircle} color="error" theme="outline" size="md" className="shrink-0" />
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                        <h2 className="text-md font-semibold text-primary">Não foi possível criar os ingressos</h2>
-                        <p className="text-sm text-tertiary">
-                            Algo falhou do nosso lado e nada foi criado no evento. Tente de novo: a planilha continua aqui e nada vai duplicar. Se acontecer de
-                            novo, fale com o suporte.
-                        </p>
-                    </div>
-                </div>
-                <div className="mt-6 flex flex-wrap justify-end gap-3">
-                    <Button size="md" color="secondary" onClick={onRevisar}>
-                        Voltar para a revisão
-                    </Button>
-                    <Button size="md" color="primary" onClick={onTentarDeNovo}>
-                        Tentar de novo
-                    </Button>
-                </div>
-            </Cartao>
-        );
-    }
-
-    const total = NIVEIS.reduce((n, [k]) => n + resumo[k], 0);
-    const pronto = NIVEIS.slice(0, passo).reduce((n, [k]) => n + resumo[k], 0) + feitos;
     return (
-        <Cartao>
-            <div className="flex flex-col gap-1" aria-live="polite">
-                <h2 className="text-md font-semibold text-primary">Criando ingressos…</h2>
-                <p className="text-sm text-tertiary">Fique nesta página até terminar.</p>
-            </div>
-            <ProgressBarBase className="mt-5" value={Math.round((pronto / total) * 100)} />
-            <ul className="mt-5 flex flex-col divide-y divide-border-secondary">
-                {NIVEIS.map(([k, rotulo], i) => {
-                    const estado = i < passo || (i === passo && feitos >= resumo[k]) ? "feito" : i === passo ? "agora" : "espera";
-                    return (
-                        <li key={k} className="flex items-center gap-3 py-3">
-                            {estado === "feito" ? (
-                                <CheckCircle className="size-5 text-fg-success-primary" aria-hidden="true" />
-                            ) : estado === "agora" ? (
-                                <Girando />
-                            ) : (
-                                <span className="size-5 rounded-full ring-1 ring-border-primary ring-inset" aria-hidden="true" />
-                            )}
-                            <span className={cx("flex-1 text-sm", estado === "espera" ? "text-tertiary" : "font-medium text-primary")}>{rotulo}</span>
-                            <span className="text-sm text-tertiary tabular-nums">
-                                {estado === "espera"
-                                    ? "—"
-                                    : `${(i < passo ? resumo[k] : feitos).toLocaleString("pt-BR")} de ${resumo[k].toLocaleString("pt-BR")}`}
-                            </span>
-                        </li>
-                    );
-                })}
-            </ul>
-            <Badge size="sm" type="modern" color="gray" className="mt-2">
-                Se algo falhar, nada é criado
-            </Badge>
-        </Cartao>
+        <ModalOverlay isOpen isDismissable={falhou} onOpenChange={(aberto) => !aberto && onFechar()}>
+            <Modal className="max-w-[420px]">
+                <Dialog aria-label={falhou ? "Não foi possível criar os ingressos" : "Criando ingressos"}>
+                    <div className="tema-importacao w-full rounded-2xl bg-primary p-6 shadow-xl ring-1 ring-border-secondary">
+                        {falhou ? (
+                            <div className="flex flex-col gap-4" role="alert">
+                                <FeaturedIcon icon={AlertCircle} color="error" theme="outline" size="md" />
+                                <div className="flex flex-col gap-1">
+                                    <h2 className="text-lg font-semibold text-primary">Não foi possível criar os ingressos</h2>
+                                    <p className="text-sm text-tertiary">
+                                        Algo falhou do nosso lado e nada foi criado no evento. Tente de novo: a planilha continua aqui e nada vai duplicar. Se
+                                        acontecer de novo, fale com o suporte.
+                                    </p>
+                                </div>
+                                <div className="mt-2 grid grid-cols-2 gap-3">
+                                    <Button size="lg" color="secondary" onClick={onFechar}>
+                                        Cancelar
+                                    </Button>
+                                    <Button size="lg" color="primary" onClick={onTentarDeNovo}>
+                                        Tentar de novo
+                                    </Button>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="flex flex-col items-center gap-4 py-2 text-center" aria-live="polite">
+                                <LoadingIndicator type="line-spinner" size="md" />
+                                <div className="flex flex-col gap-1">
+                                    <h2 className="text-lg font-semibold text-primary">Criando ingressos…</h2>
+                                    <p className="text-sm text-tertiary">Fique nesta página até terminar.</p>
+                                </div>
+                                <ProgressBarBase value={Math.round((pronto / total) * 100)} className="mt-1" />
+                            </div>
+                        )}
+                    </div>
+                </Dialog>
+            </Modal>
+        </ModalOverlay>
     );
 }

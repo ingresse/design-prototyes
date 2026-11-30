@@ -1011,6 +1011,7 @@ function montarEstrutura(previa: Previa): Sessao[] {
                     return {
                         id: gid,
                         nome: g.exibicao,
+                        acesso: g.detalhes.acesso,
                         ingressos: previa.ingressos
                             .filter((i) => i.grupo === g.nome)
                             .map(({ grupo: _grupo, linha: _linha, detalhes: _detalhes, ...i }, ii) => ({

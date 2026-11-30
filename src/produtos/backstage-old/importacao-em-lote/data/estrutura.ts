@@ -47,6 +47,8 @@ export interface Ingresso {
 export interface Grupo {
     id: string;
     nome: string;
+    /** Nome do acesso (ex.: Portão A), quando vem da planilha. */
+    acesso?: string;
     ingressos: Ingresso[];
 }
 
