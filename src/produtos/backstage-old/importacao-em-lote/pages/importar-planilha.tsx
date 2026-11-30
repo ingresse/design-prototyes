@@ -332,30 +332,14 @@ function Espelho({ resultado, existentes }: { resultado: ResultadoLeitura; exist
     const resumo = contar(resultado.estrutura!);
     const { previa } = resultado;
     const avisos = resultado.problemas.filter((p) => p.gravidade === "aviso");
-    const pilulas = [
-        plural(resumo.sessoes, "sessão", "sessões"),
-        plural(resumo.grupos, "grupo", "grupos"),
-        plural(resumo.ingressos, "ingresso", "ingressos"),
-        plural(resumo.lotes, "lote", "lotes"),
-    ];
     // Só as colunas opcionais que vieram preenchidas em algum ingresso.
 
     return (
         <>
             {/* Resumo solto, em linha: o que o evento vai ganhar. */}
-            <section aria-label="Resumo" className="flex flex-col gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-secondary">O evento vai ganhar</span>
-                    {pilulas.map((p) => (
-                        <Badge key={p} size="lg" type="modern" color="gray" className="tabular-nums">
-                            {p}
-                        </Badge>
-                    ))}
-                </div>
-                {existentes.sessoes > 0 && (
-                    <p className="text-sm text-tertiary">Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</p>
-                )}
-            </section>
+            {existentes.sessoes > 0 && (
+                <p className="text-sm text-tertiary">Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</p>
+            )}
 
             {avisos.length > 0 && (
                 <section aria-label="Avisos" className="flex flex-col gap-3">
