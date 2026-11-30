@@ -33,14 +33,14 @@ O cenário do evento (sem ou com ingressos) fica no navegador, com a chave `back
 - **IML-04** O verbo é "criar" do botão ao resultado: "Criar por planilha" (cabeçalho e vazio), "Criar ingressos por planilha" (título), "Revisar e criar" (etapa), "Criar ingressos" (botão da revisão), "Criando ingressos…", "Ingressos criados" e a marca "Criada agora". "Importar planilha" falava do meio (o arquivo), não do resultado; "lote" de "Importação em lote" se confunde com lote de ingresso. Textos definidos com o agente de writing.
 
 ### Fluxo
-- **IML-10** Fluxo em página, em 2 etapas: "Enviar planilha" e "Revisar e importar". O evento vem do contexto (some o passo de colar o ID da ferramenta atual). _(pages/importar-planilha.tsx)_
-- **IML-11** Enviar: "Baixar modelo" fica em destaque logo no começo, com o resumo de cada aba. O modelo tem a aba "Leia antes", com as regras de preenchimento e as opções aceitas.
-- **IML-12** A validação começa ao soltar ou escolher o arquivo, sem botão "Verificar": "Conferindo a planilha…" e, em seguida, a lista do que corrigir ou a revisão.
+- **IML-10** O fluxo usa o mesmo wizard do Gerenciamento de cotas: cabeçalho fixo com voltar, título centralizado ("Criar ingressos por planilha") e a ação da etapa à direita; passos com círculo e linha pontilhada, "Planilha · Revisão"; conteúdo centralizado em 800 px. O voltar do cabeçalho volta uma etapa; na primeira, sai do fluxo. O evento vem do contexto (some o passo de colar o ID da ferramenta atual). _(pages/importar-planilha.tsx, components/ui-importacao.tsx)_
+- **IML-11** Planilha: um cartão só, "Envie a planilha", com a área de envio e, embaixo, "Não tem a planilha no formato certo? Baixar modelo". Sem cartões de explicação das abas: as instruções ficam na aba "Leia antes" do modelo.
+- **IML-12** A conferência começa ao soltar ou escolher o arquivo ("Conferindo a planilha…"). Sem erro, o arquivo aparece com "Planilha sem erros" e o "Continuar" do cabeçalho é liberado; antes disso, fica desabilitado.
 - **IML-13** Aceita só .xlsx de até 5 MB. Arquivo de outro tipo ou maior vira erro de arquivo, com o como corrigir (salvar como .xlsx; tirar abas de apoio).
 - **IML-14** Com erro, nada avança: "A planilha tem N erros", "Nada foi criado no evento" e "Enviar planilha corrigida". Todos os erros aparecem de uma vez.
 - **IML-15** Cada erro diz onde está (aba, linha, coluna e célula, quando existem), o que é, como corrigir e o que está escrito na planilha. Erros iguais em 3 linhas ou mais viram um item só ("Linhas 2, 3, 4 e 5").
 - **IML-16** Aviso não bloqueia (ex.: data limite do lote depois da primeira sessão; grupo sem ingressos). Aparece na revisão, separado dos erros.
-- **IML-17** Revisão: o arquivo, o que será criado (sessões, grupos, ingressos e lotes, com a conta "2 grupos × 3 sessões"), os avisos, as sessões e os ingressos com regras, valores, estoques e datas limite. Barra fixa no rodapé com o resumo, "Voltar" e "Criar ingressos".
+- **IML-17** Revisão: o arquivo, "O que será criado em {evento}" (sessões, grupos, ingressos e lotes, com a conta "2 grupos × 3 sessões"), os avisos, as sessões e os ingressos com regras, valores, estoques e datas limite. "Criar ingressos" fica no cabeçalho, no lugar do "Continuar".
 - **IML-18** Importando: progresso por nível (Sessões › Grupos › Ingressos › Lotes) e "Fique nesta página até terminar".
 - **IML-19** Falha no processamento: "Não foi possível criar os ingressos", "nada foi criado no evento", "Tentar de novo" e "Voltar para a revisão". Nada de código de erro técnico na tela.
 - **IML-20** Sucesso: volta para Ingressos com o aviso "Ingressos criados" (o que foi criado e de qual arquivo) e as sessões novas marcadas com "Criada agora".

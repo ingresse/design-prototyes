@@ -6,7 +6,9 @@
 
 import { useEffect, useLayoutEffect, useState, type FC, type ReactNode } from "react";
 import { Outlet } from "react-router";
-import { AlertCircle, CheckCircle, InfoCircle } from "@untitledui/icons";
+import { AlertCircle, Check, CheckCircle, ChevronLeft, InfoCircle } from "@untitledui/icons";
+import { Button } from "@/components/base/buttons/button";
+import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { useTheme } from "@/providers/theme-provider";
 import { cx } from "@/utils/cx";
@@ -138,5 +140,79 @@ export function Girando() {
             aria-hidden="true"
             className="inline-block size-4 shrink-0 animate-spin rounded-full border-2 border-secondary border-t-fg-brand-primary motion-reduce:animate-none"
         />
+    );
+}
+
+/* ------------------------- Wizard (o mesmo das cotas) ------------------------- */
+
+/** Cabeçalho fixo do fluxo, igual ao "Gerenciar cotas": voltar, título centralizado e a ação da etapa à direita. */
+export function CabecalhoWizard({
+    titulo,
+    onVoltar,
+    acao,
+}: {
+    titulo: string;
+    onVoltar: () => void;
+    acao?: { label: string; onClick: () => void; desabilitada?: boolean };
+}) {
+    const [rolou, setRolou] = useState(false);
+    useEffect(() => {
+        const onScroll = () => setRolou(window.scrollY > 8);
+        onScroll();
+        window.addEventListener("scroll", onScroll, { passive: true });
+        return () => window.removeEventListener("scroll", onScroll);
+    }, []);
+
+    return (
+        <header
+            className={cx(
+                "sticky top-0 z-30 flex items-center gap-3 border-b bg-[var(--importacao-fundo-pagina)] p-6 transition-colors duration-200 ease-out",
+                rolou ? "border-secondary" : "border-transparent",
+            )}
+        >
+            <ButtonUtility size="sm" color="secondary" icon={ChevronLeft} tooltip="Voltar" onClick={onVoltar} />
+            <h1 className="pointer-events-none absolute inset-x-0 text-center text-display-xs font-bold text-primary">{titulo}</h1>
+            {acao && (
+                <Button size="lg" color="primary" className="ml-auto" isDisabled={acao.desabilitada} onClick={acao.onClick}>
+                    {acao.label}
+                </Button>
+            )}
+        </header>
+    );
+}
+
+/** Passos com círculo ligados por linha pontilhada, como no wizard das cotas. Volta só para etapas já feitas. */
+export function Stepper({ etapas, atual, onIr }: { etapas: readonly string[]; atual: number; onIr: (i: number) => void }) {
+    const margem = `${50 / etapas.length}%`;
+    return (
+        <ol className="relative grid w-full max-w-[764px]" style={{ gridTemplateColumns: `repeat(${etapas.length}, minmax(0, 1fr))` }}>
+            <span aria-hidden="true" className="absolute top-3.5 border-t-2 border-dotted border-primary" style={{ left: margem, right: margem }} />
+            {etapas.map((titulo, i) => {
+                const status = i < atual ? "completo" : i === atual ? "atual" : "pendente";
+                return (
+                    <li key={titulo} className="relative flex justify-center">
+                        <button
+                            type="button"
+                            disabled={status !== "completo"}
+                            onClick={() => onIr(i)}
+                            aria-current={status === "atual" ? "step" : undefined}
+                            className="flex flex-col items-center gap-3 outline-none disabled:cursor-default"
+                        >
+                            <span
+                                className={cx(
+                                    "flex size-7 items-center justify-center rounded-full text-xs font-medium tabular-nums",
+                                    status === "completo" && "bg-[var(--color-fg-quaternary)]",
+                                    status === "atual" && "bg-primary text-secondary ring-2 ring-fg-brand-primary ring-inset",
+                                    status === "pendente" && "bg-primary text-tertiary ring-1 ring-border-secondary ring-inset",
+                                )}
+                            >
+                                {status === "completo" ? <Check className="size-3 text-white" strokeWidth={3} aria-hidden="true" /> : i + 1}
+                            </span>
+                            <span className={cx("text-sm font-semibold", status === "pendente" ? "text-tertiary" : "text-secondary")}>{titulo}</span>
+                        </button>
+                    </li>
+                );
+            })}
+        </ol>
     );
 }

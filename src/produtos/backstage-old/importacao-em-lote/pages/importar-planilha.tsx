@@ -1,20 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { FileIcon } from "@untitledui/file-icons";
-import { AlertCircle, CheckCircle, ChevronLeft, XCircle } from "@untitledui/icons";
+import { AlertCircle, CheckCircle, XCircle } from "@untitledui/icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { FileUpload, getReadableFileSize } from "@/components/application/file-upload/file-upload-base";
-import { Progress } from "@/components/application/progress-steps/progress-steps";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
-import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { ProgressBarBase } from "@/components/base/progress-indicators/progress-indicators";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { cx } from "@/utils/cx";
 import { BackstageLayout } from "../../components/Backstage";
 import { ListaDeProblemas } from "../components/lista-de-problemas";
 import { pegarArquivoPendente, useSimulacao } from "../components/painel-simulacao";
-import { Aviso, Cartao, Girando, ROTA_INGRESSOS, TemaImportacao } from "../components/ui-importacao";
+import { Aviso, CabecalhoWizard, Cartao, Girando, ROTA_INGRESSOS, Stepper, TemaImportacao } from "../components/ui-importacao";
 import {
     EVENTO_NOME,
     adicionarImportadas,
@@ -34,11 +32,15 @@ type Fase =
     | { tipo: "enviar" }
     | { tipo: "lendo"; arquivo: File }
     | { tipo: "problemas"; arquivo: File; resultado: ResultadoLeitura }
+    | { tipo: "pronta"; arquivo: File; resultado: ResultadoLeitura }
     | { tipo: "revisar"; arquivo: File; resultado: ResultadoLeitura }
     | { tipo: "importando"; arquivo: File; resultado: ResultadoLeitura }
     | { tipo: "falhou"; arquivo: File; resultado: ResultadoLeitura };
 
 const EASE = [0.22, 1, 0.36, 1] as const;
+
+/** Mesmo formato do wizard das cotas ("Grupo · Itens · Cotas · Revisão"). */
+const ETAPAS = ["Planilha", "Revisão"] as const;
 
 const problemaDeArquivo = (titulo: string, comoCorrigir: string, naPlanilha?: string): ResultadoLeitura => ({
     problemas: [{ id: "arq", gravidade: "erro", aba: "Arquivo", codigo: "arquivo", titulo, comoCorrigir, naPlanilha }],
@@ -56,7 +58,7 @@ export function ImportarPlanilha() {
     const inputRef = useRef<HTMLInputElement>(null);
     const topoRef = useRef<HTMLDivElement>(null);
 
-    const voltar = () => navigate(ROTA_INGRESSOS);
+    const sair = () => navigate(ROTA_INGRESSOS);
 
     const ler = async (arquivo: File) => {
         setFase({ tipo: "lendo", arquivo });
@@ -79,7 +81,7 @@ export function ImportarPlanilha() {
             resultado = await lerPlanilha(arquivo, lerEstrutura().sessoes);
         }
         await espera;
-        setFase({ tipo: resultado.estrutura ? "revisar" : "problemas", arquivo, resultado });
+        setFase({ tipo: resultado.estrutura ? "pronta" : "problemas", arquivo, resultado });
         topoRef.current?.scrollIntoView({ behavior: reduzir ? "auto" : "smooth", block: "start" });
     };
 
@@ -104,28 +106,34 @@ export function ImportarPlanilha() {
         navigate(ROTA_INGRESSOS, { state: { importado: { resumo, arquivo: arquivo.name } } satisfies EstadoRetorno });
     };
 
-    const etapa = fase.tipo === "revisar" || fase.tipo === "importando" || fase.tipo === "falhou" ? 2 : 1;
+    const etapa = fase.tipo === "revisar" || fase.tipo === "importando" || fase.tipo === "falhou" ? 1 : 0;
+    const paraEnvio = () => fase.tipo === "revisar" && setFase({ tipo: "pronta", arquivo: fase.arquivo, resultado: fase.resultado });
+    // Como nas cotas: o voltar do cabeçalho volta uma etapa; na primeira, sai do fluxo.
+    const voltar = () =>
+        fase.tipo === "revisar"
+            ? paraEnvio()
+            : fase.tipo === "importando"
+              ? undefined
+              : fase.tipo === "falhou"
+                ? setFase({ tipo: "revisar", arquivo: fase.arquivo, resultado: fase.resultado })
+                : sair();
+    const acao =
+        etapa === 0
+            ? {
+                  label: "Continuar",
+                  desabilitada: fase.tipo !== "pronta",
+                  onClick: () => fase.tipo === "pronta" && setFase({ tipo: "revisar", arquivo: fase.arquivo, resultado: fase.resultado }),
+              }
+            : fase.tipo === "revisar"
+              ? { label: "Criar ingressos", onClick: importar }
+              : undefined;
 
     return (
         <BackstageLayout activeSection="itens" activeItem="catalogo-ingressos">
             <TemaImportacao>
-                <div ref={topoRef} className="mx-auto flex w-full max-w-[1040px] min-w-0 flex-1 flex-col px-4 py-6 md:px-6">
-                    <header className="flex items-start gap-3">
-                        <ButtonUtility size="sm" color="secondary" icon={ChevronLeft} tooltip="Voltar para Ingressos" onClick={voltar} className="mt-1" />
-                        <div className="flex min-w-0 flex-col gap-1">
-                            <h1 className="text-display-xs font-bold text-primary">Criar ingressos por planilha</h1>
-                            <p className="text-sm text-tertiary">Crie sessões, grupos, ingressos e lotes de uma vez em {EVENTO_NOME}.</p>
-                        </div>
-                    </header>
-
-                    <Progress.TextWithLine
-                        className="mt-6"
-                        orientation="horizontal"
-                        items={[
-                            { title: "Enviar planilha", description: "Baixe o modelo e envie", status: etapa === 1 ? "current" : "complete" },
-                            { title: "Revisar e criar", description: "Confira o que será criado", status: etapa === 2 ? "current" : "incomplete" },
-                        ]}
-                    />
+                <CabecalhoWizard titulo="Criar ingressos por planilha" onVoltar={voltar} acao={acao} />
+                <main ref={topoRef} className="flex flex-1 flex-col items-center gap-12 px-6 pt-6 pb-16">
+                    <Stepper etapas={ETAPAS} atual={etapa} onIr={(i) => i === 0 && paraEnvio()} />
 
                     {/* Input escondido para "Enviar planilha corrigida" e "Trocar arquivo" (o mesmo da área de envio). */}
                     <input
@@ -144,25 +152,24 @@ export function ImportarPlanilha() {
 
                     <AnimatePresence mode="wait" initial={false}>
                         <motion.div
-                            key={fase.tipo === "lendo" || fase.tipo === "problemas" ? "enviar" : fase.tipo === "falhou" ? "importando" : fase.tipo}
+                            key={
+                                fase.tipo === "lendo" || fase.tipo === "problemas" || fase.tipo === "pronta"
+                                    ? "enviar"
+                                    : fase.tipo === "falhou"
+                                      ? "importando"
+                                      : fase.tipo
+                            }
                             initial={reduzir ? false : { opacity: 0, y: 8 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={reduzir ? undefined : { opacity: 0, y: -8 }}
                             transition={{ duration: 0.22, ease: EASE }}
-                            className="mt-8 flex flex-col gap-6"
+                            className="flex w-full max-w-[800px] flex-col gap-6"
                         >
-                            {(fase.tipo === "enviar" || fase.tipo === "lendo" || fase.tipo === "problemas") && (
-                                <EtapaEnviar fase={fase} existentes={contar(existentes)} onArquivo={ler} onOutro={escolherOutro} onCancelar={voltar} />
+                            {(fase.tipo === "enviar" || fase.tipo === "lendo" || fase.tipo === "problemas" || fase.tipo === "pronta") && (
+                                <EtapaEnviar fase={fase} existentes={contar(existentes)} onArquivo={ler} onOutro={escolherOutro} />
                             )}
                             {fase.tipo === "revisar" && (
-                                <EtapaRevisar
-                                    arquivo={fase.arquivo}
-                                    resultado={fase.resultado}
-                                    existentes={contar(existentes)}
-                                    onTrocar={escolherOutro}
-                                    onVoltar={() => setFase({ tipo: "enviar" })}
-                                    onImportar={importar}
-                                />
+                                <EtapaRevisar arquivo={fase.arquivo} resultado={fase.resultado} existentes={contar(existentes)} onTrocar={escolherOutro} />
                             )}
                             {(fase.tipo === "importando" || fase.tipo === "falhou") && (
                                 <Processando
@@ -181,7 +188,7 @@ export function ImportarPlanilha() {
                             )}
                         </motion.div>
                     </AnimatePresence>
-                </div>
+                </main>
             </TemaImportacao>
         </BackstageLayout>
     );
@@ -189,27 +196,16 @@ export function ImportarPlanilha() {
 
 /* ------------------------------ Etapa 1: enviar ------------------------------ */
 
-const ORIENTACAO = [
-    { aba: "Sessões", texto: "Uma linha por data, com os horários nas colunas Sessão 1, Sessão 2… Data em dd/mm/aaaa e horário em hh:mm." },
-    { aba: "Grupos", texto: "Um grupo por linha, como Arquibancada. Cada grupo é criado em todas as sessões." },
-    {
-        aba: "Ingressos",
-        texto: "Um ingresso por linha, com o grupo igual ao da aba Grupos. Os lotes ficam lado a lado na mesma linha: nome, estoque, valor e data limite.",
-    },
-];
-
 function EtapaEnviar({
     fase,
     existentes,
     onArquivo,
     onOutro,
-    onCancelar,
 }: {
-    fase: Extract<Fase, { tipo: "enviar" | "lendo" | "problemas" }>;
+    fase: Extract<Fase, { tipo: "enviar" | "lendo" | "problemas" | "pronta" }>;
     existentes: ResumoEstrutura;
     onArquivo: (f: File) => void;
     onOutro: () => void;
-    onCancelar: () => void;
 }) {
     const erros = fase.tipo === "problemas" ? fase.resultado.problemas.filter((p) => p.gravidade === "erro") : [];
     return (
@@ -221,28 +217,7 @@ function EtapaEnviar({
                 </Aviso>
             )}
 
-            <Cartao
-                titulo="Prepare a planilha"
-                apoio="Use o modelo: ele já vem com as abas, as colunas e um exemplo preenchido."
-                acoes={
-                    <Button size="md" color="secondary" onClick={() => baixarPlanilha()}>
-                        Baixar modelo
-                    </Button>
-                }
-            >
-                <ol className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                    {ORIENTACAO.map((o, i) => (
-                        <li key={o.aba} className="flex flex-col gap-1 rounded-xl bg-secondary p-4 ring-1 ring-border-secondary">
-                            <span className="text-xs font-medium text-tertiary">Aba {i + 1}</span>
-                            <span className="text-sm font-semibold text-primary">{o.aba}</span>
-                            <span className="text-sm text-tertiary">{o.texto}</span>
-                        </li>
-                    ))}
-                </ol>
-                <p className="mt-4 text-sm text-tertiary">Se a planilha tiver erro, nada é criado e você vê aqui o que corrigir, com aba, linha e coluna.</p>
-            </Cartao>
-
-            <Cartao titulo="Envie o arquivo">
+            <Cartao titulo="Envie a planilha">
                 {fase.tipo === "enviar" ? (
                     <FileUpload.DropZone
                         className="zona-envio"
@@ -256,16 +231,18 @@ function EtapaEnviar({
                 ) : (
                     <LinhaArquivo
                         arquivo={fase.arquivo}
-                        estado={fase.tipo === "lendo" ? "lendo" : "erro"}
+                        estado={fase.tipo === "lendo" ? "lendo" : fase.tipo === "pronta" ? "ok" : "erro"}
                         detalhe={
                             fase.tipo === "lendo"
                                 ? "Conferindo a planilha…"
-                                : erros.length === 1
-                                  ? "1 erro para corrigir"
-                                  : `${erros.length} erros para corrigir`
+                                : fase.tipo === "pronta"
+                                  ? "Planilha sem erros"
+                                  : erros.length === 1
+                                    ? "1 erro para corrigir"
+                                    : `${erros.length} erros para corrigir`
                         }
                         acao={
-                            fase.tipo === "problemas" && (
+                            (fase.tipo === "problemas" || fase.tipo === "pronta") && (
                                 <Button size="sm" color="link-gray" onClick={onOutro}>
                                     Trocar arquivo
                                 </Button>
@@ -274,14 +251,16 @@ function EtapaEnviar({
                     />
                 )}
 
+                {/* O modelo fica no próprio cartão de envio: as instruções estão na aba "Leia antes" dele. */}
+                <p className="mt-4 flex flex-wrap items-center gap-x-2 text-sm text-tertiary">
+                    Não tem a planilha no formato certo?
+                    <Button size="sm" color="link-color" onClick={() => baixarPlanilha()}>
+                        Baixar modelo
+                    </Button>
+                </p>
+
                 {fase.tipo === "problemas" && <Problemas problemas={fase.resultado.problemas} onOutro={onOutro} />}
             </Cartao>
-
-            <div className="flex justify-end">
-                <Button size="md" color="secondary" onClick={onCancelar}>
-                    Cancelar
-                </Button>
-            </div>
         </>
     );
 }
@@ -344,15 +323,11 @@ function EtapaRevisar({
     resultado,
     existentes,
     onTrocar,
-    onVoltar,
-    onImportar,
 }: {
     arquivo: File;
     resultado: ResultadoLeitura;
     existentes: ResumoEstrutura;
     onTrocar: () => void;
-    onVoltar: () => void;
-    onImportar: () => void;
 }) {
     const resumo = contar(resultado.estrutura!);
     const { previa } = resultado;
@@ -385,7 +360,10 @@ function EtapaRevisar({
                 }
             />
 
-            <Cartao titulo="O que será criado" apoio="Cada grupo da planilha é criado em todas as sessões, com os mesmos ingressos e lotes.">
+            <Cartao
+                titulo={`O que será criado em ${EVENTO_NOME}`}
+                apoio="Cada grupo da planilha é criado em todas as sessões, com os mesmos ingressos e lotes."
+            >
                 <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     {metricas.map(([rotulo, n, apoio]) => (
                         <div key={rotulo} className="flex flex-col gap-1 rounded-xl bg-secondary p-4 ring-1 ring-border-secondary">
@@ -480,23 +458,6 @@ function EtapaRevisar({
                     })}
                 </div>
             </Cartao>
-
-            {/* Barra de ação fixa no rodapé: o resumo do que acontece ao importar fica junto do botão. */}
-            <div className="sticky bottom-0 z-20 -mx-4 border-t border-secondary bg-[var(--importacao-fundo-pagina)] px-4 py-4 md:-mx-6 md:px-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-sm text-tertiary">
-                        {frasePorExtenso(resumo)} serão criados em {EVENTO_NOME}.
-                    </p>
-                    <div className="flex shrink-0 gap-3">
-                        <Button size="md" color="secondary" onClick={onVoltar}>
-                            Voltar
-                        </Button>
-                        <Button size="md" color="primary" onClick={onImportar}>
-                            Criar ingressos
-                        </Button>
-                    </div>
-                </div>
-            </div>
         </>
     );
 }
