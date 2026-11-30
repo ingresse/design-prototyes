@@ -104,7 +104,7 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
                         col: { rotulo: "Sessão" },
                         valor: (g) => {
                             const s = g.sessao !== null ? sessaoPorNumero.get(g.sessao) : null;
-                            return s ? `Sessão ${g.sessao} · ${s.data.slice(0, 5)} às ${s.hora}` : T.todas;
+                            return s ? `Sessão ${g.sessao} · ${s.data.slice(0, 5)} às ${s.hora}` : g.sessao !== null ? `Sessão ${g.sessao}` : T.todas;
                         },
                     },
                     { col: { rotulo: "Entrada" }, valor: (g) => chip(curto(g.detalhes.tipo)), mostrar: temG("tipo") },
@@ -260,11 +260,11 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
                                 {l.problemas.map((p) => (
                                     <tr key={p.id} className={fundo}>
                                         <td className={marca} />
-                                        <td colSpan={colunasTotal - 1} className="px-3 pb-3 whitespace-normal">
+                                        <td colSpan={colunasTotal - 1} className="px-3 pt-1 pb-4 whitespace-normal">
                                             {/* Caixinha no desenho do alerta do DS (ícone em destaque + texto), neutra, para a mensagem não se perder na tabela. */}
                                             <div
                                                 role={p.gravidade === "erro" ? "alert" : "status"}
-                                                className="flex max-w-[880px] items-start gap-3 rounded-xl bg-secondary px-3.5 py-3 ring-1 ring-border-secondary ring-inset"
+                                                className="flex max-w-[880px] items-start gap-4 rounded-xl bg-secondary px-4 py-4 ring-1 ring-border-secondary ring-inset"
                                             >
                                                 <FeaturedIcon
                                                     icon={AlertCircle}
@@ -273,19 +273,20 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
                                                     size="sm"
                                                     className="shrink-0"
                                                 />
-                                                <div className="flex min-w-0 flex-col gap-0.5 text-sm">
-                                                    <p>
-                                                        <span className="font-semibold text-primary">{p.titulo}.</span>{" "}
-                                                        <span className="text-secondary">{p.comoCorrigir}</span>
-                                                    </p>
-                                                    <p className="text-xs text-tertiary">
+                                                {/* Três níveis, um embaixo do outro: o que é, como corrigir e onde está. */}
+                                                <div className="flex min-w-0 flex-col gap-1.5 pt-1">
+                                                    <p className="text-sm font-semibold text-primary">{p.titulo}</p>
+                                                    <p className="text-sm text-secondary">{p.comoCorrigir}</p>
+                                                    <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-tertiary">
                                                         {[
                                                             p.coluna && `Coluna ${p.coluna}`,
                                                             p.celula && `Célula ${p.celula}`,
                                                             p.naPlanilha && `Na planilha: “${p.naPlanilha}”`,
                                                         ]
                                                             .filter(Boolean)
-                                                            .join(" · ")}
+                                                            .map((t) => (
+                                                                <span key={t as string}>{t}</span>
+                                                            ))}
                                                     </p>
                                                 </div>
                                             </div>
