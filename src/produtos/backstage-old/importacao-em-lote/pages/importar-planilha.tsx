@@ -217,17 +217,35 @@ function EtapaEnviar({
                 </Aviso>
             )}
 
-            <Cartao titulo="Envie a planilha">
+            <Cartao
+                titulo="Envie a planilha"
+                acoes={
+                    // O modelo fica no próprio cartão de envio, no canto: as instruções estão na aba "Leia antes" dele.
+                    <Button size="sm" color="secondary" onClick={() => baixarPlanilha()}>
+                        Baixar modelo
+                    </Button>
+                }
+            >
                 {fase.tipo === "enviar" ? (
-                    <FileUpload.DropZone
-                        className="zona-envio"
-                        accept=".xlsx"
-                        allowsMultiple={false}
-                        hint="Planilha .xlsx de até 5 MB"
-                        onDropFiles={(files) => files[0] && onArquivo(files[0])}
-                        onDropUnacceptedFiles={(files) => files[0] && onArquivo(files[0])}
-                        onSizeLimitExceed={(files) => files[0] && onArquivo(files[0])}
-                    />
+                    // A área inteira abre a escolha do arquivo, não só o "Clique para enviar". O botão do DS continua sendo o alvo do teclado.
+                    <div
+                        className="cursor-pointer rounded-xl transition duration-100 ease-linear hover:[&_.zona-envio]:bg-secondary hover:[&_.zona-envio]:ring-border-primary"
+                        onClick={(e) => {
+                            const alvo = e.target as HTMLElement;
+                            if (alvo.closest("button, label, input")) return;
+                            e.currentTarget.querySelector<HTMLInputElement>('input[type="file"]')?.click();
+                        }}
+                    >
+                        <FileUpload.DropZone
+                            className="zona-envio"
+                            accept=".xlsx"
+                            allowsMultiple={false}
+                            hint="Planilha .xlsx de até 5 MB"
+                            onDropFiles={(files) => files[0] && onArquivo(files[0])}
+                            onDropUnacceptedFiles={(files) => files[0] && onArquivo(files[0])}
+                            onSizeLimitExceed={(files) => files[0] && onArquivo(files[0])}
+                        />
+                    </div>
                 ) : (
                     <LinhaArquivo
                         arquivo={fase.arquivo}
@@ -250,14 +268,6 @@ function EtapaEnviar({
                         }
                     />
                 )}
-
-                {/* O modelo fica no próprio cartão de envio: as instruções estão na aba "Leia antes" dele. */}
-                <p className="mt-4 flex flex-wrap items-center gap-x-2 text-sm text-tertiary">
-                    Não tem a planilha no formato certo?
-                    <Button size="sm" color="link-color" onClick={() => baixarPlanilha()}>
-                        Baixar modelo
-                    </Button>
-                </p>
 
                 {fase.tipo === "problemas" && <Problemas problemas={fase.resultado.problemas} onOutro={onOutro} />}
             </Cartao>

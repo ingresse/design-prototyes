@@ -34,7 +34,7 @@ O cenário do evento (sem ou com ingressos) fica no navegador, com a chave `back
 
 ### Fluxo
 - **IML-10** O fluxo usa o mesmo wizard do Gerenciamento de cotas: cabeçalho fixo com voltar, título centralizado ("Criar ingressos por planilha") e a ação da etapa à direita; passos com círculo e linha pontilhada, "Planilha · Revisão"; conteúdo centralizado em 800 px. O voltar do cabeçalho volta uma etapa; na primeira, sai do fluxo. O evento vem do contexto (some o passo de colar o ID da ferramenta atual). _(pages/importar-planilha.tsx, components/ui-importacao.tsx)_
-- **IML-11** Planilha: um cartão só, "Envie a planilha", com a área de envio e, embaixo, "Não tem a planilha no formato certo? Baixar modelo". Sem cartões de explicação das abas: as instruções ficam na aba "Leia antes" do modelo.
+- **IML-11** Planilha: um cartão só, "Envie a planilha", com a área de envio (clicar em qualquer lugar dela abre a escolha do arquivo; arrastar também funciona) e "Baixar modelo" como botão secundário no canto superior direito do cartão. Sem cartões de explicação das abas: as instruções ficam na aba "Leia antes" do modelo.
 - **IML-12** A conferência começa ao soltar ou escolher o arquivo ("Conferindo a planilha…"). Sem erro, o arquivo aparece com "Planilha sem erros" e o "Continuar" do cabeçalho é liberado; antes disso, fica desabilitado.
 - **IML-13** Aceita só .xlsx de até 5 MB. Arquivo de outro tipo ou maior vira erro de arquivo, com o como corrigir (salvar como .xlsx; tirar abas de apoio).
 - **IML-14** Com erro, nada avança: "A planilha tem N erros", "Nada foi criado no evento" e "Enviar planilha corrigida". Todos os erros aparecem de uma vez.
