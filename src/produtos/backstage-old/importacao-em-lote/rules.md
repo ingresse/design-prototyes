@@ -29,7 +29,7 @@ O cenário do evento (sem ou com ingressos) fica no navegador, com a chave `back
 ### Entrada
 - **IML-01** Ao abrir o experimento, o evento em contexto vira Seleção Feminina em Campo e o item Ingressos do menu aponta para cá. Ao sair, o evento anterior volta. _(components/ui-importacao.tsx)_
 - **IML-02** A tela de Ingressos é a de 30/10 (sessões › grupos › ingressos › lotes), sem arrastar para reordenar nem duplicar. _(components/arvore-ingressos.tsx)_
-- **IML-03** O estado vazio segue o padrão do Backstage (o do Gerenciamento de cotas): "Crie os ingressos e deixe" (itálico, cinza) / "o evento pronto para venda" (grande), legenda "Comece pelos grupos, como Arquibancada, e crie os ingressos em cada um." (no Backstage, os grupos vêm antes dos ingressos) e dois botões: "Criar por planilha" (secundário) e "Criar grupos" (primário: é o primeiro passo de verdade, o mesmo de produção, e serve para qualquer evento). Com o evento vazio, o cabeçalho mostra só o título: não há o que filtrar, ajustar ou editar. _(pages/ingressos.tsx)_
+- **IML-03** O estado vazio segue o padrão do Backstage (o do Gerenciamento de cotas): "Crie os ingressos e deixe" (itálico, cinza) / "o evento pronto para venda" (grande), legenda "Comece pelos grupos e depois crie os ingressos." (no Backstage, os grupos vêm antes dos ingressos) e dois botões um embaixo do outro, com a mesma largura: "Criar manualmente" (em cima: serve para qualquer evento, sem preparar arquivo) e "Criar por planilha", os dois secundários, com o mesmo peso. O mesmo verbo nos dois deixa o contraste só no "como". Com o evento vazio, o cabeçalho mostra só o título: não há o que filtrar, ajustar ou editar. _(pages/ingressos.tsx)_
 - **IML-04** O verbo é "criar" do botão ao resultado: "Criar por planilha" (cabeçalho e vazio), "Criar ingressos por planilha" (título), "Revisar e criar" (etapa), "Criar ingressos" (botão da revisão), "Criando ingressos…", "Ingressos criados" e a marca "Criada agora". "Importar planilha" falava do meio (o arquivo), não do resultado; "lote" de "Importação em lote" se confunde com lote de ingresso. Textos definidos com o agente de writing.
 
 ### Fluxo
@@ -70,8 +70,7 @@ O cenário do evento (sem ou com ingressos) fica no navegador, com a chave `back
 - Listas de opções de Tipo, Modalidade, Atribuição e Transferência são fictícias.
 - Limite de 5 MB e só .xlsx.
 - Nome "Criar por planilha": quem já usa a ferramenta procura por "importar". Vale um aviso de lançamento e incluir "importar" na busca/ajuda.
-- "Criar grupos" abre o quê? Se for a tela de "Editar grupos", o título dela precisa falar em criar quando o evento ainda não tem grupos.
-- O exemplo "Arquibancada" é de futebol; para um vazio de todos os eventos, "como Pista ou Camarote" é mais neutro.
+- "Criar manualmente" precisa levar à criação de grupos (o primeiro passo de verdade). Se abrir "Editar grupos", o título de lá precisa falar em criar quando o evento ainda não tem grupos.
 - Datas das sessões contra as datas do evento (a ferramenta de hoje bloqueia sessão fora do período do evento): não validado no experimento.
 - Combos e venda vinculada na planilha, e ações em massa depois de importar, ficaram fora.
 

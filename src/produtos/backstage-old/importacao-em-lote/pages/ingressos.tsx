@@ -79,7 +79,7 @@ export function IngressosImportacao() {
                     </AnimatePresence>
 
                     {vazio ? (
-                        <EstadoSemIngressos onPlanilha={() => navigate(ROTA_IMPORTAR)} onManual={() => foraDoExperimento("Criar grupos")} />
+                        <EstadoSemIngressos onPlanilha={() => navigate(ROTA_IMPORTAR)} onManual={() => foraDoExperimento("Criar manualmente")} />
                     ) : (
                         <div className="mt-6">
                             <ArvoreIngressos key={sessoes.map((s) => s.id).join()} sessoes={sessoes} />
@@ -97,13 +97,13 @@ export function IngressosImportacao() {
 const VAZIO = {
     linha1: "Crie os ingressos e deixe",
     linha2: "o evento pronto para venda",
-    legenda: "Comece pelos grupos, como Arquibancada, e crie os ingressos em cada um.",
+    legenda: "Comece pelos grupos e depois crie os ingressos.",
     planilha: "Criar por planilha",
-    manual: "Criar grupos",
+    manual: "Criar manualmente",
 };
 
 /** Vazio no padrão do Backstage (o mesmo do Gerenciamento de cotas): duas linhas grandes que se sobrepõem,
- *  legenda com o que dá para fazer aqui e as duas formas de criar. "Criar grupos" é a primária (o primeiro passo de verdade): aparece em todo evento novo,
+ *  legenda com o que dá para fazer aqui e as duas formas de criar. "Criar manualmente" fica em cima: aparece em todo evento novo,
  *  e muitos produtores têm poucas sessões e nenhuma planilha pronta. */
 const EstadoSemIngressos = ({ onPlanilha, onManual }: { onPlanilha: () => void; onManual: () => void }) => (
     <main className="relative flex flex-1 flex-col items-center justify-center overflow-hidden py-16">
@@ -116,12 +116,13 @@ const EstadoSemIngressos = ({ onPlanilha, onManual }: { onPlanilha: () => void; 
                 </div>
                 <p className="max-w-[520px] text-sm text-tertiary">{VAZIO.legenda}</p>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-                <Button size="lg" color="secondary" onClick={onPlanilha}>
-                    {VAZIO.planilha}
-                </Button>
-                <Button size="lg" color="primary" onClick={onManual}>
+            {/* Um embaixo do outro, mesma largura e mesmo peso (os dois secundários): são duas formas de criar, nenhuma é a principal. */}
+            <div className="flex w-full max-w-[320px] flex-col gap-3">
+                <Button size="lg" color="secondary" className="w-full" onClick={onManual}>
                     {VAZIO.manual}
+                </Button>
+                <Button size="lg" color="secondary" className="w-full" onClick={onPlanilha}>
+                    {VAZIO.planilha}
                 </Button>
             </div>
         </div>
