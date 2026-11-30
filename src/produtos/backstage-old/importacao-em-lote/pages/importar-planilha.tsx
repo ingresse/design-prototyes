@@ -12,7 +12,7 @@ import { ProgressBarBase } from "@/components/base/progress-indicators/progress-
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { cx } from "@/utils/cx";
 import { BackstageLayout } from "../../components/Backstage";
-import { COLUNAS_OPCIONAIS, linhaDoGrupo, valorOpcional } from "../components/detalhes-planilha";
+import { EspelhoEmAbas } from "../components/espelho-em-abas";
 import { ListaDeProblemas } from "../components/lista-de-problemas";
 import { pegarArquivoPendente, useSimulacao } from "../components/painel-simulacao";
 import { Aviso, Cartao, Girando, ROTA_INGRESSOS, TemaImportacao } from "../components/ui-importacao";
@@ -328,11 +328,7 @@ function LinhaArquivo({ arquivo, estado, detalhe, acao }: { arquivo: File; estad
 
 /* ------------------------------ Espelho da planilha ------------------------------ */
 
-const TH = "px-3 py-3 text-xs font-semibold whitespace-nowrap text-tertiary first:pl-4 last:pr-4";
-const TD = "px-3 py-3 align-top whitespace-nowrap text-secondary last:pr-4";
-
 function Espelho({ resultado, existentes }: { resultado: ResultadoLeitura; existentes: ResumoEstrutura }) {
-    const [aba, setAba] = useState<"sessoes" | "ingressos">("ingressos");
     const resumo = contar(resultado.estrutura!);
     const { previa } = resultado;
     const avisos = resultado.problemas.filter((p) => p.gravidade === "aviso");
@@ -352,14 +348,6 @@ function Espelho({ resultado, existentes }: { resultado: ResultadoLeitura; exist
         plural(resumo.lotes, "lote", "lotes"),
     ];
     // Só as colunas opcionais que vieram preenchidas em algum ingresso.
-    // Tipo igual ao nome do ingresso (Inteira / Inteira) não acrescenta nada: a coluna só entra se algum for diferente.
-    const opcionais = COLUNAS_OPCIONAIS.filter((c) =>
-        previa.ingressos.some((i) => {
-            const v = valorOpcional(i, c.id);
-            return v && !(c.id === "tipo" && v.trim().toLowerCase() === i.nome.trim().toLowerCase());
-        }),
-    );
-    const gruposDaSessao = (numero: number) => previa.grupos.filter((g) => g.sessao === null || g.sessao === numero).length;
 
     return (
         <>
@@ -389,115 +377,7 @@ function Espelho({ resultado, existentes }: { resultado: ResultadoLeitura; exist
                 </section>
             )}
 
-            <section aria-label="Espelho da planilha" className="flex min-w-0 flex-col gap-6">
-                <Tabs selectedKey={aba} onSelectionChange={(k) => setAba(k as "sessoes" | "ingressos")}>
-                    <Tabs.List type="underline" size="sm" className="border-b border-secondary">
-                        <Tabs.Item id="ingressos">Ingressos e lotes</Tabs.Item>
-                        <Tabs.Item id="sessoes">Sessões</Tabs.Item>
-                    </Tabs.List>
-                </Tabs>
-
-                {aba === "sessoes" ? (
-                    <div className="overflow-x-auto rounded-xl ring-1 ring-border-secondary">
-                        <table className="w-full text-left text-sm">
-                            <thead className="bg-secondary">
-                                <tr>
-                                    <th className={TH}>Sessão</th>
-                                    <th className={TH}>Data</th>
-                                    <th className={TH}>Horário</th>
-                                    <th className={TH}>Dia da semana</th>
-                                    <th className={cx(TH, "text-right")}>Grupos</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border-secondary">
-                                {previa.sessoes.map((s) => (
-                                    <tr key={`${s.data}${s.hora}`}>
-                                        <td className={cx(TD, "pl-4 font-medium text-primary")}>Sessão {s.numero}</td>
-                                        <td className={cx(TD, "tabular-nums")}>{s.data}</td>
-                                        <td className={cx(TD, "tabular-nums")}>{s.hora}</td>
-                                        <td className={TD}>{diaDaSemana(s.data)}</td>
-                                        <td className={cx(TD, "text-right tabular-nums")}>{gruposDaSessao(s.numero)}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                ) : (
-                    <div className="flex flex-col gap-8">
-                        {previa.grupos.map((g) => {
-                            const ingressos = previa.ingressos.filter((i) => i.grupo === g.nome);
-                            const detalhes = linhaDoGrupo(g);
-                            return (
-                                <section key={g.nome} aria-label={g.nome} className="flex min-w-0 flex-col gap-3">
-                                    <div className="flex flex-col">
-                                        <h3 className="text-md font-semibold text-primary">
-                                            {g.nome}{" "}
-                                            <span className="text-sm font-normal text-tertiary">· {plural(ingressos.length, "ingresso", "ingressos")}</span>
-                                        </h3>
-                                        {detalhes && <p className="text-sm text-tertiary">{detalhes}</p>}
-                                    </div>
-                                    {/* Uma linha por lote; o ingresso e os detalhes dele ocupam as linhas dos lotes. */}
-                                    <div className="overflow-x-auto rounded-xl ring-1 ring-border-secondary">
-                                        <table className="w-full text-left text-sm">
-                                            <thead className="bg-secondary">
-                                                <tr>
-                                                    <th className={TH}>Ingresso</th>
-                                                    {opcionais.map((c) => (
-                                                        <th key={c.id} className={TH}>
-                                                            {c.rotulo}
-                                                        </th>
-                                                    ))}
-                                                    <th className={TH}>Lote</th>
-                                                    <th className={cx(TH, "text-right")}>Valor</th>
-                                                    <th className={cx(TH, "text-right")}>Estoque</th>
-                                                    <th className={TH}>Data limite</th>
-                                                </tr>
-                                            </thead>
-                                            {ingressos.map((i) => (
-                                                <tbody key={i.id} className="border-t border-secondary first-of-type:border-t-0">
-                                                    {i.lotes.map((l, k) => (
-                                                        <tr key={l.id}>
-                                                            {k === 0 && (
-                                                                <>
-                                                                    <td rowSpan={i.lotes.length} className="max-w-[200px] py-3 pr-3 pl-4 align-top">
-                                                                        <span className="block font-medium whitespace-nowrap text-primary">{i.nome}</span>
-                                                                        {i.detalhes.descricao && (
-                                                                            <span className="block truncate text-xs text-tertiary" title={i.detalhes.descricao}>
-                                                                                {i.detalhes.descricao}
-                                                                            </span>
-                                                                        )}
-                                                                    </td>
-                                                                    {opcionais.map((c) => (
-                                                                        <td
-                                                                            key={c.id}
-                                                                            rowSpan={i.lotes.length}
-                                                                            className={cx(
-                                                                                TD,
-                                                                                "text-tertiary",
-                                                                                c.id === "portador" && "max-w-[120px] whitespace-normal",
-                                                                            )}
-                                                                        >
-                                                                            {valorOpcional(i, c.id) ?? "—"}
-                                                                        </td>
-                                                                    ))}
-                                                                </>
-                                                            )}
-                                                            <td className={TD}>{l.nome}</td>
-                                                            <td className={cx(TD, "text-right tabular-nums")}>{brl(l.valor)}</td>
-                                                            <td className={cx(TD, "text-right tabular-nums")}>{l.estoque.toLocaleString("pt-BR")}</td>
-                                                            <td className={cx(TD, "text-tertiary tabular-nums")}>{l.dataLimite || "Sem data limite"}</td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            ))}
-                                        </table>
-                                    </div>
-                                </section>
-                            );
-                        })}
-                    </div>
-                )}
-            </section>
+            <EspelhoEmAbas previa={previa} avisos={avisos} />
         </>
     );
 }
