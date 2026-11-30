@@ -295,7 +295,7 @@ function Problemas({ resultado, onOutro }: { resultado: ResultadoLeitura; onOutr
                     </Button>
                 }
             >
-                Nada foi criado no evento. Corrija no Excel ou no Google Planilhas e envie a planilha de novo. Cada erro aparece na linha da planilha em que
+                Nada foi criado no evento. Corrija no Excel ou no Google Planilhas e envie a planilha de novo. Cada ponto aparece na linha da planilha em que
                 está.
             </Aviso>
             {gerais.some((p) => p.gravidade === "erro") && <ListaDeProblemas problemas={gerais} gravidade="erro" />}
