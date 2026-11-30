@@ -332,15 +332,6 @@ function Espelho({ resultado, existentes }: { resultado: ResultadoLeitura; exist
     const resumo = contar(resultado.estrutura!);
     const { previa } = resultado;
     const avisos = resultado.problemas.filter((p) => p.gravidade === "aviso");
-    const comPrefixo = previa.grupos.filter((g) => g.sessao !== null);
-    const emTodas = previa.grupos.filter((g) => g.sessao === null);
-    // Regra dos grupos por caso (agente de writing): explica por que o total pode ser maior que as linhas da planilha.
-    const regra =
-        comPrefixo.length === 0
-            ? "Cada grupo entra em todas as sessões."
-            : emTodas.length === 0
-              ? "Cada grupo entra só na sessão indicada no nome dele."
-              : "Grupos com “Sessão N -” no nome entram só nessa sessão. Os outros entram em todas.";
     const pilulas = [
         plural(resumo.sessoes, "sessão", "sessões"),
         plural(resumo.grupos, "grupo", "grupos"),
@@ -361,10 +352,9 @@ function Espelho({ resultado, existentes }: { resultado: ResultadoLeitura; exist
                         </Badge>
                     ))}
                 </div>
-                <p className="text-sm text-tertiary">
-                    {regra}
-                    {existentes.sessoes > 0 && <> Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</>}
-                </p>
+                {existentes.sessoes > 0 && (
+                    <p className="text-sm text-tertiary">Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</p>
+                )}
             </section>
 
             {avisos.length > 0 && (
