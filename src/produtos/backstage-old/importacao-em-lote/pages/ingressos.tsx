@@ -90,8 +90,9 @@ const EstadoSemIngressos = ({ onPlanilha, onManual }: { onPlanilha: () => void; 
                 </div>
                 <p className="max-w-[520px] text-sm text-tertiary">{VAZIO.legenda}</p>
             </div>
-            {/* Um embaixo do outro, mesma largura e mesmo peso (os dois secundários): são duas formas de criar, nenhuma é a principal. */}
-            <div className="flex w-full max-w-[320px] flex-col gap-3">
+            {/* Lado a lado, mesma largura e mesmo peso (os dois secundários): duas formas de criar, nenhuma é a principal.
+                Manual primeiro. No celular, um embaixo do outro. */}
+            <div className="grid w-full max-w-[460px] grid-cols-1 gap-3 sm:grid-cols-2">
                 <Button size="lg" color="secondary" className="w-full" onClick={onManual}>
                     {VAZIO.manual}
                 </Button>
