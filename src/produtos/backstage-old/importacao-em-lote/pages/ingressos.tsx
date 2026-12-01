@@ -43,7 +43,7 @@ export function IngressosImportacao() {
                                     Ajustar abertura de vendas
                                 </Button>
                                 <Button size="md" color="secondary" onClick={() => navigate(ROTA_IMPORTAR)}>
-                                    Criar por planilha
+                                    Criar automaticamente
                                 </Button>
                                 <Button size="md" color="primary" onClick={() => foraDoExperimento("Editar grupos")}>
                                     Editar grupos

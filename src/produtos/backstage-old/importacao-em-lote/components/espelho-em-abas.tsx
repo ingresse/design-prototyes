@@ -37,6 +37,10 @@ interface Linha {
     /** Erros e avisos desta linha da planilha (aparecem embaixo dela). */
     problemas: Problema[];
     celulas: ReactNode[];
+    /** Aba Lotes: os lotes de um ingresso estão na mesma linha da planilha. A 1ª linha mostra o número, o ingresso e o grupo;
+     *  as seguintes ficam agrupadas embaixo (sem repetir) e o divisor só aparece depois do último lote da linha. */
+    continua?: boolean;
+    segue?: boolean;
 }
 
 /** Formas curtas dos valores da planilha (agente de writing): o cabeçalho já dá o contexto. */
@@ -57,6 +61,12 @@ const chip = (v?: string | null) =>
     ) : (
         TXT_ESPELHO.vazio
     );
+
+/** Marca as linhas de lote que continuam a mesma linha da planilha (ex.: Lote 1 e Lote 2 da linha 2). */
+function agruparPorLinha<D extends { linhas: Linha[] }>(d: D): D {
+    const ln = d.linhas.map((l) => String(l.numero));
+    return { ...d, linhas: d.linhas.map((l, n) => ({ ...l, continua: n > 0 && ln[n - 1] === ln[n], segue: n < ln.length - 1 && ln[n + 1] === ln[n] })) };
+}
 
 export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; problemas: Problema[] }) {
     const T = TXT_ESPELHO;
@@ -161,7 +171,7 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
                 (i) => avisoEm("Ingressos", i.linha, (c) => !/do lote \d+$/.test(c)),
             ),
         },
-        lotes: {
+        lotes: agruparPorLinha({
             rotuloNumero: T.linha,
             ...montar<Lot>(
                 [
@@ -177,7 +187,7 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
                 ({ i }) => i.linha,
                 ({ i, k }) => avisoEm("Ingressos", i.linha, (c) => c.endsWith(`do lote ${k + 1}`)),
             ),
-        },
+        }),
     };
 
     const abas = Object.keys(dados) as Aba[];
@@ -235,10 +245,10 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
                               ? "shadow-[inset_2px_0_0_var(--color-fg-warning-primary)]"
                               : "";
                         return (
-                            <tbody key={l.chave} className="border-b border-secondary">
+                            <tbody key={l.chave} className={cx(!l.segue && "border-b border-secondary")}>
                                 <tr className={fundo}>
-                                    <td className={cx("py-3 pr-3 pl-3 text-quaternary tabular-nums", marca)}>{l.numero}</td>
-                                    {l.celulas.map((c, k) => (
+                                    <td className={cx("py-3 pr-3 pl-3 text-quaternary tabular-nums", marca)}>{l.continua ? null : l.numero}</td>
+                                    {(l.continua ? l.celulas.map((c, k) => (k < 2 ? null : c)) : l.celulas).map((c, k) => (
                                         <td
                                             key={k}
                                             className={cx(
