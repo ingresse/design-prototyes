@@ -437,18 +437,6 @@ function AnelEtapas({ etapa, total, Icone, pronto }: { etapa: number; total: num
                     transition={{ duration: reduzir ? 0 : 0.6, ease: [0.22, 1, 0.36, 1] }}
                 />
             </svg>
-            {/* Brilho girando enquanto cria: mostra que está andando mesmo entre uma etapa e outra. */}
-            {!pronto && !reduzir && (
-                <motion.span
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-full"
-                    style={{
-                        background: "conic-gradient(from 0deg, transparent 0deg, transparent 300deg, rgb(255 255 255 / 0.18) 350deg, transparent 360deg)",
-                    }}
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 1.4, repeat: Infinity, ease: "linear" }}
-                />
-            )}
             <div className="absolute inset-0 flex items-center justify-center">
                 <AnimatePresence mode="wait" initial={false}>
                     <motion.span
