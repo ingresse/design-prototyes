@@ -305,9 +305,13 @@ export function CaixaProblema({
                 <p className="text-sm font-semibold text-primary">{p.titulo}</p>
                 <p className="text-sm text-secondary">{p.comoCorrigir}</p>
                 {!semOnde && onde.length > 0 && (
-                    <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-tertiary">
-                        {onde.map((t) => (
-                            <span key={t}>{t}</span>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-tertiary">
+                        {onde.map((t, i) => (
+                            <span key={t} className="flex items-center gap-2">
+                                {/* Bolinha separadora entre coluna, célula e valor. */}
+                                {i > 0 && <span aria-hidden="true" className="size-1 shrink-0 rounded-full bg-[var(--color-fg-quaternary)]" />}
+                                {t}
+                            </span>
                         ))}
                     </p>
                 )}
