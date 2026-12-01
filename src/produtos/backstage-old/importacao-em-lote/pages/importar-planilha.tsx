@@ -14,7 +14,7 @@ import { ProgressBarBase } from "@/components/base/progress-indicators/progress-
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { cx } from "@/utils/cx";
 import { BackstageLayout } from "../../components/Backstage";
-import { EspelhoEmAbas } from "../components/espelho-em-abas";
+import { CaixaProblema, EspelhoEmAbas } from "../components/espelho-em-abas";
 import { ListaDeProblemas } from "../components/lista-de-problemas";
 import { pegarArquivoPendente, useSimulacao } from "../components/painel-simulacao";
 import { Aviso, Cartao, Girando, ROTA_INGRESSOS, TemaImportacao } from "../components/ui-importacao";
@@ -259,16 +259,24 @@ function Planilha({
                                 : `${erros.length} pontos a corrigir`
                     }
                     acao={
-                        fase.tipo !== "lendo" && (
-                            <Button size="sm" color="link-gray" onClick={onOutro}>
-                                Trocar arquivo
+                        fase.tipo === "problemas" ? (
+                            <Button size="md" color="primary" onClick={onOutro}>
+                                Enviar planilha corrigida
                             </Button>
+                        ) : (
+                            fase.tipo !== "lendo" && (
+                                <Button size="sm" color="link-gray" onClick={onOutro}>
+                                    Trocar arquivo
+                                </Button>
+                            )
                         )
                     }
-                />
+                >
+                    {fase.tipo === "problemas" && <ErrosDoArquivo resultado={fase.resultado} />}
+                </LinhaArquivo>
             )}
 
-            {fase.tipo === "problemas" && <Problemas resultado={fase.resultado} onOutro={onOutro} />}
+            {fase.tipo === "problemas" && <Problemas resultado={fase.resultado} />}
             {fase.tipo === "pronta" && <Espelho resultado={fase.resultado} existentes={existentes} />}
         </>
     );
@@ -277,52 +285,67 @@ function Planilha({
 /** Problema que não pertence a uma linha de dados (arquivo, aba, cabeçalho): fica na lista acima das abas. */
 const foraDaLinha = (p: Problema) => p.aba === "Arquivo" || !p.linha || p.linha === 1;
 
-/** Com erro: o resumo, os problemas sem linha e o espelho com cada erro na própria linha. */
-function Problemas({ resultado, onOutro }: { resultado: ResultadoLeitura; onOutro: () => void }) {
-    const { problemas, previa } = resultado;
-    const erros = problemas.filter((p) => p.gravidade === "erro");
-    const gerais = problemas.filter(foraDaLinha);
-    const temEspelho = previa.sessoes.length + previa.grupos.length + previa.ingressos.length > 0;
+/** Dentro do cartão do arquivo: o que aconteceu e os erros que não são de uma linha (arquivo, aba, cabeçalho), com todo o contexto. */
+function ErrosDoArquivo({ resultado }: { resultado: ResultadoLeitura }) {
+    const gerais = resultado.problemas.filter((p) => foraDaLinha(p) && p.gravidade === "erro");
+    const temNasLinhas = resultado.problemas.some((p) => !foraDaLinha(p) && p.gravidade === "erro");
     return (
-        <div className="flex flex-col gap-6">
-            <Aviso
-                cor="error"
-                papel="alert"
-                titulo={erros.length === 1 ? "A planilha tem 1 ponto a corrigir" : `A planilha tem ${erros.length} pontos a corrigir`}
-                acoes={
-                    <Button size="md" color="primary" onClick={onOutro}>
-                        Enviar planilha corrigida
-                    </Button>
-                }
-            >
-                Nada foi criado no evento. Corrija no Excel ou no Google Planilhas e envie a planilha de novo. Cada ponto aparece na linha da planilha em que
-                está.
-            </Aviso>
-            {gerais.some((p) => p.gravidade === "erro") && <ListaDeProblemas problemas={gerais} gravidade="erro" />}
-            {temEspelho && <EspelhoEmAbas previa={previa} problemas={problemas.filter((p) => !foraDaLinha(p))} />}
-        </div>
+        <>
+            <p className="text-sm text-tertiary">
+                Nada foi criado no evento. Corrija no Excel ou no Google Planilhas e envie a planilha de novo.
+                {temNasLinhas && " Os pontos de cada linha aparecem nas abas abaixo."}
+            </p>
+            {gerais.map((p) => (
+                <CaixaProblema key={p.id} problema={p} comAba className="max-w-none" />
+            ))}
+        </>
     );
 }
 
-function LinhaArquivo({ arquivo, estado, detalhe, acao }: { arquivo: File; estado: "lendo" | "erro" | "ok"; detalhe: string; acao?: React.ReactNode }) {
+/** Com erro: o espelho com cada ponto na própria linha (o resumo e os erros gerais ficam no cartão do arquivo). */
+function Problemas({ resultado }: { resultado: ResultadoLeitura }) {
+    const { problemas, previa } = resultado;
+    const temEspelho = previa.sessoes.length + previa.grupos.length + previa.ingressos.length > 0;
+    if (!temEspelho) return null;
+    return <EspelhoEmAbas previa={previa} problemas={problemas.filter((p) => !foraDaLinha(p))} />;
+}
+
+/** Cartão do arquivo enviado. Com erro, é o mesmo componente que explica o que fazer: resumo, erros da planilha
+ *  inteira (aba, linha, coluna) e um único botão para enviar a planilha corrigida. Fundo preto; a borda indica o erro. */
+function LinhaArquivo({
+    arquivo,
+    estado,
+    detalhe,
+    acao,
+    children,
+}: {
+    arquivo: File;
+    estado: "lendo" | "erro" | "ok";
+    detalhe: string;
+    acao?: React.ReactNode;
+    children?: React.ReactNode;
+}) {
     return (
         <div
             className={cx(
-                "flex items-center gap-3 rounded-xl bg-primary p-4 ring-1 ring-border-secondary ring-inset",
-                estado === "erro" && "ring-2 ring-border-error",
+                "flex flex-col rounded-xl ring-1 ring-border-secondary ring-inset",
+                estado === "erro" ? "bg-[var(--importacao-fundo-pagina)] ring-2 ring-border-error" : "bg-primary",
             )}
         >
-            <FileIcon type="xlsx" theme="dark" className="size-10 shrink-0" />
-            <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-medium text-primary">{arquivo.name}</span>
-                <span className="flex items-center gap-1.5 text-sm text-tertiary" aria-live="polite">
-                    {estado === "lendo" && <Girando />}
-                    {estado === "erro" && <XCircle className="size-4 text-fg-error-primary" aria-hidden="true" />}
-                    {estado === "ok" && <CheckCircle className="size-4 text-fg-success-primary" aria-hidden="true" />}
-                    {getReadableFileSize(arquivo.size)} · {detalhe}
-                </span>
+            <div className="flex items-center gap-3 p-4">
+                <FileIcon type="xlsx" theme="dark" className="size-10 shrink-0" />
+                <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-sm font-medium text-primary">{arquivo.name}</span>
+                    <span className="flex items-center gap-1.5 text-sm text-tertiary" aria-live="polite">
+                        {estado === "lendo" && <Girando />}
+                        {estado === "erro" && <XCircle className="size-4 text-fg-error-primary" aria-hidden="true" />}
+                        {estado === "ok" && <CheckCircle className="size-4 text-fg-success-primary" aria-hidden="true" />}
+                        {getReadableFileSize(arquivo.size)} · {detalhe}
+                    </span>
+                </div>
+                {acao}
             </div>
-            {acao}
+            {children && <div className="flex flex-col gap-4 border-t border-secondary px-4 pt-4 pb-4">{children}</div>}
         </div>
     );
 }

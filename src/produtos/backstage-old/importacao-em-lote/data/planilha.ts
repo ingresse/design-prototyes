@@ -774,7 +774,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
         atual[campo] = i;
         atual.ordem.push(campo);
     });
-    const colunaLote = (n: number, campo: CampoLote) => `${campo} do lote ${n}`;
+    const colunaLote = (n: number, campo: CampoLote) => (campo === "Nome do lote" ? `Nome do lote ${n}` : `${campo} do lote ${n}`);
     const indicesLote = lotes.flatMap((x) => (x ? CAMPOS_LOTE.map((c) => x[c]).filter((i): i is number => i !== undefined) : []));
     const opcionaisI = opcionais(cabI, OPCIONAIS_INGRESSO, [...Object.values(colI), ...indicesLote]);
     // O que não é estrutura (quantidade por usuário, tipo, transferência…) fica de fora, sem erro.

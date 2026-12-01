@@ -261,35 +261,7 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
                                     <tr key={p.id} className={fundo}>
                                         <td className={marca} />
                                         <td colSpan={colunasTotal - 1} className="px-3 pt-1 pb-4 whitespace-normal">
-                                            {/* Caixinha no desenho do alerta do DS (ícone em destaque + texto), neutra, para a mensagem não se perder na tabela. */}
-                                            <div
-                                                role={p.gravidade === "erro" ? "alert" : "status"}
-                                                className="flex max-w-[880px] items-start gap-4 rounded-xl bg-secondary px-4 py-4 ring-1 ring-border-secondary ring-inset"
-                                            >
-                                                <FeaturedIcon
-                                                    icon={AlertCircle}
-                                                    color={p.gravidade === "erro" ? "error" : "warning"}
-                                                    theme="outline"
-                                                    size="sm"
-                                                    className="shrink-0"
-                                                />
-                                                {/* Três níveis, um embaixo do outro: o que é, como corrigir e onde está. */}
-                                                <div className="flex min-w-0 flex-col gap-1.5 pt-1">
-                                                    <p className="text-sm font-semibold text-primary">{p.titulo}</p>
-                                                    <p className="text-sm text-secondary">{p.comoCorrigir}</p>
-                                                    <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-tertiary">
-                                                        {[
-                                                            p.coluna && `Coluna ${p.coluna}`,
-                                                            p.celula && `Célula ${p.celula}`,
-                                                            p.naPlanilha && `Na planilha: “${p.naPlanilha}”`,
-                                                        ]
-                                                            .filter(Boolean)
-                                                            .map((t) => (
-                                                                <span key={t as string}>{t}</span>
-                                                            ))}
-                                                    </p>
-                                                </div>
-                                            </div>
+                                            <CaixaProblema problema={p} />
                                         </td>
                                     </tr>
                                 ))}
@@ -299,5 +271,36 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
                 </table>
             </div>
         </section>
+    );
+}
+
+/** Caixinha no desenho do alerta do DS (ícone em destaque + texto), neutra: o que é, como corrigir e onde está,
+ *  um embaixo do outro. Usada na linha do espelho e nos erros da planilha inteira (com a aba). */
+export function CaixaProblema({ problema: p, comAba = false, className }: { problema: Problema; comAba?: boolean; className?: string }) {
+    const onde = [
+        comAba && p.aba !== "Arquivo" && `Aba ${p.aba}`,
+        comAba && p.linha && `Linha ${p.linha}`,
+        p.coluna && `Coluna ${p.coluna}`,
+        p.celula && `Célula ${p.celula}`,
+        p.naPlanilha && (p.naPlanilha.startsWith("Abas: ") ? `Abas na planilha: ${p.naPlanilha.slice(6)}` : `Na planilha: “${p.naPlanilha}”`),
+    ].filter(Boolean) as string[];
+    return (
+        <div
+            role={p.gravidade === "erro" ? "alert" : "status"}
+            className={cx("flex max-w-[880px] items-start gap-4 rounded-xl bg-secondary px-4 py-4 ring-1 ring-border-secondary ring-inset", className)}
+        >
+            <FeaturedIcon icon={AlertCircle} color={p.gravidade === "erro" ? "error" : "warning"} theme="outline" size="sm" className="shrink-0" />
+            <div className="flex min-w-0 flex-col gap-1.5 pt-1">
+                <p className="text-sm font-semibold text-primary">{p.titulo}</p>
+                <p className="text-sm text-secondary">{p.comoCorrigir}</p>
+                {onde.length > 0 && (
+                    <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-tertiary">
+                        {onde.map((t) => (
+                            <span key={t}>{t}</span>
+                        ))}
+                    </p>
+                )}
+            </div>
+        </div>
     );
 }
