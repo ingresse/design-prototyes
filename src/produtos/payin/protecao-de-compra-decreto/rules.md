@@ -59,7 +59,7 @@ ingressos (R$ 150,00 para os dois) e as taxas são fixas (R$ 15,00 + R$ 20,00): 
 - **PCD-19** Os meios de pagamento não abrem: o protótipo termina na escolha da proteção. _(components/checkout-metodos.tsx)_
 
 ### Animações
-- **PCD-20** Enquanto não há escolha, a opção "Compra protegida" chama atenção em loop, seguindo a linha do tempo do Figma: o rádio pisca (a marca de selecionado aparece cheia e some encolhendo), a borda vermelha engrossa de 2 para 2,8px e volta, e uma faixa de luz varre o selo verde. O ciclo dura 1,5s no desktop e 2,6s no celular, onde a borda também ganha um brilho vermelho em volta. Os três movimentos param assim que o comprador escolhe e voltam se ele remover a proteção. _(components/protecao.css, components/escolha-protecao.tsx)_
+- **PCD-20** Enquanto não há escolha, a opção "Compra protegida" chama atenção em loop, seguindo a linha do tempo do Figma: o rádio pisca de forma contínua e suave (a marca de selecionado aparece e some aos poucos, 0,9s para aparecer e 0,9s para sumir, nas duas larguras), a borda vermelha engrossa de 2 para 2,8px e volta, e uma faixa de luz varre o selo verde. O ciclo da borda e do selo dura 1,5s no desktop e 2,6s no celular, onde a borda também ganha um brilho vermelho em volta. Os três movimentos param assim que o comprador escolhe e voltam se ele remover a proteção. _(components/protecao.css, components/escolha-protecao.tsx)_
 - **PCD-21** Ao marcar uma opção, a marca do rádio aparece crescendo; o bloco de escolha recolhe e reabre em 350ms; a linha da proteção abre no resumo, pisca em verde (só quando aceita no checkout) e o total conta até o novo valor. _(components/protecao.css, components/checkout-resumo.tsx, pages/checkout.tsx)_
 - **PCD-22** Com "reduzir movimento" ligado no sistema, nada pisca nem se move: tudo muda direto. _(components/protecao.css)_
 
@@ -76,6 +76,7 @@ ingressos (R$ 150,00 para os dois) e as taxas são fixas (R$ 15,00 + R$ 20,00): 
 
 ## Em aberto
 
+- No Figma a marca do rádio fica cheia por ~1s e some encolhendo, voltando de uma vez. A pedido (2026-12-01) o protótipo faz um piscar suave e contínuo (PCD-20). Falta levar para o Figma.
 - O Figma (`10352:20597`) desenha o resumo da atribuição em dois cards e com o total em cinza; a pedido (2026-12-01) o protótipo usa um card único como em produção, com o total em negrito. Falta levar para o Figma.
 - O Figma não mostra o que "Remover" faz. O protótipo devolve a escolha e bloqueia o pagamento (PCD-15); a alternativa seria já marcar "Seguir sem proteção adicional".
 - Quem aceita a proteção na atribuição não tem como tirá-la no checkout (o frame `10355:27095` não tem "Remover"); só voltando à atribuição. Confirmar se é intencional.

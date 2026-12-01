@@ -34,9 +34,9 @@
     }
 }
 
-/* Rádio que pisca: a marca de selecionado fica cheia e some encolhendo no fim do ciclo (10784:42742) */
+/* Rádio que pisca: a marca de selecionado aparece e some aos poucos, sem parar e sem salto (ida e volta de 0,9s cada) */
 .pcd-pisca {
-    animation: pcd-pisca var(--pcd-ciclo) ease-in-out infinite;
+    animation: pcd-pisca 0.9s ease-in-out infinite alternate;
 }
 
 /* Faixa de luz que varre o selo "Mais de 200 compradores ativaram": X 0→275px, linear (10798:815) */
@@ -93,17 +93,13 @@
     }
 }
 @keyframes pcd-pisca {
-    0%,
-    56.67% {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+    to {
         opacity: 1;
         transform: scale(1);
-    }
-    66.67% {
-        opacity: 1;
-    }
-    100% {
-        opacity: 0;
-        transform: scale(0);
     }
 }
 @keyframes pcd-marca {
