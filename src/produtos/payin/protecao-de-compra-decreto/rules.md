@@ -41,7 +41,7 @@ ingressos (R$ 150,00 para os dois) e as taxas são fixas (R$ 15,00 + R$ 20,00): 
 - **PCD-02** O banner "Imprevistos acontecem. Proteja sua compra." fica acima de "Quem usará estes ingressos?" com o valor da proteção. No desktop tem o escudo verde e o valor à direita; no celular não tem ícone e o valor fica embaixo do texto. _(components/banner-protecao.tsx)_
 - **PCD-03** "Conheça as coberturas!" abre o modal "O que a proteção cobre" (quatro grupos; duas colunas no desktop, uma no celular). Fecha no "X", em "Entendi", no Esc ou clicando fora, e não muda nenhuma escolha. _(components/modal-coberturas.tsx)_
 - **PCD-04** O resumo traz os dois botões da decisão: "Continuar com proteção" (primário) e "Prefiro correr o risco". Não existe "Continuar" neutro: seguir adiante é escolher. _(components/resumo-atribuicao.tsx)_
-- **PCD-05** No desktop o resumo são dois cards na lateral (itens; taxas, total e botões). No celular é uma folha fixa no rodapé com taxas, total e botões; tocar em "Resumo da compra" abre a lista de itens. _(components/resumo-atribuicao.tsx)_
+- **PCD-05** No desktop o resumo é um card único na lateral, no formato do resumo em produção: itens em cima e, no rodapé, taxas (com "Ocultar/Ver detalhes"), total e os dois botões. No celular é uma folha fixa no rodapé com taxas, total e botões; tocar em "Resumo da compra" abre a lista de itens. _(components/resumo-atribuicao.tsx)_
 - **PCD-06** A lixeira do card e o "Remover" do resumo tiram o ingresso; "Remover itens" tira todos. Sem ingressos, o banner some, os botões ficam desativados e a página oferece "Adicionar os ingressos de novo". O valor da proteção acompanha os ingressos que sobraram. _(pages/atribuicao.tsx, data/pedido-store.ts)_
 - **PCD-07** "Detalhes" expande lote, período e valor do ingresso. _(components/ingresso-card.tsx)_
 - **PCD-08** Qualquer um dos dois botões mostra o carregamento "Preparando seu pagamento…" por 1,5s cobrindo a tela inteira antes de abrir o checkout. Nada atrás dele recebe clique. _(pages/atribuicao.tsx, components/carregando-pagamento.tsx)_
@@ -74,6 +74,7 @@ ingressos (R$ 150,00 para os dois) e as taxas são fixas (R$ 15,00 + R$ 20,00): 
 
 ## Em aberto
 
+- O Figma (`10352:20597`) desenha o resumo da atribuição em dois cards e com o total em cinza; a pedido (2026-12-01) o protótipo usa um card único como em produção, com o total em negrito. Falta levar para o Figma.
 - O Figma não mostra o que "Remover" faz. O protótipo devolve a escolha e bloqueia o pagamento (PCD-15); a alternativa seria já marcar "Seguir sem proteção adicional".
 - Quem aceita a proteção na atribuição não tem como tirá-la no checkout (o frame `10355:27095` não tem "Remover"); só voltando à atribuição. Confirmar se é intencional.
 - "Prefiro correr o risco" na atribuição não vale como recusa: o checkout pergunta de novo. Segue o frame `10360:30910`; confirmar se o decreto pede as duas confirmações.

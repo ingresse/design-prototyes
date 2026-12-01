@@ -15,22 +15,20 @@ interface Props {
 
 /**
  * "Resumo da compra" da atribuição, onde o comprador decide a proteção ao continuar.
- * Desktop: dois cards na lateral (itens; taxas, total e os dois botões). Figma: 10352:20597.
+ * Desktop: um card só, como o resumo em produção: itens em cima; no rodapé, taxas, total e os dois botões.
  * Celular: folha fixa no rodapé com taxas, total e botões; o cabeçalho abre a lista de itens. Figma: 10352:20892.
  */
 export function ResumoAtribuicao(props: Props) {
     return (
         <>
-            <aside className="hidden flex-col gap-4 lg:flex">
-                <div className="overflow-hidden rounded-2xl border border-[#d5d5d5] bg-white">
-                    <h2 className="border-b border-[#e6e6e6] px-4 pt-3.5 pb-2.5 text-sm font-medium text-[#181818]">Resumo da compra</h2>
-                    <div className="px-4 pb-4">
-                        <ListaItens {...props} />
-                    </div>
+            <aside className="hidden min-h-[440px] flex-col overflow-hidden rounded-2xl border border-[#d5d5d5] bg-white lg:flex">
+                <h2 className="border-b border-[#e6e6e6] bg-[#fafafa] px-4 pt-3.5 pb-2.5 text-sm font-medium text-[#181818]">Resumo da compra</h2>
+                <div className="flex-1 px-4 pb-4">
+                    <ListaItens {...props} />
                 </div>
-                <div className="rounded-2xl border border-[#d5d5d5] bg-white p-4">
+                <footer className="border-t border-[#e6e6e6] p-4">
                     <TaxasTotalAcoes {...props} />
-                </div>
+                </footer>
             </aside>
 
             <ResumoMobile {...props} />
@@ -159,7 +157,7 @@ function TaxasTotalAcoes({ itens, taxas, total, onComProtecao, onSemProtecao }: 
             <div className="mt-2 flex flex-col">
                 <p className="flex items-baseline justify-between">
                     <span className="text-md font-medium text-[#181818]">Total</span>
-                    <span className="text-sm text-[#8c8c8c] tabular-nums">{brl(total)}</span>
+                    <span className="text-md font-bold text-[#181818] tabular-nums">{brl(total)}</span>
                 </p>
                 <p className="text-sm text-[#8c8c8c]">
                     {qtd} {qtd === 1 ? "item" : "itens"}
