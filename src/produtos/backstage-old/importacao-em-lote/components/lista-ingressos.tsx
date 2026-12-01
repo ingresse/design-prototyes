@@ -234,11 +234,6 @@ export function ListaIngressos({ sessoesIniciais }: { sessoesIniciais: Sessao[] 
                                 <span>
                                     {sessao.label} <span className="font-normal text-tertiary">({sessao.diaSemana})</span>
                                 </span>
-                                {sessao.importada && (
-                                    <Badge size="sm" type="pill-color" color="success">
-                                        Criada agora
-                                    </Badge>
-                                )}
                             </h2>
 
                             <Reorder.Group
