@@ -3,10 +3,10 @@
    Linha com aviso fica marcada e a aba ganha um ponto. Colunas opcionais só aparecem se vierem preenchidas. */
 
 import { useState, type ReactNode } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle, XCircle } from "@untitledui/icons";
+import { AlertCircle } from "@untitledui/icons";
 import { Tabs } from "@/components/application/tabs/tabs";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
-import { Badge, BadgeWithIcon } from "@/components/base/badges/badges";
+import { Badge } from "@/components/base/badges/badges";
 import { cx } from "@/utils/cx";
 import { brl, diaDaSemana } from "../data/estrutura";
 import type { Previa, Problema } from "../data/planilha";
@@ -251,15 +251,9 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
                                         </td>
                                     ))}
                                     <td className={cx("sticky right-0 py-3 pl-3 shadow-[-12px_0_12px_-12px_rgb(0_0_0/0.9)]", fundo)}>
-                                        {/* Ícone além da cor (check, triângulo, X): "A conferir" e "A corrigir" não dependem só do vermelho e do amarelo. */}
-                                        <BadgeWithIcon
-                                            size="sm"
-                                            type="pill-color"
-                                            color={erro ? "error" : aviso ? "warning" : "success"}
-                                            iconLeading={erro ? XCircle : aviso ? AlertTriangle : CheckCircle}
-                                        >
+                                        <Badge size="sm" type="pill-color" color={erro ? "error" : aviso ? "warning" : "success"}>
                                             {erro ? T.erro : aviso ? T.aviso : T.ok}
-                                        </BadgeWithIcon>
+                                        </Badge>
                                     </td>
                                 </tr>
                                 {/* O motivo fica embaixo da própria linha: o que está errado, onde e como corrigir. */}
