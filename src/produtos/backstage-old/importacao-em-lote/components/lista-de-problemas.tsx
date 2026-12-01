@@ -54,7 +54,7 @@ export function ListaDeProblemas({ problemas, gravidade }: { problemas: Problema
                         <h3 className="flex items-center gap-2 text-sm font-semibold text-primary">
                             {aba === "Arquivo" ? "Arquivo" : `Aba ${aba}`}
                             <Badge size="sm" type="pill-color" color={gravidade === "erro" ? "error" : "warning"}>
-                                {gravidade === "erro" ? `${total} a corrigir` : total === 1 ? "1 aviso" : `${total} avisos`}
+                                {gravidade === "erro" ? `${total} a corrigir` : `${total} a conferir`}
                             </Badge>
                         </h3>
                         <ul className="flex flex-col divide-y divide-border-secondary overflow-hidden rounded-xl ring-1 ring-border-secondary">
