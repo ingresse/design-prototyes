@@ -1,0 +1,73 @@
+/*
+ * Animações da jornada "Proteção de compra - Decreto".
+ * Modal "O que a proteção cobre": mesmos tempos do Teste C. Selo e marca do rádio: frames 10784:42727 e 10360:31802.
+ */
+.pcd-overlay {
+    --pcd-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.pcd-scrim {
+    animation: pcd-aparecer 200ms linear both;
+}
+
+.pcd-overlay[data-exiting] {
+    animation: pcd-sumir 200ms linear both;
+}
+
+.pcd-modal {
+    animation: pcd-modal 260ms var(--pcd-ease-out) 60ms both;
+}
+
+/* Faixa de luz que passa uma vez pelo selo "Mais de 200 compradores ativaram" */
+.pcd-brilho {
+    animation: pcd-brilho 900ms cubic-bezier(0.4, 0, 0.2, 1) 700ms both;
+}
+
+/* Marca do rádio ao selecionar uma opção */
+.pcd-marca {
+    animation: pcd-marca 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes pcd-aparecer {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes pcd-sumir {
+    to {
+        opacity: 0;
+    }
+}
+@keyframes pcd-modal {
+    from {
+        opacity: 0;
+        transform: translateY(16px) scale(0.98);
+    }
+}
+@keyframes pcd-brilho {
+    from {
+        transform: translateX(0);
+    }
+    to {
+        transform: translateX(290px);
+    }
+}
+@keyframes pcd-marca {
+    from {
+        transform: scale(0.4);
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pcd-overlay,
+    .pcd-overlay *,
+    .pcd-brilho,
+    .pcd-marca {
+        animation: none !important;
+        transition: none !important;
+    }
+    .pcd-brilho {
+        display: none;
+    }
+}
