@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState, type FC } from "react";
 import { useNavigate } from "react-router";
 import { FileIcon } from "@untitledui/file-icons";
-import { AlertCircle, CalendarDate, Check, CheckCircle, ChevronLeft, Download01, LayersThree01, LayoutGrid01, Ticket01, XCircle } from "@untitledui/icons";
+import {
+    AlertCircle,
+    AlertTriangle,
+    CalendarDate,
+    Check,
+    CheckCircle,
+    ChevronLeft,
+    Download01,
+    LayersThree01,
+    LayoutGrid01,
+    Ticket01,
+    XCircle,
+} from "@untitledui/icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { FileUpload, getReadableFileSize } from "@/components/application/file-upload/file-upload-base";
 import { LoadingIndicator } from "@/components/application/loading-indicator/loading-indicator";
@@ -213,6 +225,8 @@ function Planilha({
     onOutro: () => void;
 }) {
     const erros = fase.tipo === "problemas" ? fase.resultado.problemas.filter((p) => p.gravidade === "erro") : [];
+    // Avisos de estrutura (ex.: abas lidas pela ordem): no cartão do arquivo, como os erros, com a borda amarela.
+    const avisosGerais = fase.tipo === "pronta" ? fase.resultado.problemas.filter((p) => p.gravidade === "aviso" && foraDaLinha(p)) : [];
     return (
         <>
             {existentes.sessoes > 0 && (
@@ -248,12 +262,14 @@ function Planilha({
             ) : (
                 <LinhaArquivo
                     arquivo={fase.arquivo}
-                    estado={fase.tipo === "lendo" ? "lendo" : fase.tipo === "pronta" ? "ok" : "erro"}
+                    estado={fase.tipo === "lendo" ? "lendo" : fase.tipo === "pronta" ? (avisosGerais.length ? "aviso" : "ok") : "erro"}
                     detalhe={
                         fase.tipo === "lendo"
                             ? "Conferindo a planilha…"
                             : fase.tipo === "pronta"
-                              ? "Planilha sem erros"
+                              ? avisosGerais.length
+                                  ? `Sem erros · ${avisosGerais.length === 1 ? "1 ponto" : `${avisosGerais.length} pontos`} a conferir`
+                                  : "Planilha sem erros"
                               : erros.length === 1
                                 ? "1 ponto a corrigir"
                                 : `${erros.length} pontos a corrigir`
@@ -273,6 +289,7 @@ function Planilha({
                     }
                 >
                     {fase.tipo === "problemas" && <ErrosDoArquivo resultado={fase.resultado} />}
+                    {fase.tipo === "pronta" && avisosGerais.map((p) => <CaixaProblema key={p.id} problema={p} semOnde className="max-w-none" />)}
                 </LinhaArquivo>
             )}
 
@@ -320,7 +337,7 @@ function LinhaArquivo({
     children,
 }: {
     arquivo: File;
-    estado: "lendo" | "erro" | "ok";
+    estado: "lendo" | "erro" | "aviso" | "ok";
     detalhe: string;
     acao?: React.ReactNode;
     children?: React.ReactNode;
@@ -329,7 +346,11 @@ function LinhaArquivo({
         <div
             className={cx(
                 "flex flex-col overflow-hidden rounded-xl border",
-                estado === "erro" ? "border-2 border-error bg-[var(--importacao-fundo-pagina)]" : "border-secondary bg-primary",
+                estado === "erro"
+                    ? "border-2 border-error bg-[var(--importacao-fundo-pagina)]"
+                    : estado === "aviso"
+                      ? "border-2 border-[var(--color-fg-warning-primary)] bg-[var(--importacao-fundo-pagina)]"
+                      : "border-secondary bg-primary",
             )}
         >
             <div className="flex items-center gap-3 p-4">
@@ -339,6 +360,7 @@ function LinhaArquivo({
                     <span className="flex items-center gap-1.5 text-sm text-tertiary" aria-live="polite">
                         {estado === "lendo" && <Girando />}
                         {estado === "erro" && <XCircle className="size-4 text-fg-error-primary" aria-hidden="true" />}
+                        {estado === "aviso" && <AlertTriangle className="size-4 text-fg-warning-primary" aria-hidden="true" />}
                         {estado === "ok" && <CheckCircle className="size-4 text-fg-success-primary" aria-hidden="true" />}
                         {getReadableFileSize(arquivo.size)} · {detalhe}
                     </span>
@@ -364,10 +386,6 @@ function Espelho({ resultado, existentes }: { resultado: ResultadoLeitura; exist
             {existentes.sessoes > 0 && (
                 <p className="text-sm text-tertiary">Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</p>
             )}
-
-            {avisos.filter(foraDaLinha).map((p) => (
-                <CaixaProblema key={p.id} problema={p} semOnde className="max-w-none" />
-            ))}
 
             <EspelhoEmAbas previa={previa} problemas={avisos.filter((p) => !foraDaLinha(p))} />
         </>
