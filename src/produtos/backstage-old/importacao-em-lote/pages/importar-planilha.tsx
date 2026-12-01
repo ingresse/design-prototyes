@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FC } from "react";
+import { Children, useEffect, useRef, useState, type FC } from "react";
 import { useNavigate } from "react-router";
 import { FileIcon } from "@untitledui/file-icons";
 import {
@@ -367,7 +367,8 @@ function LinhaArquivo({
                 </div>
                 {acao}
             </div>
-            {children && <div className="flex flex-col gap-4 border-t border-secondary px-4 pt-4 pb-4">{children}</div>}
+            {/* Só abre a parte de baixo (com o divisor) quando há o que mostrar: sem erro nem aviso, o cartão é só a linha do arquivo. */}
+            {Children.toArray(children).length > 0 && <div className="flex flex-col gap-4 border-t border-secondary px-4 pt-4 pb-4">{children}</div>}
         </div>
     );
 }
