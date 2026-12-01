@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "@untitledui/icons";
 import { cx } from "@/utils/cx";
-import { numero } from "../eventos/vendas";
+import { numero } from "../../eventos/data/vendas";
 import type { Bloco } from "./remix-respostas";
 
 /** Gráficos exclusivos do Remix — cada barra com seu próprio gradiente. */

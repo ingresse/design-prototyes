@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { CymaticsFill } from "@/components/application/loading-indicator/cymatics-loader";
 import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
-import { setEventoAtual } from "../eventos/eventos";
+import { setEventoAtual } from "../../eventos/data/eventos";
 import { BlocoRemix, Destaque, type AbrirEvento } from "./RemixCharts";
 import { useRemix } from "./remix-context";
 import { responder, sugestoesPara, type Resposta } from "./remix-respostas";

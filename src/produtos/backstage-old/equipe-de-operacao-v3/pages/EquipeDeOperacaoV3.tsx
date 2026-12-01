@@ -97,7 +97,7 @@ export function EquipeDeOperacaoV3() {
             <TemaCotas>
                 {grupos.length === 0 ? (
                     <>
-                        <CabecalhoCotas titulo="Gerenciamento de cotas" onVoltar={() => navigate("/backstage/")} />
+                        <CabecalhoCotas titulo="Gerenciamento de cotas" onVoltar={() => navigate("/backstage-old/")} />
                         <EstadoSemGrupos onCriar={() => navigate(`${BASE}/criar`)} />
                     </>
                 ) : (
@@ -105,7 +105,7 @@ export function EquipeDeOperacaoV3() {
                         <CabecalhoCotas
                             titulo="Gerenciamento de cotas"
                             alinhamento="esquerda"
-                            onVoltar={() => navigate("/backstage/")}
+                            onVoltar={() => navigate("/backstage-old/")}
                             acao={{ label: "Criar grupo", onClick: () => navigate(`${BASE}/criar`) }}
                         />
 

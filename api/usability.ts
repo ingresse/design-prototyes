@@ -1,66 +1,31 @@
 /**
- * Usability API — Vercel Edge Function backed by Upstash Redis.
+ * Usability API — Vercel Edge Function + Supabase (tabelas usabilidade_testes e usabilidade_sessoes).
  *
- * Reaproveita a MESMA store Redis dos comentários (apenas namespaces de chave
- * diferentes). Setup já feito no projeto: UPSTASH_REDIS_REST_URL/TOKEN
- * (ou KV_REST_API_URL/TOKEN) populados pela Vercel.
+ * Cada participante grava a própria linha em usabilidade_sessoes: nenhuma resposta
+ * sobrescreve a de outro.
  *
- * Local dev: `vercel env pull .env.local` + `vercel dev` para servir esta API
- * junto do Vite. Sem isso, o store cai no fallback localStorage.
+ * Local: `vercel dev` serve esta API junto do Vite. Sem isso, o store cai no fallback localStorage.
+ *
+ * GET  /api/usability                         → teste[]
+ * GET  /api/usability?testeId=<id>            → teste | 404
+ * GET  /api/usability?testeId=<id>&sessoes=1  → sessao[]
+ * POST /api/usability { action: "saveTeste", teste }    → teste (201)
+ * POST /api/usability { action: "removeTeste", id }     → { ok }
+ * POST /api/usability { action: "saveSessao", sessao }  → sessao (201)
  */
 
-import { Redis } from "@upstash/redis";
+import { eq, json, listarTudo, rest } from "./_supabase";
 
 export const config = { runtime: "edge" };
 
-const redis = new Redis({
-    url: process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL ?? "",
-    token: process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN ?? "",
-});
-
-const TESTES_KEY = "design-prototyes:usability:testes:v1";
-// Legado: array com todas as sessões de um teste (mantido só para leitura de dados antigos).
-const sessoesKeyLegado = (testeId: string) => `design-prototyes:usability:sessoes:v1:${testeId}`;
-// Novo modelo: uma chave por sessão + um índice (set) com os ids. Escrita isolada por
-// participante — sem read-modify-write, então nenhuma resposta sobrescreve a outra.
-const sessaoKey = (testeId: string, sessaoId: string) => `design-prototyes:usability:sessao:v1:${testeId}:${sessaoId}`;
-const sessaoIdsKey = (testeId: string) => `design-prototyes:usability:sessao-ids:v1:${testeId}`;
-
-function json(data: unknown, status = 200): Response {
-    return new Response(JSON.stringify(data), {
-        status,
-        headers: { "content-type": "application/json" },
-    });
-}
-
 async function listTestes(): Promise<unknown[]> {
-    const data = await redis.get<unknown[]>(TESTES_KEY);
-    return Array.isArray(data) ? data : [];
+    const linhas = await listarTudo<{ teste: unknown }>("usabilidade_testes?select=teste&order=criado_em,id");
+    return linhas.map((l) => l.teste);
 }
 
 async function listSessoes(testeId: string): Promise<unknown[]> {
-    // Sessões novas (uma chave por sessão, via índice).
-    const ids = (await redis.smembers(sessaoIdsKey(testeId))) as string[];
-    let novas: unknown[] = [];
-    if (ids.length > 0) {
-        const vals = (await redis.mget<unknown[]>(...ids.map((id) => sessaoKey(testeId, id)))) ?? [];
-        novas = (vals as unknown[]).filter(Boolean);
-    }
-    // Sessões legadas (array único antigo), se houver.
-    const legado = await redis.get<unknown[]>(sessoesKeyLegado(testeId));
-    const antigas = Array.isArray(legado) ? legado : [];
-
-    // Mescla, dando preferência às novas em caso de id repetido.
-    const porId = new Map<string, unknown>();
-    for (const s of antigas) {
-        const id = (s as { id?: string })?.id;
-        if (id) porId.set(id, s);
-    }
-    for (const s of novas) {
-        const id = (s as { id?: string })?.id;
-        if (id) porId.set(id, s);
-    }
-    return [...porId.values()];
+    const linhas = await listarTudo<{ sessao: unknown }>(`usabilidade_sessoes?select=sessao&teste_id=${eq(testeId)}&order=criado_em,id`);
+    return linhas.map((l) => l.sessao);
 }
 
 export default async function handler(req: Request): Promise<Response> {
@@ -72,9 +37,8 @@ export default async function handler(req: Request): Promise<Response> {
             const sessoes = url.searchParams.get("sessoes");
             if (sessoes && testeId) return json(await listSessoes(testeId));
             if (testeId) {
-                const all = (await listTestes()) as Array<{ id: string }>;
-                const found = all.find((t) => t.id === testeId);
-                return found ? json(found) : json(null, 404);
+                const [linha] = await rest<{ teste: unknown }[]>(`usabilidade_testes?select=teste&id=${eq(testeId)}`);
+                return linha ? json(linha.teste) : json(null, 404);
             }
             return json(await listTestes());
         }
@@ -87,32 +51,30 @@ export default async function handler(req: Request): Promise<Response> {
         const action = body.action as string | undefined;
 
         if (action === "saveTeste") {
-            const teste = body.teste as { id: string };
-            const all = (await listTestes()) as Array<{ id: string }>;
-            const idx = all.findIndex((t) => t.id === teste.id);
-            if (idx >= 0) all[idx] = teste;
-            else all.push(teste);
-            await redis.set(TESTES_KEY, all);
+            const teste = body.teste as { id?: unknown };
+            if (!teste || typeof teste.id !== "string") return new Response("teste.id obrigatório", { status: 400 });
+            // Atualizar mantém o lugar do teste na lista (criado_em não muda).
+            await rest("usabilidade_testes", { method: "POST", body: { id: teste.id, teste }, prefer: "resolution=merge-duplicates,return=minimal" });
             return json(teste, 201);
         }
 
         if (action === "removeTeste") {
             const id = String(body.id ?? "");
-            const all = (await listTestes()) as Array<{ id: string }>;
-            await redis.set(TESTES_KEY, all.filter((t) => t.id !== id));
-            // Apaga sessões (novas + índice + array legado).
-            const ids = (await redis.smembers(sessaoIdsKey(id))) as string[];
-            if (ids.length > 0) await redis.del(...ids.map((sid) => sessaoKey(id, sid)));
-            await redis.del(sessaoIdsKey(id));
-            await redis.del(sessoesKeyLegado(id));
+            await rest(`usabilidade_sessoes?teste_id=${eq(id)}`, { method: "DELETE" });
+            await rest(`usabilidade_testes?id=${eq(id)}`, { method: "DELETE" });
             return json({ ok: true });
         }
 
         if (action === "saveSessao") {
-            const sessao = body.sessao as { id: string; testeId: string };
-            // Escrita isolada: cada sessão na própria chave + id no índice (SADD é atômico).
-            await redis.set(sessaoKey(sessao.testeId, sessao.id), sessao);
-            await redis.sadd(sessaoIdsKey(sessao.testeId), sessao.id);
+            const sessao = body.sessao as { id?: unknown; testeId?: unknown };
+            if (!sessao || typeof sessao.id !== "string" || typeof sessao.testeId !== "string") {
+                return new Response("sessao.id e sessao.testeId obrigatórios", { status: 400 });
+            }
+            await rest("usabilidade_sessoes", {
+                method: "POST",
+                body: { teste_id: sessao.testeId, id: sessao.id, sessao },
+                prefer: "resolution=merge-duplicates,return=minimal",
+            });
             return json(sessao, 201);
         }
 

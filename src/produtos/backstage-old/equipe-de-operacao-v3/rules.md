@@ -1,9 +1,9 @@
 # Gerenciamento de cotas (Equipe de operação v3): regras
 
-> **Rotas:** `/backstage-old/equipe-de-operacao/v3`, `/backstage-old/equipe-de-operacao/v3/criar`, `/backstage-old/equipe-de-operacao/v3/:grupoId`, `/backstage-old/equipe-de-operacao/v3/:grupoId/editar` (com `?etapa=itens` abre só a seleção de itens). `/backstage-old` leva à lista.
-> **No menu:** não há entrada no Backstage atual; abre-se pelo endereço. Dentro das telas, o menu é o do layout antigo (variante `gestao-operacao`) › Gerenciamento de cotas; os outros itens dele levam ao Backstage atual.
+> **Rotas:** `/backstage-old/equipe-de-operacao/v3`, `/backstage-old/equipe-de-operacao/v3/criar`, `/backstage-old/equipe-de-operacao/v3/:grupoId`, `/backstage-old/equipe-de-operacao/v3/:grupoId/editar` (com `?etapa=itens` abre só a seleção de itens). A seta de voltar da lista leva ao Início do Backstage antigo (`/backstage-old`), como em 30/10 levava ao Início do Backstage.
+> **No menu:** não há entrada no Backstage atual; abre-se pelo endereço. Dentro das telas, o menu é o do layout antigo (variante `gestao-operacao`) › Gerenciamento de cotas; desde 30/11/2026 os outros itens dele levam às telas de 30/10 em `/backstage-old`.
 > **Versão em uso:** cópia congelada do Gerenciamento de cotas publicado em 30/10/2026, 12:49 (commit `ff22ef8`, Janaina Souza). Saiu de `src/produtos/backstage/equipe-de-operacao-v3` em 12/11/2026, quando a área virou Equipe e Comissários, e voltou aqui em 25/11/2026 com o layout do Backstage daquela data (`../components/`).
-> **Revisado em:** 2026-11-25
+> **Revisado em:** 2026-11-30
 
 Este arquivo é a fonte da verdade do comportamento da feature. Mudou uma regra no código, mude
 aqui no mesmo commit. Achou divergência entre código e este arquivo, registre em **Em aberto**

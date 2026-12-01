@@ -24,7 +24,7 @@ Backstage (cria evento, ingressos, publica)
 | `db/eventos-ingresse.ts` | 18 eventos reais do ingresse.com (raspagem leve de 24/11/2026: nome, capa, local, datas, descrição) com ingressos, lotes e vendas do protótipo, cada um com um tipo de data e uma condição de compra diferente |
 | `db/pedidos-exemplo.ts` | Compras de exemplo da pessoa do novo site (Pessoa Exemplo, pessoa@exemplo.com): pagos, aguardando pagamento, cancelado e um ingresso transferido. Alimentam Minhas compras e as carteiras |
 | `../../scripts/seed-do-novo-site.mjs` | `npm run seed:site`: gera `public/novo-site/_api/seed-backstage.json`, que o novo site usa para completar o banco do navegador. Rode depois de mudar a seed |
-| `../../api/db.ts` | API na Vercel, no mesmo Upstash Redis das outras APIs (namespace `design-prototyes:db:v1`) |
+| `../../api/db.ts` | API na Vercel, no Supabase das outras APIs (tabelas `plataforma_documentos` e `plataforma_meta`) |
 
 ## Compartilhado ou local
 
@@ -32,7 +32,7 @@ Backstage (cria evento, ingressos, publica)
   Um evento criado no notebook aparece no site aberto no celular.
 - **No `npm run dev`**, as funções de `api/` não rodam, então o banco vive no `localStorage` do
   navegador (modo local), com o mesmo comportamento. Para testar o compartilhado na máquina, use
-  `vercel dev` com as variáveis do Redis.
+  `vercel dev` com `SUPABASE_URL` e `SUPABASE_SECRET_KEY`.
 - A tela atualiza na hora; outros aparelhos recebem a mudança ao focar a janela ou a cada 8 s.
 
 ## Histórico de vendas

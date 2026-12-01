@@ -5,7 +5,7 @@
 
 import { useSyncExternalStore } from "react";
 import eventCover from "@/assets/event-cover.png";
-import { comData, eventos } from "../../components/eventos/eventos";
+import { comData, eventos } from "../../eventos/data/eventos";
 
 export const EVENTO_ID = "7311";
 export const EVENTO_NOME = "Seleção Feminina em Campo";

@@ -31,7 +31,7 @@ export function Sucesso() {
 
     const [config, setConfig] = useState<EventConfig>(configInicial);
 
-    // Link curto (?e=<id>): resolve o cfg no Redis para herdar o branding do evento.
+    // Link curto (?e=<id>): resolve o cfg no banco (/api/links) para herdar o branding do evento.
     useEffect(() => {
         const e = params.get("e");
         if (!e) {

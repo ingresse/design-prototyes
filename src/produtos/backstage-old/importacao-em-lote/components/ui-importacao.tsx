@@ -12,7 +12,7 @@ import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { cx } from "@/utils/cx";
 import { HrefsDoMenuProvider } from "../../components/Backstage";
-import { setEventoAtual, useEventoAtual } from "../../components/eventos/eventos";
+import { setEventoAtual, useEventoAtual } from "../../eventos/data/eventos";
 import { EVENTO_ID, garantirEvento } from "../data/estrutura";
 import { PainelSimulacao } from "./painel-simulacao";
 import "../tema-importacao.css";

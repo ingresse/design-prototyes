@@ -1,5 +1,5 @@
-import { eventos } from "../eventos/eventos";
-import { brl, brlCompacto, numero, resumoDoEvento, resumos } from "../eventos/vendas";
+import { eventos } from "../../eventos/data/eventos";
+import { brl, brlCompacto, numero, resumoDoEvento, resumos } from "../../eventos/data/vendas";
 
 /**
  * Respostas do Remix.
@@ -160,7 +160,7 @@ export function responder(pergunta: string, escopo: Escopo): Resposta {
                 })),
             },
             insight: `A média é de ${pctFmt(resumo.ocupacao)}. A sessão ${pior.nome} é a mais vazia, com ${pctFmt(piorPct)} — vale concentrar esforço de marketing nela.`,
-            acoes: [{ label: "Ver capacidade por sessão", href: "/backstage/evento/visao-geral" }],
+            acoes: [{ label: "Ver capacidade por sessão", href: "/backstage-old/evento/visao-geral" }],
         };
     }
 
@@ -203,8 +203,8 @@ export function responder(pergunta: string, escopo: Escopo): Resposta {
                     : "Mantendo esse ritmo, a ocupação segue no caminho da meta."
             }`,
             acoes: [
-                { label: "Ver velocidade no painel", href: "/backstage/evento/visao-geral" },
-                { label: "Registrar um marco", href: "/backstage/evento/visao-geral" },
+                { label: "Ver velocidade no painel", href: "/backstage-old/evento/visao-geral" },
+                { label: "Registrar um marco", href: "/backstage-old/evento/visao-geral" },
             ],
         };
     }
@@ -227,7 +227,7 @@ export function responder(pergunta: string, escopo: Escopo): Resposta {
                 projetado >= 1
                     ? `Sim. No ritmo atual você chega a ${pctFmt(projetado)} da meta antes do evento.`
                     : `No ritmo atual você chega a ${pctFmt(projetado)} da meta — faltariam ${brlCompacto(resumo.meta - resumo.projecao)}.`,
-            acoes: [{ label: "Abrir painel do evento", href: "/backstage/evento/visao-geral" }],
+            acoes: [{ label: "Abrir painel do evento", href: "/backstage-old/evento/visao-geral" }],
         };
     }
 
@@ -247,7 +247,7 @@ export function responder(pergunta: string, escopo: Escopo): Resposta {
                     valor: `${Math.round((r.projecao / r.meta) * 100)}%`,
                     cover: r.evento.cover,
                     eventoId: r.evento.id,
-                    href: "/backstage/evento/visao-geral",
+                    href: "/backstage-old/evento/visao-geral",
                 })),
             },
             insight: "Toque em um evento para abrir o painel dele com os números completos.",
@@ -266,7 +266,7 @@ export function responder(pergunta: string, escopo: Escopo): Resposta {
                     valor: `${Math.round((r.projecao / r.meta) * 100)}% da meta`,
                     cover: r.evento.cover,
                     eventoId: r.evento.id,
-                    href: "/backstage/evento/visao-geral",
+                    href: "/backstage-old/evento/visao-geral",
                 })),
             },
             insight: criticos.length
@@ -326,7 +326,7 @@ export function responder(pergunta: string, escopo: Escopo): Resposta {
                 })),
             },
             insight: `${ordenado[0].evento.nome} lidera com ${numero(ordenado[0].ritmo7)} ingressos/dia.`,
-            acoes: [{ label: "Comparar edições", href: "/backstage/relatorios/comparativos" }],
+            acoes: [{ label: "Comparar edições", href: "/backstage-old/relatorios/comparativos" }],
         };
     }
 
@@ -360,6 +360,6 @@ export function responder(pergunta: string, escopo: Escopo): Resposta {
             })),
         },
         insight: `Os eventos ativos somam ${brl(ativos.reduce((t, r) => t + r.faturamento, 0))} confirmados. ${ativos[0]?.evento.nome} responde pela maior fatia.`,
-        acoes: [{ label: "Ver painel de eventos", href: "/backstage/eventos" }],
+        acoes: [{ label: "Ver painel de eventos", href: "/backstage-old/eventos" }],
     };
 }

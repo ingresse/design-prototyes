@@ -35,12 +35,6 @@ import { GrupoDaEquipe } from '../produtos/backstage/equipe-e-comissarios/pages/
 import { CanalDoGrupo } from '../produtos/backstage/equipe-e-comissarios/pages/canal-do-grupo';
 import { RedirecionarComissario } from '../produtos/backstage/equipe-e-comissarios/pages/redirecionar-comissario';
 import { BackstageOldRotas } from '../produtos/backstage-old/components/backstage-old-rotas';
-import { ExperimentoImportacao } from '../produtos/backstage-old/importacao-em-lote/components/ui-importacao';
-import { IngressosImportacao } from '../produtos/backstage-old/importacao-em-lote/pages/ingressos';
-import { ImportarPlanilha } from '../produtos/backstage-old/importacao-em-lote/pages/importar-planilha';
-import { EquipeDeOperacaoV3 } from '../produtos/backstage-old/equipe-de-operacao-v3/pages/EquipeDeOperacaoV3';
-import { CriarGrupoV3 } from '../produtos/backstage-old/equipe-de-operacao-v3/pages/CriarGrupoV3';
-import { DetalheGrupoV3 } from '../produtos/backstage-old/equipe-de-operacao-v3/pages/DetalheGrupoV3';
 import { RelatorioComissarios } from '../produtos/backstage/comissarios/pages/relatorio-comissarios';
 import { ChaveDeAcesso } from '../produtos/backstage/chave-de-acesso/pages/ChaveDeAcesso';
 import { VenderIngressos } from '../produtos/backstage/bilheteria/pages/VenderIngressos';
@@ -213,6 +207,8 @@ import { Selecao as TesteBProtecaoSelecao } from '../produtos/payin/teste-b-prot
 import { Checkout as TesteBProtecaoCheckout } from '../produtos/payin/teste-b-protecao-de-compra/pages/checkout';
 import { Selecao as TesteCProtecaoSelecao } from '../produtos/payin/teste-c-protecao-de-compra/pages/selecao';
 import { Checkout as TesteCProtecaoCheckout } from '../produtos/payin/teste-c-protecao-de-compra/pages/checkout';
+import { Atribuicao as ProtecaoDecretoAtribuicao } from '../produtos/payin/protecao-de-compra-decreto/pages/atribuicao';
+import { Checkout as ProtecaoDecretoCheckout } from '../produtos/payin/protecao-de-compra-decreto/pages/checkout';
 import { Pagamento as CheckoutPagamento } from '../produtos/checkout/melhorias-de-compra/pages/pagamento';
 import { Cartao as CheckoutCartao } from '../produtos/checkout/melhorias-de-compra/pages/cartao';
 import { NaoAutorizado as CheckoutNaoAutorizado } from '../produtos/checkout/melhorias-de-compra/pages/nao-autorizado';
@@ -291,19 +287,8 @@ export default function App() {
         <Route path="/backstage/evento/equipe/:grupoId" element={<GrupoDaEquipe />} />
         <Route path="/backstage/evento/equipe/:grupoId/canal/:canal" element={<CanalDoGrupo />} />
         <Route path="/backstage/equipe-de-operacao/*" element={<Navigate to="/backstage/evento/equipe" replace />} />
-        {/* Backstage antigo: Gerenciamento de cotas como publicado em 30/10/2026, com o layout daquela data. */}
-        <Route path="/backstage-old" element={<BackstageOldRotas />}>
-          <Route index element={<Navigate to="/backstage-old/equipe-de-operacao/v3" replace />} />
-          <Route path="equipe-de-operacao/v3" element={<EquipeDeOperacaoV3 />} />
-          <Route path="equipe-de-operacao/v3/criar" element={<CriarGrupoV3 />} />
-          <Route path="equipe-de-operacao/v3/:grupoId" element={<DetalheGrupoV3 />} />
-          <Route path="equipe-de-operacao/v3/:grupoId/editar" element={<CriarGrupoV3 />} />
-          {/* Experimento: Importação em lote por planilha, na tela de Ingressos do evento "Seleção Feminina em Campo". */}
-          <Route path="importacao-em-lote" element={<ExperimentoImportacao />}>
-            <Route index element={<IngressosImportacao />} />
-            <Route path="importar" element={<ImportarPlanilha />} />
-          </Route>
-        </Route>
+        {/* Backstage antigo: o Backstage inteiro como publicado em 30/10/2026, com o layout daquela data. As rotas ficam em backstage-old-rotas.tsx. */}
+        <Route path="/backstage-old/*" element={<BackstageOldRotas />} />
         <Route path="/backstage/bilheteria" element={<PedidosBilheteria />} />
         <Route path="/backstage/bilheteria/vender" element={<VenderIngressos />} />
         <Route path="/backstage/bilheteria/ingresso-pdf" element={<IngressoPdf />} />
@@ -540,6 +525,8 @@ export default function App() {
         <Route path="/payin/teste-b-protecao-de-compra/checkout" element={<TesteBProtecaoCheckout />} />
         <Route path="/payin/teste-c-protecao-de-compra" element={<TesteCProtecaoSelecao />} />
         <Route path="/payin/teste-c-protecao-de-compra/checkout" element={<TesteCProtecaoCheckout />} />
+        <Route path="/payin/protecao-de-compra-decreto" element={<ProtecaoDecretoAtribuicao />} />
+        <Route path="/payin/protecao-de-compra-decreto/checkout" element={<ProtecaoDecretoCheckout />} />
         <Route path="/payout/contrato-quick-win-finance" element={<CashoutEventos />} />
         <Route path="/payout/contrato-quick-win-finance/produtoras" element={<CashoutProdutoras />} />
         {/* Finanças do produtor: protótipos de pesquisa, jornada Eventos como pastas. */}
