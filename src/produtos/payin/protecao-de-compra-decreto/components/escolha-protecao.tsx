@@ -1,12 +1,9 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId } from "react";
 import { RadioButtonBase } from "@/components/base/radio-buttons/radio-buttons";
 import { cx } from "@/utils/cx";
 import { brl } from "../data/evento";
 import type { EscolhaProtecao as Escolha } from "../data/pedido-store";
 import "./protecao.css";
-
-/** Tempo em que a opção "com proteção" fica marcada antes de o bloco dar lugar à linha no resumo. */
-const ESPERA_CONFIRMACAO_MS = 350;
 
 interface Props {
     escolha: Escolha;
@@ -17,23 +14,13 @@ interface Props {
 
 /**
  * "Quer proteger seu ingresso?": escolha obrigatória no checkout de quem chegou sem proteção.
- * Nenhuma opção vem marcada; enquanto não há escolha, o pagamento fica bloqueado.
+ * Nenhuma opção vem marcada; enquanto não há escolha, o pagamento fica bloqueado. Depois da escolha o bloco
+ * continua na tela com a opção marcada, e o comprador pode trocar quando quiser.
  * Figma: 10784:42727 (web, lado a lado) e 10360:31802 (celular, empilhado).
  */
 export function EscolhaProtecao({ escolha, valor, onEscolher, onVerCoberturas }: Props) {
     const titulo = useId();
-    // "Com proteção" marca o rádio e só depois confirma, para o comprador ver a seleção antes de o bloco sair
-    const [confirmando, setConfirmando] = useState(false);
-    const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
-    useEffect(() => () => clearTimeout(espera.current), []);
-
-    const marcada: Escolha = confirmando ? "com" : escolha;
-
-    const escolherCom = () => {
-        if (confirmando) return;
-        setConfirmando(true);
-        espera.current = setTimeout(() => onEscolher("com"), ESPERA_CONFIRMACAO_MS);
-    };
+    const marcada = escolha;
 
     return (
         <section aria-labelledby={titulo} className="flex flex-col gap-4 lg:gap-3">
@@ -45,7 +32,7 @@ export function EscolhaProtecao({ escolha, valor, onEscolher, onVerCoberturas }:
                 <Opcao
                     marcada={marcada === "com"}
                     destaque={marcada === null}
-                    onMarcar={escolherCom}
+                    onMarcar={() => onEscolher("com")}
                     titulo={`Compra protegida por ${brl(valor)}!`}
                     classeTitulo="text-md"
                     selo="Mais de 200 compradores ativaram"
@@ -64,7 +51,7 @@ export function EscolhaProtecao({ escolha, valor, onEscolher, onVerCoberturas }:
                 <Opcao
                     marcada={marcada === "sem"}
                     destaque={false}
-                    onMarcar={() => !confirmando && onEscolher("sem")}
+                    onMarcar={() => onEscolher("sem")}
                     titulo="Seguir sem proteção adicional"
                     classeTitulo="text-md sm:text-sm"
                 >

@@ -3,7 +3,7 @@ import { INGRESSOS, INGRESSO_POR_ID, PROTECAO_PERCENTUAL, TAXA_PROCESSAMENTO, TA
 
 /** Escolha da proteção: `null` enquanto o comprador ainda não decidiu. */
 export type EscolhaProtecao = "com" | "sem" | null;
-/** Onde a proteção foi aceita: muda o que o resumo do checkout oferece ("Remover" só para quem aceitou no checkout). */
+/** Onde a proteção foi aceita: quem aceitou na atribuição não vê a pergunta de novo no checkout. */
 export type OrigemProtecao = "atribuicao" | "checkout" | null;
 export type UsoIngresso = "meu" | "outro";
 
@@ -66,6 +66,5 @@ export function usePedido() {
         irParaCheckout: (comProtecao: boolean) =>
             publicar({ ...pedido, protecao: comProtecao ? "com" : null, origem: comProtecao ? "atribuicao" : null, emCheckout: true }),
         escolherNoCheckout: (protecao: "com" | "sem") => publicar({ ...pedido, protecao, origem: protecao === "com" ? "checkout" : null }),
-        removerProtecao: () => publicar({ ...pedido, protecao: null, origem: null }),
     };
 }

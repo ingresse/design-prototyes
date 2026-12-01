@@ -18,7 +18,7 @@ import { useTemaNeutro } from "../utils/use-tema-neutro";
 export function Checkout() {
     useForceLightTheme();
     useTemaNeutro();
-    const { protecao, valorProtecao, emCheckout, qtdIngressos, escolherNoCheckout } = usePedido();
+    const { protecao, origem, valorProtecao, emCheckout, qtdIngressos, escolherNoCheckout } = usePedido();
     const [verCoberturas, setVerCoberturas] = useState(false);
     const semMovimento = useReducedMotion();
 
@@ -36,9 +36,9 @@ export function Checkout() {
                         <CheckoutResumo />
                     </div>
                     <div className="min-w-0">
-                        {/* O bloco de escolha sai quando a proteção entra no pedido e volta se ela for removida */}
+                        {/* Quem já aceitou na atribuição não vê a pergunta; para os demais ela fica na tela, antes e depois da escolha */}
                         <AnimatePresence initial={false}>
-                            {protecao !== "com" && (
+                            {origem !== "atribuicao" && (
                                 <motion.div
                                     key="escolha"
                                     initial={{ height: 0, opacity: 0 }}

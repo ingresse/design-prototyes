@@ -45,13 +45,13 @@ function ValorAnimado({ valor }: { valor: number }) {
 }
 
 /**
- * Resumo do pedido no checkout. A linha "Proteção de compra" aparece quando a proteção está no pedido;
- * quem aceitou no próprio checkout ganha o "Remover" ao lado do nome, que devolve a escolha.
+ * Resumo do pedido no checkout. A linha "Proteção de compra" aparece quando a proteção está no pedido e sai
+ * quando o comprador troca para "Seguir sem proteção adicional" (não há "Remover": a troca é pelos rádios).
  * No celular o resumo abre recolhido (itens em uma linha + total) e o chevron expande.
  * Figma: 10355:27095 / 10363:33873 (web) e 10355:27201 / 10363:34405 (celular).
  */
 export function CheckoutResumo() {
-    const { qtdIngressos, subtotal, protecao, origem, valorProtecao, taxas, taxaServico, taxaProcessamento, total, removerProtecao } = usePedido();
+    const { qtdIngressos, subtotal, protecao, origem, valorProtecao, taxas, taxaServico, taxaProcessamento, total } = usePedido();
     const [detalhes, setDetalhes] = useState(true);
     const [expandido, setExpandido] = useState(false);
     const semMovimento = useReducedMotion();
@@ -127,21 +127,8 @@ export function CheckoutResumo() {
                                     transition={{ duration: 1.6, delay: ATRASO_MODAL + 0.15, times: [0, 0.15, 0.6, 1], ease: "easeOut" }}
                                 />
                             )}
-                            <span className="relative flex items-center gap-1.5 tracking-[0.28px]">
+                            <span className="relative tracking-[0.28px]">
                                 Proteção de compra
-                                {origem === "checkout" && (
-                                    <>
-                                        <span aria-hidden="true" className="size-1 rounded-full bg-[#d4d4d4]" />
-                                        <button
-                                            type="button"
-                                            onClick={removerProtecao}
-                                            aria-label="Remover proteção de compra"
-                                            className="cursor-pointer rounded-xs font-semibold tracking-normal text-[#525252] outline-focus-ring transition duration-100 ease-linear hover:text-[#171717] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                                        >
-                                            Remover
-                                        </button>
-                                    </>
-                                )}
                             </span>
                             <span className="relative tabular-nums">{brl(valorProtecao)}</span>
                         </p>
