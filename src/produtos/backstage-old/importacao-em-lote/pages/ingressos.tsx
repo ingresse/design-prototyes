@@ -69,8 +69,8 @@ export function IngressosImportacao() {
 
 /** Textos do vazio (definidos com o agente de writing). */
 const VAZIO = {
-    linha1: "Crie os ingressos e deixe",
-    linha2: "o evento pronto para venda",
+    linha1: "Defina como seus ingressos",
+    linha2: "poderão ser vendidos",
     legenda: "Comece pelos grupos e depois crie os ingressos.",
     planilha: "Criar automaticamente",
     manual: "Criar manualmente",
