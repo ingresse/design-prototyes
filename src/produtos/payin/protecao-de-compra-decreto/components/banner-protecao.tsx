@@ -24,7 +24,7 @@ export function BannerProtecao({ valor, onVerCoberturas }: { valor: number; onVe
                         type="button"
                         aria-haspopup="dialog"
                         onClick={onVerCoberturas}
-                        className="cursor-pointer rounded-xs text-sm leading-[18px] font-bold text-[#c81f14] underline [text-underline-position:from-font] outline-focus-ring transition duration-100 ease-linear hover:text-[#a31a11] focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="cursor-pointer rounded-xs text-sm leading-[18px] font-bold text-[#181818] underline [text-underline-position:from-font] outline-focus-ring transition duration-100 ease-linear hover:text-[#525252] focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
                         Conheça as coberturas!
                     </button>

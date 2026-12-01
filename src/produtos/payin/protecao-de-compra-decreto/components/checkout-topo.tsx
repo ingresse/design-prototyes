@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
+import { HelpCircle } from "@untitledui/icons";
 import bandeira from "../assets/brazil.svg";
 import capa from "../assets/capa-evento.png";
 import chevron from "../assets/ic-cs-chevrondown.svg";
-import ajuda from "../assets/ic-help.svg";
 import local from "../assets/ic-location.svg";
 import cadeado from "../assets/ic-locked.svg";
 import logomark from "../assets/logomark.svg";
@@ -30,7 +30,7 @@ export function CheckoutTopo() {
                                 <li key={etapa} className="flex items-center gap-2">
                                     {i > 0 && <span aria-hidden="true">•</span>}
                                     {i === ETAPAS.length - 1 ? (
-                                        <span aria-current="step" className="font-bold text-[#ff4a40]">
+                                        <span aria-current="step" className="font-bold text-[#181818]">
                                             {etapa}
                                         </span>
                                     ) : (
@@ -40,8 +40,8 @@ export function CheckoutTopo() {
                             ))}
                         </ol>
                         <div className="flex items-center gap-4">
-                            <button type="button" className="flex h-6 items-center gap-2 rounded bg-[#fff1f0] px-3 text-xs font-medium text-[#ef4444]">
-                                <img src={ajuda} alt="" />
+                            <button type="button" className="flex h-6 items-center gap-2 rounded bg-brand-primary px-3 text-xs font-medium text-[#181818] ring-1 ring-[#e5e5e5] ring-inset">
+                                <HelpCircle className="size-4" aria-hidden="true" />
                                 Suporte
                             </button>
                             <button type="button" className="flex items-center gap-1 text-xs text-primary">
@@ -60,7 +60,7 @@ export function CheckoutTopo() {
                                 <img src={local} alt="" />
                                 {EVENTO.local}
                             </p>
-                            <p className="flex h-6 items-center gap-4 text-xs font-medium text-[#ff271a]">
+                            <p className="flex h-6 items-center gap-4 text-xs font-medium text-[#181818] underline underline-offset-2">
                                 <a href="#evento" onClick={(e) => e.preventDefault()}>
                                     Ver página do evento
                                 </a>

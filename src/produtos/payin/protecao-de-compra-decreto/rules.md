@@ -47,10 +47,10 @@ ingressos (R$ 150,00 para os dois) e as taxas são fixas (R$ 15,00 + R$ 20,00): 
 - **PCD-08** Qualquer um dos dois botões mostra o carregamento "Preparando seu pagamento…" por 1,5s cobrindo a tela inteira antes de abrir o checkout. Nada atrás dele recebe clique. _(pages/atribuicao.tsx, components/carregando-pagamento.tsx)_
 
 ### Checkout
-- **PCD-10** Quem veio de "Continuar com proteção" vê o pagamento liberado e a linha "Proteção de compra" no resumo, somada ao total. Não há "Remover" nessa linha nem o bloco de escolha. _(pages/checkout.tsx, components/checkout-resumo.tsx)_
-- **PCD-11** Quem veio de "Prefiro correr o risco" vê "Quer proteger seu ingresso?" com duas opções, nenhuma marcada: "Compra protegida por R$ X!" (borda vermelha e selo "Mais de 200 compradores ativaram") e "Seguir sem proteção adicional". _(components/escolha-protecao.tsx)_
+- **PCD-10** Quem veio de "Continuar com proteção" vê o pagamento liberado. Meio segundo depois de o checkout abrir, a linha "Proteção de compra" entra no resumo com a confirmação do PCD-21 (abre, pisca em verde e o total conta de R$ 15.035,00 até R$ 15.185,00). Não há "Remover" nessa linha nem o bloco de escolha. _(pages/checkout.tsx, components/checkout-resumo.tsx)_
+- **PCD-11** Quem veio de "Prefiro correr o risco" vê "Quer proteger seu ingresso?" com duas opções, nenhuma marcada: "Compra protegida por R$ X!" (borda escura e selo "Mais de 200 compradores ativaram") e "Seguir sem proteção adicional". _(components/escolha-protecao.tsx)_
 - **PCD-12** Enquanto não há escolha, os meios de pagamento ficam bloqueados (50% de opacidade, sem clique) com o aviso "Escolha uma das opções de proteção acima para liberar o pagamento." _(components/checkout-metodos.tsx)_
-- **PCD-13** "Seguir sem proteção adicional" marca a opção, tira a borda vermelha da outra, some com o aviso e libera o pagamento. O bloco continua na tela e o comprador pode mudar de ideia. _(components/escolha-protecao.tsx, pages/checkout.tsx)_
+- **PCD-13** "Seguir sem proteção adicional" marca a opção (cartão com fundo cinza e borda escura), tira a borda escura da outra, some com o aviso e libera o pagamento. O bloco continua na tela e o comprador pode mudar de ideia. _(components/escolha-protecao.tsx, pages/checkout.tsx)_
 - **PCD-14** "Compra protegida" marca a opção por 350ms, depois o bloco recolhe, a linha "Proteção de compra • Remover" entra no resumo e o total sobe. O pagamento fica liberado. _(components/escolha-protecao.tsx, components/checkout-resumo.tsx)_
 - **PCD-15** "Remover" tira a proteção do pedido e devolve o bloco de escolha sem opção marcada: o pagamento volta a ficar bloqueado até uma nova escolha. _(components/checkout-resumo.tsx, data/pedido-store.ts)_
 - **PCD-16** "Ver as coberturas" abre o mesmo modal do PCD-03 e não marca a opção. Clicar em qualquer outro ponto do cartão marca. _(components/escolha-protecao.tsx)_
@@ -59,14 +59,16 @@ ingressos (R$ 150,00 para os dois) e as taxas são fixas (R$ 15,00 + R$ 20,00): 
 - **PCD-19** Os meios de pagamento não abrem: o protótipo termina na escolha da proteção. _(components/checkout-metodos.tsx)_
 
 ### Animações
-- **PCD-20** Enquanto não há escolha, a opção "Compra protegida" chama atenção em loop, seguindo a linha do tempo do Figma: o rádio pisca de forma contínua e suave (a marca de selecionado aparece e some aos poucos, 0,9s para aparecer e 0,9s para sumir, nas duas larguras), a borda vermelha engrossa de 2 para 2,8px e volta, e uma faixa de luz varre o selo verde. O ciclo da borda e do selo dura 1,5s no desktop e 2,6s no celular, onde a borda também ganha um brilho vermelho em volta. Os três movimentos param assim que o comprador escolhe e voltam se ele remover a proteção. _(components/protecao.css, components/escolha-protecao.tsx)_
-- **PCD-21** Ao marcar uma opção, a marca do rádio aparece crescendo; o bloco de escolha recolhe e reabre em 350ms; a linha da proteção abre no resumo, pisca em verde (só quando aceita no checkout) e o total conta até o novo valor. _(components/protecao.css, components/checkout-resumo.tsx, pages/checkout.tsx)_
+- **PCD-20** Enquanto não há escolha, a opção "Compra protegida" chama atenção em loop, seguindo a linha do tempo do Figma: o rádio pisca de forma contínua e suave (a marca de selecionado aparece e some aos poucos, 0,9s para aparecer e 0,9s para sumir, nas duas larguras), a borda escura engrossa de 2 para 2,8px e volta, e uma faixa de luz varre o selo verde. O ciclo da borda e do selo dura 1,5s no desktop e 2,6s no celular, onde a borda também ganha uma sombra em volta. Os três movimentos param assim que o comprador escolhe e voltam se ele remover a proteção. _(components/protecao.css, components/escolha-protecao.tsx)_
+- **PCD-21** Ao marcar uma opção, a marca do rádio aparece crescendo; o bloco de escolha recolhe e reabre em 350ms; a linha da proteção abre no resumo, pisca em verde e o total conta até o novo valor. _(components/protecao.css, components/checkout-resumo.tsx, pages/checkout.tsx)_
 - **PCD-22** Com "reduzir movimento" ligado no sistema, nada pisca nem se move: tudo muda direto. _(components/protecao.css)_
 
 ### Estados
 - **PCD-30** A jornada sempre começa na atribuição: checkout aberto direto (URL ou página recarregada) redireciona para lá. _(pages/checkout.tsx)_
 - **PCD-31** Voltar do checkout para a atribuição zera a escolha da proteção. _(pages/atribuicao.tsx)_
 - **PCD-32** O tempo restante da reserva conta a partir de 09m15s e para em zero, sem expirar a compra. _(components/checkout-topo.tsx)_
+- **PCD-34** A cor principal é o preto, com a mesma escala monocromática do Backstage (`html.tema-backstage`), ligada só enquanto estas páginas estão abertas (`utils/use-tema-neutro.ts`): botões primários, rádios marcados e bordas de seleção usam `bg-brand-solid`; a opção marcada ganha o fundo cinza `bg-brand-primary`; os rádios são o `RadioButtonBase` do design system. Ficam fora disso o selo e a confirmação em verde e a lixeira em vermelho (ação destrutiva). _(todos os componentes)_
+- **PCD-35** Enquanto estas páginas estão abertas, o documento se declara em pt-BR e sem tradução automática, para o tradutor do navegador não reescrever os textos (o `index.html` do repositório declara inglês). _(utils/use-tema-neutro.ts)_
 - **PCD-33** As páginas ficam sempre em tema claro. _(utils/use-force-light-theme.ts)_
 
 ## Depende de / afeta
@@ -76,6 +78,8 @@ ingressos (R$ 150,00 para os dois) e as taxas são fixas (R$ 15,00 + R$ 20,00): 
 
 ## Em aberto
 
+- O Figma desenha esta jornada com o vermelho Ingresse (botões, links, borda e rádio da opção, etapa "Pagamento", "Suporte"). A pedido (2026-12-01) o protótipo usa preto e cinza (PCD-34). Falta decidir se o Figma acompanha.
+- A entrada animada da proteção para quem aceitou na atribuição (PCD-10) não está no Figma: lá o checkout já abre com a linha.
 - No Figma a marca do rádio fica cheia por ~1s e some encolhendo, voltando de uma vez. A pedido (2026-12-01) o protótipo faz um piscar suave e contínuo (PCD-20). Falta levar para o Figma.
 - O Figma (`10352:20597`) desenha o resumo da atribuição em dois cards e com o total em cinza; a pedido (2026-12-01) o protótipo usa um card único como em produção, com o total em negrito. Falta levar para o Figma.
 - O Figma não mostra o que "Remover" faz. O protótipo devolve a escolha e bloqueia o pagamento (PCD-15); a alternativa seria já marcar "Seguir sem proteção adicional".

@@ -8,6 +8,7 @@ import { EscolhaProtecao } from "../components/escolha-protecao";
 import { ModalCoberturas } from "../components/modal-coberturas";
 import { usePedido } from "../data/pedido-store";
 import { useForceLightTheme } from "../utils/use-force-light-theme";
+import { useTemaNeutro } from "../utils/use-tema-neutro";
 
 /**
  * Proteção de compra - Decreto: /payin/protecao-de-compra-decreto/checkout.
@@ -16,6 +17,7 @@ import { useForceLightTheme } from "../utils/use-force-light-theme";
  */
 export function Checkout() {
     useForceLightTheme();
+    useTemaNeutro();
     const { protecao, valorProtecao, emCheckout, qtdIngressos, escolherNoCheckout } = usePedido();
     const [verCoberturas, setVerCoberturas] = useState(false);
     const semMovimento = useReducedMotion();

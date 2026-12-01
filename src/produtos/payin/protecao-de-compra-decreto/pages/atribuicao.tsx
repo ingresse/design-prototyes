@@ -8,6 +8,7 @@ import { ResumoAtribuicao } from "../components/resumo-atribuicao";
 import { Topo } from "../components/topo";
 import { usePedido } from "../data/pedido-store";
 import { useForceLightTheme } from "../utils/use-force-light-theme";
+import { useTemaNeutro } from "../utils/use-tema-neutro";
 
 /** Tempo do carregamento entre a atribuição e o checkout (simulado). */
 const TEMPO_CARREGAMENTO_MS = 1500;
@@ -20,6 +21,7 @@ const TEMPO_CARREGAMENTO_MS = 1500;
  */
 export function Atribuicao() {
     useForceLightTheme();
+    useTemaNeutro();
     const navigate = useNavigate();
     const { itens, uso, valorProtecao, subtotal, taxas, definirUso, removerIngresso, removerTodos, restaurarIngressos, voltarParaAtribuicao, irParaCheckout } =
         usePedido();

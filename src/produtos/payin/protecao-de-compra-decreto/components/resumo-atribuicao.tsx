@@ -169,7 +169,7 @@ function TaxasTotalAcoes({ itens, taxas, total, onComProtecao, onSemProtecao }: 
                     type="button"
                     onClick={onComProtecao}
                     disabled={qtd === 0}
-                    className="h-11 w-full cursor-pointer rounded-lg bg-[#ff271a] px-4 text-md font-bold text-white shadow-xs-skeuomorphic outline-focus-ring transition duration-100 ease-linear hover:bg-[#c81f14] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="h-11 w-full cursor-pointer rounded-lg bg-brand-solid px-4 text-md font-bold text-white shadow-xs-skeuomorphic outline-focus-ring transition duration-100 ease-linear hover:bg-brand-solid_hover focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     Continuar com proteção
                 </button>

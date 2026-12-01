@@ -2,6 +2,24 @@
  * Animações da jornada "Proteção de compra - Decreto".
  * Modal "O que a proteção cobre": mesmos tempos do Teste C. Chamada da opção com proteção: linha do tempo do Figma.
  */
+/* Marca neutra da jornada (PCD-34): mesma escala monocromática do Backstage (html.tema-backstage em styles/index.css) */
+html.pcd-tema {
+    --color-brand-25: rgb(252 252 252);
+    --color-brand-50: rgb(250 250 250);
+    --color-brand-100: rgb(245 245 245);
+    --color-brand-200: rgb(229 229 229);
+    --color-brand-300: rgb(212 212 212);
+    --color-brand-400: rgb(163 163 163);
+    --color-brand-500: rgb(115 115 115);
+    --color-brand-600: rgb(82 82 82);
+    --color-brand-700: rgb(64 64 64);
+    --color-brand-800: rgb(38 38 38);
+    --color-brand-900: rgb(23 23 23);
+    --color-brand-950: rgb(10 10 10);
+    --color-bg-brand-solid: var(--color-brand-950);
+    --color-bg-brand-solid_hover: var(--color-brand-800);
+}
+
 .pcd-overlay {
     --pcd-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -74,22 +92,22 @@
 @keyframes pcd-borda-web {
     0%,
     100% {
-        box-shadow: 0 0 0 0 #ff271a, 0 0 16px rgba(255, 39, 26, 0.03);
+        box-shadow: 0 0 0 0 var(--color-bg-brand-solid), 0 0 16px rgba(10, 10, 10, 0.03);
     }
     40%,
     93% {
-        box-shadow: 0 0 0 0.8px #ff271a, 0 0 16px rgba(255, 39, 26, 0.03);
+        box-shadow: 0 0 0 0.8px var(--color-bg-brand-solid), 0 0 16px rgba(10, 10, 10, 0.03);
     }
 }
 @keyframes pcd-borda-celular {
     0%,
     77%,
     100% {
-        box-shadow: 0 0 0 0 #ff271a, 0 0 32px rgba(255, 39, 26, 0.03);
+        box-shadow: 0 0 0 0 var(--color-bg-brand-solid), 0 0 32px rgba(10, 10, 10, 0.03);
     }
     23%,
     54% {
-        box-shadow: 0 0 0 0.8px #ff271a, 0 0 72px rgba(255, 39, 26, 0.11);
+        box-shadow: 0 0 0 0.8px var(--color-bg-brand-solid), 0 0 72px rgba(10, 10, 10, 0.11);
     }
 }
 @keyframes pcd-pisca {

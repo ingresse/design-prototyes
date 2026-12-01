@@ -13,6 +13,8 @@ const Divisor = () => <hr className="border-t border-secondary" />;
 /** Pequena espera antes de animar o resumo, para o comprador ver o efeito depois de escolher. */
 const ATRASO_MODAL = 0.1;
 const SAIDA_SUAVE = [0.22, 1, 0.36, 1] as const;
+/** Tempo que o checkout fica parado antes de a proteção aceita na atribuição entrar no resumo. */
+const ATRASO_ENTRADA_MS = 500;
 
 /** Valor em reais que "conta" até o novo número quando muda (ex.: total ao aceitar ou recusar a proteção). */
 function ValorAnimado({ valor }: { valor: number }) {
@@ -53,7 +55,16 @@ export function CheckoutResumo() {
     const [detalhes, setDetalhes] = useState(true);
     const [expandido, setExpandido] = useState(false);
     const semMovimento = useReducedMotion();
-    const comProtecao = protecao === "com";
+    // Quem aceitou na atribuição chega com a proteção no pedido: a linha espera um instante e entra com a mesma
+    // confirmação de quem aceita no checkout (abre, pisca em verde e o total conta até o novo valor)
+    const [entrou, setEntrou] = useState(origem !== "atribuicao");
+    useEffect(() => {
+        if (entrou) return;
+        const id = setTimeout(() => setEntrou(true), ATRASO_ENTRADA_MS);
+        return () => clearTimeout(id);
+    }, [entrou]);
+    const comProtecao = protecao === "com" && entrou;
+    const totalExibido = protecao === "com" && !entrou ? total - valorProtecao : total;
     // Fora do celular o resumo está sempre inteiro; no celular, só quando expandido
     const soExpandido = !expandido && "max-lg:hidden";
 
@@ -107,7 +118,7 @@ export function CheckoutResumo() {
                     >
                         <Divisor />
                         <p className="relative flex items-center justify-between text-sm text-[#404040]">
-                            {!semMovimento && origem === "checkout" && (
+                            {!semMovimento && (
                                 <motion.span
                                     aria-hidden="true"
                                     className="pointer-events-none absolute -inset-x-2 -inset-y-1.5 rounded-md bg-utility-green-50"
@@ -178,7 +189,7 @@ export function CheckoutResumo() {
             <p className="flex items-center justify-between text-md font-bold text-[#181818]">
                 Total do pedido
                 <span>
-                    <ValorAnimado valor={total} />
+                    <ValorAnimado valor={totalExibido} />
                 </span>
             </p>
 

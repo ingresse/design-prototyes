@@ -56,7 +56,7 @@ export function ModalCoberturas({ aberto, onFechar }: { aberto: boolean; onFecha
                                     <ul className="flex flex-col gap-2">
                                         {casos.map((caso) => (
                                             <li key={caso} className="flex gap-2 text-sm text-[#404040]">
-                                                <Check className="mt-0.5 size-4 shrink-0 text-[#ef4444]" aria-hidden="true" />
+                                                <Check className="mt-0.5 size-4 shrink-0 text-fg-brand-primary" aria-hidden="true" />
                                                 {caso}
                                             </li>
                                         ))}
@@ -69,7 +69,7 @@ export function ModalCoberturas({ aberto, onFechar }: { aberto: boolean; onFecha
                     <footer className="shrink-0 border-t border-[#e5e5e5] p-6">
                         <AriaButton
                             onPress={onFechar}
-                            className="flex w-full cursor-pointer items-center justify-center rounded-lg border-2 border-white/12 bg-[#ff271a] bg-clip-padding px-3.5 py-2.5 text-sm font-semibold text-white shadow-xs-skeuomorphic outline-focus-ring transition duration-100 ease-linear hover:bg-[#c81f14] focus-visible:outline-2 focus-visible:outline-offset-2"
+                            className="flex w-full cursor-pointer items-center justify-center rounded-lg border-2 border-white/12 bg-brand-solid bg-clip-padding px-3.5 py-2.5 text-sm font-semibold text-white shadow-xs-skeuomorphic outline-focus-ring transition duration-100 ease-linear hover:bg-brand-solid_hover focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
                             Entendi
                         </AriaButton>

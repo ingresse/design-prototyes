@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { RadioButtonBase } from "@/components/base/radio-buttons/radio-buttons";
 import { cx } from "@/utils/cx";
 import { brl } from "../data/evento";
 import type { EscolhaProtecao as Escolha } from "../data/pedido-store";
@@ -78,7 +79,7 @@ export function EscolhaProtecao({ escolha, valor, onEscolher, onVerCoberturas }:
 
 interface PropsOpcao {
     marcada: boolean;
-    /** Borda vermelha na opção recomendada enquanto o comprador não escolheu. */
+    /** Borda escura pulsando na opção recomendada enquanto o comprador não escolheu. */
     destaque: boolean;
     onMarcar: () => void;
     titulo: string;
@@ -93,8 +94,9 @@ function Opcao({ marcada, destaque, onMarcar, titulo, classeTitulo, selo, childr
     return (
         <div
             className={cx(
-                "relative flex flex-1 flex-col rounded-xl border-2 bg-white px-[18px] py-4 transition duration-100 ease-linear has-[[role=radio]:focus-visible]:outline-2 has-[[role=radio]:focus-visible]:outline-offset-2 has-[[role=radio]:focus-visible]:outline-focus-ring",
-                destaque ? "pcd-chamada border-[#ff271a]" : "border-[#e5e5e5] hover:border-[#d4d4d4]",
+                "relative flex flex-1 flex-col rounded-xl border-2 px-[18px] py-4 transition duration-100 ease-linear has-[[role=radio]:focus-visible]:outline-2 has-[[role=radio]:focus-visible]:outline-offset-2 has-[[role=radio]:focus-visible]:outline-focus-ring",
+                marcada ? "bg-brand-primary" : "bg-white",
+                destaque ? "pcd-chamada border-(--color-bg-brand-solid)" : marcada ? "border-(--color-bg-brand-solid)" : "border-[#e5e5e5] hover:border-[#d4d4d4]",
             )}
         >
             {/* O cartão inteiro marca a opção; o link de coberturas fica por cima e não marca */}
@@ -102,17 +104,11 @@ function Opcao({ marcada, destaque, onMarcar, titulo, classeTitulo, selo, childr
 
             <div className="pointer-events-none relative flex flex-col gap-2">
                 <p className="flex items-center gap-2">
-                    <span
-                        aria-hidden="true"
-                        className={cx(
-                            "relative flex size-4 shrink-0 items-center justify-center rounded-full border",
-                            marcada ? "border-[#ff271a] bg-[#ff271a]" : "border-[#d4d4d4] bg-white",
-                        )}
-                    >
-                        {marcada && <span className="pcd-marca size-1.5 rounded-full bg-white" />}
+                    <span aria-hidden="true" className="relative flex shrink-0">
+                        <RadioButtonBase isSelected={marcada} />
                         {/* Sem escolha ainda: o rádio da opção recomendada pisca como selecionado, em loop */}
                         {destaque && !marcada && (
-                            <span className="pcd-pisca absolute -inset-px flex items-center justify-center rounded-full bg-[#ff271a]">
+                            <span className="pcd-pisca absolute inset-0 flex items-center justify-center rounded-full bg-brand-solid">
                                 <span className="size-1.5 rounded-full bg-white" />
                             </span>
                         )}
