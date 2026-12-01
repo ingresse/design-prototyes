@@ -462,6 +462,12 @@ function loteBruto(n: number, cel: (c: CampoLote) => Celula): Ingresso["lotes"][
     };
 }
 
+/** "A, B e C" */
+const listaPt = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs.at(-1)}`);
+
+/** Corta textos longos da planilha (ex.: cabeçalho) para caber num título. */
+const curtoTexto = (t: string, max = 25) => (t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t);
+
 /** Lê o arquivo e valida tudo de uma vez, para a pessoa corrigir todos os pontos numa rodada só. */
 export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<ResultadoLeitura> {
     const problemas: Problema[] = [];
@@ -499,8 +505,8 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
             gravidade: "erro",
             aba: "Arquivo",
             codigo: "modelo-antigo",
-            titulo: "Essa planilha segue o modelo antigo",
-            comoCorrigir: "As abas estão em inglês (sessions, groups, tickets). Baixe a planilha modelo, copie os dados para ela e envie de novo.",
+            titulo: "A planilha está no modelo antigo",
+            comoCorrigir: "As abas estão em inglês (sessions, groups, tickets). Copie os dados para a planilha modelo e envie de novo.",
             naPlanilha: `Abas: ${nomesAbas.join(", ")}`,
         });
         return fim();
@@ -518,8 +524,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 aba: "Arquivo",
                 codigo: "abas-pela-ordem",
                 titulo: "Abas lidas pela ordem",
-                comoCorrigir:
-                    "Os nomes das abas são diferentes do modelo. Lemos a 1ª como Sessões, a 2ª como Grupos e a 3ª como Ingressos. Confira na revisão se está certo.",
+                comoCorrigir: `Os nomes das abas (${listaPt(nomesAbas)}) são diferentes do modelo. Lemos a 1ª como Sessões, a 2ª como Grupos e a 3ª como Ingressos. Confira na revisão.`,
                 naPlanilha: `Abas: ${nomesAbas.join(", ")}`,
             });
         } else {
@@ -529,7 +534,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     aba: "Arquivo",
                     codigo: "aba-ausente",
                     titulo: `Falta a aba ${a}`,
-                    comoCorrigir: "A planilha precisa das abas Sessões, Grupos e Ingressos, nessa ordem. Confira no modelo.",
+                    comoCorrigir: `Encontramos só ${nomesAbas.length === 1 ? "a aba" : "as abas"} ${listaPt(nomesAbas)}. A planilha precisa de 3 abas, nesta ordem: Sessões, Grupos e Ingressos.`,
                     naPlanilha: `Abas: ${nomesAbas.join(", ")}`,
                 });
             }
@@ -571,8 +576,8 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     linha: 1,
                     coluna: texto(cab[i]),
                     celula: ref(0, i),
-                    titulo: "Coluna com nome diferente do modelo",
-                    comoCorrigir: `Renomeie para “${col}”.`,
+                    titulo: `Coluna “${curtoTexto(texto(cab[i]))}” com nome diferente do modelo`,
+                    comoCorrigir: `Na aba ${abaNome}, renomeie a coluna para “${col}”.`,
                     naPlanilha: texto(cab[i]),
                 });
             } else {
@@ -582,8 +587,8 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     codigo: "coluna-ausente",
                     linha: 1,
                     coluna: col,
-                    titulo: `Falta a coluna ${col}`,
-                    comoCorrigir: "Inclua a coluna na linha 1 da aba, com esse nome, como no modelo.",
+                    titulo: `Falta a coluna ${col} na aba ${abaNome}`,
+                    comoCorrigir: `Inclua a coluna na linha 1 da aba ${abaNome}, com esse nome, como na planilha modelo.`,
                 });
             }
         }
@@ -602,8 +607,8 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
             codigo: "coluna-ausente",
             linha: 1,
             coluna: "Sessão 1",
-            titulo: "Falta a coluna Sessão 1",
-            comoCorrigir: "Os horários ficam em colunas chamadas Sessão 1, Sessão 2 e assim por diante.",
+            titulo: "Falta a coluna Sessão 1 na aba Sessões",
+            comoCorrigir: "Coloque os horários em colunas chamadas Sessão 1, Sessão 2 e assim por diante, ao lado da coluna Data.",
         });
     }
     const existentesChave = new Set(existentes.map(chaveSessao));
@@ -789,8 +794,8 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
             aba: "Ingressos",
             codigo: "sem-lotes",
             linha: 1,
-            titulo: "Faltam as colunas de lote",
-            comoCorrigir: "Cada lote usa 4 colunas, lado a lado: Nome do lote, Estoque, Valor e Data limite (Opcional).",
+            titulo: "Faltam as colunas de lote na aba Ingressos",
+            comoCorrigir: "Inclua as 4 colunas de cada lote, lado a lado: Nome do lote, Estoque, Valor e Data limite (Opcional).",
         });
     }
     lotes.forEach((l, k) => {
@@ -802,8 +807,8 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 codigo: "lote-sequencia",
                 linha: 1,
                 coluna: `Lote ${n}`,
-                titulo: `Falta o lote ${n}`,
-                comoCorrigir: "Numere os lotes em sequência: 1, 2, 3…",
+                titulo: `Falta o lote ${n} na aba Ingressos`,
+                comoCorrigir: `Os lotes precisam seguir em sequência (1, 2, 3…). Inclua as colunas do lote ${n} ou renumere os lotes seguintes.`,
             });
             return;
         }
@@ -816,7 +821,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                     linha: 1,
                     coluna: colunaLote(n, campo),
                     titulo: `Falta a coluna ${campo} do lote ${n}`,
-                    comoCorrigir: "Cada lote precisa das colunas Nome do lote, Estoque e Valor, lado a lado. Data limite é opcional.",
+                    comoCorrigir: `Na aba Ingressos, inclua a coluna ${campo} junto das outras colunas do lote ${n}. Só a Data limite é opcional.`,
                 });
             }
         }
@@ -830,7 +835,7 @@ export async function lerPlanilha(arquivo: File, existentes: Sessao[]): Promise<
                 coluna: `Lote ${n}`,
                 celula: ref(0, l.primeira),
                 titulo: `Colunas do lote ${n} fora de ordem`,
-                comoCorrigir: "Deixe as colunas de cada lote lado a lado, nesta ordem: Nome do lote, Estoque, Valor e Data limite.",
+                comoCorrigir: `Na aba Ingressos, a ordem está ${l.ordem.join(", ")}. Deixe assim: Nome do lote, Estoque, Valor e Data limite.`,
                 naPlanilha: l.ordem.join(", "),
             });
         }

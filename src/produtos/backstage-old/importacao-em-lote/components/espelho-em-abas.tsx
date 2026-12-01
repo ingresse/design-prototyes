@@ -276,7 +276,18 @@ export function EspelhoEmAbas({ previa, problemas: avisos }: { previa: Previa; p
 
 /** Caixinha no desenho do alerta do DS (ícone em destaque + texto), neutra: o que é, como corrigir e onde está,
  *  um embaixo do outro. Usada na linha do espelho e nos erros da planilha inteira (com a aba). */
-export function CaixaProblema({ problema: p, comAba = false, className }: { problema: Problema; comAba?: boolean; className?: string }) {
+/** semOnde: erros estruturais (arquivo, aba, cabeçalho) mostram só o título e o como corrigir; o texto já diz onde. */
+export function CaixaProblema({
+    problema: p,
+    comAba = false,
+    semOnde = false,
+    className,
+}: {
+    problema: Problema;
+    comAba?: boolean;
+    semOnde?: boolean;
+    className?: string;
+}) {
     const onde = [
         comAba && p.aba !== "Arquivo" && `Aba ${p.aba}`,
         comAba && p.linha && `Linha ${p.linha}`,
@@ -293,7 +304,7 @@ export function CaixaProblema({ problema: p, comAba = false, className }: { prob
             <div className="flex min-w-0 flex-col gap-1.5 pt-1">
                 <p className="text-sm font-semibold text-primary">{p.titulo}</p>
                 <p className="text-sm text-secondary">{p.comoCorrigir}</p>
-                {onde.length > 0 && (
+                {!semOnde && onde.length > 0 && (
                     <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-tertiary">
                         {onde.map((t) => (
                             <span key={t}>{t}</span>

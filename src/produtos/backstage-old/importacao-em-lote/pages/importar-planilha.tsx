@@ -74,7 +74,7 @@ export function ImportarPlanilha() {
             );
         } else if (arquivo.size > LIMITE_BYTES) {
             resultado = problemaDeArquivo(
-                "A planilha passa de 5 MB",
+                `A planilha tem ${getReadableFileSize(arquivo.size)}, acima do limite de 5 MB`,
                 "Apague abas e linhas que não fazem parte da criação, como cálculos de apoio, e envie de novo.",
                 getReadableFileSize(arquivo.size),
             );
@@ -292,11 +292,11 @@ function ErrosDoArquivo({ resultado }: { resultado: ResultadoLeitura }) {
     return (
         <>
             <p className="text-sm text-tertiary">
-                Nada foi criado no evento. Corrija no Excel ou no Google Planilhas e envie a planilha de novo.
-                {temNasLinhas && " Os pontos de cada linha aparecem nas abas abaixo."}
+                Nada foi criado no evento. Corrija a planilha e envie de novo.
+                {temNasLinhas && " Os pontos de cada linha estão nas abas abaixo."}
             </p>
             {gerais.map((p) => (
-                <CaixaProblema key={p.id} problema={p} comAba className="max-w-none" />
+                <CaixaProblema key={p.id} problema={p} semOnde className="max-w-none" />
             ))}
         </>
     );
@@ -328,8 +328,8 @@ function LinhaArquivo({
     return (
         <div
             className={cx(
-                "flex flex-col rounded-xl ring-1 ring-border-secondary ring-inset",
-                estado === "erro" ? "bg-[var(--importacao-fundo-pagina)] ring-2 ring-border-error" : "bg-primary",
+                "flex flex-col overflow-hidden rounded-xl border",
+                estado === "erro" ? "border-2 border-error bg-[var(--importacao-fundo-pagina)]" : "border-secondary bg-primary",
             )}
         >
             <div className="flex items-center gap-3 p-4">
@@ -365,7 +365,9 @@ function Espelho({ resultado, existentes }: { resultado: ResultadoLeitura; exist
                 <p className="text-sm text-tertiary">Entra junto com o que o evento já tem ({frasePorExtenso(existentes)}), sem alterar nada.</p>
             )}
 
-            {avisos.some(foraDaLinha) && <ListaDeProblemas problemas={avisos.filter(foraDaLinha)} gravidade="aviso" />}
+            {avisos.filter(foraDaLinha).map((p) => (
+                <CaixaProblema key={p.id} problema={p} semOnde className="max-w-none" />
+            ))}
 
             <EspelhoEmAbas previa={previa} problemas={avisos.filter((p) => !foraDaLinha(p))} />
         </>
