@@ -10,7 +10,6 @@ import { AlertCircle, Check, CheckCircle, ChevronLeft, InfoCircle } from "@untit
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
-import { useTheme } from "@/providers/theme-provider";
 import { cx } from "@/utils/cx";
 import { HrefsDoMenuProvider } from "../../components/Backstage";
 import { setEventoAtual, useEventoAtual } from "../../components/eventos/eventos";
@@ -49,14 +48,7 @@ export const TemaImportacao = ({ children, className }: { children: ReactNode; c
         return () => document.body.classList.remove("importacao-aberto");
     }, []);
 
-    // Como as telas de cotas: o Backstage de hoje é escuro.
-    const { theme, setTheme } = useTheme();
-    useEffect(() => {
-        const anterior = theme;
-        setTheme("dark");
-        return () => setTheme(anterior);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    // Sem forçar o tema: a tela segue o claro/escuro escolhido no Backstage.
 
     return <div className={cx("tema-importacao flex min-w-0 flex-1 flex-col", className)}>{children}</div>;
 };

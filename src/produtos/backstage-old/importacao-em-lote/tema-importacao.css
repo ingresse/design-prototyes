@@ -62,10 +62,14 @@ body.importacao-aberto [role="listbox"] {
  * #0a0a0a — a mesma cor dos cards de sessão, que sumiam no fundo. Enquanto o fluxo
  * estiver na tela, o fundo do layout vira preto; o resto do Backstage não muda.
  */
+/* No modo claro, o fundo é o do próprio layout do Backstage; o preto puro vale só no escuro. */
 .tema-importacao {
+    --importacao-fundo-pagina: var(--color-bg-primary_alt);
+}
+.dark-mode .tema-importacao {
     --importacao-fundo-pagina: #000000;
 }
-.min-h-screen.bg-primary_alt:has(.tema-importacao) {
+.dark-mode .min-h-screen.bg-primary_alt:has(.tema-importacao) {
     background-color: #000000;
 }
 
@@ -74,8 +78,8 @@ body.importacao-aberto [role="listbox"] {
  * No tema do Backstage o tooltip do design system sai branco com texto escuro, então
  * aqui as duas variáveis voltam aos valores do Figma — fundo, seta e texto juntos.
  */
-body.importacao-aberto [role="tooltip"],
-.tema-importacao .tooltip-entrada {
+.dark-mode body.importacao-aberto [role="tooltip"],
+.dark-mode .tema-importacao .tooltip-entrada {
     --color-bg-primary-solid: #262626;
     --background-color-primary-solid: #262626;
     --color-text-white: #ffffff;
@@ -89,8 +93,8 @@ body.importacao-aberto [role="tooltip"],
  * Mesma camada elevada do dropdown de grupos: fundo #262626 + borda border-primary.
  * Sem a borda, o tooltip some sobre os cards (o fundo fica quase igual).
  */
-body.importacao-aberto [role="tooltip"] > div,
-.tema-importacao .tooltip-entrada {
+.dark-mode body.importacao-aberto [role="tooltip"] > div,
+.dark-mode .tema-importacao .tooltip-entrada {
     outline: 1px solid var(--color-border-primary);
     outline-offset: -1px;
 }
