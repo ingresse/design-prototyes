@@ -349,7 +349,7 @@ function LinhaArquivo({
                 estado === "erro"
                     ? "border-2 border-error bg-[var(--importacao-fundo-pagina)]"
                     : estado === "aviso"
-                      ? "border-2 border-[var(--color-fg-warning-primary)] bg-[var(--importacao-fundo-pagina)]"
+                      ? "border-secondary bg-[var(--importacao-fundo-pagina)]"
                       : "border-secondary bg-primary",
             )}
         >
