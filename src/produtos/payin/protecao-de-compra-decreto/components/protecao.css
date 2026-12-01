@@ -1,6 +1,6 @@
 /*
  * Animações da jornada "Proteção de compra - Decreto".
- * Modal "O que a proteção cobre": mesmos tempos do Teste C. Selo e marca do rádio: frames 10784:42727 e 10360:31802.
+ * Modal "O que a proteção cobre": mesmos tempos do Teste C. Chamada da opção com proteção: linha do tempo do Figma.
  */
 .pcd-overlay {
     --pcd-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -18,9 +18,30 @@
     animation: pcd-modal 260ms var(--pcd-ease-out) 60ms both;
 }
 
-/* Faixa de luz que passa uma vez pelo selo "Mais de 200 compradores ativaram" */
+/*
+ * Chamada da opção "Compra protegida" enquanto o comprador não escolheu, em loop (linha do tempo do Figma):
+ * web 1,5s (10360:30910) e celular 2,6s (10360:31016). Os três movimentos andam no mesmo ciclo.
+ */
+.pcd-chamada {
+    --pcd-ciclo: 2.6s;
+    animation: pcd-borda-celular var(--pcd-ciclo) ease-in-out infinite;
+}
+
+@media (min-width: 640px) {
+    .pcd-chamada {
+        --pcd-ciclo: 1.5s;
+        animation-name: pcd-borda-web;
+    }
+}
+
+/* Rádio que pisca: a marca de selecionado fica cheia e some encolhendo no fim do ciclo (10784:42742) */
+.pcd-pisca {
+    animation: pcd-pisca var(--pcd-ciclo) ease-in-out infinite;
+}
+
+/* Faixa de luz que varre o selo "Mais de 200 compradores ativaram": X 0→275px, linear (10798:815) */
 .pcd-brilho {
-    animation: pcd-brilho 900ms cubic-bezier(0.4, 0, 0.2, 1) 700ms both;
+    animation: pcd-brilho var(--pcd-ciclo) linear infinite;
 }
 
 /* Marca do rádio ao selecionar uma opção */
@@ -45,11 +66,44 @@
     }
 }
 @keyframes pcd-brilho {
-    from {
-        transform: translateX(0);
-    }
     to {
-        transform: translateX(290px);
+        transform: translateX(275px);
+    }
+}
+/* Borda 2→2,8px: o anel de 0,8px fica por fora para o conteúdo não se mexer */
+@keyframes pcd-borda-web {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 #ff271a, 0 0 16px rgba(255, 39, 26, 0.03);
+    }
+    40%,
+    93% {
+        box-shadow: 0 0 0 0.8px #ff271a, 0 0 16px rgba(255, 39, 26, 0.03);
+    }
+}
+@keyframes pcd-borda-celular {
+    0%,
+    77%,
+    100% {
+        box-shadow: 0 0 0 0 #ff271a, 0 0 32px rgba(255, 39, 26, 0.03);
+    }
+    23%,
+    54% {
+        box-shadow: 0 0 0 0.8px #ff271a, 0 0 72px rgba(255, 39, 26, 0.11);
+    }
+}
+@keyframes pcd-pisca {
+    0%,
+    56.67% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    66.67% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+        transform: scale(0);
     }
 }
 @keyframes pcd-marca {
@@ -62,12 +116,14 @@
 @media (prefers-reduced-motion: reduce) {
     .pcd-overlay,
     .pcd-overlay *,
+    .pcd-chamada,
     .pcd-brilho,
     .pcd-marca {
         animation: none !important;
         transition: none !important;
     }
-    .pcd-brilho {
+    .pcd-brilho,
+    .pcd-pisca {
         display: none;
     }
 }

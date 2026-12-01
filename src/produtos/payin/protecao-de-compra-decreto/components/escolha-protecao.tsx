@@ -94,7 +94,7 @@ function Opcao({ marcada, destaque, onMarcar, titulo, classeTitulo, selo, childr
         <div
             className={cx(
                 "relative flex flex-1 flex-col rounded-xl border-2 bg-white px-[18px] py-4 transition duration-100 ease-linear has-[[role=radio]:focus-visible]:outline-2 has-[[role=radio]:focus-visible]:outline-offset-2 has-[[role=radio]:focus-visible]:outline-focus-ring",
-                destaque ? "border-[#ff271a] shadow-[0_0_16px_rgba(255,39,26,0.03)]" : "border-[#e5e5e5] hover:border-[#d4d4d4]",
+                destaque ? "pcd-chamada border-[#ff271a]" : "border-[#e5e5e5] hover:border-[#d4d4d4]",
             )}
         >
             {/* O cartão inteiro marca a opção; o link de coberturas fica por cima e não marca */}
@@ -104,9 +104,18 @@ function Opcao({ marcada, destaque, onMarcar, titulo, classeTitulo, selo, childr
                 <p className="flex items-center gap-2">
                     <span
                         aria-hidden="true"
-                        className={cx("flex size-4 shrink-0 items-center justify-center rounded-full border", marcada ? "border-[#ff271a] bg-[#ff271a]" : "border-[#d4d4d4] bg-white")}
+                        className={cx(
+                            "relative flex size-4 shrink-0 items-center justify-center rounded-full border",
+                            marcada ? "border-[#ff271a] bg-[#ff271a]" : "border-[#d4d4d4] bg-white",
+                        )}
                     >
                         {marcada && <span className="pcd-marca size-1.5 rounded-full bg-white" />}
+                        {/* Sem escolha ainda: o rádio da opção recomendada pisca como selecionado, em loop */}
+                        {destaque && !marcada && (
+                            <span className="pcd-pisca absolute -inset-px flex items-center justify-center rounded-full bg-[#ff271a]">
+                                <span className="size-1.5 rounded-full bg-white" />
+                            </span>
+                        )}
                     </span>
                     <span id={idTitulo} className={cx("leading-6 font-semibold text-[#171717]", classeTitulo)}>
                         {titulo}
@@ -118,7 +127,9 @@ function Opcao({ marcada, destaque, onMarcar, titulo, classeTitulo, selo, childr
             {selo && (
                 <span className="pointer-events-none absolute -top-[10px] right-3 overflow-hidden rounded-full border border-[#bbf7d0] bg-[#f0fdf4] px-2 py-0.5 text-xs leading-[18px] font-medium whitespace-nowrap text-[#15803d] min-[400px]:right-auto min-[400px]:left-[114px]">
                     {selo}
-                    <span aria-hidden="true" className="pcd-brilho absolute top-0 -left-10 h-full w-[30px] bg-linear-to-r from-white/0 via-white/50 to-white/0" />
+                    {destaque && (
+                        <span aria-hidden="true" className="pcd-brilho absolute top-0 -left-10 h-full w-[30px] bg-linear-to-r from-white/0 via-white/50 to-white/0" />
+                    )}
                 </span>
             )}
         </div>

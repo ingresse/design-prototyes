@@ -59,7 +59,9 @@ ingressos (R$ 150,00 para os dois) e as taxas são fixas (R$ 15,00 + R$ 20,00): 
 - **PCD-19** Os meios de pagamento não abrem: o protótipo termina na escolha da proteção. _(components/checkout-metodos.tsx)_
 
 ### Animações
-- **PCD-20** Uma faixa de luz passa uma vez pelo selo verde; a marca do rádio aparece crescendo; o bloco de escolha recolhe e reabre em 350ms; a linha da proteção abre no resumo, pisca em verde (só quando aceita no checkout) e o total conta até o novo valor. Com "reduzir movimento" ligado, tudo muda direto. _(components/protecao.css, components/checkout-resumo.tsx, pages/checkout.tsx)_
+- **PCD-20** Enquanto não há escolha, a opção "Compra protegida" chama atenção em loop, seguindo a linha do tempo do Figma: o rádio pisca (a marca de selecionado aparece cheia e some encolhendo), a borda vermelha engrossa de 2 para 2,8px e volta, e uma faixa de luz varre o selo verde. O ciclo dura 1,5s no desktop e 2,6s no celular, onde a borda também ganha um brilho vermelho em volta. Os três movimentos param assim que o comprador escolhe e voltam se ele remover a proteção. _(components/protecao.css, components/escolha-protecao.tsx)_
+- **PCD-21** Ao marcar uma opção, a marca do rádio aparece crescendo; o bloco de escolha recolhe e reabre em 350ms; a linha da proteção abre no resumo, pisca em verde (só quando aceita no checkout) e o total conta até o novo valor. _(components/protecao.css, components/checkout-resumo.tsx, pages/checkout.tsx)_
+- **PCD-22** Com "reduzir movimento" ligado no sistema, nada pisca nem se move: tudo muda direto. _(components/protecao.css)_
 
 ### Estados
 - **PCD-30** A jornada sempre começa na atribuição: checkout aberto direto (URL ou página recarregada) redireciona para lá. _(pages/checkout.tsx)_
@@ -85,7 +87,8 @@ ingressos (R$ 150,00 para os dois) e as taxas são fixas (R$ 15,00 + R$ 20,00): 
 - Os frames "Com proteção" e "Sem proteção" da atribuição são iguais; a diferença é só o botão escolhido.
 - O conteúdo de "Detalhes" (PCD-07), o estado sem ingressos (PCD-06) e a lista de itens na folha do celular não estão no Figma.
 - "Atribuir a outro usuário" não abre campos para informar a pessoa: o Figma não traz esse estado.
-- As animações do selo e do rádio (PCD-20) foram feitas a partir dos nomes das camadas ("Brilho · Badge", "Marca selecionada (anim)"); a linha do tempo do Figma não foi lida.
+- No Figma, o rádio que pisca ("Marca selecionada (anim)", `10784:42742`) só existe no frame web; o frame de celular anima só a borda e o selo. O protótipo pisca o rádio nas duas larguras.
+- A borda que engrossa (PCD-20) é feita com um anel por fora do cartão, para o texto não se mexer; no Figma é a própria borda que cresce.
 - A confirmação em verde no resumo veio do Teste C e não está neste fluxo do Figma.
 - No celular, o Figma centraliza as etapas e coloca "Suporte" e idioma nas pontas; o protótipo herdou o cabeçalho do Teste C (alinhado à esquerda).
 - Ícones (escudo, lixeira, info, chevrons, coberturas) vêm de `@untitledui/icons`, não dos SVGs exportados do Figma. No frame de celular o grupo Saúde usa um check em círculo; o protótipo usa o mesmo ícone do web.
