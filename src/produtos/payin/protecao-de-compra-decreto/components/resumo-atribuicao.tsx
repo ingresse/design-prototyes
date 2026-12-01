@@ -16,7 +16,7 @@ interface Props {
 /**
  * "Resumo da compra" da atribuição, onde o comprador decide a proteção ao continuar.
  * Desktop: um card só, como o resumo em produção: itens em cima; no rodapé, taxas, total e os dois botões.
- * Celular: folha fixa no rodapé com taxas, total e botões; o cabeçalho abre a lista de itens. Figma: 10352:20892.
+ * Celular: folha fixa no rodapé com taxas (recolhidas ao abrir), total e botões; o cabeçalho abre a lista de itens.
  */
 export function ResumoAtribuicao(props: Props) {
     return (
@@ -65,7 +65,7 @@ function ResumoMobile(props: Props) {
                     type="button"
                     aria-expanded={aberto}
                     onClick={() => setAberto((a) => !a)}
-                    className="flex shrink-0 cursor-pointer items-center justify-between gap-3 border-b border-[#e6e6e6] px-4 py-3 text-md font-medium text-[#181818]"
+                    className="flex shrink-0 cursor-pointer items-center justify-between gap-3 rounded-t-2xl border-b border-[#e6e6e6] px-4 py-3 text-sm font-medium text-[#181818] outline-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
                 >
                     Resumo da compra
                     <ChevronUp className={cx("size-5 transition-transform duration-200 ease-out", aberto && "rotate-180")} aria-hidden="true" />
@@ -77,8 +77,8 @@ function ResumoMobile(props: Props) {
                     </div>
                 )}
 
-                <div className="shrink-0 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-                    <TaxasTotalAcoes {...props} />
+                <div className="shrink-0 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                    <TaxasTotalAcoes {...props} compacto />
                 </div>
             </div>
         </>
@@ -123,8 +123,9 @@ function ListaItens({ itens, onRemover, onRemoverTudo }: Props) {
     );
 }
 
-function TaxasTotalAcoes({ itens, taxas, total, onComProtecao, onSemProtecao }: Props) {
-    const [detalhes, setDetalhes] = useState(true);
+/** `compacto` é a folha do celular: taxas recolhidas ao abrir e espaços menores, para sobrar tela para os ingressos. */
+function TaxasTotalAcoes({ itens, taxas, total, onComProtecao, onSemProtecao, compacto = false }: Props & { compacto?: boolean }) {
+    const [detalhes, setDetalhes] = useState(!compacto);
     const qtd = itens.length;
 
     return (
@@ -154,7 +155,7 @@ function TaxasTotalAcoes({ itens, taxas, total, onComProtecao, onSemProtecao }: 
                 </div>
             )}
 
-            <div className="mt-2 flex flex-col">
+            <div className={cx("flex flex-col", !compacto && "mt-2")}>
                 <p className="flex items-baseline justify-between">
                     <span className="text-md font-medium text-[#181818]">Total</span>
                     <span className="text-md font-bold text-[#181818] tabular-nums">{brl(total)}</span>
@@ -164,7 +165,7 @@ function TaxasTotalAcoes({ itens, taxas, total, onComProtecao, onSemProtecao }: 
                 </p>
             </div>
 
-            <div className="mt-2 flex flex-col gap-1">
+            <div className={cx("flex flex-col", compacto ? "mt-1" : "mt-2 gap-1")}>
                 <button
                     type="button"
                     onClick={onComProtecao}

@@ -6,6 +6,7 @@ import { IngressoCard } from "../components/ingresso-card";
 import { ModalCoberturas } from "../components/modal-coberturas";
 import { ResumoAtribuicao } from "../components/resumo-atribuicao";
 import { Topo } from "../components/topo";
+import { VistaPrototipo } from "../components/vista-prototipo";
 import { usePedido } from "../data/pedido-store";
 import { useForceLightTheme } from "../utils/use-force-light-theme";
 import { useTemaNeutro } from "../utils/use-tema-neutro";
@@ -22,6 +23,14 @@ const TEMPO_CARREGAMENTO_MS = 1500;
 export function Atribuicao() {
     useForceLightTheme();
     useTemaNeutro();
+    return (
+        <VistaPrototipo>
+            <Conteudo />
+        </VistaPrototipo>
+    );
+}
+
+function Conteudo() {
     const navigate = useNavigate();
     const { itens, uso, valorProtecao, subtotal, taxas, definirUso, removerIngresso, removerTodos, restaurarIngressos, voltarParaAtribuicao, irParaCheckout } =
         usePedido();

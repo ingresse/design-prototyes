@@ -47,13 +47,14 @@ function ValorAnimado({ valor }: { valor: number }) {
 /**
  * Resumo do pedido no checkout. A linha "Proteção de compra" aparece quando a proteção está no pedido e sai
  * quando o comprador troca para "Seguir sem proteção adicional" (não há "Remover": a troca é pelos rádios).
- * No celular o resumo abre recolhido (itens em uma linha + total) e o chevron expande.
+ * No celular o resumo abre inteiro, para a entrada da proteção aparecer como no web; o chevron recolhe
+ * (itens em uma linha + total) e expande de novo.
  * Figma: 10355:27095 / 10363:33873 (web) e 10355:27201 / 10363:34405 (celular).
  */
 export function CheckoutResumo() {
     const { qtdIngressos, subtotal, protecao, origem, valorProtecao, taxas, taxaServico, taxaProcessamento, total } = usePedido();
     const [detalhes, setDetalhes] = useState(true);
-    const [expandido, setExpandido] = useState(false);
+    const [expandido, setExpandido] = useState(true);
     const semMovimento = useReducedMotion();
     // Quem aceitou na atribuição chega com a proteção no pedido: a linha espera um instante e entra com a mesma
     // confirmação de quem aceita no checkout (abre, pisca em verde e o total conta até o novo valor)
@@ -185,7 +186,7 @@ export function CheckoutResumo() {
                 aria-expanded={expandido}
                 aria-label={expandido ? "Recolher resumo do pedido" : "Ver resumo completo do pedido"}
                 onClick={() => setExpandido((e) => !e)}
-                className="-my-1 flex cursor-pointer items-center justify-center self-center rounded-lg p-1 text-[#181818] outline-focus-ring focus-visible:outline-2 lg:hidden"
+                className="-my-1 flex cursor-pointer items-center justify-center self-center rounded-lg p-1 text-[#181818] outline-hidden focus-visible:outline-2 focus-visible:outline-focus-ring lg:hidden"
             >
                 <ChevronDown className={cx("size-6 transition-transform duration-200 ease-out", expandido && "rotate-180")} aria-hidden="true" />
             </button>

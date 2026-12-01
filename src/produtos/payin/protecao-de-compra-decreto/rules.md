@@ -41,7 +41,7 @@ ingressos (R$ 150,00 para os dois) e as taxas são fixas (R$ 15,00 + R$ 20,00): 
 - **PCD-02** O banner "Imprevistos acontecem. Proteja sua compra." fica acima de "Quem usará estes ingressos?" com o valor da proteção. No desktop tem o escudo verde e o valor à direita; no celular não tem ícone e o valor fica embaixo do texto. _(components/banner-protecao.tsx)_
 - **PCD-03** "Conheça as coberturas!" abre o modal "O que a proteção cobre" (quatro grupos; duas colunas no desktop, uma no celular). Fecha no "X", em "Entendi", no Esc ou clicando fora, e não muda nenhuma escolha. _(components/modal-coberturas.tsx)_
 - **PCD-04** O resumo traz os dois botões da decisão: "Continuar com proteção" (primário) e "Prefiro correr o risco". Não existe "Continuar" neutro: seguir adiante é escolher. _(components/resumo-atribuicao.tsx)_
-- **PCD-05** No desktop o resumo é um card único na lateral, no formato do resumo em produção: itens em cima e, no rodapé, taxas (com "Ocultar/Ver detalhes"), total e os dois botões. No celular é uma folha fixa no rodapé com taxas, total e botões; tocar em "Resumo da compra" abre a lista de itens. _(components/resumo-atribuicao.tsx)_
+- **PCD-05** No desktop o resumo é um card único na lateral, no formato do resumo em produção: itens em cima e, no rodapé, taxas (com "Ocultar/Ver detalhes"), total e os dois botões. No celular é uma folha fixa no rodapé com taxas, total e botões; ali as taxas abrem recolhidas ("Ver detalhes"), para a folha ocupar menos tela, e no desktop abrem expandidas; tocar em "Resumo da compra" abre a lista de itens. _(components/resumo-atribuicao.tsx)_
 - **PCD-06** A lixeira do card e o "Remover" do resumo tiram o ingresso; "Remover itens" tira todos. Sem ingressos, o banner some, os botões ficam desativados e a página oferece "Adicionar os ingressos de novo". O valor da proteção acompanha os ingressos que sobraram. _(pages/atribuicao.tsx, data/pedido-store.ts)_
 - **PCD-07** "Detalhes" expande lote, período e valor do ingresso. _(components/ingresso-card.tsx)_
 - **PCD-08** Qualquer um dos dois botões mostra o carregamento "Preparando seu pagamento…" por 1,5s cobrindo a tela inteira antes de abrir o checkout. Nada atrás dele recebe clique. _(pages/atribuicao.tsx, components/carregando-pagamento.tsx)_
@@ -55,7 +55,7 @@ ingressos (R$ 150,00 para os dois) e as taxas são fixas (R$ 15,00 + R$ 20,00): 
 - **PCD-15** O comprador troca de opção quando quiser: ir de "Compra protegida" para "Seguir sem proteção adicional" tira a linha do resumo e o valor do total, e o caminho inverso coloca de volta. Não há "Remover" no resumo nem como voltar ao estado sem escolha. _(components/escolha-protecao.tsx, components/checkout-resumo.tsx)_
 - **PCD-16** "Ver as coberturas" abre o mesmo modal do PCD-03 e não marca a opção. Clicar em qualquer outro ponto do cartão marca. _(components/escolha-protecao.tsx)_
 - **PCD-17** No desktop as duas opções ficam lado a lado; no celular, empilhadas. _(components/escolha-protecao.tsx)_
-- **PCD-18** No celular o resumo do pedido abre recolhido ("2 Night Pass • Taxas", mais "Proteção de compra" quando houver, e o total); o chevron expande o detalhe. No desktop está sempre inteiro. _(components/checkout-resumo.tsx)_
+- **PCD-18** No celular o resumo do pedido abre inteiro, como no web, para a entrada da proteção (PCD-10, PCD-21) aparecer; o chevron recolhe para "2 Night Pass • Taxas" (mais "Proteção de compra" quando houver) e o total, e expande de novo. No desktop está sempre inteiro. _(components/checkout-resumo.tsx)_
 - **PCD-19** Os meios de pagamento não abrem: o protótipo termina na escolha da proteção. _(components/checkout-metodos.tsx)_
 
 ### Animações
@@ -69,6 +69,7 @@ ingressos (R$ 150,00 para os dois) e as taxas são fixas (R$ 15,00 + R$ 20,00): 
 - **PCD-32** O tempo restante da reserva conta a partir de 09m15s e para em zero, sem expirar a compra. _(components/checkout-topo.tsx)_
 - **PCD-34** A cor principal é o preto, com a mesma escala monocromática do Backstage (`html.tema-backstage`), ligada só enquanto estas páginas estão abertas (`utils/use-tema-neutro.ts`): botões primários, rádios marcados e bordas de seleção usam `bg-brand-solid`; a opção marcada ganha o fundo cinza `bg-brand-primary`; os rádios são o `RadioButtonBase` do design system. Ficam fora disso o selo e a confirmação em verde e a lixeira em vermelho (ação destrutiva). _(todos os componentes)_
 - **PCD-35** Enquanto estas páginas estão abertas, o documento se declara em pt-BR e sem tradução automática, para o tradutor do navegador não reescrever os textos (o `index.html` do repositório declara inglês). _(utils/use-tema-neutro.ts)_
+- **PCD-36** Um controle flutuante no canto inferior direito alterna entre "Web" e "Mobile" (e volta para o menu do PayIn). No Mobile a jornada roda dentro de uma moldura de celular de 390 × 844, com o comportamento real de celular. A escolha vale para as duas páginas e sobrevive à navegação; `?vista=mobile` ou `?vista=desktop` no link escolhe a vista. O controle não aparece em celular de verdade. Trocar de vista recomeça a jornada na atribuição, porque o pedido fica só na memória de cada vista; no Mobile o endereço do navegador continua o da atribuição enquanto a jornada avança dentro da moldura. _(components/vista-prototipo.tsx)_
 - **PCD-33** As páginas ficam sempre em tema claro. _(utils/use-force-light-theme.ts)_
 
 ## Depende de / afeta
@@ -78,6 +79,8 @@ ingressos (R$ 150,00 para os dois) e as taxas são fixas (R$ 15,00 + R$ 20,00): 
 
 ## Em aberto
 
+- Os frames de celular do checkout (`10355:27201`, `10360:31016`) mostram o resumo recolhido ao abrir; a pedido (2026-12-01) ele abre inteiro (PCD-18).
+- O frame de celular da atribuição (`10352:20892`) mostra as taxas expandidas na folha do rodapé; a pedido (2026-12-01) elas abrem recolhidas, porque a folha cobria quase toda a tela.
 - O Figma desenha esta jornada com o vermelho Ingresse (botões, links, borda e rádio da opção, etapa "Pagamento", "Suporte"). A pedido (2026-12-01) o protótipo usa preto e cinza (PCD-34). Falta decidir se o Figma acompanha.
 - A entrada animada da proteção para quem aceitou na atribuição (PCD-10) não está no Figma: lá o checkout já abre com a linha.
 - No Figma a marca do rádio fica cheia por ~1s e some encolhendo, voltando de uma vez. A pedido (2026-12-01) o protótipo faz um piscar suave e contínuo (PCD-20). Falta levar para o Figma.

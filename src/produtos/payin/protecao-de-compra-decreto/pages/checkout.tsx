@@ -6,6 +6,7 @@ import { CheckoutResumo } from "../components/checkout-resumo";
 import { CheckoutTitulo, CheckoutTopo } from "../components/checkout-topo";
 import { EscolhaProtecao } from "../components/escolha-protecao";
 import { ModalCoberturas } from "../components/modal-coberturas";
+import { VistaPrototipo } from "../components/vista-prototipo";
 import { usePedido } from "../data/pedido-store";
 import { useForceLightTheme } from "../utils/use-force-light-theme";
 import { useTemaNeutro } from "../utils/use-tema-neutro";
@@ -18,6 +19,14 @@ import { useTemaNeutro } from "../utils/use-tema-neutro";
 export function Checkout() {
     useForceLightTheme();
     useTemaNeutro();
+    return (
+        <VistaPrototipo>
+            <Conteudo />
+        </VistaPrototipo>
+    );
+}
+
+function Conteudo() {
     const { protecao, origem, valorProtecao, emCheckout, qtdIngressos, escolherNoCheckout } = usePedido();
     const [verCoberturas, setVerCoberturas] = useState(false);
     const semMovimento = useReducedMotion();
