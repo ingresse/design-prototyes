@@ -47,7 +47,7 @@ const BrandLogo = ({ className }: { className?: string }) => {
     return (
         <button
             type="button"
-            onClick={() => navigate("/backstage-old")}
+            onClick={() => navigate("/backstage-old/eventos")}
             aria-label="Ir para a home do Backstage"
             className="-mx-1 -my-1.5 flex shrink-0 items-center rounded-md px-1 py-3 transition-opacity duration-100 ease-linear hover:opacity-80"
         >

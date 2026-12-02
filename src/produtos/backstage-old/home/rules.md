@@ -1,9 +1,9 @@
 # Início (Backstage antigo): regras
 
-> **Rotas:** `/backstage-old`
-> **No menu:** Logo da organização no topo do rail do produtor.
+> **Rotas:** nenhuma. `/backstage-old` e o logo levam a Eventos (`/backstage-old/eventos`), a página inicial de todo Backstage (BKO-07)
+> **No menu:** nenhum. Os arquivos ficam como cópia do Início de 30/10, sem rota.
 > **Versão em uso:** cópia congelada de `src/produtos/backstage/home` em 30/10/2026 (commit `ff22ef8`), com `/backstage` trocado por `/backstage-old` nas rotas e nos links. Voltou aqui em 30/11/2026.
-> **Revisado em:** 2026-11-30
+> **Revisado em:** 2026-12-02
 
 Este arquivo é a fonte da verdade do comportamento da feature. Mudou uma regra no código, mude
 aqui no mesmo commit. Achou divergência entre código e este arquivo, registre em **Em aberto**

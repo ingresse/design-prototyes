@@ -35,6 +35,8 @@ import { GrupoDaEquipe } from '../produtos/backstage/equipe-e-comissarios/pages/
 import { CanalDoGrupo } from '../produtos/backstage/equipe-e-comissarios/pages/canal-do-grupo';
 import { RedirecionarComissario } from '../produtos/backstage/equipe-e-comissarios/pages/redirecionar-comissario';
 import { BackstageOldRotas } from '../produtos/backstage-old/components/backstage-old-rotas';
+import { BackstageSportsRotas } from '../produtos/backstage-sports/components/backstage-sports-rotas';
+import { LinkPagamento as LinkPagamentoSports } from '../produtos/backstage-sports/pedidos/pages/link-pagamento';
 import { RelatorioComissarios } from '../produtos/backstage/comissarios/pages/relatorio-comissarios';
 import { ChaveDeAcesso } from '../produtos/backstage/chave-de-acesso/pages/ChaveDeAcesso';
 import { VenderIngressos } from '../produtos/backstage/bilheteria/pages/VenderIngressos';
@@ -289,6 +291,10 @@ export default function App() {
         <Route path="/backstage/equipe-de-operacao/*" element={<Navigate to="/backstage/evento/equipe" replace />} />
         {/* Backstage antigo: o Backstage inteiro como publicado em 30/10/2026, com o layout daquela data. As rotas ficam em backstage-old-rotas.tsx. */}
         <Route path="/backstage-old/*" element={<BackstageOldRotas />} />
+        {/* Backstage Sports: cópia do backstage-old com a troca de inscrição e o criar evento esportivo do dev. As rotas ficam em backstage-sports-rotas.tsx. */}
+        <Route path="/backstage-sports/*" element={<BackstageSportsRotas />} />
+        {/* Link de pagamento da troca (página do participante), fora de /backstage para não pegar o tema do Backstage. */}
+        <Route path="/troca-sports/link/:id" element={<LinkPagamentoSports />} />
         <Route path="/backstage/bilheteria" element={<PedidosBilheteria />} />
         <Route path="/backstage/bilheteria/vender" element={<VenderIngressos />} />
         <Route path="/backstage/bilheteria/ingresso-pdf" element={<IngressoPdf />} />

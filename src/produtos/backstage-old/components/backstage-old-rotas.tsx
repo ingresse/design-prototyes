@@ -1,4 +1,4 @@
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes } from "react-router";
 import { AberturasDeVendas } from "../aberturas-de-vendas/pages/AberturasDeVendas";
 import { AlterarPedido } from "../alteracoes-pos-compra/pages/AlterarPedido";
 import { DetalhePedido as DetalhePedidoPosCompra } from "../alteracoes-pos-compra/pages/DetalhePedido";
@@ -34,7 +34,6 @@ import { NovoMembro } from "../equipe-e-permissoes/pages/NovoMembro";
 import { Eventos } from "../eventos/pages/Eventos";
 import { InformacoesEvento } from "../eventos/pages/InformacoesEvento";
 import { VisaoGeralEvento } from "../eventos/pages/VisaoGeralEvento";
-import { Home } from "../home/pages/Home";
 import { EditarGrupos } from "../ingressos/pages/EditarGrupos";
 import { Formulario as IngressosFormulario } from "../ingressos/pages/Formulario";
 import { Ingressos as CatalogoIngressos } from "../ingressos/pages/Ingressos";
@@ -82,7 +81,8 @@ export function BackstageOldRotas() {
                             <EquipeV2Provider>
                                 <EquipeV3Provider>
                                     <Routes>
-                                        <Route index element={<Home />} />
+                                        {/* A página inicial de todo Backstage é Eventos (BKO-07); o Início de 30/10 (home/) fica sem rota. */}
+                                        <Route index element={<Navigate to="/backstage-old/eventos" replace />} />
                                         <Route path="eventos" element={<Eventos />} />
                                         <Route path="evento/visao-geral" element={<VisaoGeralEvento />} />
                                         <Route path="informacoes-evento" element={<InformacoesEvento />} />

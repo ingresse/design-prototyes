@@ -1,7 +1,7 @@
 # Backstage antigo: regras do produto
 
 > **Rotas:** `/backstage-old/*` (lista completa em `components/backstage-old-rotas.tsx`)
-> **Revisado em:** 2026-11-30
+> **Revisado em:** 2026-12-02
 
 Guarda o Backstage inteiro como estava publicado em 30/10/2026 (`ff22ef8`), antes da troca de
 layout de 10/11, para que as telas que saíram ou mudaram no produto atual continuem funcionando
@@ -13,15 +13,16 @@ como eram. Cada projeto aqui é uma cópia congelada: não recebe as mudanças d
 - **BKO-02** O que as telas guardam no navegador usa chaves com o prefixo `backstage-old:` (layout, evento aberto, status do evento, marcos, vendas da bilheteria), para não trocar o estado do Backstage atual. A exceção é a chave e o modelo da OpenRouter dos relatórios (REL-03).
 - **BKO-03** Os itens do menu e os links das telas levam às rotas de `/backstage-old`, que são as de 30/10 com `/backstage` trocado por `/backstage-old`. Item que não tinha destino em 30/10 continua sem destino. Um experimento pode trocar o destino de um item só enquanto está aberto, com `HrefsDoMenuProvider`; fora dele, o menu não muda.
 - **BKO-04** O tema segue o do Backstage: começa no escuro e usa a marca neutra (`tema-backstage`), porque a rota começa com `/backstage`.
-- **BKO-05** `/backstage-old` abre o Início de 30/10. As rotas e os providers (Remix, Cortesias, Perguntas, Pesquisas e as três Equipes de operação) ficam em `components/backstage-old-rotas.tsx`; o `App.tsx` só aponta `/backstage-old/*` para lá.
+- **BKO-05** `/backstage-old` leva a Eventos (BKO-07). As rotas e os providers (Remix, Cortesias, Perguntas, Pesquisas e as três Equipes de operação) ficam em `components/backstage-old-rotas.tsx`; o `App.tsx` só aponta `/backstage-old/*` para lá.
 - **BKO-06** Telas que em 30/10 só abriam pelo endereço (Membros v2, Equipe de operação v2, Equipe e Permissões, Transações 2 e 3, Catálogo de itens, Pré-venda, Perguntas, Perguntas por ingresso) continuam assim.
+- **BKO-07** A página inicial é Eventos (`/backstage-old/eventos`), como em todo Backstage: `/backstage-old`, o logo do rail e o card da seleção de produtos levam para lá. O Início de 30/10 (`home/`) fica sem rota.
 
 ## Projetos
 
 | Pasta | O que é | Entrada |
 | --- | --- | --- |
-| `home/` | Início | `/backstage-old` |
-| `eventos/` | Eventos, Visão geral e Informações do evento | `/backstage-old/eventos` |
+| `home/` | Início de 30/10, sem rota (BKO-07) | nenhuma |
+| `eventos/` | Eventos (página inicial), Visão geral e Informações do evento | `/backstage-old/eventos` |
 | `alteracoes-pos-compra/` | Pedidos e alterações pós-compra | `/backstage-old/pedidos` |
 | `membros/` | Membros e cargos | `/backstage-old/membros` |
 | `membros-v2/` | Membros v2 | `/backstage-old/membros-v2` |
@@ -47,3 +48,4 @@ como eram. Cada projeto aqui é uma cópia congelada: não recebe as mudanças d
 
 - 25/11/2026: voltou só o Gerenciamento de cotas (`equipe-de-operacao-v3/`), com o layout de 30/10 e os dados de eventos copiados para dentro de `components/`.
 - 30/11/2026: voltou o resto do Backstage de 30/10. Os dados de eventos saíram de `components/eventos/` e voltaram para `eventos/`, como eram na época.
+- 02/12/2026: a página inicial passa a ser Eventos (BKO-07); o Início de 30/10 sai das rotas.
