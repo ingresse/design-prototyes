@@ -4,11 +4,12 @@ import { toast } from "sonner";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { COR_DO_NEGATIVO, Cascata, Distribuicao, PARTES_COM_DETALHE, Secao } from "../../components/financas/cascata";
-import { ROTULO_LIBERACAO, TAXA_DA_MODALIDADE, eventosDoCenario, registroDoRepasse, retido, seuDinheiro, somarDias, type Evento, type Repasse } from "../../components/financas/dados";
+import { ROTULO_LIBERACAO, TAXA_DA_MODALIDADE, contaGeral, eventosDoCenario, registroDoRepasse, retido, seuDinheiro, somarDias, type Evento, type Repasse } from "../../components/financas/dados";
 import { Aviso, AvisoDeBloqueio, Carregando, ErroAoCarregar, EventoNaoEncontrado, SemEventos, TelaFinal, type AcaoFinal } from "../../components/financas/estados";
 import { dataComDia, dataCurta, dataDoEvento, reais } from "../../components/financas/formato";
 import { detalhesDaDistribuicao } from "../../components/financas/frases";
 import { Linha, Lista, Vazio } from "../../components/financas/linha";
+import { SaldoAberto } from "../../components/financas/relance";
 import { PainelDoDetalhe } from "../../components/financas/painel-do-detalhe";
 import { CabecalhoDaPagina, FinancasShell, useCenario, useParametro } from "../../components/financas/shell";
 import { SelosDoEvento } from "../components/selos-do-evento";
@@ -141,6 +142,13 @@ export function FinancasEvento() {
                             creditoPendente={Boolean(evento.creditoPendente)}
                         />
                         <Distribuicao totais={{ ...evento, retido: retido(evento), seuDinheiro: seuDinheiro(evento) }} detalhes={detalhesDaDistribuicao([evento])} />
+                        {/* O Saldo disponível do evento continua na tela: o Saldo total aberto em disponível e a liberar (FEV-91). */}
+                        <SaldoAberto
+                            conta={contaGeral([evento])}
+                            destaque="medio"
+                            calendario={`/payout/financas-eventos/calendario?evento=${evento.id}${sufixo.replace("?", "&")}`}
+                            className="border-t border-secondary"
+                        />
                     </Secao>
 
                     <div className="grid grid-cols-2 items-start gap-6">

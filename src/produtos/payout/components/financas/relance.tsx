@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
 import { COR_DA_PARTE, COR_DO_NEGATIVO, NumeroGrande, Secao } from "./cascata";
-import { HOJE, contaGeral, type Evento } from "./dados";
+import { HOJE, type ContaGeral, contaGeral, type Evento } from "./dados";
 import { dataCurta, reais } from "./formato";
 
 /*
@@ -66,6 +66,47 @@ const Parte = ({ rotulo, valor, quando, cor, destaque, largo, acao }: ParteProps
     </div>
 );
 
+const quando = (iso: string) => (iso === HOJE ? "hoje" : `em ${dataCurta(iso)}`);
+
+interface SaldoAbertoProps {
+    conta: ContaGeral;
+    destaque: "grande" | "medio";
+    /** Rota de "Ver no calendário". */
+    calendario: string;
+    className?: string;
+}
+
+/**
+ * O Saldo total aberto em Saldo disponível (em destaque) e A liberar, cada um com a data.
+ * É a metade de baixo de "Confira a conta"; a página do evento usa só este pedaço, logo depois do
+ * Resumo financeiro, para o Saldo disponível do evento continuar na tela (FEV-91).
+ */
+export const SaldoAberto = ({ conta, destaque, calendario, className }: SaldoAbertoProps) => (
+    <dl aria-label="O saldo total, entre o que já está disponível e o que ainda vai liberar" className={cx("grid grid-cols-4 gap-4 px-6 py-5", className)}>
+        <Parte
+            rotulo="Saldo disponível"
+            valor={conta.disponivel}
+            cor={conta.disponivel < 0 ? "bg-utility-red-500" : COR_DA_PARTE.disponivel}
+            destaque={destaque}
+            quando={conta.disponivel > 0 ? "Pronto para saque" : conta.disponivel < 0 ? "Negativo: sai das próximas liberações" : "Nada disponível agora"}
+        />
+        <Parte
+            rotulo="A liberar"
+            valor={conta.aLiberar}
+            cor={COR_DA_PARTE.aLiberar}
+            largo
+            quando={conta.proximaLiberacao ? `Próxima: ${reais(conta.proximaLiberacao.valor)} ${quando(conta.proximaLiberacao.data)}` : "Nenhuma liberação prevista"}
+            acao={
+                conta.aLiberar > 0 && (
+                    <Button size="sm" color="link-gray" href={calendario}>
+                        Ver no calendário
+                    </Button>
+                )
+            }
+        />
+    </dl>
+);
+
 interface ContaDeRelanceProps {
     eventos: Evento[];
     titulo: string;
@@ -78,7 +119,6 @@ interface ContaDeRelanceProps {
 
 export const ContaDeRelance = ({ eventos, titulo, lateral, variante = "visao-geral", calendario }: ContaDeRelanceProps) => {
     const c = contaGeral(eventos);
-    const quando = (iso: string) => (iso === HOJE ? "hoje" : `em ${dataCurta(iso)}`);
     return (
         <Secao titulo={titulo} lateral={lateral}>
             <dl aria-label="Do total vendido ao saldo total" className="flex items-start gap-3 border-b border-secondary px-6 py-5">
@@ -96,29 +136,7 @@ export const ContaDeRelance = ({ eventos, titulo, lateral, variante = "visao-ger
                 <Operador sinal="=" leitura="igual a" />
                 <Termo rotulo="Saldo total" valor={c.saldoTotal} apoio="Saldo disponível + A liberar" resultado />
             </dl>
-            <dl aria-label="O saldo total, entre o que já está disponível e o que ainda vai liberar" className="grid grid-cols-4 gap-4 px-6 py-5">
-                <Parte
-                    rotulo="Saldo disponível"
-                    valor={c.disponivel}
-                    cor={c.disponivel < 0 ? "bg-utility-red-500" : COR_DA_PARTE.disponivel}
-                    destaque={variante === "visao-geral" ? "grande" : "medio"}
-                    quando={c.disponivel > 0 ? "Pronto para saque" : c.disponivel < 0 ? "Negativo: sai das próximas liberações" : "Nada disponível agora"}
-                />
-                <Parte
-                    rotulo="A liberar"
-                    valor={c.aLiberar}
-                    cor={COR_DA_PARTE.aLiberar}
-                    largo
-                    quando={c.proximaLiberacao ? `Próxima: ${reais(c.proximaLiberacao.valor)} ${quando(c.proximaLiberacao.data)}` : "Nenhuma liberação prevista"}
-                    acao={
-                        c.aLiberar > 0 && (
-                            <Button size="sm" color="link-gray" href={calendario}>
-                                Ver no calendário
-                            </Button>
-                        )
-                    }
-                />
-            </dl>
+            <SaldoAberto conta={c} destaque={variante === "visao-geral" ? "grande" : "medio"} calendario={calendario} />
         </Secao>
     );
 };

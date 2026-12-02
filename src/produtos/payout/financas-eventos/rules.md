@@ -105,9 +105,9 @@ quanto já repassou.
 - **FEV-88** (R01-07) "Exportar extrato" oferece Excel e PDF e abre um painel com as colunas e os totais do arquivo e a lista de saques (para quem, quando, quanto). O Excel baixa uma planilha .csv; o PDF é simulado.
 - **FEV-89** `conferirContas` também confere a conta geral, a chegada dos saques ao Total sacado e os meses do Calendário, na organização e por evento.
 - **FEV-90** (02/12/2026) O Resumo financeiro termina em "Do líquido ao saldo total", na Visão geral e na página do evento. A linha "Do saldo total ao saldo disponível" (Saldo total − Antecipável − Retido − Em processamento = Saldo disponível) saiu das duas. Na Visão geral, o Saldo disponível e o A liberar estão em "Confira a conta" e "Ver no calendário" fica no bloco do Saldo total. Vale sobre FEV-02 e FEV-84.
+- **FEV-91** (02/12/2026) Na página do evento, logo depois de "Do líquido ao saldo total", o Saldo total do evento aparece aberto em Saldo disponível (em destaque, maior que o Saldo total) e A liberar (com a próxima liberação e "Ver no calendário"). É o mesmo bloco da metade de baixo de "Confira a conta" (`SaldoAberto`), lido de `contaGeral([evento])`. O Saldo disponível do evento nunca sai da página.
 
 ## Em aberto
 - A estrutura de "Do líquido ao saldo total" e da linha até o Saldo disponível não mudou na rodada 01 (R01-17); mudou só o destaque (FEV-84). O roteiro descreve a versão com o bloco "A liberar".
 - Itens R01-08 a R01-16 aguardam validação e não foram implementados.
 - Ver "Regras a validar" em `../NOTAS.md`.
-- Depois de FEV-90, a página do evento não mostra mais o Saldo disponível do evento em número (só o Saldo total, as próximas liberações e o botão "Sacar deste evento"). Decidir se ele volta em outro lugar da página.
