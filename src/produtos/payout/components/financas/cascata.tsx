@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronRight } from "@untitledui/icons";
 import { TableCard } from "@/components/application/table/table";
@@ -88,13 +88,6 @@ export const Secao = ({ titulo, selo, lateral, children, className, id }: { titu
 
 const Operador = ({ sinal }: { sinal: string }) => (
     <span aria-hidden="true" className="flex w-4 shrink-0 items-center justify-center text-xl font-medium text-quaternary">
-        {sinal}
-    </span>
-);
-
-/** Operador da linha de apoio: menor e mais apagado que o das contas. */
-const OperadorMenor = ({ sinal }: { sinal: string }) => (
-    <span aria-hidden="true" className="flex w-4 shrink-0 items-center justify-center text-md font-medium text-quaternary">
         {sinal}
     </span>
 );
@@ -200,8 +193,6 @@ interface DistribuicaoProps {
     detalhes: Partial<Record<ParteDaDistribuicao, string>>;
     /** Para onde cada bloco leva (Calendário ou Extrato). Sem destino, o bloco não tem link. */
     destinos?: Partial<Record<ParteDaDistribuicao, string>>;
-    /** Visão geral: sem a linha "Do saldo total ao saldo disponível"; "Ver no calendário" vai para o bloco do Saldo total. */
-    semLinhaDoDisponivel?: boolean;
 }
 
 /** O que ainda vai entrar no saldo disponível: é o "Total a liberar" do Calendário. */
@@ -258,12 +249,12 @@ const Passo = ({ rotulo, dica, valor, leitura, resultado, cor, legenda, partes, 
 );
 
 /**
- * Do Líquido ao Saldo disponível, em duas linhas:
+ * Do Líquido ao Saldo total, em uma linha:
  *   Líquido − Sacado − Saque agendado = Saldo total
- *   Saldo total − Antecipável − Retido − Em processamento = Saldo disponível   (linha de apoio)
- * A barra acima mostra as mesmas partes em proporção.
+ * A barra acima mostra as partes do Líquido em proporção.
+ * A linha "Do saldo total ao saldo disponível" saiu em 02/12/2026 (FEV-90); "Ver no calendário" fica no bloco do Saldo total.
  */
-export const Distribuicao = ({ totais, detalhes, destinos, semLinhaDoDisponivel }: DistribuicaoProps) => {
+export const Distribuicao = ({ totais, detalhes, destinos }: DistribuicaoProps) => {
     const aLiberar = A_LIBERAR.reduce((s, p) => s + totais[p], 0);
     // O que é do produtor e ainda não foi sacado nem agendado: o saldo disponível mais o que vai liberar.
     const saldoTotal = totais.disponivel + aLiberar;
@@ -315,59 +306,9 @@ export const Distribuicao = ({ totais, detalhes, destinos, semLinhaDoDisponivel 
                     valor={saldoTotal}
                     leitura="igual a"
                     legenda="Disponível e a liberar"
-                    acao={semLinhaDoDisponivel && aLiberar > 0 ? ver("Ver no calendário", destinos?.aLiberar) : undefined}
+                    acao={aLiberar > 0 ? ver("Ver no calendário", destinos?.aLiberar) : undefined}
                 />
             </dl>
-
-            {/* Terceira linha: tira do saldo total o que ainda vai liberar e chega ao Saldo disponível.
-                As parcelas têm menos peso; o resultado é o número mais forte do Resumo, porque é o que o produtor pode sacar.
-                Na Visão geral ela saiu (02/12/2026): "Confira a conta" já mostra o Saldo disponível e o A liberar,
-                e "Ver no calendário" foi para o bloco do Saldo total. */}
-            {!semLinhaDoDisponivel && (
-            <div className="flex flex-col gap-2 border-t border-secondary pt-4">
-                <div className="flex items-center justify-between gap-4">
-                    <h3 className="text-sm font-medium text-tertiary">Do saldo total ao saldo disponível</h3>
-                    {aLiberar > 0 && ver("Ver no calendário", destinos?.aLiberar)}
-                </div>
-                <dl className="flex items-center gap-2">
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1">
-                        <dt className="text-xs font-medium text-tertiary">{SALDO_TOTAL}</dt>
-                        <dd className="text-md font-semibold whitespace-nowrap text-secondary tabular-nums">{reais(saldoTotal)}</dd>
-                        <dd className="text-xs text-tertiary">O resultado da conta acima</dd>
-                    </div>
-                    {A_LIBERAR.map((parte) => (
-                        <Fragment key={parte}>
-                            <OperadorMenor sinal="−" />
-                            <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1">
-                                <dt className="flex items-center gap-1.5 text-xs font-medium text-tertiary">
-                                    <span aria-hidden="true" className={cx("size-2 shrink-0 rounded-full", COR_DA_PARTE[parte])} />
-                                    <span>
-                                        <span className="sr-only">menos </span>
-                                        {ROTULO_DA_PARTE[parte]}
-                                    </span>
-                                    <Dica termo={ROTULO_DA_PARTE[parte]} texto={DEFINICAO[parte]} />
-                                </dt>
-                                <dd className="text-md font-semibold whitespace-nowrap text-secondary tabular-nums">{reais(totais[parte])}</dd>
-                                {detalhes[parte] && <dd className="text-xs text-tertiary">{detalhes[parte]}</dd>}
-                            </div>
-                        </Fragment>
-                    ))}
-                    <OperadorMenor sinal="=" />
-                    <div className="flex min-w-0 flex-1 flex-col gap-1 rounded-xl bg-secondary p-3 ring-1 ring-primary ring-inset @6xl:p-4">
-                        <dt className="flex items-center gap-1.5 text-sm font-medium text-secondary">
-                            <span aria-hidden="true" className={cx("size-2 shrink-0 rounded-full", totais.disponivel < 0 ? "bg-utility-red-500" : COR_DA_PARTE.disponivel)} />
-                            <span>
-                                <span className="sr-only">igual a </span>
-                                {ROTULO_DA_PARTE.disponivel}
-                            </span>
-                            <Dica termo={ROTULO_DA_PARTE.disponivel} texto={DEFINICAO.disponivel} />
-                        </dt>
-                        <dd className={cx("text-xl font-semibold whitespace-nowrap tabular-nums @6xl:text-display-xs", totais.disponivel < 0 ? COR_DO_NEGATIVO : "text-primary")}>{reais(totais.disponivel)}</dd>
-                        <dd className="text-xs text-tertiary">Pronto para saque</dd>
-                    </div>
-                </dl>
-            </div>
-            )}
         </div>
     );
 };

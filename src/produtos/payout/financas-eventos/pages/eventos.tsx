@@ -209,7 +209,6 @@ export function FinancasEventos() {
                 <Secao titulo="Resumo financeiro" lateral={<span className="text-sm text-tertiary">Acumulado de {filtrado ? contagem(escopo.length) : "todos os eventos"}, até hoje</span>}>
                     <Cascata totais={totais} aoAbrir={setDetalhe} creditoPendente={escopo.some((e) => e.creditoPendente)} />
                     <Distribuicao
-                        semLinhaDoDisponivel
                         totais={totais}
                         detalhes={detalhesDaDistribuicao(escopo)}
                         destinos={{

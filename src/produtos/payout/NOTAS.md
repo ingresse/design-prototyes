@@ -295,7 +295,8 @@ Princípios aplicados: claro, conciso, consistente, útil, humano; CTA com verbo
 
 - Saiu do Resumo financeiro a linha "Do saldo total ao saldo disponível". O Resumo termina no Saldo total; o Saldo disponível e o A liberar ficam em "Confira a conta".
 - "Ver no calendário" passou para o bloco do Saldo total, com o mesmo texto. Nenhuma copy nova.
-- Antecipável, Retido e Em processamento deixam de aparecer em número na Visão geral (seguem no Calendário e na página do evento, que mantém a linha).
+- Antecipável, Retido e Em processamento deixam de aparecer em número na Visão geral (seguem no Calendário).
+- A página do evento também perdeu a linha, a pedido. Com isso ela não mostra mais o Saldo disponível do evento em número; ficou em aberto no `rules.md`.
 
 ## Fora deste teste
 
