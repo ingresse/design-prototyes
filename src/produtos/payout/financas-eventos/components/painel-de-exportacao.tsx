@@ -17,7 +17,7 @@ import { dataCurta, reais } from "../../components/financas/formato";
 export type FormatoDeExportacao = "excel" | "pdf";
 
 /** As colunas da planilha, na ordem. As seis primeiras são as da tela; as três últimas valem para saques. */
-export const COLUNAS_DA_EXPORTACAO = ["Data", "Movimento", "Tipo", "Evento", "Valor", "Saldo disponível após", "Pago para (conta)", "Situação do saque", "Solicitado em"];
+export const COLUNAS_DA_EXPORTACAO = ["Data", "Movimento", "Tipo", "Evento", "Valor", "Disponível para saque após", "Pago para (conta)", "Situação do saque", "Solicitado em"];
 
 const SITUACAO: Record<NonNullable<LinhaDoExtrato["situacao"]>, string> = { pago: "Pago", agendado: "Agendado", falhou: "Não concluído", devolvido: "Voltou ao saldo" };
 export const situacaoDoSaque = (m: LinhaDoExtrato) => (m.situacao ? SITUACAO[m.situacao] : "");
@@ -48,7 +48,7 @@ export function PainelDeExportacao({ formato: inicial, x, linhas, conta, saques,
     return (
         <SlideoutMenu isOpen isDismissable onOpenChange={(aberto) => !aberto && aoFechar()} className="z-50">
             <SlideoutMenu.Header onClose={aoFechar} className="flex flex-col gap-1 pb-5">
-                <h2 className="pr-8 text-md font-semibold text-primary">Exportar extrato</h2>
+                <h2 className="pr-8 text-md font-semibold text-primary">Baixar extrato</h2>
                 <p className="text-sm text-tertiary">
                     {dataCurta(x.de)} a {dataCurta(x.ate)} · {escopo} · {linhas.length === 1 ? "1 movimento" : `${linhas.length} movimentos`}
                 </p>
@@ -92,14 +92,14 @@ export function PainelDeExportacao({ formato: inicial, x, linhas, conta, saques,
                 <section className="flex flex-col border-t border-secondary pt-4">
                     <h3 className="text-sm font-semibold text-primary">Totais que vão no arquivo</h3>
                     <dl className="flex flex-col divide-y divide-secondary">
-                        <Campo rotulo={`Saldo disponível em ${dataCurta(x.de)}`}>{reais(x.saldoInicial)}</Campo>
+                        <Campo rotulo={`Disponível para saque em ${dataCurta(x.de)}`}>{reais(x.saldoInicial)}</Campo>
                         <Campo rotulo="Entradas do período">{reais(x.entradas)}</Campo>
                         <Campo rotulo="Saídas do período">{reais(-x.saidas || 0)}</Campo>
-                        <Campo rotulo={`Saldo disponível em ${dataCurta(x.ate)}`}>{reais(x.saldoFinal)}</Campo>
+                        <Campo rotulo={`Disponível para saque em ${dataCurta(x.ate)}`}>{reais(x.saldoFinal)}</Campo>
                         <Campo rotulo="Saques pagos no período">{reais(saques.pagos)}</Campo>
                         <Campo rotulo="Total vendido (até hoje)">{reais(conta.vendido)}</Campo>
-                        <Campo rotulo="Total sacado (até hoje)">{reais(conta.sacado)}</Campo>
-                        <Campo rotulo="A liberar (até hoje)">{reais(conta.aLiberar)}</Campo>
+                        <Campo rotulo="Já sacado (até hoje)">{reais(conta.sacado)}</Campo>
+                        <Campo rotulo="Total a liberar (até hoje)">{reais(conta.aLiberar)}</Campo>
                     </dl>
                 </section>
 
@@ -132,7 +132,7 @@ export function PainelDeExportacao({ formato: inicial, x, linhas, conta, saques,
                     Cancelar
                 </Button>
                 <Button size="md" color="primary" onClick={() => aoExportar(formato)}>
-                    {formato === "excel" ? "Exportar em Excel" : "Exportar em PDF"}
+                    {formato === "excel" ? "Baixar em Excel" : "Baixar em PDF"}
                 </Button>
             </SlideoutMenu.Footer>
         </SlideoutMenu>

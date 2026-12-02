@@ -11,7 +11,7 @@ export type Ordem = "pendentes" | "data" | "disponivel" | "a-liberar";
 
 export const SITUACOES: Array<{ id: Situacao; label: string }> = [
     { id: "todos", label: "Todas as situações" },
-    { id: "disponivel", label: "Com saldo disponível" },
+    { id: "disponivel", label: "Com valor disponível para saque" },
     { id: "a-liberar", label: "Com valor antecipável" },
     { id: "negativo", label: "Com saldo negativo" },
     { id: "ajuste", label: "Com devolução recente" },
@@ -19,9 +19,9 @@ export const SITUACOES: Array<{ id: Situacao; label: string }> = [
 ];
 
 export const ORDENS: Array<{ id: Ordem; label: string }> = [
-    { id: "pendentes", label: "Com valores a receber primeiro" },
+    { id: "pendentes", label: "Com saldo total primeiro" },
     { id: "data", label: "Data do evento" },
-    { id: "disponivel", label: "Maior saldo disponível" },
+    { id: "disponivel", label: "Maior valor disponível para saque" },
     { id: "a-liberar", label: "Maior valor antecipável" },
 ];
 
@@ -68,17 +68,16 @@ export function baixarRelatorio(eventos: Evento[]) {
     const colunas: Array<[string, (e: Evento) => string | number]> = [
         ["Evento", (e) => e.nome],
         ["Data do evento", (e) => e.data.split("-").reverse().join("/")],
-        ["Vendido", (e) => e.vendido],
-        ["Créditos", (e) => e.creditos],
-        ["Taxas e custos", (e) => e.taxas],
+        ["Total vendido", (e) => e.vendido],
+        ["Bonificações", (e) => e.creditos],
+        ["Taxas financeiras", (e) => e.taxas],
         ["Devoluções", (e) => e.ajustes],
-        ["Líquido", (e) => e.vendido - e.taxas + e.creditos - e.ajustes],
-        ["Saldo disponível", (e) => e.disponivel],
+        ["Disponível para saque", (e) => e.disponivel],
         ["Antecipável", (e) => e.aLiberar],
         ["Saque agendado", (e) => e.agendado],
-        ["Retido", (e) => e.retidoEvento + e.retidoSeguranca],
+        ["A liberar", (e) => e.retidoEvento + e.retidoSeguranca],
         ["Em processamento", (e) => e.processamento],
-        ["Sacado", (e) => e.recebido],
+        ["Já sacado", (e) => e.recebido],
     ];
     baixarCsv("financas-eventos.csv", [colunas.map(([nome]) => nome), ...eventos.map((e) => colunas.map(([, valor]) => valor(e)))]);
 }

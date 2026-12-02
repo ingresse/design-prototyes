@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { parseDate } from "@internationalized/date";
 import { Link, useSearchParams } from "react-router";
 import { Calendar, ChevronRight, Download01, SearchLg } from "@untitledui/icons";
@@ -13,14 +12,14 @@ import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
 import { cx } from "@/utils/cx";
 import { capaDoEvento } from "../../components/financas/capa";
-import { COR_DO_NEGATIVO, Cascata, Distribuicao, PARTES_COM_DETALHE, Secao } from "../../components/financas/cascata";
-import { HOJE, ROTULO_DA_ENTRADA, quitado, entradasDoCalendario, eventosDoCenario, motivoDoNegativo, movimentos, totalizar, type Entrada, type Evento } from "../../components/financas/dados";
+import { COR_DO_NEGATIVO, PARTES_COM_DETALHE, Secao } from "../../components/financas/cascata";
+import { HOJE, ROTULO_DA_ENTRADA, quitado, entradasDoCalendario, motivoDoNegativo, movimentos, totalizar, type Entrada, type Evento } from "../../components/financas/dados";
 import { Aviso, AvisoDeBloqueio, Carregando, ErroAoCarregar, TelaFinal, type AcaoFinal } from "../../components/financas/estados";
 import { dataComDia, dataCurta, dataDoEvento, reais } from "../../components/financas/formato";
-import { detalhesDaDistribuicao, fraseDeCompensacao, proximaLiberacaoDoEvento } from "../../components/financas/frases";
+import { fraseDeCompensacao, proximaLiberacaoDoEvento } from "../../components/financas/frases";
 import { Linha, Lista, Vazio } from "../../components/financas/linha";
 import { PainelDoDetalhe } from "../../components/financas/painel-do-detalhe";
-import { ContaDeRelance } from "../../components/financas/relance";
+import { CartoesDoTopo, EntendaSeuSaldo, ModeloDeContrato } from "../../components/financas/saldo";
 import { CabecalhoDaPagina, FinancasShell, useCenario, useEventosEscolhidos, useParametro, usePeriodo } from "../../components/financas/shell";
 import { Paginacao } from "../components/paginacao";
 import { SelosDoEvento } from "../components/selos-do-evento";
@@ -28,8 +27,8 @@ import { ORDENS, POR_PAGINA, SITUACOES, baixarRelatorio, filtrarEOrdenar, type O
 
 /*
  * Finanças · a fonte da verdade do produtor (ajustes v3, 17/11/2026).
- * De cima para baixo: "Resumo financeiro" (as duas contas;
- * de onde veio o Líquido e como ele chega ao Saldo disponível), "Últimos movimentos" e "Próximos movimentos" (portas para o
+ * De cima para baixo: os cartões "Total vendido" e "Disponível para saque" (com o botão de sacar), o
+ * "Modelo de contrato", "Entenda seu saldo disponível" (os dois passos da conta), "Últimos movimentos" e "Próximos movimentos" (portas para o
  * Calendário e o Extrato) e "Saldo por evento" (as pastas, com busca, filtro, ordenação e paginação).
  */
 
@@ -117,7 +116,7 @@ const PastaDoEvento = ({ evento, sufixo, lista }: { evento: Evento; sufixo: stri
                     <span className="truncate text-sm text-tertiary">{proximaLiberacaoDoEvento(evento)}</span>
                 </div>
                 <span className={cx(COLUNA_DE_SALDO, "flex flex-col")}>
-                    <span className="text-xs text-tertiary">Saldo disponível</span>
+                    <span className="text-xs text-tertiary">Disponível para saque</span>
                     <span className={cx("text-md font-semibold whitespace-nowrap tabular-nums", evento.disponivel < 0 ? COR_DO_NEGATIVO : evento.disponivel === 0 ? "text-tertiary" : "text-primary")}>{reais(evento.disponivel)}</span>
                 </span>
                 <ChevronRight className="size-5 shrink-0 text-fg-quaternary transition duration-100 ease-linear group-hover:text-fg-secondary" aria-hidden="true" />
@@ -191,43 +190,47 @@ export function FinancasEventos() {
             <>
                 {bloqueado && <AvisoDeBloqueio />}
                 {compensa && (
-                    <Aviso tom="erro" titulo={`Seu saldo disponível está negativo em ${reais(-daOrganizacao.disponivel)}`}>
+                    <Aviso tom="erro" titulo={`Seu saldo disponível para saque está negativo em ${reais(-daOrganizacao.disponivel)}`}>
                         <p>
-                            {negativos.length === 1 ? `O evento ${negativos[0].nome} teve` : `${negativos.length} eventos tiveram`} devoluções depois do último saque, e o saldo disponível dos outros eventos já foi sacado.
+                            {negativos.length === 1 ? `O evento ${negativos[0].nome} teve` : `${negativos.length} eventos tiveram`} devoluções depois do último saque, e o saldo disponível para saque dos outros eventos já foi sacado.
                         </p>
                         <p>Você não precisa pagar nada. {compensa}</p>
                     </Aviso>
                 )}
 
-                <ContaDeRelance
-                    eventos={escopo}
-                    titulo="Confira a conta"
-                    lateral={<span className="text-sm text-tertiary">Acumulado de {filtrado ? contagem(escopo.length) : "todos os eventos"}, até hoje</span>}
-                    calendario={comCenario(`${BASE}/calendario`)}
+                <CartoesDoTopo
+                    vendido={totais.vendido}
+                    disponivel={totais.disponivel}
+                    bloqueado={bloqueado}
+                    aoSacar={() => setAcao("repasse")}
+                    linkDoVendido={
+                        totais.vendido > 0 && (
+                            <Button size="sm" color="secondary" iconTrailing={ChevronRight} aria-label="Ver detalhe do total vendido" onClick={() => setDetalhe("vendido")}>
+                                Ver detalhe
+                            </Button>
+                        )
+                    }
                 />
 
-                <Secao titulo="Resumo financeiro" lateral={<span className="text-sm text-tertiary">Acumulado de {filtrado ? contagem(escopo.length) : "todos os eventos"}, até hoje</span>}>
-                    <Cascata totais={totais} aoAbrir={setDetalhe} creditoPendente={escopo.some((e) => e.creditoPendente)} />
-                    <Distribuicao
-                        totais={totais}
-                        detalhes={detalhesDaDistribuicao(escopo)}
-                        destinos={{
-                            processamento: comCenario(`${BASE}/calendario?tipo=processamento`),
-                            retido: comCenario(`${BASE}/calendario?tipo=retido`),
-                            aLiberar: comCenario(`${BASE}/calendario`),
-                            disponivel: comCenario(`${BASE}?situacao=disponivel`),
-                            agendado: comCenario(`${BASE}/extrato?tipo=repasse&periodo=90`),
-                            recebido: comCenario(`${BASE}/extrato?tipo=repasse-pago&periodo=90`),
-                        }}
-                    />
-                </Secao>
+                <ModeloDeContrato />
+
+                <EntendaSeuSaldo
+                    eventos={escopo}
+                    lateral={<span className="text-sm text-tertiary">Acumulado de {filtrado ? contagem(escopo.length) : "todos os eventos"}, até hoje</span>}
+                    aoAbrir={setDetalhe}
+                    destinos={{
+                        saques: comCenario(`${BASE}/extrato?tipo=repasse-pago&periodo=90`),
+                        agendado: comCenario(`${BASE}/extrato?tipo=repasse&periodo=90`),
+                        calendario: comCenario(`${BASE}/calendario`),
+                    }}
+                />
 
                 <div className="grid grid-cols-2 items-start gap-6">
                     <Secao
                         titulo="Últimos movimentos"
                         lateral={
-                            <Button size="sm" color="link-gray" href={comCenario(`${BASE}/extrato`)}>
-                                Ver extrato
+                            <Button size="sm" color="secondary" iconTrailing={ChevronRight} href={comCenario(`${BASE}/extrato`)}>
+                                Ver no extrato
                             </Button>
                         }
                     >
@@ -254,8 +257,8 @@ export function FinancasEventos() {
                     <Secao
                         titulo="Próximos movimentos"
                         lateral={
-                            <Button size="sm" color="link-gray" href={comCenario(`${BASE}/calendario`)}>
-                                Ver calendário
+                            <Button size="sm" color="secondary" iconTrailing={ChevronRight} href={comCenario(`${BASE}/calendario`)}>
+                                Ver no calendário
                             </Button>
                         }
                     >
@@ -314,18 +317,6 @@ export function FinancasEventos() {
                                     </div>
                                 </>
                             )}
-                            <Button
-                                size="sm"
-                                color="secondary"
-                                iconLeading={Download01}
-                                isDisabled={resultado.length === 0}
-                                onClick={() => {
-                                    baixarRelatorio(resultado);
-                                    toast.success(`Saldos de ${contagem(resultado.length)} baixados.`.replace("1 evento baixados", "1 evento baixado"));
-                                }}
-                            >
-                                Baixar saldos por evento
-                            </Button>
                         </div>
                     }
                 >
@@ -400,7 +391,7 @@ export function FinancasEventos() {
                             <div className="flex items-center gap-4 border-b border-secondary bg-secondary px-6 py-2">
                                 <span className="flex-1 text-sm font-semibold text-secondary">Total de {contagem(resultado.length)}</span>
                                 <span className={cx(COLUNA_DE_SALDO, "flex flex-col")}>
-                                    <span className="text-xs text-tertiary">Saldo disponível</span>
+                                    <span className="text-xs text-tertiary">Disponível para saque</span>
                                     <span className={cx("text-md font-semibold whitespace-nowrap tabular-nums", totalDoResultado < 0 ? COR_DO_NEGATIVO : "text-primary")}>{reais(totalDoResultado)}</span>
                                 </span>
                                 <span aria-hidden="true" className="size-5 shrink-0" />
@@ -426,10 +417,24 @@ export function FinancasEventos() {
                 titulo="Finanças"
                 aba={acao ? undefined : "visao-geral"}
                 acoes={
-                    temDados && (
-                        <Button size="md" color="primary" isDisabled={bloqueado || totais.disponivel <= 0} onClick={() => setAcao("repasse")}>
-                            Solicitar saque
-                        </Button>
+                    temDados &&
+                    cenario !== "sem-eventos" && (
+                        <>
+                            <Button size="md" color="secondary" iconLeading={Download01} onClick={() => toast(`Aqui baixaria a visão geral em PDF, com os saldos de ${contagem(escopo.length)}.`)}>
+                                Baixar PDF
+                            </Button>
+                            <Button
+                                size="md"
+                                color="secondary"
+                                iconLeading={Download01}
+                                onClick={() => {
+                                    baixarRelatorio(escopo);
+                                    toast.success(`Saldos de ${contagem(escopo.length)} baixados.`.replace("1 evento baixados", "1 evento baixado"));
+                                }}
+                            >
+                                Baixar Excel
+                            </Button>
+                        </>
                     )
                 }
             />
