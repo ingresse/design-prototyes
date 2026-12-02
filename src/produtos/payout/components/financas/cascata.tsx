@@ -200,6 +200,8 @@ interface DistribuicaoProps {
     detalhes: Partial<Record<ParteDaDistribuicao, string>>;
     /** Para onde cada bloco leva (Calendário ou Extrato). Sem destino, o bloco não tem link. */
     destinos?: Partial<Record<ParteDaDistribuicao, string>>;
+    /** Visão geral: sem a linha "Do saldo total ao saldo disponível"; "Ver no calendário" vai para o bloco do Saldo total. */
+    semLinhaDoDisponivel?: boolean;
 }
 
 /** O que ainda vai entrar no saldo disponível: é o "Total a liberar" do Calendário. */
@@ -261,7 +263,7 @@ const Passo = ({ rotulo, dica, valor, leitura, resultado, cor, legenda, partes, 
  *   Saldo total − Antecipável − Retido − Em processamento = Saldo disponível   (linha de apoio)
  * A barra acima mostra as mesmas partes em proporção.
  */
-export const Distribuicao = ({ totais, detalhes, destinos }: DistribuicaoProps) => {
+export const Distribuicao = ({ totais, detalhes, destinos, semLinhaDoDisponivel }: DistribuicaoProps) => {
     const aLiberar = A_LIBERAR.reduce((s, p) => s + totais[p], 0);
     // O que é do produtor e ainda não foi sacado nem agendado: o saldo disponível mais o que vai liberar.
     const saldoTotal = totais.disponivel + aLiberar;
@@ -307,11 +309,21 @@ export const Distribuicao = ({ totais, detalhes, destinos }: DistribuicaoProps) 
                 />
                 <Operador sinal="=" />
                 {/* O produtor pediu o saldo total "em letra menor" e o disponível em destaque (rodada 01, E36): aqui o total é um bloco comum. */}
-                <Passo rotulo={SALDO_TOTAL} dica={DICA_DO_SALDO_TOTAL} valor={saldoTotal} leitura="igual a" legenda="Disponível e a liberar" />
+                <Passo
+                    rotulo={SALDO_TOTAL}
+                    dica={DICA_DO_SALDO_TOTAL}
+                    valor={saldoTotal}
+                    leitura="igual a"
+                    legenda="Disponível e a liberar"
+                    acao={semLinhaDoDisponivel && aLiberar > 0 ? ver("Ver no calendário", destinos?.aLiberar) : undefined}
+                />
             </dl>
 
             {/* Terceira linha: tira do saldo total o que ainda vai liberar e chega ao Saldo disponível.
-                As parcelas têm menos peso; o resultado é o número mais forte do Resumo, porque é o que o produtor pode sacar. */}
+                As parcelas têm menos peso; o resultado é o número mais forte do Resumo, porque é o que o produtor pode sacar.
+                Na Visão geral ela saiu (02/12/2026): "Confira a conta" já mostra o Saldo disponível e o A liberar,
+                e "Ver no calendário" foi para o bloco do Saldo total. */}
+            {!semLinhaDoDisponivel && (
             <div className="flex flex-col gap-2 border-t border-secondary pt-4">
                 <div className="flex items-center justify-between gap-4">
                     <h3 className="text-sm font-medium text-tertiary">Do saldo total ao saldo disponível</h3>
@@ -355,6 +367,7 @@ export const Distribuicao = ({ totais, detalhes, destinos }: DistribuicaoProps) 
                     </div>
                 </dl>
             </div>
+            )}
         </div>
     );
 };

@@ -291,6 +291,12 @@ Princípios aplicados: claro, conciso, consistente, útil, humano; CTA com verbo
 | Evento inexistente | "Você ainda não tem eventos com vendas" | "Evento não encontrado" + "Voltar para Finanças" | A mensagem antiga era de outro estado |
 | Erro ao carregar | "seu dinheiro não foi afetado" | Mantido | Em erro, a fala direta tranquiliza mais |
 
+### Ajuste de 02/12/2026 (Visão geral)
+
+- Saiu do Resumo financeiro a linha "Do saldo total ao saldo disponível". O Resumo termina no Saldo total; o Saldo disponível e o A liberar ficam em "Confira a conta".
+- "Ver no calendário" passou para o bloco do Saldo total, com o mesmo texto. Nenhuma copy nova.
+- Antecipável, Retido e Em processamento deixam de aparecer em número na Visão geral (seguem no Calendário e na página do evento, que mantém a linha).
+
 ## Fora deste teste
 
 - Fluxo de repasse e de antecipação (param numa tela final), relatório de vendas, relatório de transações, regra do contrato, comprovante e conversa com o atendimento (mostram um aviso).
