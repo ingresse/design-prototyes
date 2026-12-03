@@ -81,11 +81,23 @@ export const nomeDeCopia = (nome: string, existentes: string[]) => {
 };
 
 /** v0.19 (SCE-238): padrões das regras da inscrição, os mais comuns no esporte. */
-export const REGRAS_PADRAO: RegrasDaInscricao = { variasPorCpf: false, atribuicao: "qualquer", limitePorComprador: 3, trocaDeTitularidade: false, trocaInicio: "", trocaFim: "" };
+export const REGRAS_PADRAO: RegrasDaInscricao = { variasPorCpf: false, atribuicao: "qualquer", limitePorComprador: 3, trocaDeTitularidade: false, trocaInicio: "", trocaFim: "", trocaDeInscricao: false, trocaInscricaoInicio: "", trocaInscricaoFim: "" };
 export const regrasDe = (r: Pick<Rascunho, "regras">): RegrasDaInscricao => ({ ...REGRAS_PADRAO, ...r.regras });
 
-/** v0.21 (SCE-243): as vagas da categoria são a soma das quantidades dos lotes. */
-export const vagasDaCategoria = (c: Pick<Categoria, "lotes">) => c.lotes.reduce((s, l) => s + (l.vagas ?? 0), 0);
+/**
+ * v0.21 (SCE-243) e v0.70 (SCE-341): as vagas da categoria são a soma das quantidades dos lotes, com as vagas da
+ * modalidade como teto. Se algum lote está sem quantidade, a categoria vende enquanto houver vaga na modalidade
+ * (divide as vagas com as outras categorias). Sem a modalidade, só a soma dos lotes.
+ */
+export const vagasDaCategoria = (c: Pick<Categoria, "lotes">, vagasDaModalidade?: number | null) => {
+    const teto = vagasDaModalidade && vagasDaModalidade > 0 ? vagasDaModalidade : null;
+    if (usaVagasDaModalidade(c)) return teto ?? 0;
+    const soma = c.lotes.reduce((s, l) => s + (l.vagas ?? 0), 0);
+    return teto != null ? Math.min(soma, teto) : soma;
+};
+
+/** v0.70 (SCE-341): algum lote sem quantidade própria: a categoria usa as vagas da modalidade. */
+export const usaVagasDaModalidade = (c: Pick<Categoria, "lotes">) => c.lotes.some((l) => l.vagas == null);
 
 export const rascunhoVazio = (): Rascunho => ({
     origem: "zero",
@@ -111,3 +123,10 @@ export const rascunhoVazio = (): Rascunho => ({
     salvoEm: null,
     publicado: false,
 });
+
+/** v0.77 (SCE-354): marca todos os lotes copiados como revisados (rodapé de Modalidades e aviso da publicação). */
+export const marcarTodosRevisados = (r: Rascunho): Rascunho => ({
+    ...r,
+    modalidades: r.modalidades.map((mo) => ({ ...mo, categorias: mo.categorias.map((c) => ({ ...c, lotes: c.lotes.map((l) => (l.revisar ? { ...l, revisar: false } : l)) })) })),
+});
+export const lotesPorRevisar = (r: Pick<Rascunho, "modalidades">) => r.modalidades.flatMap((mo) => mo.categorias.flatMap((c) => c.lotes.filter((l) => l.revisar)));

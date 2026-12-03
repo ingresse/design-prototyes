@@ -29,6 +29,8 @@ export interface Lote {
     dataLimite: string;
     /** v0.8 (SCE-191): lote copiado ou duplicado, ainda não revisado. Sinaliza, mas não impede publicar. */
     revisar?: boolean;
+    /** v0.74 (SCE-353): lote copiado que já foi conferido na tabela (mostra "Revisado"). */
+    revisado?: boolean;
     /** v0.58 (SCE-324): ativo ou pausado, como o lote no AWA. Ausente = ativo. */
     ativo?: boolean;
 }
@@ -52,6 +54,11 @@ export interface RegrasDaInscricao {
     trocaFim: string;
     /** v0.25: o fim foi sugerido (véspera da largada) e acompanha o início até a pessoa editar. */
     trocaFimSugerido?: boolean;
+    /** v0.73 (SCE-352): troca da inscrição (outra modalidade ou categoria) pela carteira, com período opcional. */
+    trocaDeInscricao?: boolean;
+    trocaInscricaoInicio?: string;
+    trocaInscricaoFim?: string;
+    trocaInscricaoFimSugerido?: boolean;
 }
 
 export interface Categoria {
@@ -245,6 +252,8 @@ export interface Rascunho {
     datasARevisar: string[];
     /** v0.8 (SCE-190): fluxo de cópia em dois passos aberto na etapa Modalidades (ausente: etapa normal). */
     fluxoDeCopia?: FluxoDeCopia;
+    /** v0.74 (SCE-353): cópia recém-concluída (sem passo de revisão): a tabela avisa, oferece desfazer e abre os lotes. */
+    copiaRecente?: { lotes: number; antes?: Pick<Rascunho, "modalidades" | "perguntas"> };
     /** Hora do último salvamento automático (HH:MM). */
     salvoEm: string | null;
     publicado: boolean;

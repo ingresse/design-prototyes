@@ -25,11 +25,26 @@ import { useFormulario } from "./contexto";
  */
 
 /** Banner: a proporção e o tamanho do recorte do Criar evento do AWA (1080 × 1350, 4:5). */
-export const REGRAS_DO_BANNER: RegrasDaImagem = { proporcao: "4:5", recomendado: { largura: 1080, altura: 1350 }, minimo: { largura: 540, altura: 675 }, limite: 5 * 1024 * 1024 };
+export const REGRAS_DO_BANNER: RegrasDaImagem = {
+    proporcao: "4:5",
+    recomendado: { largura: 1080, altura: 1350 },
+    minimo: { largura: 540, altura: 675 },
+    limite: 5 * 1024 * 1024,
+};
 /** v0.26 (SCE-257): banner do e-mail de confirmação, 16:9 como no AWA. */
-export const REGRAS_DO_BANNER_DO_EMAIL: RegrasDaImagem = { proporcao: "16:9", recomendado: { largura: 1200, altura: 675 }, minimo: { largura: 600, altura: 338 }, limite: 5 * 1024 * 1024 };
+export const REGRAS_DO_BANNER_DO_EMAIL: RegrasDaImagem = {
+    proporcao: "16:9",
+    recomendado: { largura: 1200, altura: 675 },
+    minimo: { largura: 600, altura: 338 },
+    limite: 5 * 1024 * 1024,
+};
 /** Percurso: o AWA não fixa proporção para o mapa; aqui, paisagem 4:3, que cabe no fluxo de compra. */
-export const REGRAS_DO_PERCURSO: RegrasDaImagem = { proporcao: "4:3", recomendado: { largura: 1600, altura: 1200 }, minimo: { largura: 800, altura: 600 }, limite: 5 * 1024 * 1024 };
+export const REGRAS_DO_PERCURSO: RegrasDaImagem = {
+    proporcao: "4:3",
+    recomendado: { largura: 1600, altura: 1200 },
+    minimo: { largura: 800, altura: 600 },
+    limite: 5 * 1024 * 1024,
+};
 
 export function SecaoEvento() {
     const { rascunho: r, atualizar, erro, tocar, revisar, revisado } = useFormulario();
@@ -115,7 +130,13 @@ export function SecaoEvento() {
                         </Select>
                     </div>
                     <div className="@lg:col-span-2">
-                        <CampoLocal id={CAMPO.local} valor={r.local} onChange={(local) => atualizar((a) => ({ ...a, local }))} onBlur={() => tocar(CAMPO.local)} erro={e(CAMPO.local)} />
+                        <CampoLocal
+                            id={CAMPO.local}
+                            valor={r.local}
+                            onChange={(local) => atualizar((a) => ({ ...a, local }))}
+                            onBlur={() => tocar(CAMPO.local)}
+                            erro={e(CAMPO.local)}
+                        />
                     </div>
                     {/* v0.68 (SCE-337): moeda do evento, como no AWA; vem sempre em Real brasileiro. */}
                     <CampoSelect
@@ -127,17 +148,24 @@ export function SecaoEvento() {
                         onChange={(moeda) => atualizar((a) => ({ ...a, moeda }))}
                         tooltip="Moeda em que os preços dos lotes são cobrados."
                     />
-                    {/* v0.10 (SCE-206): "Descrição" com o editor do "Sobre o evento" do AWA, na largura toda. */}
-                    <div className="@lg:col-span-2 @4xl:col-span-3">
-                        <CampoDescricao id={CAMPO.descricao} valor={r.descricao} onChange={(descricao) => atualizar((a) => ({ ...a, descricao }))} erro={e(CAMPO.descricao)} />
-                    </div>
                 </div>
             </Secao>
 
-            {/* v0.19 (SCE-238): políticas do evento num lugar só, já com os padrões mais comuns do esporte. */}
-            <RegrasDaInscricaoCartao />
-
-            <Secao className="@container" titulo="Imagens" descricao="Depois de escolher, você ajusta o recorte.">
+            {/* v0.70 (SCE-347): o que o atleta vê na página do evento fica junto (validação com a Marcela, 24/11). */}
+            <Secao
+                className="@container"
+                titulo="Página do evento"
+                descricao="O que o atleta vê na página de inscrição. Nas imagens, você ajusta o recorte depois de escolher."
+            >
+                {/* v0.10 (SCE-206): "Descrição" com o editor do "Sobre o evento" do AWA, na largura toda. */}
+                <div className="mb-6">
+                    <CampoDescricao
+                        id={CAMPO.descricao}
+                        valor={r.descricao}
+                        onChange={(descricao) => atualizar((a) => ({ ...a, descricao }))}
+                        erro={e(CAMPO.descricao)}
+                    />
+                </div>
                 {/* v0.10 (SCE-205): cartões compactos de uma linha, lado a lado, como o Banner e o Mapa do AWA. */}
                 <div className="grid items-start gap-x-8 gap-y-6 @3xl:grid-cols-2">
                     <CampoImagemComRecorte
@@ -165,9 +193,22 @@ export function SecaoEvento() {
                 </div>
             </Secao>
 
+            {/* v0.19 (SCE-238): políticas do evento num lugar só, já com os padrões mais comuns do esporte. */}
+            <RegrasDaInscricaoCartao />
+
+            {/* v0.11 (SCE-207): termo de uso da organização, em texto, escolhido numa lista (como Políticas › Termos de uso do AWA). */}
+            <Secao className="@container" titulo="Termo de uso">
+                <div className="@3xl:max-w-3xl">
+                    <CampoTermoDeUso id={CAMPO.termoDeUso} termoId={r.termoId} onEscolher={(termoId) => atualizar((a) => ({ ...a, termoId }))} />
+                </div>
+            </Secao>
             {/* v0.26 (SCE-257): e-mail de confirmação. No esporte o QR Code vai sempre (sem a escolha "Não incluir" do AWA);
                 o organizador só personaliza com um texto e um banner próprios, opcionais. */}
-            <Secao className="@container" titulo="E-mail de confirmação" descricao="Deixe o e-mail de inscrição confirmada com a cara do seu evento: inclua um recado e uma imagem.">
+            <Secao
+                className="@container"
+                titulo="E-mail de confirmação"
+                descricao="Deixe o e-mail de inscrição confirmada com a cara do seu evento: inclua um recado e uma imagem."
+            >
                 <div className="grid items-start gap-x-8 gap-y-6 @3xl:grid-cols-2">
                     <CampoTextoLongo
                         id={CAMPO.emailInfo}
@@ -197,13 +238,6 @@ export function SecaoEvento() {
                     />
                 </div>
             </Secao>
-
-            {/* v0.11 (SCE-207): termo de uso da organização, em texto, escolhido numa lista (como Políticas › Termos de uso do AWA). */}
-            <Secao className="@container" titulo="Termo de uso">
-                <div className="@3xl:max-w-3xl">
-                    <CampoTermoDeUso id={CAMPO.termoDeUso} termoId={r.termoId} onEscolher={(termoId) => atualizar((a) => ({ ...a, termoId }))} />
-                </div>
-            </Secao>
         </div>
     );
 }
@@ -225,12 +259,75 @@ const vesperaDe = (iso: string) => {
 };
 
 /**
+ * v0.73 (SCE-352): interruptor de troca depois da compra com período opcional, usado pela titularidade e pela inscrição.
+ * Período só aparece com o interruptor ligado. Em branco: desde a compra / até a largada.
+ */
+function TrocaComPeriodo(props: {
+    label: string;
+    hint: string;
+    ligada: boolean;
+    onLigar: (v: boolean) => void;
+    campoInicio: string;
+    campoFim: string;
+    inicio: string;
+    fim: string;
+    fimSugerido?: boolean;
+    onInicio: (v: string) => void;
+    onFim: (v: string) => void;
+}) {
+    const { rascunho: r, erro, tocar } = useFormulario();
+    const { ligada } = props;
+    return (
+        <div className="flex flex-col gap-4">
+            <Toggle size="sm" className="w-full" label={props.label} hint={props.hint} isSelected={ligada} onChange={props.onLigar} />
+            {/* v0.73: o período só aparece com a troca ligada (pedido da Renata; substitui o "sempre visível" da SCE-241). */}
+            <Surgir visivel={ligada}>
+                <div className="grid items-start gap-4 sm:grid-cols-2 sm:pl-14">
+                    <CampoDataHora
+                        id={props.campoInicio}
+                        label="Troca permitida a partir de"
+                        desabilitado={!ligada}
+                        valor={props.inicio}
+                        // v0.29 (Bruna): dias passados nem aparecem para escolher.
+                        minimo={agoraIsoLocal()}
+                        maximo={r.largada || undefined}
+                        dica={ligada ? "Opcional. Em branco, vale desde a compra." : undefined}
+                        onChange={props.onInicio}
+                        onBlur={() => tocar(props.campoInicio)}
+                        erro={ligada ? erro(props.campoInicio, "evento") : undefined}
+                    />
+                    <CampoDataHora
+                        id={props.campoFim}
+                        label="Troca permitida até"
+                        desabilitado={!ligada}
+                        valor={props.fim}
+                        minimo={props.inicio || agoraIsoLocal()}
+                        maximo={r.largada || undefined}
+                        dica={
+                            ligada
+                                ? props.fimSugerido
+                                    ? "Sugerido na véspera da largada. Ajuste se precisar."
+                                    : "Opcional. Em branco, vale até a largada."
+                                : undefined
+                        }
+                        onChange={props.onFim}
+                        onBlur={() => tocar(props.campoFim)}
+                        erro={ligada ? erro(props.campoFim, "evento") : undefined}
+                    />
+                </div>
+            </Surgir>
+        </div>
+    );
+}
+
+/**
  * v0.19 a v0.25 (SCE-238, SCE-241, SCE-242, SCE-249): regras da inscrição do evento. Valem para todas as categorias;
  * a categoria pode ter um limite de compra menor (SCE-239). Padrões: uma inscrição por atleta, permite comprar para
  * outro atleta, limite de 3 por comprador, sem troca de titularidade. Liga e desliga em Toggle (critique UI-DS-003).
  */
 function RegrasDaInscricaoCartao() {
     const { rascunho: r, atualizar, erro, tocar, pendencias, irParaPendencia } = useFormulario();
+    const { t } = useVocabulario();
     const regras = regrasDe(r);
     const e = (campo: string) => erro(campo, "evento");
     // Inscrição única por atleta + sem compra para outro atleta: o comprador só inscreve a si mesmo, uma vez.
@@ -244,15 +341,23 @@ function RegrasDaInscricaoCartao() {
             // Ao entrar na combinação que exige 1, o limite já vira 1 (a pessoa ainda pode editar e vê o motivo no erro).
             const virouUnico = !novas.variasPorCpf && novas.atribuicao === "comprador" && !(!antes.variasPorCpf && antes.atribuicao === "comprador");
             if (virouUnico) novas.limitePorComprador = 1;
-            // Fim da troca sugerido na véspera da largada; acompanha o início até a pessoa editar o fim.
-            if ("trocaInicio" in mudanca && novas.trocaInicio && (!antes.trocaFim || antes.trocaFimSugerido) && a.largada) {
-                const vespera = vesperaDe(a.largada);
-                if (vespera > novas.trocaInicio) {
-                    novas.trocaFim = vespera;
-                    novas.trocaFimSugerido = true;
+            // Fim da troca sugerido na véspera da largada; acompanha o início até a pessoa editar o fim (titularidade e inscrição).
+            const sugerirFim = (
+                ini: "trocaInicio" | "trocaInscricaoInicio",
+                fim: "trocaFim" | "trocaInscricaoFim",
+                sug: "trocaFimSugerido" | "trocaInscricaoFimSugerido",
+            ) => {
+                if (ini in mudanca && novas[ini] && (!antes[fim] || antes[sug]) && a.largada) {
+                    const vespera = vesperaDe(a.largada);
+                    if (vespera > (novas[ini] as string)) {
+                        novas[fim] = vespera;
+                        novas[sug] = true;
+                    }
                 }
-            }
-            if ("trocaFim" in mudanca) novas.trocaFimSugerido = false;
+                if (fim in mudanca) novas[sug] = false;
+            };
+            sugerirFim("trocaInicio", "trocaFim", "trocaFimSugerido");
+            sugerirFim("trocaInscricaoInicio", "trocaInscricaoFim", "trocaInscricaoFimSugerido");
             return { ...a, regras: novas };
         });
     return (
@@ -275,6 +380,34 @@ function RegrasDaInscricaoCartao() {
                     isSelected={regras.atribuicao === "qualquer"}
                     onChange={(sim) => set({ atribuicao: sim ? "qualquer" : "comprador" })}
                 />
+                <TrocaComPeriodo
+                    label="Permitir troca de titularidade depois da compra"
+                    hint="O atleta passa a inscrição para outra pessoa pela carteira, no período abaixo."
+                    ligada={regras.trocaDeTitularidade}
+                    onLigar={(trocaDeTitularidade) => set({ trocaDeTitularidade })}
+                    campoInicio={CAMPO.trocaInicio}
+                    campoFim={CAMPO.trocaFim}
+                    inicio={regras.trocaInicio}
+                    fim={regras.trocaFim}
+                    fimSugerido={regras.trocaFimSugerido}
+                    onInicio={(trocaInicio) => set({ trocaInicio })}
+                    onFim={(trocaFim) => set({ trocaFim })}
+                />
+                {/* v0.73 (SCE-352): troca da inscrição (outra modalidade ou categoria), no mesmo desenho da titularidade. */}
+                <TrocaComPeriodo
+                    label="Permitir troca de inscrição depois da compra"
+                    hint={`O atleta troca de ${t.nivel1.um} ou ${t.nivel2.um} pela carteira, no período abaixo.`}
+                    ligada={!!regras.trocaDeInscricao}
+                    onLigar={(trocaDeInscricao) => set({ trocaDeInscricao })}
+                    campoInicio={CAMPO.trocaInscricaoInicio}
+                    campoFim={CAMPO.trocaInscricaoFim}
+                    inicio={regras.trocaInscricaoInicio ?? ""}
+                    fim={regras.trocaInscricaoFim ?? ""}
+                    fimSugerido={regras.trocaInscricaoFimSugerido}
+                    onInicio={(trocaInscricaoInicio) => set({ trocaInscricaoInicio })}
+                    onFim={(trocaInscricaoFim) => set({ trocaInscricaoFim })}
+                />
+                {/* v0.73: limite de compra no fim das regras, depois das trocas (pedido da Renata). */}
                 <div className="flex flex-col gap-2">
                     <CampoNumero
                         id={CAMPO.limitePorComprador}
@@ -287,55 +420,22 @@ function RegrasDaInscricaoCartao() {
                         onChange={(limitePorComprador) => set({ limitePorComprador })}
                         onBlur={() => tocar(CAMPO.limitePorComprador)}
                         erro={e(CAMPO.limitePorComprador)}
-                        dica={limiteUnico ? "Precisa ser 1: uma inscrição por atleta e sem compra para terceiros." : "Inscrições por pessoa neste evento, somando todos os pedidos."}
+                        dica={
+                            limiteUnico
+                                ? "Precisa ser 1: uma inscrição por atleta e sem compra para terceiros."
+                                : "Inscrições por pessoa neste evento, somando todos os pedidos."
+                        }
                     />
                     <Surgir visivel={categoriasAcima.length > 0}>
                         <p className="flex flex-wrap items-center gap-x-2 text-sm text-warning-primary">
-                            {categoriasAcima.length === 1 ? "1 categoria tem limite maior que este." : `${categoriasAcima.length} categorias têm limite maior que este.`}
+                            {categoriasAcima.length === 1
+                                ? "1 categoria tem limite maior que este."
+                                : `${categoriasAcima.length} categorias têm limite maior que este.`}
                             <Button color="link-color" size="sm" onClick={() => categoriasAcima[0] && irParaPendencia(categoriasAcima[0])}>
                                 Ajustar
                             </Button>
                         </p>
                     </Surgir>
-                </div>
-                <div className="flex flex-col gap-4">
-                    <Toggle
-                        size="sm"
-                        className="w-full"
-                        label="Permitir troca de titularidade depois da compra"
-                        hint="O atleta passa a inscrição para outra pessoa pela carteira, no período abaixo."
-                        isSelected={regras.trocaDeTitularidade}
-                        onChange={(trocaDeTitularidade) => set({ trocaDeTitularidade })}
-                    />
-                    {/* SCE-241: período sempre visível; desabilitado quando a troca não é permitida. */}
-                    <div className="grid items-start gap-4 sm:grid-cols-2 sm:pl-14">
-                        <CampoDataHora
-                            id={CAMPO.trocaInicio}
-                            label="Troca permitida a partir de"
-                            isRequired={regras.trocaDeTitularidade}
-                            desabilitado={!regras.trocaDeTitularidade}
-                            valor={regras.trocaInicio}
-                            // v0.29 (Bruna): dias passados nem aparecem para escolher.
-                            minimo={agoraIsoLocal()}
-                            maximo={r.largada || undefined}
-                            onChange={(trocaInicio) => set({ trocaInicio })}
-                            onBlur={() => tocar(CAMPO.trocaInicio)}
-                            erro={regras.trocaDeTitularidade ? e(CAMPO.trocaInicio) : undefined}
-                        />
-                        <CampoDataHora
-                            id={CAMPO.trocaFim}
-                            label="Troca permitida até"
-                            isRequired={regras.trocaDeTitularidade}
-                            desabilitado={!regras.trocaDeTitularidade}
-                            valor={regras.trocaFim}
-                            minimo={regras.trocaInicio || agoraIsoLocal()}
-                            maximo={r.largada || undefined}
-                            dica={regras.trocaDeTitularidade ? (regras.trocaFimSugerido ? "Sugerido na véspera da largada. Ajuste se precisar." : "Até a largada, no máximo.") : undefined}
-                            onChange={(trocaFim) => set({ trocaFim })}
-                            onBlur={() => tocar(CAMPO.trocaFim)}
-                            erro={regras.trocaDeTitularidade ? e(CAMPO.trocaFim) : undefined}
-                        />
-                    </div>
                 </div>
             </div>
         </Secao>

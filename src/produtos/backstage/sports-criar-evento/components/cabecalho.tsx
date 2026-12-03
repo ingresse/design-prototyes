@@ -55,7 +55,7 @@ export function FerramentasDoPrototipo() {
         <div className="flex flex-col gap-2 md:items-end" role="group" aria-label="Ferramentas do protótipo">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 md:justify-end">
                 <BadgeWithIcon type="pill-color" color="gray" size="sm" iconLeading={Tool02}>
-                    Protótipo v0.69
+                    Protótipo v0.82
                 </BadgeWithIcon>
                 <div className="w-full sm:w-60">
                     <Select

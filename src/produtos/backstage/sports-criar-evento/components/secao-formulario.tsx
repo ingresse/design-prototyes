@@ -9,13 +9,15 @@ import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import { Label } from "@/components/base/input/label";
+import { ProgressBarBase } from "@/components/base/progress-indicators/progress-indicators";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { useTransicao } from "@/components/foundations/transicao";
 import { cx } from "@/utils/cx";
 import { CAMPO, irParaCampo } from "../data/campos";
 import { FORA_DO_ESCOPO, labelDe, TIPOS_DE_RESPOSTA, TITULO_FORMULARIO } from "../data/opcoes";
-import { BIBLIOTECA, comPresenca, daBiblioteca, idsDasCategorias, novaOpcao, novaPergunta, opcoesADefinir, precisaDefinirEstoque, presencaNa, temOpcoes } from "../data/perguntas";
+import { BIBLIOTECA, comPresenca, consumoDaOpcao, consumoDaPergunta, daBiblioteca, idsDasCategorias, novaOpcao, novaPergunta, opcoesADefinir, precisaDefinirEstoque, presencaNa, temOpcoes } from "../data/perguntas";
+import type { ConsumoDaOpcao } from "../data/perguntas";
 import type { Pergunta, Presenca, TipoDeResposta } from "../data/tipos";
 import { useVocabulario } from "../data/vocabulario";
 import { CampoNumero, CampoSelect, CampoTexto, ErroDaLista } from "./campos";
@@ -288,6 +290,8 @@ function EdicaoDaPergunta({ pergunta: p }: { pergunta: Pergunta }) {
     const mudarTipo = (tipo: TipoDeResposta) => set((x) => ({ ...x, tipo, opcoes: temOpcoes(tipo) && x.opcoes.length === 0 ? [novaOpcao(), novaOpcao()] : x.opcoes }));
     const mudarOpcao = (id: string, mudanca: Partial<Pergunta["opcoes"][number]>) => set((x) => ({ ...x, opcoes: x.opcoes.map((o) => (o.id === id ? { ...o, ...mudanca } : o)) }));
     const aDefinir = opcoesADefinir(p);
+    // v0.72 (SCE-351): com o evento à venda, cada opção mostra o consumo do estoque (só consulta; as regras não mudam).
+    const aVenda = r.publicado || !!r.simularPublicado;
     const [confirmarSemLimite, setConfirmarSemLimite] = useState(false);
     // "Marcar como revisada": as opções ainda sem quantidade ficam sem limite (depois de confirmar).
     const revisarTudo = () => {
@@ -355,6 +359,8 @@ function EdicaoDaPergunta({ pergunta: p }: { pergunta: Pergunta }) {
                                 )}
                             </div>
                         )}
+                        {/* Opções ainda "a definir" ficam de fora: sem limite definido, não há consumo a mostrar. */}
+                        {aVenda && p.opcoes.some((o) => o.nome.trim() && !o.aDefinir) && <ResumoDoEstoque pergunta={p} />}
                         <div className="flex gap-3 pr-11">
                             <span className="flex-1 text-sm font-medium text-secondary" aria-hidden="true">
                                 Opções
@@ -373,6 +379,7 @@ function EdicaoDaPergunta({ pergunta: p }: { pergunta: Pergunta }) {
                                     podeSubir={i > 0}
                                     podeDescer={i < p.opcoes.length - 1}
                                     onMover={(d) => set((x) => ({ ...x, opcoes: mover(x.opcoes, o.id, d) }))}
+                                    rodape={aVenda && o.nome.trim() && !o.aDefinir ? <LinhaDeConsumo consumo={consumoDaOpcao(o, i)} /> : undefined}
                                 >
                                     <CampoTexto
                                         id={CAMPO.opcaoNome(o.id)}
@@ -602,6 +609,7 @@ function LinhaDaOpcao({
     podeSubir,
     podeDescer,
     onMover,
+    rodape,
     children,
 }: {
     opcao: Pergunta["opcoes"][number];
@@ -609,13 +617,77 @@ function LinhaDaOpcao({
     podeSubir: boolean;
     podeDescer: boolean;
     onMover: (d: -1 | 1) => void;
+    /** v0.72 (SCE-351): linha embaixo da opção, na largura toda (consumo do estoque com o evento à venda). */
+    rodape?: ReactNode;
     children: ReactNode;
 }) {
     const controles = useDragControls();
     return (
-        <Reorder.Item value={opcao} dragListener={false} dragControls={controles} className="flex items-start gap-3 rounded-lg bg-primary">
-            <Alca controles={controles} rotulo={rotulo} onMover={onMover} podeSubir={podeSubir} podeDescer={podeDescer} className="mt-2.5 size-6" />
-            {children}
+        <Reorder.Item value={opcao} dragListener={false} dragControls={controles} className="flex flex-col gap-1.5 rounded-lg bg-primary">
+            <div className="flex items-start gap-3">
+                <Alca controles={controles} rotulo={rotulo} onMover={onMover} podeSubir={podeSubir} podeDescer={podeDescer} className="mt-2.5 size-6" />
+                {children}
+            </div>
+            {rodape}
         </Reorder.Item>
+    );
+}
+
+/* ------------------------------------------------------------------ */
+/*  v0.72 (SCE-351): consumo do estoque das opções, para consulta.      */
+/*  Discreto: barra fina neutra e texto pequeno; cor só quando a       */
+/*  opção está perto do limite (≥ 90%) ou esgotada. Os números já vêm  */
+/*  prontos ("restam N") para ninguém fazer conta.                      */
+/* ------------------------------------------------------------------ */
+
+const num = (n: number) => n.toLocaleString("pt-BR");
+const selecionadas = (n: number) => `${num(n)} ${n === 1 ? "selecionada" : "selecionadas"}`;
+
+function LinhaDeConsumo({ consumo: c }: { consumo: ConsumoDaOpcao }) {
+    const texto =
+        c.limite == null
+            ? `${selecionadas(c.selecionadas)} · sem limite`
+            : c.estado === "esgotada"
+              ? `${num(c.selecionadas)} de ${num(c.limite)} selecionadas · esgotada, não aparece mais no formulário`
+              : `${num(c.selecionadas)} de ${num(c.limite)} selecionadas · restam ${num(c.restam ?? 0)}${c.estado === "perto" ? " · perto do limite" : ""}`;
+    return (
+        // Alinhado ao campo do nome (depois da alça).
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-9 text-xs">
+            {c.limite != null && (
+                // A barra repete o texto: fica fora do leitor de tela.
+                <span aria-hidden="true" className="w-20 shrink-0">
+                    <ProgressBarBase
+                        value={Math.min(c.selecionadas, c.limite)}
+                        max={Math.max(c.limite, 1)}
+                        className="h-1"
+                        progressClassName={c.estado === "esgotada" ? "bg-fg-error-primary" : c.estado === "perto" ? "bg-fg-warning-primary" : "bg-fg-quaternary"}
+                    />
+                </span>
+            )}
+            <span className={cx("tabular-nums", c.estado === "esgotada" ? "text-error-primary" : c.estado === "perto" ? "text-warning-primary" : "text-tertiary")}>{texto}</span>
+        </div>
+    );
+}
+
+function ResumoDoEstoque({ pergunta: p }: { pergunta: Pergunta }) {
+    const t = consumoDaPergunta(p);
+    const pct = t.estoque ? Math.round((t.selecionadasComLimite / t.estoque) * 100) : 0;
+    const forte = (s: string) => <span className="font-medium text-secondary tabular-nums">{s}</span>;
+    return (
+        <p className="text-sm text-tertiary">
+            {t.todasComLimite ? (
+                <>
+                    Estoque total {forte(num(t.estoque))} · {forte(selecionadas(t.selecionadasComLimite))} ({pct}%) · restam {forte(num(t.restam))}
+                </>
+            ) : t.algumaComLimite ? (
+                <>
+                    Estoque total {forte(num(t.estoque))} nas opções com limite · {forte(selecionadas(t.selecionadas))} no total
+                </>
+            ) : (
+                <>
+                    {forte(selecionadas(t.selecionadas))} no total · opções sem limite
+                </>
+            )}
+        </p>
     );
 }

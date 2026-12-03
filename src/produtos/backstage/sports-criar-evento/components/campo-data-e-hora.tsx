@@ -86,9 +86,13 @@ export interface CampoDataEHoraProps {
     /** Rótulo só para leitor de tela (linhas de tabela com cabeçalho de coluna). */
     ocultarLabel?: boolean;
     className?: string;
+    /** v0.70 (SCE-349): hora que entra sozinha ao escolher o dia com a hora vazia (ex.: "23:59" na virada do lote). */
+    horaPadrao?: string;
+    /** v0.79: versão pequena (texto 14 px, altura do Input "sm"), para edição dentro de linha de tabela. */
+    compacto?: boolean;
 }
 
-export function CampoDataEHora({ id, label, valor, onChange, onBlur, erro, hint, isRequired, minimo, maximo, desabilitado, ocultarLabel, className }: CampoDataEHoraProps) {
+export function CampoDataEHora({ id, label, valor, onChange, onBlur, erro, hint, isRequired, minimo, maximo, desabilitado, ocultarLabel, className, horaPadrao, compacto }: CampoDataEHoraProps) {
     // Guarda a metade preenchida enquanto a outra está vazia; o formulário só recebe o valor completo.
     const [dia, setDia] = useState(valor.slice(0, 10));
     const [hora, setHora] = useState(valor.slice(11, 16));
@@ -117,7 +121,9 @@ export function CampoDataEHora({ id, label, valor, onChange, onBlur, erro, hint,
                     onChange={(v: DateValue | null) => {
                         const d = v ? v.toString() : "";
                         setDia(d);
-                        emitir(d, hora);
+                        const h = d && !hora && horaPadrao ? horaPadrao : hora;
+                        if (h !== hora) setHora(h);
+                        emitir(d, h);
                     }}
                     minValue={minDia ?? undefined}
                     maxValue={paraDia(maximo) ?? undefined}
@@ -129,14 +135,14 @@ export function CampoDataEHora({ id, label, valor, onChange, onBlur, erro, hint,
                     className="min-w-0 flex-1"
                 >
                     <GrupoClicavel desabilitado={desabilitado}>
-                        <AriaDateInput className="flex w-full min-w-0 py-2 pr-1 pl-3 text-md">
+                        <AriaDateInput className={cx("flex w-full min-w-0 pr-1", compacto ? "py-1.5 pl-2.5 text-sm" : "py-2 pl-3 text-md")}>
                             {(s) => <AriaDateSegment segment={s} className={segmento(s.isPlaceholder, s.type)} />}
                         </AriaDateInput>
                         <AriaButton
                             aria-label="Abrir calendário"
-                            className="mr-1 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-quaternary outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover focus-visible:outline-2 disabled:cursor-not-allowed"
+                            className={cx(compacto ? "mr-0.5 size-7" : "mr-1 size-9", "flex shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-quaternary outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover focus-visible:outline-2 disabled:cursor-not-allowed")}
                         >
-                            <CalendarIcon className="size-5" />
+                            <CalendarIcon className={compacto ? "size-4" : "size-5"} />
                         </AriaButton>
                     </GrupoClicavel>
                     <AriaPopover
@@ -164,8 +170,9 @@ export function CampoDataEHora({ id, label, valor, onChange, onBlur, erro, hint,
                         </AriaDialog>
                     </AriaPopover>
                 </AriaDatePicker>
-                <div className="w-28 shrink-0">
+                <div className={cx("shrink-0", compacto ? "w-24" : "w-28")}>
                     <Input
+                        size={compacto ? "sm" : "md"}
                         aria-label={`${label}: horário`}
                         type="time"
                         inputClassName={cx(HORA_COM_CONTRASTE, invalido && "[&::-webkit-calendar-picker-indicator]:hidden")}

@@ -114,7 +114,9 @@ export function Revisao({ onEditar }: { onEditar: (s: SecaoId) => void }) {
                             <span>{regras.variasPorCpf ? "Mais de uma inscrição para o mesmo atleta" : "Uma inscrição por atleta"}</span>
                             <span>{regras.atribuicao === "qualquer" ? "Permite compra para terceiros" : "Sem compra para terceiros"}</span>
                             <span>{regras.limitePorComprador ? `Limite de compra: ${regras.limitePorComprador} por comprador` : "Limite de compra: não informado"}</span>
-                            <span>{regras.trocaDeTitularidade ? `Troca de titularidade de ${regras.trocaInicio ? formatarDataHora(regras.trocaInicio) : "início não informado"} a ${regras.trocaFim ? formatarDataHora(regras.trocaFim) : "fim não informado"}` : "Sem troca de titularidade"}</span>
+                            {/* v0.73 (SCE-352): datas opcionais; em branco, desde a compra / até a largada. */}
+                            <span>{regras.trocaDeTitularidade ? `Troca de titularidade ${regras.trocaInicio ? `de ${formatarDataHora(regras.trocaInicio)}` : "desde a compra"} ${regras.trocaFim ? `até ${formatarDataHora(regras.trocaFim)}` : "até a largada"}` : "Sem troca de titularidade"}</span>
+                            <span>{regras.trocaDeInscricao ? `Troca de inscrição ${regras.trocaInscricaoInicio ? `de ${formatarDataHora(regras.trocaInscricaoInicio)}` : "desde a compra"} ${regras.trocaInscricaoFim ? `até ${formatarDataHora(regras.trocaInscricaoFim)}` : "até a largada"}` : "Sem troca de inscrição"}</span>
                             {/* v0.29 (Bruna): uma categoria por linha, com o que é o número. */}
                             {comLimite.length > 0 && (
                                 <span className="mt-1 flex flex-col gap-0.5">
@@ -165,7 +167,7 @@ export function Revisao({ onEditar }: { onEditar: (s: SecaoId) => void }) {
                                                 <dt className="font-medium text-secondary">Limite de compra</dt>
                                                 <dd className="text-tertiary">{c.limiteComprador != null ? `Até ${c.limiteComprador} por comprador` : `O do evento (${regras.limitePorComprador ?? "não informado"} por comprador)`}</dd>
                                                 <dt className="font-medium text-secondary">Vagas</dt>
-                                                <dd className="text-tertiary">{vagasTexto(c.lotes)}</dd>
+                                                <dd className="text-tertiary">{vagasTexto(c.lotes, m.vagas)}</dd>
                                                 <dt className="font-medium text-secondary">Lotes</dt>
                                                 <dd className="text-tertiary">
                                                     {c.lotes.length === 0 ? (
@@ -177,8 +179,8 @@ export function Revisao({ onEditar }: { onEditar: (s: SecaoId) => void }) {
                                                                     {[
                                                                         l.nome || `${k + 1}º lote`,
                                                                         l.valor != null ? formatarReais(l.valor) : "preço não informado",
-                                                                        l.vagas != null ? `${l.vagas.toLocaleString("pt-BR")} vagas` : "quantidade não informada",
-                                                                        l.dataLimite ? `até ${formatarDataHora(l.dataLimite)}` : "até esgotar",
+                                                                        l.vagas != null ? `${l.vagas.toLocaleString("pt-BR")} vagas` : "sem limite próprio",
+                                                                        l.dataLimite ? `até ${formatarDataHora(l.dataLimite)}` : "até o fim das vendas",
                                                                     ].join(", ")}
                                                                 </li>
                                                             ))}
@@ -318,9 +320,12 @@ export function Revisao({ onEditar }: { onEditar: (s: SecaoId) => void }) {
 
 const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const vagasTexto = (lotes: { vagas: number | null }[]) => {
+// v0.70 (SCE-341): lote sem quantidade = a categoria usa as vagas da modalidade; com todas preenchidas, a soma (até o teto).
+const vagasTexto = (lotes: { vagas: number | null }[], teto: number | null) => {
+    if (lotes.some((l) => l.vagas == null)) return teto ? `Até ${teto.toLocaleString("pt-BR")}, divididas com as outras inscrições` : "Não informadas";
     const total = lotes.reduce((n, l) => n + (l.vagas ?? 0), 0);
-    return total > 0 ? `${total.toLocaleString("pt-BR")}, a soma dos lotes` : "Não informadas";
+    if (!(total > 0)) return "Não informadas";
+    return teto && total > teto ? `${teto.toLocaleString("pt-BR")} (os lotes somam ${total.toLocaleString("pt-BR")}, acima do teto)` : `${total.toLocaleString("pt-BR")}, a soma dos lotes`;
 };
 
 function NecessarioParaOEscolhido() {

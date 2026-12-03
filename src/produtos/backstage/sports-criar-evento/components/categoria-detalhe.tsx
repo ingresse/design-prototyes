@@ -17,6 +17,7 @@ import { AJUDA, IDADE_CALCULADA_EM, LIMITE_NOME, SEXOS } from "../data/opcoes";
 import type { Categoria, Modalidade, Pendencia } from "../data/tipos";
 import { pendenciasDaCategoria, regraSugerida, textoDaRegraSugerida } from "../data/validacao";
 import { useVocabulario } from "../data/vocabulario";
+import { HintText } from "@/components/base/input/hint-text";
 import { AVISO_LOTE_BLOQUEADO, loteComVendasIniciadas } from "../data/vendas";
 import { CampoDataHora, CampoNumero, CampoSelect, CampoTexto, CampoTextoLongo, ErroDaLista, Escolha } from "./campos";
 import { useFormulario } from "./contexto";
@@ -47,6 +48,29 @@ const opcoesDeIdadeEm = (largada: string) => {
 /*  cartão com nome, preço e quantidade lado a lado e a lixeira; barra */
 /*  fixa no rodapé. Sem meia tela.                                     */
 /* ------------------------------------------------------------------ */
+
+
+/* v0.71 (SCE-341, SCE-342): como o lote vende e quando o próximo começa, numa frase. */
+const dataCurta = (iso: string) => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const dia = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(d);
+    const hora = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" }).format(d);
+    return `${dia} às ${hora}`;
+};
+export const comoOLoteVende = (l: { vagas: number | null; dataLimite: string }, ultimo: boolean, teto: number | null | undefined, asVagas: string, vagasDisponiveis: string) => {
+    const data = l.dataLimite ? dataCurta(l.dataLimite) : "";
+    const depois = ultimo ? "" : " Depois, começa o próximo lote.";
+    if (l.vagas != null) {
+        const qtd = `${l.vagas.toLocaleString("pt-BR")} ${l.vagas === 1 ? "inscrição" : "inscrições"}`;
+        if (data) return `Vende ${qtd} ou até ${data}, o que vier primeiro.${depois}`;
+        return ultimo ? `Vende ${qtd} enquanto houver ${vagasDisponiveis}.` : `Vende ${qtd}. Quando acabarem, começa o próximo lote.`;
+    }
+    const usa = `Usa ${asVagas}${teto ? ` (${teto.toLocaleString("pt-BR")})` : ""}`;
+    if (data) return `${usa} até ${data}.${depois}`;
+    if (ultimo) return `${usa} até o fim das vendas.`;
+    return `${usa}. Informe a data limite para o próximo lote começar, ou defina uma quantidade.`;
+};
 
 export function CategoriaDetalhe() {
     const { rascunho, categoriaAberta, abrirCategoria } = useFormulario();
@@ -176,6 +200,10 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
     const criando = !!c.nova;
     const regrasDoEvento = regrasDe(r);
     const limiteDoEvento = regrasDoEvento.limitePorComprador;
+    // v0.70 (SCE-341): as vagas da modalidade são o teto dos lotes.
+    const tetoDaModalidade = m.vagas && m.vagas > 0 ? m.vagas : null;
+    // v0.70 (SCE-340): idade mínima do evento, mostrada na categoria.
+    const idadeDoEvento = Number(r.idadeMinima) || 0;
     const [confirmandoSaida, setConfirmandoSaida] = useState(false);
     // v0.16 (SCE-220): ao abrir, os campos com pendência já aparecem marcados (sem esperar sair do campo).
     // v0.17 (SCE-228): na criação, não: os erros aparecem ao sair do campo ou ao tentar salvar.
@@ -337,7 +365,8 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                                 id={`${CAMPO.catIdade(c.id)}-min`}
                                 label="Idade mínima"
                                 tooltip={t.ajudaFaixaEtaria}
-                                placeholder="Ex.: 18"
+                                // v0.70 (SCE-340): com idade mínima no evento, o campo já mostra essa idade como ponto de partida.
+                                placeholder={idadeDoEvento > 0 ? `${idadeDoEvento}` : "Ex.: 18"}
                                 semSetas
                                 valor={c.idadeMin}
                                 onChange={(idadeMin) => set((x) => ({ ...x, idadeMin }))}
@@ -379,6 +408,14 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                                 )}
                             </AnimatePresence>
                         </div>
+                        {/* v0.70 (SCE-340): a idade mínima do evento vale mesmo sem faixa na categoria (validação com a Marcela, 24/11). */}
+                        {!e(CAMPO.catIdade(c.id)) && (
+                            <HintText>
+                                {idadeDoEvento > 0
+                                    ? `O evento aceita atletas a partir de ${idadeDoEvento} anos. A idade mínima aqui não pode ser menor.`
+                                    : "O evento é livre para todas as idades. Defina uma faixa só se esta inscrição for para uma idade específica."}
+                            </HintText>
+                        )}
                         <ErroDaLista erro={e(CAMPO.catIdade(c.id))} />
                     </div>
 
@@ -439,8 +476,8 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                 <div id={CAMPO.catLotes(c.id)} className="scroll-mt-6">
                     <SecaoDoDetalhe titulo="Preço e lotes" alerta={alertaLotes}>
                         <p className="max-w-[65ch] text-sm text-tertiary">
-                            {/* v0.64 (SCE-333): só a regra da virada; saíram "Só um lote vende por vez" e a soma das vagas. */}
-                            O lote vira sozinho quando esgota ou na data limite.
+                            {/* v0.70 (SCE-341, SCE-343): uma frase com a regra da virada (validação com a Marcela, 24/11). */}
+                            Vende um lote por vez. O próximo começa na data limite ou quando a quantidade acaba.
                         </p>
                         {/* v0.25 (critique UI-VIS-019): lotes em linhas separadas por divisória; só o lote a revisar tem fundo (é um objeto a conferir). */}
                         <ol className="flex flex-col divide-y divide-secondary border-y border-secondary">
@@ -448,6 +485,9 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                                 {c.lotes.map((l, i) => {
                                     // v0.69 (SCE-339): lote com vendas iniciadas não é editado nem removido; pausar continua na lista.
                                     const bloqueado = loteComVendasIniciadas(r, c, l.id);
+                                    // v0.71 (SCE-342): a data só é obrigatória no lote sem quantidade que não é o último (senão o próximo nunca começa).
+                                    const ultimo = i === c.lotes.length - 1;
+                                    const dataObrigatoria = !ultimo && l.vagas == null;
                                     return (
                                     <motion.li
                                         key={l.id}
@@ -500,12 +540,14 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                                             </div>
                                             {bloqueado && <p className="text-sm text-tertiary">{AVISO_LOTE_BLOQUEADO}</p>}
                                             {/* v0.63 (SCE-332): preço e quantidade estreitos; a data limite (data + hora) ganha espaço para não espremer. */}
-                                            <div className="grid items-start gap-3 sm:grid-cols-3 lg:grid-cols-[minmax(0,1fr)_9rem_8.5rem_minmax(0,1.5fr)]">
+                                            <div className="grid items-start gap-3 sm:grid-cols-3 lg:grid-cols-[minmax(0,1fr)_8.5rem_11rem_minmax(0,1.5fr)]">
                                                 <CampoTexto
                                                     id={CAMPO.loteNome(l.id)}
                                                     label="Nome do lote"
                                                     isRequired
                                                     placeholder="Ex.: 1º lote"
+                                                    // v0.70 (SCE-344): o nome é o que o atleta vê na compra. v0.71: explicação no tooltip, não embaixo do campo.
+                                                    tooltip="O atleta vê este nome na compra. Ex.: Pré-venda, Promocional"
                                                     isReadOnly={bloqueado}
                                                     valor={l.nome}
                                                     onChange={(nome) => atualizar(comLote(m.id, c.id, l.id, (y) => ({ ...y, nome, revisar: false })))}
@@ -526,23 +568,26 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                                                 />
                                                 <CampoNumero
                                                     id={CAMPO.loteVagas(l.id)}
-                                                    label="Quantidade"
-                                                    isRequired
-                                                    placeholder="Ex.: 200"
+                                                    label="Quantidade (opcional)"
+                                                    // v0.70 (SCE-341): em branco, o lote vende enquanto houver vaga na modalidade (o teto).
+                                                    tooltip={`Quantas inscrições este lote vende. Em branco, vende enquanto houver ${t.vagaNoNivel1}${tetoDaModalidade ? ` (${tetoDaModalidade.toLocaleString("pt-BR")})` : ""}.`}
+                                                    placeholder="Sem limite"
+                                                    semSetas
                                                     isDisabled={bloqueado}
                                                     valor={l.vagas}
                                                     onChange={(vagas) => atualizar(comLote(m.id, c.id, l.id, (y) => ({ ...y, vagas, revisar: false })))}
                                                     onBlur={() => tocar(CAMPO.loteVagas(l.id))}
                                                     erro={e(CAMPO.loteVagas(l.id))}
-                                                    dica="Vagas do lote"
                                                 />
                                             <div className="border-t border-secondary pt-3 sm:col-span-3 sm:max-w-xs lg:col-span-1 lg:max-w-none lg:border-t-0 lg:pt-0">
                                                 <CampoDataHora
                                                     id={CAMPO.loteLimite(l.id)}
-                                                    label="Data limite"
+                                                    label={dataObrigatoria ? "Data limite" : "Data limite (opcional)"}
+                                                    isRequired={dataObrigatoria}
+                                                    // v0.70 (SCE-349): a virada costuma ser às 23:59 (operação TS).
+                                                    horaPadrao="23:59"
                                                     desabilitado={bloqueado}
                                                     valor={l.dataLimite}
-                                                    dica="Opcional. Em branco, vira quando esgota."
                                                     onChange={(dataLimite) => {
                                                         atualizar(comLote(m.id, c.id, l.id, (y) => ({ ...y, dataLimite, revisar: false })));
                                                     }}
@@ -551,6 +596,12 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                                                 />
                                             </div>
                                             </div>
+                                            {/* v0.71 (SCE-341, SCE-342): uma frase embaixo do lote diz como ele vende e quando vira, em vez de dicas soltas em cada campo. */}
+                                            {!bloqueado && (
+                                                <p aria-live="polite" className="text-sm text-tertiary">
+                                                    {comoOLoteVende(l, ultimo, tetoDaModalidade, t.asVagasDoNivel1, t.vagasDisponiveisNoNivel1)}
+                                                </p>
+                                            )}
                                         </div>
                                     </motion.li>
                                     );
