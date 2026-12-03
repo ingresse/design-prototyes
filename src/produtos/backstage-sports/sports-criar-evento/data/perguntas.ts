@@ -170,3 +170,57 @@ export const daBiblioteca = (idPronta: string, r: Pick<Rascunho, "modalidades">)
 /** Cópia de uma pergunta de outro evento: vale para todas as categorias deste evento, com a presença da original. */
 export const copiarPergunta = (p: Pergunta, r: Pick<Rascunho, "modalidades">): Pergunta =>
     novaPergunta(r, { titulo: p.titulo, tipo: p.tipo, padrao: p.padrao, opcoes: p.opcoes.map((o) => novaOpcao(o.nome, o.quantidade)) });
+
+/* ------------------------------------------------------------------ */
+/*  v0.72 (SCE-351): consumo do estoque das opções com o evento à      */
+/*  venda. Só exibe; as regras de estoque seguem as mesmas. No         */
+/*  produto, "selecionadas" vem do BFF; aqui é simulado.               */
+/* ------------------------------------------------------------------ */
+
+/** Item de protótipo: fração do limite já escolhida, pela posição da opção (inclui uma perto do limite e uma esgotada). */
+const CONSUMO_SIMULADO = [0.79, 0.79, 0.81, 0.77, 0.71, 0.65, 0.92, 0.85, 1, 0.74, 0.6, 0.55];
+
+/** A partir de quanto do limite a opção está "perto do limite". */
+export const PERTO_DO_LIMITE = 0.9;
+
+export type EstadoDoConsumo = "normal" | "perto" | "esgotada" | "sem-limite";
+
+export interface ConsumoDaOpcao {
+    selecionadas: number;
+    limite: number | null;
+    restam: number | null;
+    estado: EstadoDoConsumo;
+}
+
+/** Quantas vezes a opção já foi escolhida (simulado). Opção sem nome é nova: ninguém escolheu ainda. */
+export const selecionadasNaSimulacao = (o: OpcaoDePergunta, indice: number) => {
+    if (!o.nome.trim()) return 0;
+    if (o.quantidade != null) return Math.min(o.quantidade, Math.round(o.quantidade * CONSUMO_SIMULADO[indice % CONSUMO_SIMULADO.length]));
+    return 30 + ((indice * 37) % 120);
+};
+
+export function consumoDaOpcao(o: OpcaoDePergunta, indice: number): ConsumoDaOpcao {
+    const selecionadas = selecionadasNaSimulacao(o, indice);
+    const limite = o.quantidade;
+    if (limite == null) return { selecionadas, limite: null, restam: null, estado: "sem-limite" };
+    const restam = Math.max(0, limite - selecionadas);
+    const estado: EstadoDoConsumo = restam === 0 ? "esgotada" : selecionadas >= limite * PERTO_DO_LIMITE ? "perto" : "normal";
+    return { selecionadas, limite, restam, estado };
+}
+
+/** Totais da pergunta: estoque das opções com limite, selecionadas nelas e no total. */
+export function consumoDaPergunta(p: Pergunta) {
+    // O índice é o da opção na pergunta, o mesmo usado na linha de cada opção.
+    const cs = p.opcoes.map((o, i) => (o.aDefinir ? null : consumoDaOpcao(o, i))).filter((c): c is ConsumoDaOpcao => c != null);
+    const comLimite = cs.filter((c) => c.limite != null);
+    const estoque = comLimite.reduce((s, c) => s + (c.limite ?? 0), 0);
+    const selecionadasComLimite = comLimite.reduce((s, c) => s + c.selecionadas, 0);
+    return {
+        estoque,
+        selecionadasComLimite,
+        restam: Math.max(0, estoque - selecionadasComLimite),
+        selecionadas: cs.reduce((s, c) => s + c.selecionadas, 0),
+        todasComLimite: comLimite.length === cs.length && cs.length > 0,
+        algumaComLimite: comLimite.length > 0,
+    };
+}

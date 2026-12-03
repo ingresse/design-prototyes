@@ -198,7 +198,7 @@ export function ArvoreDeModalidades({
                                         <ItemDaArvore
                                             nivel={2}
                                             nome={c.nome}
-                                            detalhe={`${resumoDaCategoria(c)}, ${lotesDaCategoria(c).replace(/^\S/, (x) => x.toLowerCase())}${vagasDaCategoria(c) ? `, ${vagasDaCategoria(c).toLocaleString("pt-BR")} vagas` : ""}`}
+                                            detalhe={`${resumoDaCategoria(c)}, ${lotesDaCategoria(c).replace(/^\S/, (x) => x.toLowerCase())}${vagasDaCategoria(c, m.vagas) ? `, ${vagasDaCategoria(c, m.vagas).toLocaleString("pt-BR")} vagas` : ""}`}
                                             isSelected={s.catMarcadas.has(c.id)}
                                             onChange={(sim) => s.alternarCategoria(m, c, sim)}
                                         />

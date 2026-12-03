@@ -9,6 +9,7 @@ import { Label } from "@/components/base/input/label";
 import { Select } from "@/components/base/select/select";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { FORA_DO_ESCOPO } from "../data/opcoes";
+import { usePerfil } from "../data/perfil";
 import { criarTermo, LIMITE_DO_TERMO, termoPorId, useTermos } from "../data/termos";
 import { CampoTexto } from "./campos";
 import { EditorDeTexto, textoPuro } from "./campo-descricao";
@@ -33,6 +34,9 @@ export function CampoTermoDeUso({ id, termoId, onEscolher }: { id: string; termo
     const escolhido = termoPorId(termoId);
     const [vendo, setVendo] = useState(false);
     const [criando, setCriando] = useState(false);
+    // v0.70 (SCE-348): só o administrador da plataforma (equipe interna) escolhe ou cria o termo. Os demais perfis com
+    // acesso a esta área veem o termo escolhido e o texto, sem alterar (o texto pode comprometer a plataforma).
+    const podeAlterar = usePerfil() === "admin";
 
     return (
         <div id={id} className="flex min-w-0 scroll-mt-6 flex-col gap-1.5">
@@ -46,6 +50,7 @@ export function CampoTermoDeUso({ id, termoId, onEscolher }: { id: string; termo
                         items={ativos.map((t) => ({ id: t.id, label: t.nome, supportingText: t.padrao ? "Padrão da organização" : undefined }))}
                         selectedKey={escolhido?.id ?? null}
                         onSelectionChange={(k) => k != null && onEscolher(String(k))}
+                        isDisabled={!podeAlterar}
                         placeholder="Escolha um termo"
                     >
                         {(item) => (
@@ -58,16 +63,24 @@ export function CampoTermoDeUso({ id, termoId, onEscolher }: { id: string; termo
                 <Button color="secondary" size="md" iconLeading={Eye} isDisabled={!escolhido} onClick={() => setVendo(true)}>
                     Ver
                 </Button>
-                <Button color="secondary" size="md" iconLeading={Plus} onClick={() => setCriando(true)}>
-                    Criar novo termo
-                </Button>
+                {podeAlterar && (
+                    <Button color="secondary" size="md" iconLeading={Plus} onClick={() => setCriando(true)}>
+                        Criar novo termo
+                    </Button>
+                )}
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                 {/* "Padrão da organização" já aparece no campo e na lista (texto de apoio do item). */}
-                <HintText>O atleta aceita este termo antes de iniciar a inscrição.</HintText>
-                <Button color="link-gray" size="sm" onClick={() => toast(FORA_DO_ESCOPO)}>
-                    Gerenciar termos da organização
-                </Button>
+                <HintText>
+                    {podeAlterar
+                        ? "O atleta aceita este termo antes de iniciar a inscrição."
+                        : "O atleta aceita este termo antes de iniciar a inscrição. Só a equipe da plataforma altera o termo: para trocar, fale com o atendimento."}
+                </HintText>
+                {podeAlterar && (
+                    <Button color="link-gray" size="sm" onClick={() => toast(FORA_DO_ESCOPO)}>
+                        Gerenciar termos da organização
+                    </Button>
+                )}
             </div>
 
             {/* Ver: título e texto, só leitura. */}

@@ -1,12 +1,11 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Check, CheckCircle, Flag01, Plus, Trash01 } from "@untitledui/icons";
+import { AlertTriangle, Check, CheckCircle, Edit01, Flag01, Plus, Trash01 } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { Badge, BadgeWithIcon } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { RadioButton, RadioGroup } from "@/components/base/radio-buttons/radio-buttons";
-import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
 import { cx } from "@/utils/cx";
 import { CAMPO, FORMATO_REAIS, formatarDataHora, formatarReais, horaAgora } from "../data/campos";
 import { duplicarModalidade, marcarLotesParaRevisar, nomeDeCopia, novoLote } from "../data/modelos";
@@ -38,11 +37,20 @@ import { comCategoria, comLote, comModalidade, inserirDepois } from "./operacoes
 /** Só as modalidades (e categorias) do escopo da revisão. */
 export const escopar = (ms: Modalidade[], escopo?: Fluxo["escopo"]): Modalidade[] =>
     escopo
-        ? ms.filter((m) => escopo.modalidades.includes(m.id)).map((m) => (escopo.categorias ? { ...m, categorias: m.categorias.filter((c) => escopo.categorias!.includes(c.id)) } : m))
+        ? ms
+              .filter((m) => escopo.modalidades.includes(m.id))
+              .map((m) => (escopo.categorias ? { ...m, categorias: m.categorias.filter((c) => escopo.categorias!.includes(c.id)) } : m))
         : ms;
 
 /** Abre o passo 2 (revisão) para o escopo, guardando o original (antes → depois) e o estado anterior (desfazer). */
 export function entrarNaRevisao(r: Rascunho, escopo: NonNullable<Fluxo["escopo"]>, antes?: Fluxo["antes"]): Rascunho {
+    // v0.74 (SCE-353): sem passo de revisão. A cópia conclui direto e os lotes ficam "Revisar" na tabela de modalidades.
+    const lotes = escopar(r.modalidades, escopo).reduce((n, m) => n + m.categorias.reduce((k, c) => k + c.lotes.filter((l) => l.revisar).length, 0), 0);
+    return { ...r, fluxoDeCopia: undefined, copiaRecente: { lotes, antes } };
+}
+
+/** Passo de revisão separado (até a v0.73). Fora do fluxo desde a v0.74 (SCE-353). */
+export function entrarNaRevisaoAntiga(r: Rascunho, escopo: NonNullable<Fluxo["escopo"]>, antes?: Fluxo["antes"]): Rascunho {
     return {
         ...r,
         fluxoDeCopia: { ...(r.fluxoDeCopia ?? { tipo: "evento" }), etapa: "revisar", escopo, original: structuredClone(escopar(r.modalidades, escopo)), antes },
@@ -65,9 +73,9 @@ export function FluxoDeCopia() {
               ? t.copiarNivel1Titulo
               : f.tipo === "categorias-de-outro-evento"
                 ? t.copiarNivel2Titulo(destino?.nome.trim() || t.nivel1SemNome)
-              : f.tipo === "duplicar-modalidade"
-                ? t.duplicarNivel1Titulo(origem?.nome.trim() || t.nivel1SemNome)
-                : t.duplicarNivel2Titulo(categoriaDuplicada?.nome.trim() || t.nivel2SemNome);
+                : f.tipo === "duplicar-modalidade"
+                  ? t.duplicarNivel1Titulo(origem?.nome.trim() || t.nivel1SemNome)
+                  : t.duplicarNivel2Titulo(categoriaDuplicada?.nome.trim() || t.nivel2SemNome);
     const passos = f.tipo === "duplicar-categoria" ? [t.guiadaRevisarNivel2] : [t.guiadaEscolherTitulo, t.guiadaRevisarTitulo];
     const atual = f.etapa === "escolher" ? 1 : passos.length;
 
@@ -75,23 +83,7 @@ export function FluxoDeCopia() {
         <section id="secao-modalidades" className="@container flex w-full scroll-mt-6 flex-col gap-6">
             <div className="flex flex-col gap-1">
                 <h2 className="text-lg font-semibold text-primary">{titulo}</h2>
-                {/* Onde a pessoa está: "1 Escolher o que trazer › 2 Revisar" (duplicar categoria: só a revisão). */}
-                <ol className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" aria-label="Passos da cópia">
-                    {passos.map((p, i) => (
-                        <li key={p} className="flex items-center gap-2" aria-current={atual === i + 1 ? "step" : undefined}>
-                            {i > 0 && <span aria-hidden="true" className="h-px w-6 bg-border-secondary" />}
-                            <span
-                                className={cx(
-                                    "flex size-6 items-center justify-center rounded-full text-xs font-semibold",
-                                    atual === i + 1 ? "bg-brand-solid text-white" : atual > i + 1 ? "bg-success-solid text-white" : "bg-secondary text-tertiary",
-                                )}
-                            >
-                                {atual > i + 1 ? <CheckCircle className="size-4" aria-hidden="true" /> : i + 1}
-                            </span>
-                            <span className={atual === i + 1 ? "font-semibold text-primary" : "text-tertiary"}>{p}</span>
-                        </li>
-                    ))}
-                </ol>
+                {/* v0.74 (SCE-353): passo único; a revisão dos lotes acontece na tabela de modalidades. */}
             </div>
             {f.etapa === "revisar" ? (
                 <RevisarCopia />
@@ -166,7 +158,15 @@ function EscolherDaModalidade({ modalidade: m, onCancelar }: { modalidade: Modal
     const confirmar = () => {
         atualizar((a) => {
             const origem = m.categorias.filter((c) => selecao.catMarcadas.has(c.id));
-            const [copia] = marcarLotesParaRevisar([duplicarModalidade({ ...m, categorias: origem }, nomeDeCopia(m.nome, a.modalidades.map((x) => x.nome)))]);
+            const [copia] = marcarLotesParaRevisar([
+                duplicarModalidade(
+                    { ...m, categorias: origem },
+                    nomeDeCopia(
+                        m.nome,
+                        a.modalidades.map((x) => x.nome),
+                    ),
+                ),
+            ]);
             const dePara = Object.fromEntries(origem.map((c, i) => [c.id, copia.categorias[i].id]));
             const depois = {
                 ...a,
@@ -209,7 +209,7 @@ function EscolherDaModalidade({ modalidade: m, onCancelar }: { modalidade: Modal
 
 const vazio = (s: string) => !s.trim();
 
-/** Campos obrigatórios em branco no escopo (nomes, vagas da modalidade, quantidade e valor). A data limite é opcional. */
+/** Campos obrigatórios em branco no escopo (nomes, vagas da modalidade e valor). v0.70: quantidade do lote é opcional. */
 export function camposEmBranco(ms: Modalidade[]) {
     let n = 0;
     for (const m of ms) {
@@ -219,7 +219,6 @@ export function camposEmBranco(ms: Modalidade[]) {
             if (vazio(c.nome)) n++;
             for (const l of c.lotes) {
                 if (vazio(l.nome)) n++;
-                if (!l.vagas) n++;
                 if (l.valor == null) n++;
             }
         }
@@ -244,7 +243,9 @@ const RotuloEstreito = ({ children }: { children: ReactNode }) => (
     </span>
 );
 
-const COLUNAS_DO_LOTE = "@4xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,1fr)_17.5rem_14.5rem]";
+// v0.74 (SCE-353): colunas fixas para leitura e edição ficarem alinhadas; status e ações em colunas próprias.
+const COLUNAS_DO_LOTE = "@4xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.9fr)_minmax(0,1fr)_17.5rem_8rem_4.5rem]";
+const totalDeLotes = (ms: Modalidade[]) => ms.reduce((n, m) => n + m.categorias.reduce((k, c) => k + c.lotes.length, 0), 0);
 
 function RevisarCopia() {
     const { rascunho: r, atualizar } = useFormulario();
@@ -253,12 +254,19 @@ function RevisarCopia() {
     const f = r.fluxoDeCopia!;
     const visiveis = escopar(r.modalidades, f.escopo);
     const aRevisar = lotesARevisar(visiveis);
+    const total = totalDeLotes(visiveis);
     const emBranco = camposEmBranco(visiveis);
     const mudancas = diferencas(f.original ?? [], visiveis);
     const idsDoEscopo = new Set(visiveis.flatMap((m) => m.categorias.flatMap((c) => c.lotes.map((l) => l.id))));
 
     const marcarRevisados = (ids: Set<string>) =>
-        atualizar((a) => ({ ...a, modalidades: a.modalidades.map((m) => ({ ...m, categorias: m.categorias.map((c) => ({ ...c, lotes: c.lotes.map((l) => (ids.has(l.id) ? { ...l, revisar: false } : l)) })) })) }));
+        atualizar((a) => ({
+            ...a,
+            modalidades: a.modalidades.map((m) => ({
+                ...m,
+                categorias: m.categorias.map((c) => ({ ...c, lotes: c.lotes.map((l) => (ids.has(l.id) ? { ...l, revisar: false } : l)) })),
+            })),
+        }));
     const concluir = () => {
         atualizar((a) => ({ ...a, fluxoDeCopia: undefined }));
         setConfirmando(false);
@@ -274,20 +282,28 @@ function RevisarCopia() {
 
     return (
         <>
-            <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-start @3xl:justify-between">
+            {/* v0.74 (SCE-353): um só indicador de progresso no topo, com o texto em uma frase. */}
+            <div className="flex flex-col gap-3">
                 <p className="max-w-[65ch] text-sm text-tertiary">{t.guiadaRevisarDescricao}</p>
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    {aRevisar > 0 ? (
-                        <BadgeWithIcon type="pill-color" color="warning" size="md" iconLeading={AlertTriangle}>
-                            {t.lotesParaRevisar(aRevisar)}
-                        </BadgeWithIcon>
-                    ) : (
-                        <BadgeWithIcon type="pill-color" color="success" size="md" iconLeading={CheckCircle}>
-                            Todos os lotes revisados
-                        </BadgeWithIcon>
-                    )}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <div
+                        role="progressbar"
+                        aria-label="Lotes conferidos"
+                        aria-valuemin={0}
+                        aria-valuemax={total}
+                        aria-valuenow={total - aRevisar}
+                        className="h-2 w-full max-w-xs overflow-hidden rounded-full bg-quaternary"
+                    >
+                        <div
+                            className={cx("h-full rounded-full transition-[width] duration-300", aRevisar ? "bg-brand-solid" : "bg-success-solid")}
+                            style={{ width: `${total ? ((total - aRevisar) / total) * 100 : 100}%` }}
+                        />
+                    </div>
+                    <span className={cx("text-sm font-medium", aRevisar ? "text-secondary" : "text-success-primary")}>
+                        {aRevisar ? `${total - aRevisar} de ${total} lotes conferidos` : "Todos os lotes conferidos"}
+                    </span>
                     {emBranco > 0 && (
-                        <Badge type="pill-color" color="gray" size="md">
+                        <Badge type="pill-color" color="gray" size="sm">
                             {t.camposEmBranco(emBranco)}
                         </Badge>
                     )}
@@ -373,9 +389,9 @@ function BlocoDaModalidade({ modalidade: m, onMarcar, nomeFixo }: { modalidade: 
                         </Badge>
                     )}
                     {pendentes > 0 && (
-                        <BadgeWithIcon type="pill-color" color="warning" size="sm" iconLeading={AlertTriangle}>
-                            {`${t.ajustar}: ${pendentes === 1 ? "1 lote" : `${pendentes} lotes`}`}
-                        </BadgeWithIcon>
+                        <Badge type="pill-color" color="warning" size="sm">
+                            {`${pendentes} a revisar`}
+                        </Badge>
                     )}
                 </div>
                 {nomeFixo ? (
@@ -421,28 +437,64 @@ function BlocoDaModalidade({ modalidade: m, onMarcar, nomeFixo }: { modalidade: 
     );
 }
 
-/** Categoria: sub-bloco recuado com rótulo "Categoria" e a tabela dos lotes (cabeçalho das colunas uma vez só). */
+/** Categoria: título com resumo e status; os lotes em leitura, editáveis linha a linha (v0.74, SCE-353). */
 function BlocoDaCategoria({ modalidade: m, categoriaId, onMarcar }: { modalidade: Modalidade; categoriaId: string; onMarcar: (ids: Set<string>) => void }) {
     const { atualizar } = useFormulario();
     const { t } = useVocabulario();
     const c = m.categorias.find((x) => x.id === categoriaId)!;
     const pendentes = c.lotes.filter((l) => l.revisar);
+    const [editandoNome, setEditandoNome] = useState(vazio(c.nome));
+    const vagas = c.lotes.every((l) => l.vagas != null) ? c.lotes.reduce((n, l) => n + (l.vagas ?? 0), 0) : null;
+    const resumo = [c.lotes.length === 1 ? "1 lote" : `${c.lotes.length} lotes`, vagas != null && c.lotes.length ? `${vagas.toLocaleString("pt-BR")} vagas` : null]
+        .filter(Boolean)
+        .join(" · ");
     return (
         // v0.25 (critique UI-VIS-019): a categoria é um subgrupo da modalidade (linha e espaço), não outra caixa.
         <div className="flex flex-col gap-3 border-t border-secondary pt-5 first:border-t-0 first:pt-0">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <span className="text-sm font-medium text-tertiary">{t.nivel2.Um}</span>
-                    <CampoTexto
-                        id={CAMPO.catNome(c.id)}
-                        label={t.nomeDoNivel2}
-                        ocultarLabel
-                        className="w-full max-w-sm"
-                        valor={c.nome}
-                        onChange={(nome) => atualizar(comCategoria(m.id, c.id, (x) => ({ ...x, nome })))}
-                        dica={vazio(c.nome) ? <Falta /> : undefined}
-                    />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="text-xs font-medium text-tertiary">{t.nivel2.Um}</span>
+                    {editandoNome ? (
+                        <CampoTexto
+                            id={CAMPO.catNome(c.id)}
+                            label={t.nomeDoNivel2}
+                            ocultarLabel
+                            className="w-full max-w-sm"
+                            valor={c.nome}
+                            onChange={(nome) => atualizar(comCategoria(m.id, c.id, (x) => ({ ...x, nome })))}
+                            onBlur={() => !vazio(c.nome) && setEditandoNome(false)}
+                            dica={vazio(c.nome) ? <Falta /> : undefined}
+                        />
+                    ) : (
+                        <div className="flex min-w-0 items-center gap-1">
+                            <span id={CAMPO.catNome(c.id)} className="truncate text-md font-semibold text-primary">
+                                {c.nome}
+                            </span>
+                            <ButtonUtility
+                                size="xs"
+                                color="tertiary"
+                                icon={Edit01}
+                                tooltip={`Renomear ${t.nivel2.um}`}
+                                aria-label={t.editarNivel2(c.nome)}
+                                onClick={() => setEditandoNome(true)}
+                            />
+                            <span className="ml-1 text-sm text-tertiary">{resumo}</span>
+                        </div>
+                    )}
                 </div>
+                {c.lotes.length > 0 && (
+                    <div className="flex items-center gap-2">
+                        {pendentes.length > 0 ? (
+                            <Button size="sm" color="secondary" iconLeading={Check} onClick={() => onMarcar(new Set(pendentes.map((l) => l.id)))}>
+                                Confirmar {t.nivel2.um}
+                            </Button>
+                        ) : (
+                            <BadgeWithIcon type="pill-color" color="success" size="sm" iconLeading={CheckCircle}>
+                                Conferid{t.nivel2.genero === "f" ? "a" : "o"}
+                            </BadgeWithIcon>
+                        )}
+                    </div>
+                )}
             </div>
 
             {c.lotes.length === 0 ? (
@@ -454,32 +506,38 @@ function BlocoDaCategoria({ modalidade: m, categoriaId, onMarcar }: { modalidade
                 </div>
             ) : (
                 <div role="table" aria-label={`Lotes de ${c.nome.trim() || t.nivel2SemNome}`} className="flex flex-col">
-                    {/* Cabeçalho das colunas, uma vez só (tabela larga); empilhado, cada campo mostra o rótulo. */}
                     <div role="row" className={cx("hidden gap-3 border-b border-secondary pb-2 text-xs font-semibold text-tertiary @4xl:grid", COLUNAS_DO_LOTE)}>
                         <span role="columnheader">Lote</span>
                         <span role="columnheader">Quantidade</span>
                         <span role="columnheader">Valor</span>
-                        <span role="columnheader">Data limite (opcional)</span>
+                        <span role="columnheader">Data limite</span>
                         <span role="columnheader">Status</span>
+                        <span role="columnheader" className="sr-only">
+                            Ações
+                        </span>
                     </div>
                     {c.lotes.map((l) => (
                         <LinhaDoLote key={l.id} modalidade={m} categoriaId={c.id} lote={l} />
                     ))}
                 </div>
             )}
-            {/* v0.29: o atalho da categoria fica depois dos lotes, para confirmar só o que já passou pelos olhos. */}
-            {pendentes.length > 1 && (
-                <Button size="sm" color="secondary" iconLeading={Check} onClick={() => onMarcar(new Set(pendentes.map((l) => l.id)))} className="self-end">
-                    Confirmar os lotes acima
-                </Button>
-            )}
         </div>
     );
 }
 
+/** Valor em leitura: texto, com o rótulo visível só quando a tabela empilha. */
+const Leitura = ({ rotulo, children }: { rotulo: string; children: ReactNode }) => (
+    <div role="cell" className="flex min-w-0 flex-col gap-0.5 @4xl:justify-center">
+        <RotuloEstreito>{rotulo}</RotuloEstreito>
+        <span className="truncate text-sm text-primary">{children}</span>
+    </div>
+);
+
 function LinhaDoLote({ modalidade: m, categoriaId, lote: l }: { modalidade: Modalidade; categoriaId: string; lote: Lote }) {
     const { atualizar } = useFormulario();
-    // Mexer em qualquer campo marca o lote como revisado (SCE-191); o botão faz o mesmo sem mudar nada.
+    // Lote sem nome ou sem valor já abre em edição (é o que falta preencher).
+    const [editando, setEditando] = useState(vazio(l.nome) || l.valor == null);
+    // Mexer em qualquer campo marca o lote como revisado (SCE-191).
     const set = (mudanca: Partial<Lote>) => atualizar(comLote(m.id, categoriaId, l.id, (x) => ({ ...x, ...mudanca, revisar: false })));
     const nome = l.nome.trim() || "lote";
     const remover = () => {
@@ -489,15 +547,74 @@ function LinhaDoLote({ modalidade: m, categoriaId, lote: l }: { modalidade: Moda
             action: { label: "Desfazer", onClick: () => atualizar(comCategoria(m.id, categoriaId, (x) => ({ ...x, lotes: antes }))) },
         });
     };
+    const status = l.revisar ? (
+        <Badge type="pill-color" color="warning" size="sm">
+            A revisar
+        </Badge>
+    ) : (
+        <BadgeWithIcon type="pill-color" color="success" size="sm" iconLeading={CheckCircle}>
+            Conferido
+        </BadgeWithIcon>
+    );
+    const acoes = (
+        <div role="cell" className="flex items-center justify-end gap-1 @4xl:min-h-10">
+            {editando ? (
+                <ButtonUtility
+                    size="sm"
+                    color="tertiary"
+                    icon={Check}
+                    tooltip="Concluir edição"
+                    aria-label={`Concluir edição de ${nome}`}
+                    onClick={() => (set({}), setEditando(false))}
+                />
+            ) : (
+                <ButtonUtility size="sm" color="tertiary" icon={Edit01} tooltip="Editar lote" aria-label={`Editar ${nome}`} onClick={() => setEditando(true)} />
+            )}
+            <ButtonUtility size="sm" color="tertiary" icon={Trash01} tooltip="Excluir lote" aria-label={`Excluir ${nome}`} onClick={remover} />
+        </div>
+    );
+
+    if (!editando)
+        return (
+            // v0.74 (SCE-353): leitura por padrão; clicar na linha abre a edição.
+            <div
+                role="row"
+                onClick={(e) => !(e.target as HTMLElement).closest("button") && setEditando(true)}
+                className={cx(
+                    "grid cursor-pointer items-center gap-3 border-b border-secondary px-1 py-3 transition-colors last:border-b-0 hover:bg-primary_hover @lg:grid-cols-2",
+                    COLUNAS_DO_LOTE,
+                )}
+            >
+                <Leitura rotulo="Lote">
+                    <span className="font-medium">{l.nome}</span>
+                </Leitura>
+                <Leitura rotulo="Quantidade">{l.vagas == null ? <span className="text-tertiary">Sem limite</span> : l.vagas.toLocaleString("pt-BR")}</Leitura>
+                <Leitura rotulo="Valor">{formatarReais(l.valor ?? 0)}</Leitura>
+                <Leitura rotulo="Data limite">{l.dataLimite ? formatarDataHora(l.dataLimite) : <span className="text-tertiary">Vira quando esgotar</span>}</Leitura>
+                <div role="cell" className="flex items-center">
+                    {status}
+                </div>
+                {acoes}
+            </div>
+        );
+
     return (
-        <div role="row" className={cx("grid items-start gap-3 border-b border-secondary py-3 last:border-b-0 @lg:grid-cols-2", COLUNAS_DO_LOTE)}>
+        <div role="row" className={cx("grid items-start gap-3 border-b border-secondary bg-secondary/40 px-1 py-3 last:border-b-0 @lg:grid-cols-2", COLUNAS_DO_LOTE)}>
             <div role="cell" className="flex flex-col gap-1.5">
                 <RotuloEstreito>Lote</RotuloEstreito>
-                <CampoTexto id={CAMPO.loteNome(l.id)} label="Lote" ocultarLabel placeholder="Ex.: 1º lote" valor={l.nome} onChange={(nome) => set({ nome })} dica={vazio(l.nome) ? <Falta /> : undefined} />
+                <CampoTexto
+                    id={CAMPO.loteNome(l.id)}
+                    label="Lote"
+                    ocultarLabel
+                    placeholder="Ex.: 1º lote"
+                    valor={l.nome}
+                    onChange={(nome) => set({ nome })}
+                    dica={vazio(l.nome) ? <Falta /> : undefined}
+                />
             </div>
             <div role="cell" className="flex flex-col gap-1.5">
                 <RotuloEstreito>Quantidade</RotuloEstreito>
-                <CampoNumero id={CAMPO.loteVagas(l.id)} label="Quantidade" ocultarLabel semSetas placeholder="Ex.: 200" valor={l.vagas} onChange={(vagas) => set({ vagas })} dica={!l.vagas ? <Falta /> : undefined} />
+                <CampoNumero id={CAMPO.loteVagas(l.id)} label="Quantidade" ocultarLabel semSetas placeholder="Sem limite" valor={l.vagas} onChange={(vagas) => set({ vagas })} />
             </div>
             <div role="cell" className="flex flex-col gap-1.5">
                 <RotuloEstreito>Valor</RotuloEstreito>
@@ -515,29 +632,19 @@ function LinhaDoLote({ modalidade: m, categoriaId, lote: l }: { modalidade: Moda
             </div>
             <div role="cell" className="flex flex-col gap-1.5">
                 <RotuloEstreito>Data limite (opcional)</RotuloEstreito>
-                <CampoDataHora id={CAMPO.loteLimite(l.id)} label="Data limite" ocultarLabel valor={l.dataLimite} onChange={(dataLimite) => set({ dataLimite })} />
+                <CampoDataHora
+                    id={CAMPO.loteLimite(l.id)}
+                    label="Data limite"
+                    ocultarLabel
+                    valor={l.dataLimite}
+                    onChange={(dataLimite) => set({ dataLimite })}
+                    dica="Em branco: vira quando esgotar."
+                />
             </div>
-            <div role="cell" className="flex items-center gap-2 @4xl:min-h-10">
-                {l.revisar ? (
-                    /* v0.17 (SCE-230): ícone de revisar em amarelo e o botão curto "Revisado" ao lado. */
-                    <>
-                        <Tooltip title="Lote a revisar" description="Confira quantidade, valor e data limite.">
-                            <TooltipTrigger aria-label="Lote a revisar" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-warning-primary text-fg-warning-primary">
-                                <AlertTriangle className="size-4" aria-hidden="true" />
-                            </TooltipTrigger>
-                        </Tooltip>
-                        {/* v0.25 (critique UI-TXT-004): ação "Confirmar"; o status resultante é o selo "Revisado". */}
-                        <Button size="sm" color="primary" iconLeading={Check} aria-label={`Confirmar ${nome}`} onClick={() => set({})}>
-                            Confirmar
-                        </Button>
-                    </>
-                ) : (
-                    <BadgeWithIcon type="pill-color" color="success" size="sm" iconLeading={CheckCircle}>
-                        Revisado
-                    </BadgeWithIcon>
-                )}
-                <ButtonUtility size="sm" color="tertiary" icon={Trash01} tooltip="Excluir lote" aria-label={`Excluir ${nome}`} onClick={remover} className="ml-auto" />
+            <div role="cell" className="flex items-center @4xl:min-h-10">
+                {status}
             </div>
+            {acoes}
         </div>
     );
 }

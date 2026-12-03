@@ -1,7 +1,7 @@
 import { agoraIsoLocal, CAMPO } from "./campos";
 import { regrasDe, vagasDaCategoria } from "./modelos";
 import { MSG } from "./opcoes";
-import { aberturasDe, categoriasDaConfiguracao } from "./vendas";
+import { aberturasDaCategoria, aberturasDe, categoriasDaConfiguracao } from "./vendas";
 import { idsDasCategorias, precisaDefinirEstoque, temOpcoes } from "./perguntas";
 import type { Categoria, Pendencia, Pergunta, Rascunho, SecaoId } from "./tipos";
 import type { Vocabulario } from "./vocabulario";
@@ -40,13 +40,15 @@ export function validar(r: Rascunho, t: Vocabulario): Pendencia[] {
     if (!(regras.limitePorComprador && regras.limitePorComprador >= 1)) add("evento", CAMPO.limitePorComprador, MSG.limiteDoEvento);
     else if (limiteUnico && regras.limitePorComprador > 1) add("evento", CAMPO.limitePorComprador, MSG.limiteUnico);
     // v0.20 (SCE-241): período da troca de titularidade, dentro do evento (futuro e até a largada).
-    if (regras.trocaDeTitularidade) {
-        if (!regras.trocaInicio) add("evento", CAMPO.trocaInicio, MSG.trocaInicioVazio);
-        else if (regras.trocaInicio <= agora) add("evento", CAMPO.trocaInicio, MSG.dataPassada);
-        if (!regras.trocaFim) add("evento", CAMPO.trocaFim, MSG.trocaFimVazio);
-        else if (regras.trocaInicio && regras.trocaFim <= regras.trocaInicio) add("evento", CAMPO.trocaFim, MSG.trocaFimAntes);
-        else if (r.largada && regras.trocaFim > r.largada) add("evento", CAMPO.trocaFim, MSG.trocaDepoisDaLargada);
-    }
+    // v0.73 (SCE-352): datas opcionais (em branco = desde a compra / até a largada); só valida o que foi informado.
+    const periodoDaTroca = (ligada: boolean | undefined, inicio: string | undefined, fim: string | undefined, campoInicio: string, campoFim: string) => {
+        if (!ligada) return;
+        if (inicio && inicio <= agora) add("evento", campoInicio, MSG.trocaInicioPassado);
+        if (fim && inicio && fim <= inicio) add("evento", campoFim, MSG.trocaFimAntes);
+        else if (fim && r.largada && fim > r.largada) add("evento", campoFim, MSG.trocaDepoisDaLargada);
+    };
+    periodoDaTroca(regras.trocaDeTitularidade, regras.trocaInicio, regras.trocaFim, CAMPO.trocaInicio, CAMPO.trocaFim);
+    periodoDaTroca(regras.trocaDeInscricao, regras.trocaInscricaoInicio, regras.trocaInscricaoFim, CAMPO.trocaInscricaoInicio, CAMPO.trocaInscricaoFim);
     // Imagem é opcional: não entra nas pendências de publicar (SCE-14).
 
     /* 2. Modalidades e categorias (RN-01) */
@@ -81,13 +83,21 @@ export function validar(r: Rascunho, t: Vocabulario): Pendencia[] {
             }
             if (c.lotes.length === 0) add("modalidades", CAMPO.catLotes(c.id), t.msgSemLote, cat);
             if (c.pcd && !r.formularioParticipacao) add("modalidades", `campo-cat-${c.id}-pcd`, MSG.formularioPcdInativo, cat);
-            for (const l of c.lotes) {
+            c.lotes.forEach((l, i) => {
                 const lote = { ...cat, contexto: `${ctx}, ${nomeOu(l.nome, "lote sem nome")}` };
                 if (vazio(l.nome)) add("modalidades", CAMPO.loteNome(l.id), MSG.nomeDoLote, lote);
                 if (l.valor == null || Number.isNaN(l.valor) || l.valor < 0) add("modalidades", CAMPO.loteValor(l.id), MSG.valorInvalido, lote);
-                if (!(l.vagas && l.vagas > 0)) add("modalidades", CAMPO.loteVagas(l.id), MSG.maiorQueZero, { ...lote, contexto: `${lote.contexto}, vagas` });
-                if (l.dataLimite && l.dataLimite <= agora) add("modalidades", CAMPO.loteLimite(l.id), MSG.dataLimitePassada, lote);
-            }
+                // v0.70 (SCE-341): quantidade opcional (em branco, usa as vagas da modalidade); preenchida, de 1 até as vagas da modalidade.
+                if (l.vagas != null && !(l.vagas > 0)) add("modalidades", CAMPO.loteVagas(l.id), MSG.maiorQueZero, { ...lote, contexto: `${lote.contexto}, quantidade` });
+                else if (l.vagas != null && m.vagas && l.vagas > m.vagas) add("modalidades", CAMPO.loteVagas(l.id), MSG.loteAcimaDaModalidade(m.vagas, nomeOu(m.nome, t.nivel1SemNome)), { ...lote, contexto: `${lote.contexto}, quantidade` });
+                // v0.71 (SCE-342): com mais de um lote, o lote sem quantidade (usa as vagas da modalidade) precisa de data limite
+                // para o próximo começar; com quantidade, a data é opcional (vira quando a quantidade acaba). Datas em ordem crescente.
+                const ultimo = i === c.lotes.length - 1;
+                const anterior = c.lotes.slice(0, i).reverse().find((x) => x.dataLimite)?.dataLimite;
+                if (!l.dataLimite && !ultimo && l.vagas == null) add("modalidades", CAMPO.loteLimite(l.id), MSG.dataLimiteObrigatoria, lote);
+                else if (l.dataLimite && l.dataLimite <= agora) add("modalidades", CAMPO.loteLimite(l.id), MSG.dataLimitePassada, lote);
+                else if (l.dataLimite && anterior && l.dataLimite <= anterior) add("modalidades", CAMPO.loteLimite(l.id), MSG.dataLimiteForaDeOrdem, lote);
+            });
         }
     }
 
@@ -174,7 +184,7 @@ const capacidade = (r: Rascunho, q: Pergunta) => {
     for (const m of r.modalidades) {
         const ligadas = m.categorias.filter((c) => q.vinculos[c.id]);
         if (!ligadas.length) continue;
-        const somaCategorias = ligadas.reduce((s, c) => s + vagasDaCategoria(c), 0);
+        const somaCategorias = ligadas.reduce((s, c) => s + vagasDaCategoria(c, m.vagas), 0);
         const daModalidade = m.vagas ?? 0;
         total += Math.min(somaCategorias, daModalidade);
     }
@@ -210,6 +220,11 @@ export function avisos(r: Rascunho, t: Vocabulario): Pendencia[] {
             // v0.8 (SCE-191): lote copiado ou duplicado ainda não revisado.
             for (const l of c.lotes)
                 if (l.revisar) lista.push({ secao: "modalidades", campo: CAMPO.loteNome(l.id), texto: MSG.loteARevisar, ajuste: true, ...cat, contexto: `${cat.contexto}, ${nomeOu(l.nome, "lote sem nome")}` });
+            // v0.70 (SCE-342): o último lote vira antes do fim das vendas: a categoria para de vender antes da hora.
+            const ultimoLote = c.lotes[c.lotes.length - 1];
+            const fimDasVendas = aberturasDaCategoria(r, c).reduce((f, a) => (a.fim > f ? a.fim : f), "");
+            if (ultimoLote?.dataLimite && fimDasVendas && ultimoLote.dataLimite < fimDasVendas)
+                lista.push({ secao: "modalidades", campo: CAMPO.loteLimite(ultimoLote.id), texto: MSG.ultimoLoteAntesDoFim, ...cat, contexto: `${cat.contexto}, ${nomeOu(ultimoLote.nome, "lote sem nome")}` });
             const regra = regraSugerida(c);
             if (regra) lista.push({ secao: "modalidades", campo: CAMPO.catNome(c.id), texto: textoDaRegraSugerida(t, regra), ...cat });
             if (r.perguntas.length > 0 && !r.perguntas.some((q) => q.vinculos[c.id])) lista.push({ secao: "inscricao", campo: CAMPO.catPerguntas(c.id), texto: t.avisoNivel2SemPergunta, ...cat });
