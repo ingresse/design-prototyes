@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft } from "@untitledui/icons";
+import { AlertTriangle, ArrowLeft, Check } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { AvisoDeCopia, CabecalhoDaPagina } from "../components/cabecalho";
 import { ProvedorDoFormulario, useFormulario } from "../components/contexto";
@@ -17,6 +17,8 @@ import { horaAgora, irParaCampo } from "../data/campos";
 import { IDS_DAS_SECOES, secoes } from "../data/opcoes";
 import { useVocabulario, type Vocabulario } from "../data/vocabulario";
 import { salvarAgora } from "../data/rascunho";
+import { lotesPorRevisar, marcarTodosRevisados } from "../data/modelos";
+import { idDoLoteNaTabela } from "../components/secao-modalidades";
 import type { SecaoId } from "../data/tipos";
 
 /* ------------------------------------------------------------------ */
@@ -128,7 +130,30 @@ function Assistente({ passo, visitados, irPara, onReverTour }: { passo: number; 
         mudarDePasso(passo + 1);
     };
 
+    // v0.77 (SCE-354): lotes copiados ainda não revisados. Dá para seguir as etapas, mas não para publicar.
+    const aRevisar = lotesPorRevisar(rascunho);
+    const marcarTodos = () => {
+        const n = aRevisar.length;
+        atualizar(marcarTodosRevisados);
+        toast.success(n === 1 ? "1 lote marcado como revisado" : `${n} lotes marcados como revisados`);
+    };
+    const irParaPrimeiroARevisar = () => {
+        const primeiro = aRevisar[0];
+        mudarDePasso(PASSOS.findIndex((p) => p.id === "modalidades"));
+        if (!primeiro) return;
+        setTimeout(() => {
+            const el = document.getElementById(idDoLoteNaTabela(primeiro.id));
+            el?.scrollIntoView({ behavior: "smooth", block: "center" });
+            el?.querySelector<HTMLElement>("input")?.focus({ preventScroll: true });
+        }, 350);
+    };
+
     const publicar = () => {
+        if (aRevisar.length > 0) {
+            toast.error(aRevisar.length === 1 ? "Revise o lote copiado antes de publicar" : `Revise os ${aRevisar.length} lotes copiados antes de publicar`);
+            document.getElementById("aviso-lotes-a-revisar")?.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+        }
         tentar(IDS_DAS_SECOES);
         if (pendencias.length > 0) {
             toast.error(pendencias.length === 1 ? "Falta 1 item para abrir as inscrições" : `Faltam ${pendencias.length} itens para abrir as inscrições`);
@@ -157,6 +182,28 @@ function Assistente({ passo, visitados, irPara, onReverTour }: { passo: number; 
                 {atual.id === "modalidades" && <SecaoModalidades />}
                 {atual.id === "inscricao" && <SecaoFormulario />}
                 {atual.id === "vendas" && <SecaoVendas />}
+                {atual.id === "revisao" && aRevisar.length > 0 && (
+                    /* v0.77 (SCE-354): na publicação, lote a revisar bloqueia, com as duas saídas rápidas. */
+                    <div id="aviso-lotes-a-revisar" role="alert" className="flex scroll-mt-24 flex-col gap-3 rounded-xl bg-warning-primary p-4 ring-1 ring-fg-warning-secondary sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-3">
+                            <AlertTriangle className="mt-0.5 size-5 shrink-0 text-fg-warning-primary" aria-hidden="true" />
+                            <div className="flex flex-col gap-0.5">
+                                <p className="text-sm font-semibold text-primary">
+                                    {aRevisar.length === 1 ? "1 lote copiado ainda não foi revisado" : `${aRevisar.length} lotes copiados ainda não foram revisados`}
+                                </p>
+                                <p className="text-sm text-tertiary">Para publicar, confirme os lotes. Se os valores copiados estiverem certos, marque todos de uma vez.</p>
+                            </div>
+                        </div>
+                        <div className="flex shrink-0 flex-wrap gap-2">
+                            <Button color="secondary" size="sm" onClick={irParaPrimeiroARevisar}>
+                                Revisar
+                            </Button>
+                            <Button color="primary" size="sm" iconLeading={Check} onClick={marcarTodos}>
+                                Marcar todos como revisados
+                            </Button>
+                        </div>
+                    </div>
+                )}
                 {atual.id === "revisao" && <Revisao onEditar={(s) => mudarDePasso(PASSOS.findIndex((p) => p.id === s))} />}
             </div>
 
@@ -185,10 +232,18 @@ function Assistente({ passo, visitados, irPara, onReverTour }: { passo: number; 
                             </Button>
                         </>
                     ) : atual.id === "modalidades" && rascunho.fluxoDeCopia ? null : (
-                        /* Na cópia guiada, as ações ficam na própria etapa (SCE-180). */
-                        <Button color="primary" size="md" onClick={avancar}>
-                            Salvar e continuar
-                        </Button>
+                        <>
+                            {/* v0.77 (SCE-354): dá para seguir com os valores copiados e revisar depois; o atalho confirma tudo de uma vez. */}
+                            {atual.id === "modalidades" && aRevisar.length > 0 && (
+                                <Button color="secondary" size="md" iconLeading={Check} onClick={marcarTodos}>
+                                    Marcar todos como revisados
+                                </Button>
+                            )}
+                            {/* Na cópia guiada, as ações ficam na própria etapa (SCE-180). */}
+                            <Button color="primary" size="md" onClick={avancar}>
+                                Salvar e continuar
+                            </Button>
+                        </>
                     )}
                 </div>
             </footer>

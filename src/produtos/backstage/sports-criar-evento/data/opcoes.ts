@@ -178,6 +178,11 @@ export const MSG = {
     nomeDoLote: "Informe o nome do lote",
     valorInvalido: "Informe um valor válido",
     dataLimitePassada: "A data limite precisa ser futura",
+    // v0.70 (SCE-341, SCE-342)
+    dataLimiteObrigatoria: "Informe a quantidade ou a data limite: sem uma delas, o próximo lote não começa",
+    ultimoLoteAntesDoFim: "O último lote termina antes do fim das vendas: depois dessa data, esta inscrição para de vender",
+    dataLimiteForaDeOrdem: "Escolha uma data depois da data limite do lote anterior",
+    loteAcimaDaModalidade: (vagas: number, nome: string) => `Informe até ${vagas.toLocaleString("pt-BR")}: são as vagas de ${nome}`,
     /** v0.8: lote copiado ou duplicado que ainda não foi revisado. Não impede publicar. */
     loteARevisar: "Lote copiado: confira quantidade, valor e data limite",
     faltaPreencher: "Falta preencher",
@@ -198,6 +203,8 @@ export const MSG = {
     trocaFimVazio: "Informe até quando a troca de titularidade é permitida",
     trocaFimAntes: "O fim precisa ser depois do início",
     trocaDepoisDaLargada: "A troca precisa terminar até a largada do evento",
+    /** v0.73 (SCE-352): o início da troca, quando informado, não pode ser no passado. */
+    trocaInicioPassado: "Escolha uma data a partir de agora ou deixe em branco para valer desde a compra",
     /** v0.18 (SCE-236): categoria só para PCD num evento com o formulário de participação desativado. */
     formularioPcdInativo: "Ative o formulário de participação do evento: sem ele, ninguém consegue pedir para participar como PCD",
 };

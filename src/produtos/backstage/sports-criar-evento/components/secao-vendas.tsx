@@ -582,7 +582,7 @@ function SeletorDeCategorias({ selecionadas, invalido, onChange }: { selecionada
                                         <ItemDaArvore
                                             nivel={2}
                                             nome={x.nome.trim() || t.nivel2SemNome}
-                                            detalhe={`${resumoDaCategoria(x)}, ${lotesDaCategoria(x).replace(/^\S/, (y) => y.toLowerCase())}${vagasDaCategoria(x) ? `, ${vagasDaCategoria(x).toLocaleString("pt-BR")} vagas` : ""}`}
+                                            detalhe={`${resumoDaCategoria(x)}, ${lotesDaCategoria(x).replace(/^\S/, (y) => y.toLowerCase())}${vagasDaCategoria(x, m.vagas) ? `, ${vagasDaCategoria(x, m.vagas).toLocaleString("pt-BR")} vagas` : ""}`}
                                             isSelected={marcadas.has(x.id)}
                                             onChange={(sim) => com([x.id], sim)}
                                         />

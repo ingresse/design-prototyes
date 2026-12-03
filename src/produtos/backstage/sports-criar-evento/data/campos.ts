@@ -15,6 +15,8 @@ export const CAMPO = {
     emailBanner: "campo-email-banner",
     trocaInicio: "campo-troca-inicio",
     trocaFim: "campo-troca-fim",
+    trocaInscricaoInicio: "campo-troca-inscricao-inicio",
+    trocaInscricaoFim: "campo-troca-inscricao-fim",
     descricao: "campo-descricao",
     modalidades: "campo-modalidades",
     modNome: (id: string) => `campo-mod-${id}-nome`,

@@ -143,10 +143,12 @@ interface CampoTextoProps {
     /** Rótulo só para leitor de tela (linhas de lista com cabeçalho de coluna). */
     ocultarLabel?: boolean;
     className?: string;
+    /** v0.79: "sm" para edição dentro de linha de tabela (mesmo corpo de texto da tabela). */
+    tamanho?: "sm" | "md";
 }
 
 /** Texto curto: TextField + Label (com ?) + InputBase + HintText do DS, com contador opcional. */
-export const CampoTexto = ({ id, label, valor, onChange, onBlur, erro, dica, tooltip, placeholder, isRequired, isReadOnly, limite, inputMode, autoFocus, ocultarLabel, className }: CampoTextoProps) => (
+export const CampoTexto = ({ id, label, valor, onChange, onBlur, erro, dica, tooltip, placeholder, isRequired, isReadOnly, limite, inputMode, autoFocus, ocultarLabel, className, tamanho = "md" }: CampoTextoProps) => (
     <div id={id} data-erro={erro ? "" : undefined} className={cx("min-w-0 scroll-mt-6", className)}>
         <TextField
             value={valor}
@@ -158,6 +160,7 @@ export const CampoTexto = ({ id, label, valor, onChange, onBlur, erro, dica, too
             maxLength={limite}
             autoFocus={autoFocus}
             inputMode={inputMode}
+            size={tamanho}
         >
             <Label isRequired={isRequired} tooltip={tooltip} className={ocultarLabel ? "sr-only" : undefined}>
                 {label}
@@ -215,10 +218,12 @@ interface CampoNumeroProps {
     className?: string;
     /** v0.17 (SCE-230): sem as setas de aumentar e diminuir (valores digitados, como preço e quantidade em tabela). */
     semSetas?: boolean;
+    /** v0.79: "sm" para edição dentro de linha de tabela. */
+    tamanho?: "sm" | "md";
 }
 
 /** Número (e valor em R$ com máscara): NumberField do React Aria com Label, InputNumberBase e HintText do DS. */
-export const CampoNumero = ({ id, label, valor, onChange, onBlur, erro, dica, tooltip, placeholder, isRequired, isDisabled, formato, isInvalid, ocultarLabel, className, semSetas }: CampoNumeroProps) => (
+export const CampoNumero = ({ id, label, valor, onChange, onBlur, erro, dica, tooltip, placeholder, isRequired, isDisabled, formato, isInvalid, ocultarLabel, className, semSetas, tamanho = "md" }: CampoNumeroProps) => (
     <div id={id} data-erro={erro ? "" : undefined} className={cx("min-w-0 scroll-mt-6", className)}>
         <AriaNumberField
             value={valor ?? Number.NaN}
@@ -237,7 +242,7 @@ export const CampoNumero = ({ id, label, valor, onChange, onBlur, erro, dica, to
                     {label}
                 </Label>
             </AriaButtonContext.Provider>
-            <InputNumberBase placeholder={placeholder} isInvalid={!!erro || isInvalid} isDisabled={isDisabled} wrapperClassName={semSetas ? "[&>div:last-child]:hidden" : undefined} />
+            <InputNumberBase size={tamanho} placeholder={placeholder} isInvalid={!!erro || isInvalid} isDisabled={isDisabled} wrapperClassName={semSetas ? "[&>div:last-child]:hidden" : undefined} />
             <Rodape hint={erro ?? dica} isInvalid={!!erro} />
         </AriaNumberField>
     </div>
@@ -356,10 +361,15 @@ export const CampoDataHora = ({
     minimo,
     maximo,
     desabilitado,
+    horaPadrao,
+    compacto,
 }: {
+    /** v0.79: versão pequena, para edição dentro de linha de tabela. */
+    compacto?: boolean;
     id: string;
     label: string;
     valor: string;
+    horaPadrao?: string;
     minimo?: string;
     maximo?: string;
     desabilitado?: boolean;
@@ -376,6 +386,8 @@ export const CampoDataHora = ({
     <CampoDataEHora
         id={id}
         label={label}
+        horaPadrao={horaPadrao}
+        compacto={compacto}
         ocultarLabel={ocultarLabel}
         valor={valor}
         minimo={minimo}

@@ -132,7 +132,7 @@ export interface StatusDeVenda {
 }
 
 /** Aberturas com datas válidas que vendem a categoria (em alguma configuração com canal). */
-const aberturasDaCategoria = (r: Rascunho, c: Categoria) =>
+export const aberturasDaCategoria = (r: Rascunho, c: Categoria) =>
     aberturasDe(r).filter((a) => a.inicio && a.fim && a.fim > a.inicio && a.configuracoes.some((cfg) => cfg.canais.length && cfg.categorias.includes(c.id)));
 
 /** Item de protótipo (SCE-264): a última categoria à venda da primeira modalidade aparece esgotada. */
