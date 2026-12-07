@@ -10,6 +10,7 @@ import { Select } from "@/components/base/select/select";
 import { BackstageLayout } from "../../components/Backstage";
 import { useEventoAtual } from "../../eventos/data/eventos";
 import { LinhaCarregando, LinhaIngresso, type EstadoLinha } from "../components/linha-ingresso";
+import { ModalEntrada, type AcaoEntrada } from "../components/modal-entrada";
 import { PainelSimulacao, type Simulacao } from "../components/painel-simulacao";
 import { CabecalhoEntrada, TemaEntrada } from "../components/ui-entrada";
 import {
@@ -73,6 +74,8 @@ export function ControleDeEntrada() {
     useEffect(() => setIngressos(gerarIngressos(evento.id, sessoes)), [evento.id, sessoes]);
 
     const [sessaoId, setSessaoId] = useState(sessoes[0].id);
+    /** Validar ou desfazer à espera de confirmação no modal. */
+    const [pedido, setPedido] = useState<{ ingresso: IngressoEntrada; acao: AcaoEntrada } | null>(null);
     const [busca, setBusca] = useState("");
     const [plataforma, setPlataforma] = useState<"todas" | Plataforma>("todas");
     const [grupo, setGrupo] = useState("todos");
@@ -171,12 +174,14 @@ export function ControleDeEntrada() {
             });
             setEstado(ingresso.id, null);
             if (validar)
-                toast.success(`Entrada validada: ${ingresso.nome}`, {
+                // Logo depois de validar, o desfazer do aviso não pede confirmação: é o caso do clique errado, com o contexto fresco.
+                toast.success(`Entrada validada · ${ingresso.nome}`, {
                     description: `${ingresso.grupo} · ${ingresso.tipo}`,
+                    action: { label: "Desfazer", onClick: () => alternar({ ...ingresso, validacao: null }, false) },
                 });
             else
-                toast.success(`Validação desfeita: ${ingresso.nome}`, {
-                    description: "O ingresso voltou para não validado.",
+                toast.success("Validação desfeita", {
+                    description: `O ingresso de ${ingresso.nome} está liberado de novo.`,
                 });
         }, ATRASO_ACAO);
     };
@@ -409,7 +414,8 @@ export function ControleDeEntrada() {
                         />
                     ) : (
                         <>
-                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            {/* Contador e, embaixo, quantos já entraram na sessão. */}
+                            <div className="flex flex-col gap-0.5">
                                 <p className="text-lg font-semibold text-primary" aria-live="polite">
                                     {filtrados.length === 0
                                         ? "Nenhum ingresso encontrado"
@@ -437,7 +443,7 @@ export function ControleDeEntrada() {
                                                 ingresso={i}
                                                 estado={estados[i.id] ?? null}
                                                 atualizadoPorOutroCanal={destaques.has(i.id)}
-                                                onAlternar={(v) => alternar(i, v)}
+                                                onAlternar={(v) => (estados[i.id]?.startsWith("erro") ? alternar(i, v) : setPedido({ ingresso: i, acao: v ? "validar" : "desfazer" }))}
                                             />
                                         ))}
                                     </div>
@@ -460,6 +466,14 @@ export function ControleDeEntrada() {
                     )}
                 </main>
 
+                <ModalEntrada
+                    pedido={pedido}
+                    onCancelar={() => setPedido(null)}
+                    onConfirmar={() => {
+                        if (pedido) alternar(pedido.ingresso, pedido.acao === "validar");
+                        setPedido(null);
+                    }}
+                />
                 <PainelSimulacao
                     simulacao={simulacao}
                     onChange={setSimulacao}
