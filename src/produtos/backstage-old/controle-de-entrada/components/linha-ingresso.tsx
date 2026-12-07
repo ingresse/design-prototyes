@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlertCircle, CheckCircle, FlipBackward, LogIn04 } from "@untitledui/icons";
+import { AlertCircle, CheckCircle, FlipBackward } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
 import { ROTULO_CANAL, rotuloValidacao, type IngressoEntrada, type Plataforma } from "../data/ingressos-entrada";
@@ -87,7 +87,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                 <AnimatePresence mode="wait" initial={false}>
                     <motion.div
                         key={ingresso.validacao ? "validado" : "pendente"}
-                        className="flex min-w-0 items-start gap-2"
+                        className="flex min-w-0 items-center gap-2"
                         initial={reduzir ? false : { opacity: 0, y: 4 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={reduzir ? undefined : { opacity: 0, y: -4 }}
@@ -117,7 +117,6 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                     <Button
                         size="md"
                         color="secondary"
-                        iconLeading={LogIn04}
                         className={LARGURA_ACAO}
                         isLoading={estado === "validando"}
                         showTextWhileLoading
@@ -132,24 +131,22 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
     );
 }
 
-/** Coluna de status: validado (ícone, onde e quando) ou "Não validado"; a falha aparece aqui, embaixo do status. */
+/** Coluna de status: validado (ícone centralizado com onde e quando); não validado fica vazio. A falha aparece aqui. */
 function Status({ ingresso, estado }: { ingresso: IngressoEntrada; estado: EstadoLinha }) {
     const v = ingresso.validacao;
     if (!v)
         return (
-            <div className="flex min-w-0 flex-col">
-                <span className="text-sm text-quaternary">Não validado</span>
-                {estado === "erro-validar" && (
-                    <span className="flex items-center gap-1 text-sm text-error-primary" role="alert">
-                        <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-                        Não validou
-                    </span>
-                )}
-            </div>
+            // Sem status escrito: o botão "Validar entrada" já diz que falta validar. Só a falha aparece aqui.
+            estado === "erro-validar" ? (
+                <span className="flex items-center gap-1 text-sm text-error-primary" role="alert">
+                    <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                    Não validou
+                </span>
+            ) : null
         );
     return (
         <>
-            <CheckCircle className="mt-0.5 size-5 shrink-0 text-fg-success-primary" aria-hidden="true" />
+            <CheckCircle className="size-5 shrink-0 text-fg-success-primary" aria-hidden="true" />
             <div className="flex min-w-0 flex-col">
                 {/* Quem validou fica no título (passar o mouse). */}
                 <span className="truncate text-sm font-medium text-primary" title={`${ROTULO_CANAL[v.canal]} · ${v.por}`}>
