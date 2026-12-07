@@ -38,11 +38,12 @@ export function ModalEntrada({ pedido, onCancelar, onConfirmar }: Props) {
                             </button>
                             <div className="flex flex-col gap-0.5 px-6 pt-6 pr-14">
                                 <h2 className="text-md font-semibold text-primary">{titulo}</h2>
-                                <p className="text-sm text-tertiary">
-                                    {validar
-                                        ? "Confira os dados com a pessoa. Depois de validado, o ingresso não pode ser usado de novo."
-                                        : `O ingresso de ${ingresso.nome} volta a ficar liberado para entrada. Use só se a validação foi feita por engano.`}
-                                </p>
+                                {/* Validar: sem legenda, o resumo basta (dá para desfazer e validar de novo). */}
+                                {!validar && (
+                                    <p className="text-sm text-tertiary">
+                                        O ingresso de {ingresso.nome} volta a ficar liberado para entrada. Use só se a validação foi feita por engano.
+                                    </p>
+                                )}
                             </div>
                             <dl className="mx-6 mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-3 text-sm">
                                 <dt className="text-tertiary">Nome</dt>
