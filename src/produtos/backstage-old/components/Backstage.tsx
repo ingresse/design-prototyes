@@ -20,7 +20,7 @@ import {
     Package,
     Settings01,
     Settings03,
-    Map01,
+    Scan,
     ShoppingCart01,
     Ticket01,
     Users01,
@@ -1169,7 +1169,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
 
                 {/* Operação: o que o time de operações usa, das cotas de venda (PDV, portaria, outras plataformas) à entrada no dia do evento. */}
                 <TreeView.Item id="operacao" textValue="Operação">
-                    <TreeView.ItemContent icon={Map01}>Operação</TreeView.ItemContent>
+                    <TreeView.ItemContent icon={Scan}>Operação</TreeView.ItemContent>
                     <TreeView.Item id="gerenciamento-cotas" textValue="Gerenciamento de cotas" href="/backstage-old/equipe-de-operacao/v3">
                         <TreeView.ItemContent className={activeSection === "gerenciamento-cotas" ? ACTIVE_CLASS : undefined}>Gerenciamento de cotas</TreeView.ItemContent>
                     </TreeView.Item>
