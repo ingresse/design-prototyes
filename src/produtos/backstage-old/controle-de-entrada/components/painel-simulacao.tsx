@@ -7,6 +7,8 @@ export interface Simulacao {
     falharCarregamento: boolean;
     falharValidacao: boolean;
     falharDesfazer: boolean;
+    /** Exploração do desenho da linha: colunas (status + Desfazer) ou validado que vira Desfazer no hover. */
+    desenho: "colunas" | "hover";
 }
 
 interface Props {
@@ -36,7 +38,7 @@ export function PainelSimulacao({ simulacao, onChange, onValidarPeloApp, onDesfa
 
     if (!aberto) return null;
 
-    const set = (k: keyof Simulacao) => (v: boolean) => onChange({ ...simulacao, [k]: v });
+    const set = (k: Exclude<keyof Simulacao, "desenho">) => (v: boolean) => onChange({ ...simulacao, [k]: v });
 
     return (
         <aside
@@ -56,6 +58,18 @@ export function PainelSimulacao({ simulacao, onChange, onValidarPeloApp, onDesfa
                 >
                     <XClose className="size-4" />
                 </button>
+            </div>
+
+            <div className="flex flex-col gap-2">
+                <span className="text-xs font-medium text-tertiary">Desenho da linha</span>
+                <div className="grid grid-cols-2 gap-2">
+                    <Button size="sm" color={simulacao.desenho === "hover" ? "primary" : "secondary"} onClick={() => onChange({ ...simulacao, desenho: "hover" })}>
+                        Validado vira Desfazer
+                    </Button>
+                    <Button size="sm" color={simulacao.desenho === "colunas" ? "primary" : "secondary"} onClick={() => onChange({ ...simulacao, desenho: "colunas" })}>
+                        Duas colunas
+                    </Button>
+                </div>
             </div>
 
             <div className="flex flex-col gap-3">

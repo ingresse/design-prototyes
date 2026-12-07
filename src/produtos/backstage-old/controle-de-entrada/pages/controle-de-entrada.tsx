@@ -96,6 +96,7 @@ export function ControleDeEntrada() {
         falharCarregamento: false,
         falharValidacao: false,
         falharDesfazer: false,
+        desenho: "hover",
     });
     const simRef = useRef(simulacao);
     simRef.current = simulacao;
@@ -453,6 +454,7 @@ export function ControleDeEntrada() {
                                                 ingresso={i}
                                                 estado={estados[i.id] ?? null}
                                                 atualizadoPorOutroCanal={destaques.has(i.id)}
+                                                desenho={simulacao.desenho}
                                                 onAlternar={(v) => (estados[i.id]?.startsWith("erro") ? alternar(i, v) : setPedido({ ingresso: i, acao: v ? "validar" : "desfazer" }))}
                                             />
                                         ))}

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlertCircle, CheckCircle } from "@untitledui/icons";
+import { AlertCircle, CheckCircle, FlipBackward } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
 import { ROTULO_CANAL, rotuloValidacao, type IngressoEntrada, type Plataforma } from "../data/ingressos-entrada";
@@ -21,7 +21,15 @@ interface Props {
     /** Acabou de mudar por outro canal (app de validação): a linha acende por alguns segundos. */
     atualizadoPorOutroCanal: boolean;
     onAlternar: (validar: boolean) => void;
+    /** "colunas": status e ação em colunas separadas. "hover": o status fica no lugar do botão e, ao passar o mouse, vira "Desfazer". */
+    desenho?: DesenhoLinha;
 }
+
+export type DesenhoLinha = "colunas" | "hover";
+
+/** Grade do desenho "hover": sem coluna de status; a coluna da ação (200 px) mostra o botão ou o validado. */
+export const GRADE_LINHA_HOVER =
+    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_200px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_200px]";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -37,7 +45,7 @@ const LARGURA_ACAO = "w-[156px] shrink-0";
  * título em 14 medium e linha de apoio em 14 tertiary. Três colunas: pessoa, ingresso e entrada.
  * A coluna da entrada tem largura fixa, para a linha não mudar de tamanho entre os estados.
  */
-export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlternar }: Props) {
+export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlternar, desenho = "colunas" }: Props) {
     const reduzir = useReducedMotion();
     const erro = estado === "erro-validar" || estado === "erro-desfazer";
 
@@ -45,7 +53,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
         <div
             className={cx(
                 "relative min-h-[72px] rounded-xl bg-primary px-4 py-4 md:px-6 ring-1 ring-border-secondary transition-shadow duration-200 ring-inset",
-                GRADE_LINHA,
+                desenho === "hover" ? GRADE_LINHA_HOVER : GRADE_LINHA,
                 (estado === "validando" || estado === "desfazendo") && "ring-2 ring-border-primary",
                 erro && "ring-2 ring-border-error",
             )}
@@ -94,6 +102,37 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                 </div>
             </div>
 
+            {desenho === "hover" ? (
+                <div className="relative col-start-2 flex items-center justify-end md:col-start-auto">
+                    <AnimatePresence mode="wait" initial={false}>
+                        <motion.div
+                            key={ingresso.validacao ? "validado" : "pendente"}
+                            className="flex w-full justify-end"
+                            initial={reduzir ? false : { opacity: 0, scale: 0.97 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={reduzir ? undefined : { opacity: 0, scale: 0.97 }}
+                            transition={{ duration: 0.18, ease: EASE }}
+                        >
+                            {ingresso.validacao ? (
+                                <ValidadoQueDesfaz ingresso={ingresso} estado={estado} onDesfazer={() => onAlternar(false)} />
+                            ) : (
+                                <Button
+                                    size="md"
+                                    color="secondary"
+                                    className="w-[200px] shrink-0"
+                                    isLoading={estado === "validando"}
+                                    showTextWhileLoading
+                                    aria-label={`Validar a entrada de ${ingresso.nome}`}
+                                    onClick={() => onAlternar(true)}
+                                >
+                                    {estado === "validando" ? "Validando…" : estado === "erro-validar" ? "Tentar de novo" : "Validar entrada"}
+                                </Button>
+                            )}
+                        </motion.div>
+                    </AnimatePresence>
+                </div>
+            ) : (
+            <>
             {/* Status: onde e quando a entrada foi validada (ou "Não validado"). Coluna própria, separada da ação. */}
             <div className="relative flex min-h-10 min-w-0 items-center">
                 <AnimatePresence mode="wait" initial={false}>
@@ -138,7 +177,72 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                     </Button>
                 )}
             </div>
+            </>
+            )}
         </div>
+    );
+}
+
+/**
+ * Desenho "hover": o validado fica no lugar do botão, com a mesma largura. Ao passar o mouse (ou com o foco
+ * do teclado), o conteúdo troca para "Desfazer" e ganha o contorno de botão. No toque (tablet, sem hover),
+ * tocar abre direto a confirmação de desfazer, que é a proteção contra o toque sem querer.
+ */
+function ValidadoQueDesfaz({ ingresso, estado, onDesfazer }: { ingresso: IngressoEntrada; estado: EstadoLinha; onDesfazer: () => void }) {
+    const v = ingresso.validacao!;
+    const onde = v.canal === "app" ? "Validado no app" : "Validado no Backstage";
+    const quando = rotuloValidacao(v.em);
+    const desfazendo = estado === "desfazendo";
+    const erro = estado === "erro-desfazer";
+    const trocado = desfazendo || erro;
+    const camada = "absolute inset-0 flex items-center transition duration-150 ease-out motion-reduce:transition-none";
+    return (
+        <button
+            type="button"
+            onClick={onDesfazer}
+            disabled={desfazendo}
+            title={`${ROTULO_CANAL[v.canal]} · ${v.por}`}
+            aria-label={`${onde}, ${quando}. Desfazer a validação de ${ingresso.nome}`}
+            className={cx(
+                "group/val relative h-11 w-[200px] shrink-0 cursor-pointer overflow-hidden rounded-lg text-left ring-1 ring-transparent ring-inset transition duration-150 ease-out outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2",
+                "hover:bg-primary_hover hover:ring-border-primary focus-visible:ring-border-primary",
+                trocado && "ring-border-primary",
+                erro && "ring-border-error",
+            )}
+        >
+            {/* Validado: ícone e as duas linhas, alinhados como o texto de um botão. */}
+            <span
+                aria-hidden="true"
+                className={cx(
+                    camada,
+                    "gap-2 px-3.5",
+                    trocado ? "-translate-y-2 opacity-0" : "group-hover/val:-translate-y-2 group-hover/val:opacity-0 group-focus-visible/val:-translate-y-2 group-focus-visible/val:opacity-0",
+                )}
+            >
+                <CheckCircle className="size-5 shrink-0 text-fg-success-primary" />
+                <span className="flex min-w-0 flex-col leading-tight">
+                    <span className="truncate text-sm font-medium text-primary">{onde}</span>
+                    <span className="truncate text-sm text-tertiary tabular-nums">{quando}</span>
+                </span>
+            </span>
+            {/* Desfazer: aparece no lugar, de baixo para cima. */}
+            <span
+                aria-hidden="true"
+                className={cx(
+                    camada,
+                    "justify-center gap-1.5 text-sm font-semibold",
+                    erro ? "text-error-primary" : "text-secondary",
+                    trocado ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0 group-hover/val:translate-y-0 group-hover/val:opacity-100 group-focus-visible/val:translate-y-0 group-focus-visible/val:opacity-100",
+                )}
+            >
+                {desfazendo ? (
+                    <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                ) : (
+                    <FlipBackward className="size-4" />
+                )}
+                {desfazendo ? "Desfazendo…" : erro ? "Tentar de novo" : "Desfazer"}
+            </span>
+        </button>
     );
 }
 
