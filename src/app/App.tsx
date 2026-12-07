@@ -62,6 +62,15 @@ import { Segmento } from '../produtos/backstage/segmentacoes/pages/segmento';
 import { PedidoDeGrupo } from '../produtos/marketplace/pedido-de-grupo/pages/pedido-de-grupo';
 import { SeletorTimes } from '../produtos/futebol/landing-pages/pages/SeletorTimes';
 import { Gremio } from '../produtos/futebol/landing-pages/pages/Gremio';
+import { ListaDeMultieventos } from '../produtos/backstage/pacotes-multieventos/pages/lista-de-multieventos';
+import { InformacoesDoMultieventos } from '../produtos/backstage/pacotes-multieventos/pages/informacoes-do-multieventos';
+import { PacotesDoMultieventos } from '../produtos/backstage/pacotes-multieventos/pages/pacotes-do-multieventos';
+import { AssistenteDoPacote } from '../produtos/backstage/pacotes-multieventos/pages/assistente-do-pacote';
+import { DetalheDoPacote } from '../produtos/backstage/pacotes-multieventos/pages/detalhe-do-pacote';
+import { AberturasDoMultieventos } from '../produtos/backstage/pacotes-multieventos/pages/aberturas-do-multieventos';
+import { RelatoriosDoMultieventos } from '../produtos/backstage/pacotes-multieventos/pages/relatorios-do-multieventos';
+import { MarketingDoMultieventos } from '../produtos/backstage/pacotes-multieventos/pages/marketing-do-multieventos';
+import { CompraDePacotes } from '../produtos/futebol/pacotes-multieventos/pages/compra-de-pacotes';
 import { Botafogo } from '../produtos/futebol/landing-pages/pages/Botafogo';
 import { SiteEstatico } from './components/SiteEstatico';
 import { AberturasDeVendas } from '../produtos/backstage/aberturas-de-vendas/pages/AberturasDeVendas';
@@ -265,6 +274,18 @@ export default function App() {
         <Route path="/backstage" element={<SelecaoOrganizacao />} />
         <Route path="/backstage/eventos" element={<BackstageEventos />} />
         <Route path="/backstage/eventos/novo" element={<BackstageCriarEvento />} />
+        {/* Pacotes multieventos (menu da organização › Pacotes): pacotes-multieventos/rules.md */}
+        <Route path="/backstage/pacotes" element={<ListaDeMultieventos />} />
+        <Route path="/backstage/pacotes/novo" element={<InformacoesDoMultieventos />} />
+        <Route path="/backstage/pacotes/:multieventosId" element={<Navigate to="informacoes" replace />} />
+        <Route path="/backstage/pacotes/:multieventosId/informacoes" element={<InformacoesDoMultieventos />} />
+        <Route path="/backstage/pacotes/:multieventosId/pacotes" element={<PacotesDoMultieventos />} />
+        <Route path="/backstage/pacotes/:multieventosId/pacotes/novo" element={<AssistenteDoPacote />} />
+        <Route path="/backstage/pacotes/:multieventosId/pacotes/:pacoteId" element={<DetalheDoPacote />} />
+        <Route path="/backstage/pacotes/:multieventosId/pacotes/:pacoteId/editar" element={<AssistenteDoPacote />} />
+        <Route path="/backstage/pacotes/:multieventosId/aberturas" element={<AberturasDoMultieventos />} />
+        <Route path="/backstage/pacotes/:multieventosId/relatorios" element={<RelatoriosDoMultieventos />} />
+        <Route path="/backstage/pacotes/:multieventosId/marketing" element={<MarketingDoMultieventos />} />
         <Route path="/backstage/categorias" element={<BackstageCategorias />} />
         <Route path="/backstage/evento/visao-geral" element={<VisaoGeralEvento />} />
         <Route path="/backstage/informacoes-evento" element={<InformacoesEvento />} />
@@ -402,6 +423,8 @@ export default function App() {
         <Route path="/futebol/landing-pages" element={<SeletorTimes />} />
         <Route path="/futebol/landing-pages/gremio" element={<Gremio />} />
         <Route path="/futebol/landing-pages/botafogo" element={<Botafogo />} />
+        <Route path="/futebol/pacotes" element={<CompraDePacotes />} />
+        <Route path="/futebol/pacotes/:multieventosId" element={<CompraDePacotes />} />
         <Route path="/marketplace" element={<MarketplaceConfig />} />
         <Route path="/marketplace/event" element={<SelecaoEAtribuicao />} />
         <Route path="/marketplace/sucesso" element={<MarketplaceSucesso />} />

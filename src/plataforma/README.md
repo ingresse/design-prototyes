@@ -15,6 +15,7 @@ Backstage (cria evento, ingressos, publica)
 | `modelo.ts` | Tipos: `Evento` (com sessões > grupos > ingressos > lotes), `Pedido`, `IngressoEmitido`, `Usuario`, `HistoricoVendas` |
 | `regras.ts` | Regras puras: lote atual, vendidos por lote, preço mínimo, quem vende no link, quem aparece no site |
 | `acoes.ts` | Ações que gravam: criar evento, salvar catálogo, mudar status, criar, pagar e cancelar pedido, cancelar ingresso, emitir cortesias, transferir |
+| `pacotes-multieventos.ts` | Pacotes multieventos (futebol): jogos mockados com os tipos da plataforma, pacotes, aberturas, situações, descontos e compra, gravados no `localStorage` (`plataforma:pacotes-multieventos:v1`). Regras em `produtos/backstage/pacotes-multieventos/rules.md` |
 | `vendidos.ts` | `useVendidos()`: vendidos por lote de todo o banco (emitidos + histórico). Use sempre este, para todo produto contar o mesmo estoque |
 | `sessao.ts` | Quem está logado como comprador neste navegador (o e-mail é a chave da carteira) |
 | `carteira.ts` | Ingressos de quem está logado, agrupados por evento (base das duas carteiras) |
