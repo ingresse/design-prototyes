@@ -43,7 +43,7 @@ export function IngressosImportacao() {
                                     Ajustar abertura de vendas
                                 </Button>
                                 <Button size="md" color="secondary" onClick={() => navigate(ROTA_IMPORTAR)}>
-                                    Criar automaticamente
+                                    Importar ingressos
                                 </Button>
                                 <Button size="md" color="primary" onClick={() => foraDoExperimento("Editar grupos")}>
                                     Editar grupos
@@ -72,7 +72,7 @@ const VAZIO = {
     linha1: "Defina como seus ingressos",
     linha2: "poderão ser vendidos",
     legenda: "Comece pelos grupos e depois crie os ingressos.",
-    planilha: "Criar automaticamente",
+    planilha: "Importar automaticamente",
     manual: "Criar manualmente",
 };
 
