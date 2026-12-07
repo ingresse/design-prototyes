@@ -19,8 +19,8 @@ html[data-modo="mvp"][data-pagina="home"] main > section:has([data-artist-row]),
 html[data-modo="mvp"][data-pagina="home"] main > section:has(.ven-card),
 html[data-modo="mvp"][data-pagina="home"] main .hd-chips,
 html[data-modo="mvp"][data-pagina="home"] #gn-h,
-/* Busca: abas (artistas, locais, Ingresse Sports), ajuda, atalhos, blocos de serviços, artistas e locais, filtros da lateral e seus chips */
-html[data-modo="mvp"][data-pagina="busca"] :is(.bu-seg, .bu-ajuda, .bu-atalhos, .bu-blocos, .bu-h1-linha, .flt, .flt-abrir, .flt-ativos, .esp-geo, .bu-sug),
+/* Busca: abas (artistas, locais, Ingresse Sports), ajuda, atalhos e blocos de serviços, artistas e locais. Os filtros da lateral (Categoria, Quando, Preço) voltaram; ver Busca.dc.html */
+html[data-modo="mvp"][data-pagina="busca"] :is(.bu-seg, .bu-ajuda, .bu-atalhos, .bu-blocos, .bu-h1-linha, .esp-geo, .bu-sug),
 /* Categoria: a vitrine do hero (pôster, texto do destaque, pausa e trilho) e a linha fina do cymatics antigo */
 html[data-modo="mvp"][data-pagina="categoria"] .cat-hero > :is(.vit-main, .car-pause, .vit-rail, canvas:not(.mvp-areia)) { display: none !important; }
 
@@ -158,22 +158,40 @@ html[data-modo="mvp"][data-pagina="home"] .scr-wrap > [data-scroller] > * { filt
 
 /* ---------- 6. Busca: campo, categorias, «Mostrando cidade · Ordenar por», «termo · N eventos», cartões e «Ver mais» ---------- */
 html[data-modo="mvp"][data-pagina="busca"] .bu-topo { background: var(--color-bg-subtle); }
+/* filtros da lateral no desktop: chips de data compactos (vários por linha); no celular ficam no tamanho de toque */
+@media (min-width: 1024px) { html[data-modo="mvp"][data-pagina="busca"] .flt .flt-chips { gap: var(--space-2); } html[data-modo="mvp"][data-pagina="busca"] .flt .flt-chips .chip { min-height: 34px !important; height: 34px !important; padding: 0 var(--space-3) !important; font-size: 14px !important; } }
 html[data-modo="mvp"][data-pagina="busca"] .bu-topo > canvas { display: none; }
 html[data-modo="mvp"][data-pagina="busca"] .mvp-cats { margin-top: var(--space-5); }
 html[data-modo="mvp"][data-pagina="busca"] .bu-topo-in > .mvp-so { align-self: stretch; width: 100%; min-width: 0; box-sizing: border-box; }
-html[data-modo="mvp"][data-pagina="busca"] .flt-lay { display: block; }
 html[data-modo="mvp"][data-pagina="busca"] .flt-res { min-width: 0; }
-html[data-modo="mvp"][data-pagina="busca"] .esp-barra:not(:has(> :not(.flt-abrir))) { display: none; }
 html[data-modo="mvp"][data-pagina="busca"] .bu-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "lugar ordem" "info info" "painel painel"; align-items: center; gap: var(--space-3) var(--space-5); }
 html[data-modo="mvp"][data-pagina="busca"] .bu-in > * { grid-column: 1 / -1; }
 html[data-modo="mvp"][data-pagina="busca"] .bq-linha { display: contents; }
 html[data-modo="mvp"][data-pagina="busca"] .bu-lugar { grid-area: lugar; margin: 0; }
 html[data-modo="mvp"][data-pagina="busca"] .bq-ord { grid-area: ordem; }
-html[data-modo="mvp"][data-pagina="busca"] .bq-info { grid-area: info; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); padding-block: var(--space-4) var(--space-2); border-top: var(--border-width-hairline) solid var(--color-border-subtle); }
+html[data-modo="mvp"][data-pagina="busca"] .bu-linha-topo { grid-area: info; display: flex; align-items: center; gap: var(--space-3) var(--space-4); min-width: 0; padding-block: var(--space-4) var(--space-2); border-top: var(--border-width-hairline) solid var(--color-border-subtle); }
+html[data-modo="mvp"][data-pagina="busca"] .bq-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-3); }
 html[data-modo="mvp"][data-pagina="busca"] .bq-cont::before { content: "·"; margin-right: var(--space-3); color: var(--color-fg-brand); font-weight: 600; }
 html[data-modo="mvp"][data-pagina="busca"] #bu-painel { grid-area: painel; }
 @media (max-width: 639px) {
   html[data-modo="mvp"][data-pagina="busca"] .bu-in { grid-template-columns: minmax(0, 1fr); grid-template-areas: "lugar" "ordem" "info" "painel"; }
+}
+
+/* fichas dos filtros aplicados: uma linha só; o que não couber vira a caixa «+ N» (mvp.js, fichasDosFiltros); a caixa abre todas, em várias linhas */
+html[data-modo="mvp"][data-pagina="busca"] .flt-ativos { flex-wrap: nowrap; min-width: 0; overflow: hidden; }
+html[data-modo="mvp"][data-pagina="busca"] .flt-ativos[data-aberto="true"] { flex-wrap: wrap; overflow: visible; }
+html[data-modo="mvp"][data-pagina="busca"] .flt-ativos > * { flex: 0 0 auto; white-space: nowrap; }
+html[data-modo="mvp"][data-pagina="busca"] .flt-ativos .flt-chip { min-width: 0; }
+html[data-modo="mvp"][data-pagina="busca"] .flt-mais-slot { display: contents; }
+html[data-modo="mvp"][data-pagina="busca"] .flt-chip-mais { gap: var(--space-1); padding-inline: var(--space-3); font-variant-numeric: tabular-nums; }
+/* desktop: o lugar, as fichas (com a contagem) e a ordem na mesma linha, alinhados às colunas (painel e cartões); as fichas da coluna dos cartões saem */
+@media (min-width: 1024px) {
+  html[data-modo="mvp"][data-pagina="busca"] .bu-in { grid-template-columns: var(--size-sport-facets) minmax(0, 1fr) auto; grid-template-areas: "lugar filtros ordem" "painel painel painel"; column-gap: var(--space-7); }
+  html[data-modo="mvp"][data-pagina="busca"] .bu-linha-topo { grid-area: filtros; padding-block: 0; border-top: 0; }
+  html[data-modo="mvp"][data-pagina="busca"] .bq-info { flex-wrap: nowrap; flex: 0 0 auto; white-space: nowrap; }
+  html[data-modo="mvp"][data-pagina="busca"] .bq-titulo { font-size: var(--font-size-body); line-height: var(--font-lh-body); }
+  html[data-modo="mvp"][data-pagina="busca"] .flt-ativos--topo { display: flex; align-items: center; flex: 1 1 auto; gap: var(--space-2) var(--space-3); }
+  html[data-modo="mvp"][data-pagina="busca"] .flt-res .flt-ativos { display: none; }
 }
 
 /* ---------- 7. Categoria: sem hero; título sobre um fundo simples na cor da categoria, filtros e cartões ---------- */
@@ -459,3 +477,7 @@ html[data-modo="mvp"][data-pagina="evento"] aside.buy .card > div[style*="font-s
   .mvp-hero__bloco, .mvp-hero__carta, .mvp-evbar { transition: none; }
   .mvp-hero__bloco:is([data-estado="entra"], [data-estado="sai"]) { transform: none !important; filter: none; }
 }
+
+/* OCULTO TEMPORARIAMENTE (24/11): Teatro e Stand-up em todo o site MVP (grids, menus de categoria). Para voltar: apague este bloco, o MVP_CATS em Busca.dc.html e o hidden dos dois links em Main.dc.html. */
+html[data-modo="mvp"] :is(a, li):is([href$="c=teatro"], [href$="c=stand-up"]),
+html[data-modo="mvp"] li:has(> a:is([href$="c=teatro"], [href$="c=stand-up"])) { display: none !important; }
