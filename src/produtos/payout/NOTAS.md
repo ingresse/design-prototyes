@@ -291,6 +291,112 @@ Princípios aplicados: claro, conciso, consistente, útil, humano; CTA com verbo
 | Evento inexistente | "Você ainda não tem eventos com vendas" | "Evento não encontrado" + "Voltar para Finanças" | A mensagem antiga era de outro estado |
 | Erro ao carregar | "seu dinheiro não foi afetado" | Mantido | Em erro, a fala direta tranquiliza mais |
 
+### Ajuste de 02/12/2026 (Visão geral)
+
+- Saiu do Resumo financeiro a linha "Do saldo total ao saldo disponível". O Resumo termina no Saldo total; o Saldo disponível e o A liberar ficam em "Confira a conta".
+- "Ver no calendário" passou para o bloco do Saldo total, com o mesmo texto. Nenhuma copy nova.
+- Antecipável, Retido e Em processamento deixam de aparecer em número na Visão geral (seguem no Calendário).
+- A página do evento também perdeu a linha, mas o Saldo disponível do evento precisa continuar (pedido da Laricia, 02/12). Ele volta logo abaixo do Resumo, no mesmo par de blocos da Visão geral: "Saldo disponível" (em destaque, "Pronto para saque") e "A liberar" ("Próxima: R$ … em dd/mm", "Ver no calendário"). Nenhuma copy nova.
+
+### Ajustes do time financeiro, parte 1 (02/12/2026, ainda não publicado)
+
+Referências em fundo branco; o protótipo segue em dark. Mesma estrutura na Visão geral e na página do evento.
+
+| Onde | Antes | Agora | Motivo |
+| --- | --- | --- | --- |
+| Topo | "Confira a conta" (conta em linha) | Cartões "Total vendido" ("Valor total com desconto") e "Disponível para saque" ("Pronto para sacar agora") | Referência do financeiro: os dois números primeiro |
+| Botão de sacar | "Solicitar saque" no cabeçalho; "Sacar deste evento" no cabeçalho do evento | "Sacar" dentro do cartão; no evento, "Sacar deste evento" dentro do cartão | O botão fica ao lado do valor que ele saca |
+| Cartão com saques pausados | (não havia) | "Saques pausados até a confirmação da conta" | "Pronto para sacar agora" seria falso com o botão desabilitado |
+| Contrato | (não havia) | "Modelo de contrato": "Pix D+4", "Crédito e débito D+30", "Retenção pré-evento 10%", "Retenção antifraude 1,9% por 60 dias", "D+4 = 4 dias após a venda" | Pedido do financeiro; explica as datas da tela |
+| Conta | "Resumo financeiro" (Vendido + Créditos − Taxas e custos − Devoluções = Líquido; Líquido − Sacado − Saque agendado = Saldo total) | "Entenda seu saldo disponível", "Em dois passos: do total vendido até o saldo total e, depois, até o que está disponível para saque." | Referência do financeiro; some o "Líquido", que o produtor lia como preço com desconto |
+| Passo 1 | Blocos com operadores | Linhas "Já sacado" ("Já caiu na sua conta"), "Saque agendado" ("Cai na conta em 24/11"), "Taxas e devoluções" ("R$ … de taxas financeiras e R$ … de devoluções", "descontado"), "Bonificações" ("Valores a seu favor: reduzem o total descontado para R$ …", "a seu favor"), "Saldo total" ("Disponível + a liberar") | Texto da referência |
+| Passo 2 | Linha retirada em 02/12 | "Disponível" ("Pronto para saque"), "Em processamento", "Antecipável", "A liberar", com "% do saldo total" e "Ver no calendário" | Texto da referência |
+| Estados que a referência não trazia | (não havia) | "Nenhum saque pago ainda"; "Há um valor aguardando a sua nota fiscal"; "O saldo disponível está negativo: a barra mostra só o que ainda vai liberar."; "Não há saldo a sacar nem a liberar."; "Ainda não há vendas para mostrar na barra." | Cenários Total negativo, Sem eventos e eventos sem saque |
+
+Regras a validar: valores do contrato (ilustrativos); o topo do Extrato.
+
+Ajuste da Laricia sobre a primeira versão (02/12): bolinhas e barra do passo 1 em cinza com mais contraste (a versão colorida foi recusada), tooltip em cada parte das duas barras e botões com contorno no lugar dos links de texto, que não se liam como botão no dark. "Em processamento" passou a um cinza mais claro, também no Calendário, para a bolinha aparecer no fundo escuro. Texto do tooltip: nome da parte, valor e fatia; a parte de taxas na barra é "Taxas e devoluções, menos bonificações", porque é o valor líquido que cabe na barra.
+
+#### Vocabulário da referência em todas as telas (02/12/2026)
+
+A Laricia confirmou: os termos da referência são os que os produtores usam e valem em todos os lugares.
+
+| Antes | Agora | Onde mudou |
+| --- | --- | --- |
+| "Vendido" | "Total vendido" | Painel "Total vendido por evento", planilhas, frases de rebate e de "O que ainda pode mudar" |
+| "Sacado", "Total sacado" | "Já sacado" | "Confira a conta" do Extrato, resumo e exportação do Extrato, painel do saque, planilha de saldos |
+| "Créditos", "Crédito" | "Bonificações", "Bonificação" | Painel, filtro e tipo de movimento do Extrato, aviso de saldo negativo, planilha |
+| "Taxas e custos", "Taxa ou custo" | "Taxas financeiras", "Taxa financeira" | Painel, filtro e tipo de movimento do Extrato, planilha |
+| "Retido" | "A liberar" | Legenda e filtro do Calendário, linha de apoio da lista por evento, movimentos ("A liberar liberado"), planilha |
+| "Retido até o evento" / "Retido por segurança" | "Retenção pré-evento" / "Retenção antifraude" | Filtro do Calendário, próximos movimentos, liberações do evento, frases de contestação |
+| "A liberar" (a soma) | "Total a liberar" | "Confira a conta" e exportação do Extrato (o Calendário já usava) |
+| "seu líquido" | "seu saldo" | Painel do movimento e motivo de ingresso suspenso |
+
+Os nomes dos dois tipos de retenção e "Total a liberar" são escolha nossa para evitar dois "A liberar" com valores diferentes; estão em "Em aberto" no `rules.md`.
+
+### Refinamento de copy e de botões (02/12/2026, ainda não publicado)
+
+| Onde | Antes | Agora | Motivo |
+| --- | --- | --- | --- |
+| Cabeçalhos de seção (Últimos e Próximos movimentos, Próximas liberações, Saques) e "Confira a conta" do Extrato | Link cinza "Ver no extrato" / "Ver no calendário" | Botão com contorno e seta, mesmo texto | Um padrão só para "ir a outra tela" (FEV-98) |
+| Linhas de "Entenda seu saldo disponível" | Botão `xs`; "Ver no calendário" com ícone de calendário | Botão `sm` com seta | Mesmo padrão |
+| Painel "Total vendido por evento" | "Ver relatório de vendas" | "Ver no relatório de vendas" | Igual ao cartão do evento e ao painel de devoluções |
+| Rodapé dos painéis | "Total de Total vendido", "Total de Bonificações" | "Total vendido", "Total de bonificações", "Total de taxas financeiras", "Total de devoluções" | Sobra da troca de termos |
+| Movimentos (Visão geral e Extrato) | "A liberar liberado" | "Retenção antifraude liberada" / "Retenção pré-evento liberada" | Sobra da troca de termos |
+| Ordenação de "Saldo por evento" | "Com valores a receber primeiro" | "Com saldo total primeiro" | "A receber" não é mais termo da tela |
+| "Confira a conta" do Extrato | "Valor total c/ desconto" | "Valor total com desconto" | Igual ao cartão; a forma abreviada fica só entre aspas, como nome da coluna do relatório |
+| Calendário, "Total a liberar" | "R$ 4.160.785,00" | "R$ 4.160.785" | Os outros valores grandes não têm centavos |
+
+Deixado como está, de propósito: "Pronto para sacar agora" (cartão) e "Pronto para saque" (linha), porque são os dois textos da referência; "Limpar filtros" como link na barra de filtro e como botão no estado vazio.
+
+### Extrato: resumo em três blocos (02/12/2026, ainda não publicado)
+
+Referência do time financeiro. O título segue o nosso padrão de seção.
+
+| Onde | Antes | Agora | Motivo |
+| --- | --- | --- | --- |
+| Topo do Extrato | "Confira a conta" + "Resumo de 01/11 a hoje" | Só "Resumo de 01/11 a hoje" | A referência abre o Extrato pelo resumo do período |
+| Entradas | "R$ 3.090.865", número pequeno | "+ R$ 3.090.865", número grande em verde | Referência |
+| Saídas | "− R$ 987.700", número pequeno | "− R$ 987.700", número grande em vermelho | Referência |
+| Saldo | "Saldo disponível hoje" | Igual, com "Pronto para saque" embaixo (ou "Negativo: sai das próximas liberações" / "Nada disponível agora") | Referência; os outros dois textos são os mesmos dos cartões |
+| Linha de entradas | "Créditos" na referência | "Bonificações" | Vocabulário de FEV-96; a referência do Extrato ainda trazia o termo antigo |
+
+### Extrato sem "Fechamento mensal" (02/12/2026, ainda não publicado)
+
+A pedido da Laricia, o bloco "Fechamento mensal" (tabela por mês com "Baixar PDF") saiu do fim do Extrato. Nenhuma copy nova. O Extrato fica com o resumo do período e a lista de movimentos.
+
+### Calendário refeito pela referência do financeiro (02/12/2026, ainda não publicado)
+
+| Onde | Copy | Observação |
+| --- | --- | --- |
+| Seção do topo | "Quando seu saldo fica disponível" / "Escolha um dia no calendário para ver quanto você poderá sacar até lá." | Da referência |
+| Cartões | "Disponível hoje" + "Pronto para saque"; "Disponível até 30/11" + "R$ … de hoje + R$ … que libera até lá"; "Saldo total" + "Inclui o que ainda não pode ser sacado" | Da referência. Negativo e bloqueado usam os mesmos textos do cartão da Visão geral |
+| Lateral | "Filtrar por data", "Mês", "Dia ou período · Novembro de 2026", "Limpar datas" | O mês no rótulo é nosso: diz de qual mês é o calendário |
+| Ajuda do calendário | "Clique em um dia para ver as liberações dele, ou em dois dias para escolher um período. Só os dias com liberação são clicáveis." | A da referência falava do recorte do mock; esta diz a regra |
+| Nota dos meses | "R$ 15.000 sem data definida (Pix parcelado) não aparecem nos meses." | Nossa: sem ela o total dos meses não fecha com o Saldo total |
+| Lista | "Próximas liberações", "Novembro de 2026, de 17/11 a 30/11 · 11 liberações", "ter, 17/11 · hoje", "8 eventos", "Total do período" / "Total de novembro de 2026" | Da referência; o total do mês ganhou o nome do mês |
+| Filtro | "Todos", "Em processamento", "Antecipável", "A liberar" | Da referência, na ordem do passo 2 |
+| Vazio | "Nenhuma liberação em junho de 2027." / "Nenhuma liberação desse tipo no período." | Nossa |
+| Botões | "Baixar PDF", "Baixar Excel" | A referência diz "Exportar"; mantido "Baixar" pelo padrão de botões (em aberto) |
+
+### Revisão geral e unificação (02/12/2026, ainda não publicado)
+
+Decisões da Laricia depois da revisão geral.
+
+| Onde | Antes | Agora | Motivo |
+| --- | --- | --- | --- |
+| Nome do saldo, em rótulo | "Disponível", "Disponível hoje", "Saldo disponível", "Saldo disponível hoje" | "Disponível para saque" (+ "hoje", "até 30/11", "em 17/11", "após", "no fim do dia") | Um nome só, o do cartão principal |
+| Nome do saldo, em frase | "saldo disponível" | "saldo disponível para saque" | Mesmo termo, sem quebrar a frase |
+| Apoio do cartão | "Pronto para sacar agora" | "Pronto para saque" | Igual aos outros três lugares |
+| Passo 2 | "Do saldo total ao saldo disponível" | "Do saldo total ao disponível para saque" | Nome único |
+| Filtros da lista | "Com saldo disponível", "Maior saldo disponível" | "Com valor disponível para saque", "Maior valor disponível para saque" | Paralelo a "Com valor antecipável" |
+| Saldo total no Calendário | "Inclui o que ainda não pode ser sacado" | "Disponível + a liberar" | Mesmo apoio do passo 1 |
+| Cabeçalho das três abas | Nada / dois botões / "Exportar extrato" | "Baixar PDF" e "Baixar Excel" | Mesmo par em todas as abas |
+| Painel do Extrato | "Exportar extrato", "Exportar em Excel/PDF" | "Baixar extrato", "Baixar em Excel/PDF" | Um verbo só |
+| Evento, próximas liberações | "Retenção antifraude", "Total a liberar" | "A liberar · Retenção antifraude", "Total das próximas liberações" | Tipos do Calendário; "Total a liberar" confundia com a parte "A liberar" |
+| Frase sob o filtro | "…o período muda os movimentos e as liberações." | "…o período muda os movimentos. No Calendário, a data é escolhida no próprio calendário." | O Calendário não usa mais o Período |
+| Planilha de saldos | Coluna "Líquido" | Removida | Termo fora das telas |
+
 ## Fora deste teste
 
 - Fluxo de repasse e de antecipação (param numa tela final), relatório de vendas, relatório de transações, regra do contrato, comprovante e conversa com o atendimento (mostram um aviso).

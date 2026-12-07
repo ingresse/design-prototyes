@@ -1,14 +1,14 @@
 import { useLocation, useNavigate, useParams } from "react-router";
-import { ArrowLeft, Download01 } from "@untitledui/icons";
+import { ArrowLeft, ChevronRight, Download01 } from "@untitledui/icons";
 import { toast } from "sonner";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
-import { COR_DO_NEGATIVO, Cascata, Distribuicao, PARTES_COM_DETALHE, Secao } from "../../components/financas/cascata";
-import { ROTULO_LIBERACAO, TAXA_DA_MODALIDADE, eventosDoCenario, registroDoRepasse, retido, seuDinheiro, somarDias, type Evento, type Repasse } from "../../components/financas/dados";
+import { COR_DO_NEGATIVO, PARTES_COM_DETALHE, Secao } from "../../components/financas/cascata";
+import { ROTULO_LIBERACAO, TAXA_DA_MODALIDADE, eventosDoCenario, registroDoRepasse, retido, somarDias, type Evento, type Repasse } from "../../components/financas/dados";
 import { Aviso, AvisoDeBloqueio, Carregando, ErroAoCarregar, EventoNaoEncontrado, SemEventos, TelaFinal, type AcaoFinal } from "../../components/financas/estados";
 import { dataComDia, dataCurta, dataDoEvento, reais } from "../../components/financas/formato";
-import { detalhesDaDistribuicao } from "../../components/financas/frases";
 import { Linha, Lista, Vazio } from "../../components/financas/linha";
+import { CartoesDoTopo, EntendaSeuSaldo, ModeloDeContrato } from "../../components/financas/saldo";
 import { PainelDoDetalhe } from "../../components/financas/painel-do-detalhe";
 import { CabecalhoDaPagina, FinancasShell, useCenario, useParametro } from "../../components/financas/shell";
 import { SelosDoEvento } from "../components/selos-do-evento";
@@ -27,12 +27,12 @@ const SITUACAO: Record<Repasse["situacao"], { rotulo: string; cor: "gray" | "suc
     falhou: { rotulo: "Não concluído", cor: "error" },
 };
 
-const ORIGEM = { disponivel: "Saiu do saldo disponível", antecipavel: "Saiu do Antecipável" };
+const ORIGEM = { disponivel: "Saiu do saldo disponível para saque", antecipavel: "Saiu do Antecipável" };
 
 const explicacaoDoNegativo = (e: Evento) => {
     const custos = (e.custosExtras ?? []).reduce((s, c) => s + c.valor, 0);
     const saidas = [e.ajustes ? `${reais(e.ajustes)} em devoluções` : "", custos ? `${reais(custos)} em custos` : ""].filter(Boolean).join(" e ");
-    return `Foram sacados ${reais(e.recebido)} deste evento. Depois, saíram ${saidas}${e.creditos ? `, e entraram ${reais(e.creditos)} em créditos` : ""}. Com ${reais(retido(e))} ainda retidos, faltam ${reais(-e.disponivel)}.`;
+    return `Foram sacados ${reais(e.recebido)} deste evento. Depois, saíram ${saidas}${e.creditos ? `, e entraram ${reais(e.creditos)} em bonificações` : ""}. Com ${reais(retido(e))} ainda retidos, faltam ${reais(-e.disponivel)}.`;
 };
 
 /** Modalidade, taxa de transferência e valor creditado (regra 6 dos ajustes v3). A conta vem antes, com o selo de conta de terceiro. */
@@ -99,17 +99,11 @@ export function FinancasEvento() {
                     </div>
                 }
                 acoes={
-                    !acao && (
-                        <>
-                            {evento.aLiberar > 0 && (
-                                <Button size="md" color="secondary" isDisabled={bloqueado} onClick={() => setAcao("antecipar")}>
-                                    Antecipar
-                                </Button>
-                            )}
-                            <Button size="md" color="primary" isDisabled={bloqueado || evento.disponivel <= 0} onClick={() => setAcao("repasse")}>
-                                Sacar deste evento
-                            </Button>
-                        </>
+                    !acao &&
+                    evento.aLiberar > 0 && (
+                        <Button size="md" color="secondary" isDisabled={bloqueado} onClick={() => setAcao("antecipar")}>
+                            Antecipar
+                        </Button>
                     )
                 }
             />
@@ -127,28 +121,45 @@ export function FinancasEvento() {
                             </p>
                             <p>
                                 <span className="font-medium text-secondary">O que acontece agora: </span>
-                                você não precisa pagar nada: o valor já foi descontado do saldo disponível dos seus outros eventos.
+                                você não precisa pagar nada: o valor já foi descontado do saldo disponível para saque dos seus outros eventos.
                                 {proximaRetida && ` Em ${dataCurta(proximaRetida.data)}, ${reais(proximaRetida.valor)} retidos são liberados e reduzem o saldo negativo para ${reais(restoDoNegativo)}.`}
                             </p>
                         </Aviso>
                     )}
 
-                    <Secao titulo="Resumo financeiro do evento">
-                        <Cascata
-                            totais={{ ...evento, seuDinheiro: seuDinheiro(evento) }}
-                            aoAbrir={setDetalhe}
-                            aoVerRelatorio={() => toast("Aqui abriria o relatório de vendas deste evento.")}
-                            creditoPendente={Boolean(evento.creditoPendente)}
-                        />
-                        <Distribuicao totais={{ ...evento, retido: retido(evento), seuDinheiro: seuDinheiro(evento) }} detalhes={detalhesDaDistribuicao([evento])} />
-                    </Secao>
+                    {/* O mesmo topo da Visão geral, no recorte do evento: cartões, contrato e os dois passos da conta. */}
+                    <CartoesDoTopo
+                        vendido={evento.vendido}
+                        disponivel={evento.disponivel}
+                        bloqueado={bloqueado}
+                        rotuloDeSacar="Sacar deste evento"
+                        aoSacar={() => setAcao("repasse")}
+                        linkDoVendido={
+                            <Button size="sm" color="secondary" iconTrailing={ChevronRight} onClick={() => toast("Aqui abriria o relatório de vendas deste evento.")}>
+                                Ver no relatório de vendas
+                            </Button>
+                        }
+                    />
+
+                    <ModeloDeContrato />
+
+                    <EntendaSeuSaldo
+                        eventos={[evento]}
+                        lateral={<span className="text-sm text-tertiary">Acumulado deste evento, até hoje</span>}
+                        aoAbrir={setDetalhe}
+                        destinos={{
+                            saques: `/payout/financas-eventos/extrato?evento=${evento.id}&tipo=repasse-pago&periodo=90${sufixo.replace("?", "&")}`,
+                            agendado: `/payout/financas-eventos/extrato?evento=${evento.id}&tipo=repasse&periodo=90${sufixo.replace("?", "&")}`,
+                            calendario: `/payout/financas-eventos/calendario?eventos=${evento.id}${sufixo.replace("?", "&")}`,
+                        }}
+                    />
 
                     <div className="grid grid-cols-2 items-start gap-6">
                         <Secao
                             titulo="Próximas liberações"
                             lateral={
                                 totalDoCalendario > 0 && (
-                                    <Button size="sm" color="link-gray" href={`/payout/financas-eventos/calendario?evento=${evento.id}${sufixo.replace("?", "&")}`}>
+                                    <Button size="sm" color="secondary" iconTrailing={ChevronRight} href={`/payout/financas-eventos/calendario?eventos=${evento.id}${sufixo.replace("?", "&")}`}>
                                         Ver no calendário
                                     </Button>
                                 )
@@ -170,13 +181,13 @@ export function FinancasEvento() {
                                         <Linha
                                             key={`${l.data}-${l.tipo}`}
                                             quando={dataComDia(l.data)}
-                                            titulo={ROTULO_LIBERACAO[l.tipo]}
+                                            titulo={l.tipo === "aLiberar" ? "Antecipável" : `A liberar · ${ROTULO_LIBERACAO[l.tipo]}`}
                                             detalhe={l.nota}
                                             valor={reais(l.valor)}
                                                                                     />
                                     ))}
                                     <li className="flex items-baseline justify-between gap-4 bg-secondary px-6 py-4">
-                                        <span className="text-sm font-semibold text-primary">Total a liberar</span>
+                                        <span className="text-sm font-semibold text-primary">Total das próximas liberações</span>
                                         <span className="text-sm font-semibold whitespace-nowrap text-primary tabular-nums">{reais(totalDoCalendario)}</span>
                                     </li>
                                 </Lista>
@@ -187,7 +198,7 @@ export function FinancasEvento() {
                             titulo="Saques"
                             lateral={
                                 evento.repasses.length > 0 && (
-                                    <Button size="sm" color="link-gray" href={`/payout/financas-eventos/extrato?evento=${evento.id}&tipo=repasse&periodo=90${sufixo.replace("?", "&")}`}>
+                                    <Button size="sm" color="secondary" iconTrailing={ChevronRight} href={`/payout/financas-eventos/extrato?evento=${evento.id}&tipo=repasse&periodo=90${sufixo.replace("?", "&")}`}>
                                         Ver no extrato
                                     </Button>
                                 )
@@ -289,7 +300,7 @@ export function FinancasEvento() {
                                     {proximaRetida && (
                                         <Linha
                                             quando={dataComDia(proximaRetida.data)}
-                                            titulo="Liberação do Retido por segurança"
+                                            titulo="Liberação da retenção antifraude"
                                             detalhe={`${reais(proximaRetida.valor)} ficam reservados para esses casos. O que sobrar libera nesta data.`}
                                         />
                                     )}

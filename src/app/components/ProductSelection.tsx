@@ -40,6 +40,25 @@ const PRODUCTS: ProductCardData[] = [
         illustration: "backstage",
     },
     {
+        id: "backstage-old",
+        name: "Backstage antigo",
+        description: "O Backstage como estava em 30/10, antes da troca de layout",
+        to: "/backstage-old/eventos",
+        illustration: "backstage",
+    },
+    {
+        id: "backstage-sports",
+        name: "Backstage Sports",
+        description: "O Backstage antigo com a troca de inscrição e a criação de evento esportivo",
+        to: "/backstage-sports/eventos",
+        illustration: "backstage",
+        entradas: [
+            { label: "Eventos", to: "/backstage-sports/eventos" },
+            { label: "Pedidos", to: "/backstage-sports/pedidos" },
+            { label: "Criar evento esportivo", to: "/backstage-sports/sports/criar-evento" },
+        ],
+    },
+    {
         id: "site",
         name: "Site e conta do usuário",
         description: "Descobrir eventos e consultar os ingressos comprados na web",

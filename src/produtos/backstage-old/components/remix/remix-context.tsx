@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "react-router";
-import { eventos, useEventoAtual } from "../eventos/eventos";
+import { eventos, useEventoAtual } from "../../eventos/data/eventos";
 import type { Escopo } from "./remix-respostas";
 
 /**
@@ -28,7 +28,7 @@ const RemixContext = createContext<RemixContextValue | null>(null);
 const nomeDoEvento = (id: string) => eventos.find((e) => e.id === id)?.nome;
 
 /** Rotas da organização — fora delas, o contexto é o evento aberto. */
-const ROTAS_ORGANIZACAO = ["/backstage", "/backstage/eventos", "/backstage/membros", "/backstage/publico"];
+const ROTAS_ORGANIZACAO = ["/backstage-old", "/backstage-old/eventos", "/backstage-old/membros", "/backstage-old/publico"];
 
 export function RemixProvider({ children }: { children: ReactNode }) {
     const { pathname } = useLocation();
@@ -38,7 +38,7 @@ export function RemixProvider({ children }: { children: ReactNode }) {
     /** Escopo pedido por quem abriu o agente — vence o escopo da rota. */
     const [escopoForcado, setEscopoForcado] = useState<Escopo | null>(null);
 
-    const naOrganizacao = pathname === "/backstage" || ROTAS_ORGANIZACAO.some((rota) => pathname.startsWith(rota));
+    const naOrganizacao = pathname === "/backstage-old" || ROTAS_ORGANIZACAO.some((rota) => pathname.startsWith(rota));
 
     const abrir = useCallback((pergunta?: string, escopo?: Escopo) => {
         if (pergunta) setPerguntaPendente(pergunta);

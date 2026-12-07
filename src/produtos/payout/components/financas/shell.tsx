@@ -330,7 +330,7 @@ const FiltrosDeFinancas = () => {
             </FilterBar.Root>
             <p className="flex items-center gap-1.5 px-2 text-xs text-tertiary">
                 <InfoCircle aria-hidden="true" className="size-3.5 shrink-0 text-fg-quaternary" />
-                Os filtros valem nas três abas. Os totais são acumulados até hoje; o período muda os movimentos e as liberações.
+                Os filtros valem nas três abas. Os totais são acumulados até hoje; o período muda os movimentos. No Calendário, a data é escolhida no próprio calendário.
             </p>
         </div>
     );

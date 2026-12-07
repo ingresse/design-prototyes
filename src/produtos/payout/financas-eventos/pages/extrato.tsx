@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { parseDate } from "@internationalized/date";
 import { useSearchParams } from "react-router";
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronRight, Download01, File06, Minus, SearchLg, Table as IconeDePlanilha } from "@untitledui/icons";
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronRight, Download01, Minus, SearchLg } from "@untitledui/icons";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/application/empty-state/empty-state";
 import { FilterBar } from "@/components/application/filter-bar/filter-bar";
 import { Badge } from "@/components/base/badges/badges";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
-import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
@@ -20,9 +19,7 @@ import {
     HOJE,
     ROTULO_DO_MOVIMENTO,
     contaGeral,
-    eventosDoCenario,
     extrato,
-    fechamentos,
     saquesDoPeriodo,
     somarDias,
     totalizar,
@@ -34,7 +31,6 @@ import {
 import { Aviso, AvisoDeBloqueio, Carregando, ErroAoCarregar } from "../../components/financas/estados";
 import { dataComDia, dataCurta, reais } from "../../components/financas/formato";
 import { fraseDeCompensacao } from "../../components/financas/frases";
-import { ContaDeRelance } from "../../components/financas/relance";
 import { CabecalhoDaPagina, FinancasShell, useCenario, useEventosEscolhidos } from "../../components/financas/shell";
 import { Paginacao } from "../components/paginacao";
 import { COLUNAS_DA_EXPORTACAO, PainelDeExportacao, situacaoDoSaque, type FormatoDeExportacao } from "../components/painel-de-exportacao";
@@ -58,10 +54,10 @@ const TIPOS: Array<{ id: Filtro; label: string }> = [
     { id: "todos", label: "Todos os tipos" },
     { id: "liberacao", label: "Liberações" },
     { id: "antecipacao", label: "Antecipações" },
-    { id: "credito", label: "Créditos" },
+    { id: "credito", label: "Bonificações" },
     { id: "repasse", label: "Saques" },
     { id: "repasse-pago", label: "Saques pagos" },
-    { id: "taxa", label: "Taxas e custos" },
+    { id: "taxa", label: "Taxas financeiras" },
     { id: "devolucao", label: "Devoluções" },
     { id: "venda", label: "Vendas" },
 ];
@@ -78,8 +74,8 @@ const SENTIDOS: Array<{ id: Sentido; label: string }> = [
 const NO_RESUMO: Record<TipoDeMovimento, string> = {
     venda: "Vendas",
     liberacao: "Liberações",
-    taxa: "Taxas e custos",
-    credito: "Créditos",
+    taxa: "Taxas financeiras",
+    credito: "Bonificações",
     devolucao: "Devoluções",
     repasse: "Saques",
     antecipacao: "Antecipações",
@@ -107,32 +103,39 @@ const simples = (t: string) =>
 interface ParteDoResumoProps {
     rotulo: string;
     valor: number;
+    /** "+" na frente do valor positivo: as entradas. As saídas já vêm com o sinal de menos. */
+    comSinal?: boolean;
     cor?: string;
+    /** O saldo: bloco de fundo mais claro, sem a lista por tipo. */
     resultado?: boolean;
+    apoio?: string;
     porTipo?: Array<{ tipo: TipoDeMovimento; valor: number; rotulo?: string }>;
     vazio?: string;
     rotuloDoTipo?: (tipo: TipoDeMovimento) => string;
 }
 
-const ParteDoResumo = ({ rotulo, valor, cor = "text-primary", resultado, porTipo, vazio, rotuloDoTipo = (t) => NO_RESUMO[t] }: ParteDoResumoProps) => (
-    <div className={cx("flex min-w-0 flex-1 flex-col gap-1 rounded-xl p-3 ring-1 ring-inset @6xl:p-4", resultado ? "bg-secondary ring-primary" : "bg-primary ring-secondary")}>
-        <dt className="text-sm font-medium text-secondary">
-            {rotulo}
-        </dt>
-        <dd className="flex flex-col gap-2">
-            <span className={cx("font-semibold whitespace-nowrap tabular-nums", resultado ? "text-xl @6xl:text-display-xs" : "text-lg @6xl:text-xl", valor < 0 ? COR_DO_NEGATIVO : cor)}>{reais(valor)}</span>
+/** Um dos três blocos do resumo (referência do time financeiro, 02/12/2026): rótulo, número grande e, embaixo, de onde ele vem. */
+const ParteDoResumo = ({ rotulo, valor, comSinal, cor = "text-primary", resultado, apoio, porTipo, vazio, rotuloDoTipo = (t) => NO_RESUMO[t] }: ParteDoResumoProps) => (
+    <div className={cx("flex min-w-0 flex-1 flex-col gap-2 rounded-xl p-4 ring-1 ring-inset @6xl:p-5", resultado ? "bg-secondary ring-primary" : "bg-primary ring-secondary")}>
+        <dt className="text-md font-semibold text-secondary">{rotulo}</dt>
+        <dd className="flex flex-col gap-3">
+            <span className={cx("text-display-xs font-semibold whitespace-nowrap tabular-nums @6xl:text-display-sm", valor < 0 ? COR_DO_NEGATIVO : cor)}>
+                {comSinal && valor > 0 ? "+ " : ""}
+                {reais(valor)}
+            </span>
+            {apoio && <span className="text-sm text-tertiary">{apoio}</span>}
             {porTipo &&
                 (porTipo.length ? (
-                    <ul className="flex flex-col gap-1 border-t border-secondary pt-2">
+                    <ul className="flex flex-col gap-1.5 border-t border-secondary pt-3">
                         {porTipo.map((t) => (
-                            <li key={`${t.tipo}-${t.rotulo ?? ""}`} className="flex items-baseline justify-between gap-3 text-xs text-tertiary">
+                            <li key={`${t.tipo}-${t.rotulo ?? ""}`} className="flex items-baseline justify-between gap-3 text-sm text-tertiary">
                                 <span>{t.rotulo ?? rotuloDoTipo(t.tipo)}</span>
                                 <span className="whitespace-nowrap tabular-nums">{reais(t.valor)}</span>
                             </li>
                         ))}
                     </ul>
                 ) : (
-                    <span className="text-xs text-tertiary">{vazio}</span>
+                    <span className="border-t border-secondary pt-3 text-sm text-tertiary">{vazio}</span>
                 ))}
         </dd>
     </div>
@@ -156,17 +159,23 @@ const ResumoDoPeriodo = ({ x, saques }: { x: Extrato; saques: SaquesDoPeriodo })
                 <ParteDoResumo
                     rotulo="Entradas"
                     valor={x.entradas}
+                    comSinal
                     cor="text-success-primary"
                     porTipo={x.porTipo.entradas}
                     vazio="Nada entrou no período"
                     rotuloDoTipo={(t) => (t === "repasse" ? "Saques não concluídos" : NO_RESUMO[t])}
                 />
                 <ParteDoResumo rotulo="Saídas" valor={-x.saidas || 0} porTipo={saidas} vazio="Nada saiu no período" />
-                <ParteDoResumo rotulo={ateHoje ? "Saldo disponível hoje" : `Saldo disponível em ${dataCurta(x.ate)}`} valor={x.saldoFinal} resultado />
+                <ParteDoResumo
+                    rotulo={ateHoje ? "Disponível para saque hoje" : `Disponível para saque em ${dataCurta(x.ate)}`}
+                    valor={x.saldoFinal}
+                    apoio={!ateHoje ? undefined : x.saldoFinal > 0 ? "Pronto para saque" : x.saldoFinal < 0 ? "Negativo: sai das próximas liberações" : "Nada disponível agora"}
+                    resultado
+                />
             </dl>
             {saques.total > 0 && (
                 <p className="border-t border-secondary px-6 py-3 text-sm text-tertiary">
-                    Como este período chega ao Total sacado: <span className="font-medium text-secondary tabular-nums">{reais(saques.antes)}</span> sacados antes de {dataCurta(x.de)} +{" "}
+                    Como este período chega ao total já sacado: <span className="font-medium text-secondary tabular-nums">{reais(saques.antes)}</span> sacados antes de {dataCurta(x.de)} +{" "}
                     <span className="font-medium text-secondary tabular-nums">{reais(saques.pagos)}</span> pagos no período
                     {saques.depois > 0 && (
                         <>
@@ -174,7 +183,7 @@ const ResumoDoPeriodo = ({ x, saques }: { x: Extrato; saques: SaquesDoPeriodo })
                             + <span className="font-medium text-secondary tabular-nums">{reais(saques.depois)}</span> pagos depois de {dataCurta(x.ate)}
                         </>
                     )}{" "}
-                    = <span className="font-semibold text-primary tabular-nums">{reais(saques.total)}</span>.{saques.agendados > 0 && " O saque agendado já saiu do saldo disponível, mas só conta como sacado quando for pago."}
+                    = <span className="font-semibold text-primary tabular-nums">{reais(saques.total)}</span>.{saques.agendados > 0 && " O saque agendado já saiu do saldo disponível para saque, mas só conta como sacado quando for pago."}
                 </p>
             )}
         </Secao>
@@ -184,7 +193,7 @@ const ResumoDoPeriodo = ({ x, saques }: { x: Extrato; saques: SaquesDoPeriodo })
 /* ---------------- movimentos por dia ---------------- */
 
 /** Larguras das colunas de valor: as mesmas no cabeçalho, no dia e na linha, para os números alinharem. */
-const COLUNA = "w-40 shrink-0 text-right";
+const COLUNA = "w-48 shrink-0 text-right";
 const SETA = "size-5 shrink-0";
 
 const Movimento = ({ m, aoAbrir }: { m: LinhaDoExtrato; aoAbrir: () => void }) => {
@@ -215,7 +224,7 @@ const Movimento = ({ m, aoAbrir }: { m: LinhaDoExtrato; aoAbrir: () => void }) =
                         m.semEfeito
                     ) : (
                         <>
-                            <span className="sr-only">Saldo disponível após: </span>
+                            <span className="sr-only">Disponível para saque após: </span>
                             {reais(m.apos)}
                         </>
                     )}
@@ -233,7 +242,6 @@ export function FinancasExtrato() {
     // O filtro de eventos do topo de Finanças vale para a tela inteira.
     const { escolhidos: eventos } = useEventosEscolhidos();
     const bloqueado = cenario === "bloqueado";
-    const comCenario = (rota: string) => `${rota}${cenario === "normal" ? "" : `${rota.includes("?") ? "&" : "?"}cenario=${cenario}`}`;
     const compensa = fraseDeCompensacao(eventos);
 
     // Período: `de`/`ate` na URL, ou o atalho `periodo=90` (usado pelos links que chegam aqui), ou o mês corrente.
@@ -287,7 +295,6 @@ export function FinancasExtrato() {
     const aberto = extrato(eventos, limite, HOJE).linhas.find((m) => m.id === params.get("movimento")) ?? null;
     const eventosDoPeriodo = [...new Map(x.linhas.map((m) => [m.evento.id, m.evento.nome])).entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([id, label]) => ({ id, label }));
     const temDados = cenario === "normal" || cenario === "negativo" || bloqueado;
-    const meses = fechamentos(eventos);
     const quantos = (n: number) => (n === 1 ? "1 movimento" : `${n} movimentos`);
 
     // R01-07: o arquivo leva as colunas e os totais da tela, e para quem, quando e quanto foi pago em cada saque.
@@ -301,7 +308,7 @@ export function FinancasExtrato() {
         const total = (rotulo: string, valor: number) => ["", rotulo, "", "", valor, "", "", "", ""];
         baixarCsv("financas-extrato.csv", [
             COLUNAS_DA_EXPORTACAO,
-            [dataDoCsv(x.de), `Saldo disponível em ${dataCurta(x.de)}`, "", "", "", x.saldoInicial, "", "", ""],
+            [dataDoCsv(x.de), `Disponível para saque em ${dataCurta(x.de)}`, "", "", "", x.saldoInicial, "", "", ""],
             ...emOrdem.map((m) => [
                 dataDoCsv(m.data),
                 m.titulo,
@@ -313,14 +320,14 @@ export function FinancasExtrato() {
                 situacaoDoSaque(m),
                 m.repasse?.pedidoEm ? dataDoCsv(m.repasse.pedidoEm) : "",
             ]),
-            [dataDoCsv(x.ate), `Saldo disponível em ${dataCurta(x.ate)}`, "", "", "", x.saldoFinal, "", "", ""],
+            [dataDoCsv(x.ate), `Disponível para saque em ${dataCurta(x.ate)}`, "", "", "", x.saldoFinal, "", "", ""],
             total("Entradas do período", x.entradas),
             total("Saídas do período", -x.saidas || 0),
             total("Saques pagos no período", saques.pagos),
             total("Total vendido (até hoje)", conta.vendido),
-            total("Total sacado (até hoje)", conta.sacado),
-            total("Saldo disponível (hoje)", conta.disponivel),
-            total("A liberar (até hoje)", conta.aLiberar),
+            total("Já sacado (até hoje)", conta.sacado),
+            total("Disponível para saque (hoje)", conta.disponivel),
+            total("Total a liberar (até hoje)", conta.aLiberar),
         ]);
         toast.success(`Extrato exportado com ${quantos(visiveis.length)}.`);
     };
@@ -333,18 +340,10 @@ export function FinancasExtrato() {
             <>
                 {bloqueado && <AvisoDeBloqueio />}
                 {compensa && (
-                    <Aviso tom="erro" titulo={`Seu saldo disponível está negativo em ${reais(-totalizar(eventos).disponivel)}`}>
+                    <Aviso tom="erro" titulo={`Seu saldo disponível para saque está negativo em ${reais(-totalizar(eventos).disponivel)}`}>
                         <p>Você não precisa pagar nada. {compensa}</p>
                     </Aviso>
                 )}
-
-                <ContaDeRelance
-                    eventos={eventos}
-                    variante="extrato"
-                    titulo="Confira a conta"
-                    lateral={<span className="text-sm text-tertiary">Acumulado até hoje. Os mesmos números da Visão geral</span>}
-                    calendario={comCenario("/payout/financas-eventos/calendario")}
-                />
 
                 {futuro ? (
                     <Secao titulo="Movimentos">
@@ -448,7 +447,7 @@ export function FinancasExtrato() {
                             <div aria-hidden="true" className="flex items-center gap-4 border-b border-secondary px-6 py-2 text-xs font-semibold text-quaternary">
                                 <span className="flex-1">Movimento</span>
                                 <span className={COLUNA}>Valor</span>
-                                <span className={COLUNA}>Saldo disponível após</span>
+                                <span className={COLUNA}>Disponível para saque após</span>
                                 <span className={SETA} />
                             </div>
                             <ol aria-label="Movimentos por dia, do mais recente para o mais antigo" className="flex flex-col">
@@ -456,7 +455,7 @@ export function FinancasExtrato() {
                                     <li key={dia.data}>
                                         <div className="flex items-center gap-4 border-b border-secondary bg-secondary px-6 py-2">
                                             <h3 className="flex-1 text-sm font-semibold text-secondary">{dia.data === HOJE ? `Hoje, ${dataCurta(dia.data)}` : dataComDia(dia.data)}</h3>
-                                            <span className="text-xs text-tertiary">Saldo disponível no fim do dia</span>
+                                            <span className="text-xs text-tertiary">Disponível para saque no fim do dia</span>
                                             <span className={cx(COLUNA, "text-sm font-semibold whitespace-nowrap tabular-nums", (fimDoDia.get(dia.data) ?? 0) < 0 ? COR_DO_NEGATIVO : "text-primary")}>{reais(fimDoDia.get(dia.data) ?? 0)}</span>
                                             <span className={SETA} />
                                         </div>
@@ -473,8 +472,8 @@ export function FinancasExtrato() {
                     {semEfeito > 0 && filtro === "todos" && sentido === "tudo" && (
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-6 py-3 text-sm text-tertiary">
                             {mostrarSemEfeito
-                                ? `A lista inclui ${quantos(semEfeito)} que não ${semEfeito === 1 ? "mudou" : "mudaram"} o saldo disponível.`
-                                : `${semEfeito === 1 ? "1 movimento não mudou" : `${semEfeito} movimentos não mudaram`} o saldo disponível e não ${semEfeito === 1 ? "aparece" : "aparecem"} na lista: vendas em processamento e devoluções que saíram do Antecipável.`}
+                                ? `A lista inclui ${quantos(semEfeito)} que não ${semEfeito === 1 ? "mudou" : "mudaram"} o saldo disponível para saque.`
+                                : `${semEfeito === 1 ? "1 movimento não mudou" : `${semEfeito} movimentos não mudaram`} o saldo disponível para saque e não ${semEfeito === 1 ? "aparece" : "aparecem"} na lista: vendas em processamento e devoluções que saíram do Antecipável.`}
                             <Button size="sm" color="link-gray" onClick={() => mudar({ semefeito: mostrarSemEfeito ? null : "1" })}>
                                 {mostrarSemEfeito ? "Ocultar" : "Mostrar na lista"}
                             </Button>
@@ -484,55 +483,6 @@ export function FinancasExtrato() {
                 </Secao>
                 )}
 
-                {/* Conciliação por mês: cada linha fecha (início + entradas − saídas = fim) e o fim de um mês é o início do seguinte. */}
-                {meses.length > 0 && (
-                    <Secao titulo="Fechamento mensal" lateral={<span className="text-sm text-tertiary">O saldo no fim de um mês é o do início do seguinte</span>}>
-                        <div aria-hidden="true" className="flex items-center gap-4 border-b border-secondary px-6 py-2 text-xs font-semibold text-quaternary">
-                            <span className="flex-1">Mês</span>
-                            <span className={COLUNA}>Saldo disponível no início</span>
-                            <span className={COLUNA}>Entradas</span>
-                            <span className={COLUNA}>Saídas</span>
-                            <span className={COLUNA}>Saldo disponível no fim</span>
-                            <span className="w-28 shrink-0" />
-                        </div>
-                        <ul className="flex flex-col divide-y divide-secondary">
-                            {meses.map((m) => (
-                                <li key={m.mes} className="flex items-center gap-4 px-6 py-3">
-                                    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                                        <Button size="sm" color="link-gray" onClick={() => mudar({ de: m.de, ate: m.ate, periodo: null })}>
-                                            {m.mes}
-                                        </Button>
-                                        {m.parcial && (
-                                            <Badge size="sm" type="pill-color" color="gray">
-                                                Até hoje
-                                            </Badge>
-                                        )}
-                                    </span>
-                                    <span className={cx(COLUNA, "text-sm whitespace-nowrap tabular-nums", m.saldoInicial < 0 ? COR_DO_NEGATIVO : "text-secondary")}>
-                                        <span className="sr-only">Saldo disponível no início: </span>
-                                        {reais(m.saldoInicial)}
-                                    </span>
-                                    <span className={cx(COLUNA, "text-sm font-medium whitespace-nowrap text-success-primary tabular-nums")}>
-                                        <span className="sr-only">Entradas: </span>+ {reais(m.entradas)}
-                                    </span>
-                                    <span className={cx(COLUNA, "text-sm font-medium whitespace-nowrap tabular-nums", m.saidas > 0 ? COR_DO_NEGATIVO : "text-primary")}>
-                                        <span className="sr-only">Saídas: </span>
-                                        {reais(-m.saidas || 0)}
-                                    </span>
-                                    <span className={cx(COLUNA, "text-sm font-semibold whitespace-nowrap tabular-nums", m.saldoFinal < 0 ? COR_DO_NEGATIVO : "text-primary")}>
-                                        <span className="sr-only">Saldo disponível no fim: </span>
-                                        {reais(m.saldoFinal)}
-                                    </span>
-                                    <span className="flex w-28 shrink-0 justify-end">
-                                        <Button size="sm" color="link-gray" iconLeading={Download01} aria-label={`Baixar o fechamento de ${m.mes} em PDF`} onClick={() => toast(`Aqui baixaria o fechamento de ${m.mes} em PDF.`)}>
-                                            Baixar PDF
-                                        </Button>
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                    </Secao>
-                )}
             </>
         );
     };
@@ -544,17 +494,14 @@ export function FinancasExtrato() {
                 aba="extrato"
                 acoes={
                     temDados && (
-                        <Dropdown.Root>
-                            <Button size="md" color="secondary" iconLeading={Download01} iconTrailing={ChevronDown}>
-                                Exportar extrato
+                        <>
+                            <Button size="md" color="secondary" iconLeading={Download01} onClick={() => setExportando("pdf")}>
+                                Baixar PDF
                             </Button>
-                            <Dropdown.Popover className="w-56" isNonModal>
-                                <Dropdown.Menu aria-label="Formato do extrato" onAction={(chave) => setExportando(chave as FormatoDeExportacao)}>
-                                    <Dropdown.Item id="excel" label="Excel" icon={IconeDePlanilha} />
-                                    <Dropdown.Item id="pdf" label="PDF" icon={File06} />
-                                </Dropdown.Menu>
-                            </Dropdown.Popover>
-                        </Dropdown.Root>
+                            <Button size="md" color="secondary" iconLeading={Download01} onClick={() => setExportando("excel")}>
+                                Baixar Excel
+                            </Button>
+                        </>
                     )
                 }
             />

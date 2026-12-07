@@ -1,5 +1,5 @@
 /* Store das respostas do teste de usabilidade do checkout Pix.
-   Tenta a API remota (Redis via /api/checkout-feedback) e cai num fallback
+   Tenta a API remota (Supabase via /api/checkout-feedback) e cai num fallback
    localStorage quando a API não está disponível (ex.: dev sem `vercel dev`). */
 
 export type Pergunta = { texto: string; tipo: "texto" | "escala" };

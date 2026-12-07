@@ -1,218 +1,89 @@
-import { useState } from "react";
-import { parseDate } from "@internationalized/date";
 import { Link, useSearchParams } from "react-router";
-import { ChevronDown, ChevronRight, Download01, SearchLg } from "@untitledui/icons";
+import { Download01, SearchLg } from "@untitledui/icons";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/application/empty-state/empty-state";
-import { FilterBar } from "@/components/application/filter-bar/filter-bar";
-import { TableCard } from "@/components/application/table/table";
-import { Badge } from "@/components/base/badges/badges";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
-import { Select } from "@/components/base/select/select";
-import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
 import { cx } from "@/utils/cx";
-import { COR_DA_PARTE, NumeroGrande, Secao } from "../../components/financas/cascata";
+import { COR_DA_PARTE, COR_DO_NEGATIVO, Secao } from "../../components/financas/cascata";
 import {
     GRUPO_DA_ENTRADA,
     HOJE,
     ROTULO_DA_ENTRADA,
-    diasDoCalendario,
     entradasDoCalendario,
-    mesesDoCalendario,
     repassesAgendados,
-    recorteDoCalendario,
-    eventosDoCenario,
-    resumoDoCalendario,
-    semanasDoCalendario,
-    somarDias,
     totalizar,
     type Entrada,
     type GrupoDeEntrada,
-    type PeriodoDoCalendario,
-    type TipoDeEntrada,
 } from "../../components/financas/dados";
 import { baixarCsv, dataDoCsv } from "../../components/financas/csv";
-import { tituloDeTooltip } from "../../components/financas/dica";
 import { AvisoDeBloqueio, Carregando, ErroAoCarregar, TelaFinal } from "../../components/financas/estados";
 import { dataComDia, dataCurta, reais } from "../../components/financas/formato";
 import { CabecalhoDaPagina, FinancasShell, useCenario, useEventosEscolhidos } from "../../components/financas/shell";
 
 /*
- * Calendário de liberações, aba "Calendário" de Finanças (ajustes v3, seção 4.1, refeito depois da crítica de design de 17/11).
- * Pergunta que responde: quanto ainda vai entrar no meu Disponível, e quando?
+ * Calendário de liberações, aba "Calendário" de Finanças. Refeito em 02/12/2026 pela referência do time financeiro.
+ * Pergunta que responde: quando o meu saldo fica disponível, e quanto vou poder sacar até um dia?
  * De cima para baixo:
- *  - um número: o total a liberar (Em processamento + Retido + Antecipável da organização), com as
- *    faixas acumuladas (até 7 dias, até 30 dias) e o que não tem data;
- *  - o gráfico, empilhado por tipo, que segue o filtro de data: sem filtro mostra as próximas semanas;
- *    com filtro mostra o período escolhido (por dia, semana ou mês). Clicar em uma barra filtra por ela;
- *  - a lista por dia: uma linha por dia, com o total; abre para mostrar os eventos.
- * O topo é sempre da organização inteira. Evento e tipo mudam só a lista; a data muda a lista e o gráfico.
+ *  - "Quando seu saldo fica disponível": Disponível hoje, Disponível até o dia escolhido e Saldo total;
+ *  - à esquerda, "Filtrar por data": sempre 12 meses (do mês de hoje em diante), cada um com o total, e o
+ *    calendário do mês escolhido. Só os dias com liberação são clicáveis; um clique escolhe o dia, dois
+ *    cliques escolhem um período;
+ *  - à direita, "Próximas liberações": a lista do mês, do dia ou do período escolhido, com filtro por tipo.
+ * O estado fica na URL: `?mes=AAAA-MM`, `?dia=`, `?fim=`, `?tipo=`.
  */
 
 const BASE = "/payout/financas-eventos";
 
-type Filtro = "todos" | "antecipavel" | "retido" | "retido-evento" | "retido-seguranca" | "processamento";
-
-const TIPOS: Array<{ id: Filtro; label: string; tipos?: TipoDeEntrada[] }> = [
-    { id: "todos", label: "Todos os tipos" },
-    { id: "antecipavel", label: "Antecipável", tipos: ["aLiberar"] },
-    { id: "retido", label: "Retido", tipos: ["retidoEvento", "retidoSeguranca"] },
-    { id: "retido-evento", label: "Retido até o evento", tipos: ["retidoEvento"] },
-    { id: "retido-seguranca", label: "Retido por segurança", tipos: ["retidoSeguranca"] },
-    { id: "processamento", label: "Em processamento", tipos: ["processamento"] },
+type Filtro = "todos" | GrupoDeEntrada;
+/** Os tipos na ordem do passo 2 de "Entenda seu saldo disponível". */
+const GRUPOS: Array<{ id: GrupoDeEntrada; rotulo: string; naUrl: string }> = [
+    { id: "processamento", rotulo: "Em processamento", naUrl: "processamento" },
+    { id: "aLiberar", rotulo: "Antecipável", naUrl: "antecipavel" },
+    { id: "retido", rotulo: "A liberar", naUrl: "retido" },
 ];
-
-const GRUPOS: Array<{ id: GrupoDeEntrada; rotulo: string }> = [
-    { id: "aLiberar", rotulo: "Antecipável" },
-    { id: "retido", rotulo: "Retido" },
-    { id: "processamento", rotulo: "Em processamento" },
-];
-
-const hoje = parseDate(HOJE);
-const PERIODOS = {
-    em7: { label: "Próximos 7 dias", value: { start: hoje, end: hoje.add({ days: 7 }) } },
-    em30: { label: "Próximos 30 dias", value: { start: hoje, end: hoje.add({ days: 30 }) } },
-    em90: { label: "Próximos 90 dias", value: { start: hoje, end: hoje.add({ days: 90 }) } },
-};
-/** Fim do período "depois" quando ele vira filtro de data: longe o bastante para pegar tudo. */
-const MUITO_DEPOIS = somarDias(HOJE, 730);
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
-const nomeDoMes = (iso: string) => `${MESES[Number(iso.slice(5, 7)) - 1]} de ${iso.slice(0, 4)}`;
+const DIAS_DA_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const nomeDoMes = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]} de ${mes.slice(0, 4)}`;
+const mesCurto = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1].slice(0, 3)} ${mes.slice(0, 4)}`;
 const quantos = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
+const doisDigitos = (n: number) => String(n).padStart(2, "0");
 const ponto = (grupo: GrupoDeEntrada) => <span aria-hidden="true" className={cx("size-2 shrink-0 rounded-full", COR_DA_PARTE[grupo])} />;
 
-/* ---------------- topo: total a liberar ---------------- */
+/** Os 12 meses da lateral: do mês de hoje em diante. */
+const DOZE_MESES = Array.from({ length: 12 }, (_, i) => {
+    const m = Number(HOJE.slice(5, 7)) - 1 + i;
+    return `${Number(HOJE.slice(0, 4)) + Math.floor(m / 12)}-${doisDigitos((m % 12) + 1)}`;
+});
+const diasNoMes = (mes: string) => new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0).getDate();
+const somar = (itens: Entrada[]) => itens.reduce((s, i) => s + i.valor, 0);
 
-const Faixa = ({ rotulo, apoio, valor }: { rotulo: string; apoio: string; valor: number }) => (
-    <div className="flex min-w-0 flex-1 flex-col gap-1 border-l border-secondary pl-6">
-        <dt className="text-sm font-medium text-secondary">{rotulo}</dt>
-        <dd className="text-xl font-semibold whitespace-nowrap text-primary tabular-nums">{reais(valor)}</dd>
+/* ---------------- topo: quando seu saldo fica disponível ---------------- */
+
+const Cartao = ({ rotulo, valor, apoio, tom = "neutro" }: { rotulo: string; valor: number; apoio: string; tom?: "verde" | "vermelho" | "neutro" | "apagado" }) => (
+    <div
+        className={cx(
+            "flex min-w-0 flex-1 flex-col gap-2 rounded-xl p-4 ring-1 ring-inset @6xl:p-5",
+            tom === "verde" && "bg-success-primary ring-utility-green-200",
+            tom === "vermelho" && "bg-error-primary ring-error_subtle",
+            tom === "neutro" && "bg-primary ring-primary",
+            tom === "apagado" && "bg-secondary ring-secondary",
+        )}
+    >
+        <dt className="text-md font-semibold text-secondary">{rotulo}</dt>
+        <dd className={cx("text-display-xs font-semibold whitespace-nowrap tabular-nums @6xl:text-display-sm", valor < 0 ? COR_DO_NEGATIVO : "text-primary")}>{reais(valor)}</dd>
         <dd className="text-sm text-tertiary">{apoio}</dd>
     </div>
 );
 
-/* ---------------- gráfico por semana ---------------- */
+/* ---------------- lateral: mês e dia ---------------- */
 
-const SEM_ANO = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-
-interface BarraProps {
-    periodo: PeriodoDoCalendario;
-    rotulo: string;
-    maior: number;
-    /** A barra é o próprio período filtrado (uma barra só): escolher de novo tira o filtro. */
-    selecionada: boolean;
-    aoEscolher: () => void;
-    /** Segunda linha do rótulo: o período exato da barra ("17/11 a 30/11") ou o dia da semana. */
-    apoio: string;
-    /** O que acontece ao escolher a barra, para o leitor de tela. */
-    acao: string;
-    /** Visão por dia: muitas barras, o valor fica na dica e na lista. */
-    compacta?: boolean;
-    /** Há saque agendado neste dia. */
-    saque?: boolean;
-}
-
-/** Uma semana do gráfico: barra empilhada por tipo. Lacuna do DS: não há gráfico de barras pronto (só a base do Recharts). */
-const Barra = ({ periodo, rotulo, maior, selecionada, aoEscolher, apoio, acao, compacta, saque }: BarraProps) => {
-    const partes = GRUPOS.filter((g) => periodo.porGrupo[g.id] > 0);
-    const descricao = partes.length ? partes.map((g) => `${g.rotulo}: ${reais(periodo.porGrupo[g.id])}`).join(" · ") : "Nenhuma liberação prevista";
-    return (
-        <Tooltip title={tituloDeTooltip(`${rotulo} · ${reais(periodo.total)}`)} description={descricao} delay={0} closeDelay={0} arrow>
-            <TooltipTrigger
-                aria-label={`${rotulo}, ${apoio}: ${reais(periodo.total)}. ${descricao}.${saque ? " Há saque agendado neste dia." : ""} ${acao}`}
-                aria-pressed={selecionada}
-                isDisabled={periodo.total === 0}
-                onPress={aoEscolher}
-                className={cx(
-                    "group flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-2 rounded-lg px-1 py-2 outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 disabled:cursor-default disabled:hover:bg-transparent",
-                    selecionada && "bg-secondary",
-                )}
-            >
-                {!compacta && <span className={cx("text-xs font-semibold whitespace-nowrap tabular-nums", periodo.total ? "text-primary" : "text-quaternary")}>{periodo.total ? reais(periodo.total) : "R$ 0"}</span>}
-                <span className="flex h-28 w-full max-w-16 flex-col-reverse gap-0.5">
-                    {partes.map((g) => (
-                        <span key={g.id} className={cx("min-h-1 w-full rounded-xs", COR_DA_PARTE[g.id])} style={{ height: `${(periodo.porGrupo[g.id] / maior) * 100}%` }} />
-                    ))}
-                    {partes.length === 0 && <span className="h-px w-full bg-quaternary" />}
-                </span>
-                <span className="flex flex-col items-center">
-                    <span className="text-xs font-medium whitespace-nowrap text-secondary">{rotulo}</span>
-                    <span className="text-xs whitespace-nowrap text-tertiary">{apoio}</span>
-                </span>
-                {compacta && <span aria-hidden="true" className={cx("size-2 shrink-0 rounded-full", saque ? COR_DA_PARTE.agendado : "bg-transparent")} />}
-            </TooltipTrigger>
-        </Tooltip>
-    );
-};
-
-/* ---------------- lista por dia ---------------- */
-
-interface DiaProps {
-    titulo: string;
-    itens: Entrada[];
-    aberto: boolean;
-    aoAlternar: () => void;
-    rotaDoEvento: (id: string) => string;
-}
-
-/** Uma linha por dia: data, quantos eventos e o total. Abre para mostrar cada evento. */
-const Dia = ({ titulo, itens, aberto, aoAlternar, rotaDoEvento }: DiaProps) => {
-    const total = itens.reduce((s, i) => s + i.valor, 0);
-    const grupos = GRUPOS.filter((g) => itens.some((i) => GRUPO_DA_ENTRADA[i.tipo] === g.id));
-    const eventos = new Set(itens.map((i) => i.evento.id)).size;
-    return (
-        <li className="border-b border-secondary last:border-b-0">
-            <button
-                type="button"
-                aria-expanded={aberto}
-                onClick={aoAlternar}
-                className="flex w-full cursor-pointer items-center gap-4 px-6 py-3 text-left outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:-outline-offset-2"
-            >
-                {aberto ? <ChevronDown aria-hidden="true" className="size-5 shrink-0 text-fg-quaternary" /> : <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-fg-quaternary" />}
-                <span className="w-32 shrink-0 text-sm font-semibold whitespace-nowrap text-primary">{titulo}</span>
-                <span className="flex min-w-0 flex-1 items-center gap-3 text-sm text-tertiary">
-                    <span className="truncate">{eventos === 1 ? itens[0].evento.nome : `${eventos} eventos`}</span>
-                    {grupos.map((g) => (
-                        <span key={g.id} className="flex shrink-0 items-center gap-1.5">
-                            {ponto(g.id)}
-                            {g.rotulo}
-                        </span>
-                    ))}
-                </span>
-                <span className="text-md font-semibold whitespace-nowrap text-primary tabular-nums">{reais(total)}</span>
-            </button>
-            {aberto && (
-                <ul className="flex flex-col pb-2">
-                    {itens.map((e) => (
-                        <li key={`${e.evento.id}-${e.tipo}-${e.valor}`}>
-                            <Link
-                                to={rotaDoEvento(e.evento.id)}
-                                className="flex items-center gap-4 py-2 pr-6 pl-15 outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:-outline-offset-2"
-                            >
-                                <span className="flex w-32 shrink-0 items-center gap-1.5 text-sm text-tertiary">{ponto(GRUPO_DA_ENTRADA[e.tipo])}</span>
-                                <span className="flex min-w-0 flex-1 flex-col">
-                                    <span className="truncate text-sm font-medium text-primary">{e.evento.nome}</span>
-                                    <span className="truncate text-sm text-tertiary">
-                                        {ROTULO_DA_ENTRADA[e.tipo]}
-                                        {e.nota && ` · ${e.nota}`}
-                                    </span>
-                                </span>
-                                <span className="text-sm font-medium whitespace-nowrap text-secondary tabular-nums">{reais(e.valor)}</span>
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </li>
-    );
-};
+const CLASSE_DO_FOCO = "outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2";
 
 export function FinancasCalendario() {
     const [cenario, setCenario] = useCenario();
     const [params, setParams] = useSearchParams();
-    const [abertos, setAbertos] = useState<Set<string>>(new Set());
 
     // O filtro de eventos do topo de Finanças vale para a tela inteira.
     const { escolhidos: eventos } = useEventosEscolhidos();
@@ -220,13 +91,9 @@ export function FinancasCalendario() {
     const bloqueado = cenario === "bloqueado";
     const comCenario = (rota: string) => `${rota}${cenario === "normal" ? "" : `${rota.includes("?") ? "&" : "?"}cenario=${cenario}`}`;
     const entradas = entradasDoCalendario(eventos);
-    const resumo = resumoDoCalendario(entradas);
-    const grafico = semanasDoCalendario(entradas);
+    const comData = entradas.filter((e) => e.data);
+    const semData = somar(entradas.filter((e) => !e.data));
 
-    const eventoId = params.get("evento") ?? "todos";
-    const filtro = TIPOS.find((t) => t.id === params.get("tipo")) ?? TIPOS[0];
-    const de = params.get("de") ?? undefined;
-    const ate = params.get("ate") ?? undefined;
     const antecipar = params.get("antecipar");
     const eventoParaAntecipar = eventos.find((e) => e.id === antecipar);
     const mudar = (mudancas: Record<string, string | null>) => {
@@ -237,58 +104,147 @@ export function FinancasCalendario() {
         }
         setParams(novo, { replace: true });
     };
-    // O período é do filtro do topo (R01-02): aqui "limpar" tira só evento e tipo.
-    const limpar = () => mudar({ evento: null, tipo: null });
-    const comFiltro = eventoId !== "todos" || filtro.id !== "todos";
-    // R01-06: o gráfico é por mês corrido ou por dia dentro de um mês. Nenhuma barra cobre dois meses e
-    // os períodos sem liberação aparecem zerados. O período do topo recorta os dois. Evento e tipo mudam só a lista.
-    const visao: "mes" | "dia" = params.get("visao") === "dia" ? "dia" : "mes";
-    const barrasPorMes = mesesDoCalendario(entradas, de, ate);
-    const mesEscolhido = barrasPorMes.find((m) => m.de.slice(0, 7) === params.get("mes"))?.de.slice(0, 7) ?? barrasPorMes[0]?.de.slice(0, 7) ?? HOJE.slice(0, 7);
-    const periodos = visao === "dia" ? diasDoCalendario(entradas, mesEscolhido, de, ate) : barrasPorMes;
-    const maior = Math.max(1, ...periodos.map((p) => p.total));
-    const totalDoGrafico = periodos.reduce((s, p) => s + p.total, 0);
-    const DIA_DA_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-    const rotuloDaBarra = (p: PeriodoDoCalendario) => (visao === "dia" ? (p.de === HOJE ? "Hoje" : p.de.slice(8, 10)) : `${MESES[Number(p.de.slice(5, 7)) - 1]}${p.de.slice(0, 4) === HOJE.slice(0, 4) ? "" : ` ${p.de.slice(0, 4)}`}`);
-    const apoioDaBarra = (p: PeriodoDoCalendario) => (visao === "dia" ? DIA_DA_SEMANA[new Date(`${p.de}T12:00:00`).getDay()] : p.de === p.ate ? SEM_ANO(p.de) : `${SEM_ANO(p.de)} a ${SEM_ANO(p.ate!)}`);
-    // Saque agendado não é liberação, mas o produtor procura a data dele aqui: aparece marcado no dia.
-    const saquesDoMes = visao === "dia" ? repassesAgendados(eventos).filter((a) => periodos.some((p) => p.de === a.repasse.data)) : [];
-    const mesesDoSeletor = barrasPorMes.map((m) => ({ id: m.de.slice(0, 7), label: nomeDoMes(m.de) }));
-    const eventosDoCalendario = [...new Map(entradas.map((e) => [e.evento.id, e.evento.nome])).entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([id, label]) => ({ id, label }));
 
-    const lista = entradas.filter(
-        (e) => (eventoId === "todos" || e.evento.id === eventoId) && (!filtro.tipos || filtro.tipos.includes(e.tipo)) && (!(de || ate) || (e.data !== undefined && (!de || e.data >= de) && (!ate || e.data <= ate))),
-    );
+    const tipoNaUrl = params.get("tipo") ?? "";
+    const filtro: Filtro = GRUPOS.find((g) => tipoNaUrl.startsWith(g.naUrl))?.id ?? "todos";
 
-    // Mês › dia. O que não tem data (Pix parcelado) fica num grupo à parte, no fim.
-    const meses: Array<{ mes: string; dias: Array<{ data: string; itens: Entrada[] }> }> = [];
-    for (const e of lista.filter((x) => x.data)) {
-        const mes = nomeDoMes(e.data!);
-        let grupo = meses.find((m) => m.mes === mes);
-        if (!grupo) meses.push((grupo = { mes, dias: [] }));
-        let dia = grupo.dias.find((d) => d.data === e.data);
-        if (!dia) grupo.dias.push((dia = { data: e.data!, itens: [] }));
-        dia.itens.push(e);
+    // Mês, dia e período escolhidos. Um dia só vale se tiver liberação e estiver no mês escolhido.
+    const mes = DOZE_MESES.includes(params.get("mes") ?? "") ? params.get("mes")! : DOZE_MESES[0];
+    const diasComLiberacao = new Map<string, Set<GrupoDeEntrada>>();
+    for (const e of comData) {
+        if (!diasComLiberacao.has(e.data!)) diasComLiberacao.set(e.data!, new Set());
+        diasComLiberacao.get(e.data!)!.add(GRUPO_DA_ENTRADA[e.tipo]);
     }
-    const semData = lista.filter((x) => !x.data);
-    const diasNaLista = meses.reduce((s, m) => s + m.dias.length, 0);
-    const diasNoTotal = new Set(entradas.filter((e) => e.data).map((e) => e.data)).size;
-    // Com um evento escolhido, a lista já é curta: abre tudo.
-    const estaAberto = (chave: string) => eventoId !== "todos" || abertos.has(chave);
-    const alternar = (chave: string) =>
-        setAbertos((atual) => {
-            const novo = new Set(atual);
-            if (!novo.delete(chave)) novo.add(chave);
-            return novo;
-        });
+    const valido = (d: string | null) => (d && d.startsWith(mes) && diasComLiberacao.has(d) ? d : undefined);
+    const dia = valido(params.get("dia"));
+    const fim = dia ? valido(params.get("fim")) : undefined;
+    const ultimoDoMes = `${mes}-${doisDigitos(diasNoMes(mes))}`;
+    const de = dia ?? (mes === DOZE_MESES[0] ? HOJE : `${mes}-01`);
+    const ate = fim ?? dia ?? ultimoDoMes;
+    const escolherDia = (d: string) => {
+        if (!dia || fim) mudar({ dia: d, fim: null });
+        else if (d === dia) mudar({ dia: null, fim: null });
+        else mudar({ dia: d < dia ? d : dia, fim: d < dia ? dia : d });
+    };
+
+    // O topo soma tudo o que libera de hoje até o dia escolhido, de todos os tipos.
+    const liberaAteLa = somar(comData.filter((e) => e.data! <= ate));
+    const totalDoMes = (m: string) => somar(comData.filter((e) => e.data!.startsWith(m)));
+    const depoisDosDozeMeses = somar(comData.filter((e) => e.data!.slice(0, 7) > DOZE_MESES[11]));
+
+    const noPeriodo = comData.filter((e) => e.data! >= de && e.data! <= ate);
+    const lista = noPeriodo.filter((e) => filtro === "todos" || GRUPO_DA_ENTRADA[e.tipo] === filtro);
+    const dias: Array<{ data: string; itens: Entrada[] }> = [];
+    for (const e of lista) {
+        let grupo = dias.find((d) => d.data === e.data);
+        if (!grupo) dias.push((grupo = { data: e.data!, itens: [] }));
+        grupo.itens.push(e);
+    }
+    const periodo = de === ate ? dataComDia(de) : `${dataCurta(de)} a ${dataCurta(ate)}`;
+    // Em processamento conta uma liberação por dia, como aparece na lista.
+    const linhasNaLista = dias.reduce((s, d) => s + d.itens.filter((i) => i.tipo !== "processamento").length + (d.itens.some((i) => i.tipo === "processamento") ? 1 : 0), 0);
+    const subtitulo = `${dia ? periodo : `${nomeDoMes(mes)}, de ${periodo}`} · ${quantos(linhasNaLista, "liberação", "liberações")}`;
+    // Saque agendado não é liberação, mas o produtor procura a data dele aqui.
+    const saques = repassesAgendados(eventos).filter((a) => a.repasse.data >= de && a.repasse.data <= ate);
     const rotaDoEvento = (id: string) => comCenario(`${BASE}/${id}`);
 
-    const baixar = () => {
+    const linhasParaBaixar = () => (filtro === "todos" && !dia ? entradas : lista);
+    const baixarExcel = () => {
+        const linhas = linhasParaBaixar();
         baixarCsv("financas-calendario.csv", [
             ["Data da liberação", "Evento", "Tipo", "Observação", "Valor"],
-            ...lista.map((e) => [e.data ? dataDoCsv(e.data) : "Sem data definida", e.evento.nome, ROTULO_DA_ENTRADA[e.tipo], e.nota ?? "", e.valor]),
+            ...linhas.map((e) => [e.data ? dataDoCsv(e.data) : "Sem data definida", e.evento.nome, ROTULO_DA_ENTRADA[e.tipo], e.nota ?? "", e.valor]),
         ]);
-        toast.success(`Calendário baixado com ${quantos(lista.length, "liberação", "liberações")}.`);
+        toast.success(`Calendário baixado com ${quantos(linhas.length, "liberação", "liberações")}.`);
+    };
+
+    /** Linhas de um dia: Em processamento junta os eventos em uma linha; os outros tipos, uma linha por evento. */
+    const linhasDoDia = (itens: Entrada[]) => {
+        const processando = itens.filter((i) => i.tipo === "processamento");
+        const outras = itens.filter((i) => i.tipo !== "processamento");
+        const classe = "flex items-center gap-4 px-6 py-3";
+        return (
+            <>
+                {processando.length > 1 && (
+                    <li className={classe}>
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="text-sm font-semibold text-primary">{processando.length} eventos</span>
+                            <span className="flex items-center gap-1.5 text-sm text-tertiary">{ponto("processamento")}Em processamento</span>
+                        </span>
+                        <span className="text-md font-semibold whitespace-nowrap text-primary tabular-nums">{reais(somar(processando))}</span>
+                    </li>
+                )}
+                {[...(processando.length === 1 ? processando : []), ...outras].map((e) => (
+                    <li key={`${e.evento.id}-${e.tipo}-${e.valor}`}>
+                        <Link to={rotaDoEvento(e.evento.id)} className={cx(classe, "transition duration-100 ease-linear hover:bg-primary_hover focus-visible:-outline-offset-2", CLASSE_DO_FOCO)}>
+                            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <span className="truncate text-sm font-semibold text-primary">{e.evento.nome}</span>
+                                <span className="flex items-center gap-1.5 text-sm text-tertiary">
+                                    {ponto(GRUPO_DA_ENTRADA[e.tipo])}
+                                    <span className="truncate">
+                                        {GRUPOS.find((g) => g.id === GRUPO_DA_ENTRADA[e.tipo])!.rotulo}
+                                        {GRUPO_DA_ENTRADA[e.tipo] === "retido" && ` · ${ROTULO_DA_ENTRADA[e.tipo]}`}
+                                        {e.tipo === "retidoSeguranca" && e.nota && ` · ${e.nota}`}
+                                    </span>
+                                </span>
+                            </span>
+                            <span className="text-md font-semibold whitespace-nowrap text-primary tabular-nums">{reais(e.valor)}</span>
+                        </Link>
+                    </li>
+                ))}
+            </>
+        );
+    };
+
+    const calendarioDoMes = () => {
+        const vazios = new Date(`${mes}-01T12:00:00`).getDay();
+        const numeros = Array.from({ length: diasNoMes(mes) }, (_, i) => `${mes}-${doisDigitos(i + 1)}`);
+        return (
+            <div role="group" aria-label={`Dias de ${nomeDoMes(mes)}`} className="grid grid-cols-7 gap-1.5">
+                {DIAS_DA_SEMANA.map((d) => (
+                    <span key={d} aria-hidden="true" className="pb-1 text-center text-xs font-medium text-tertiary">
+                        {d}
+                    </span>
+                ))}
+                {Array.from({ length: vazios }, (_, i) => (
+                    <span key={`vazio-${i}`} />
+                ))}
+                {numeros.map((d) => {
+                    const grupos = diasComLiberacao.get(d);
+                    const ponta = d === dia || d === fim;
+                    const noMeio = Boolean(dia && fim && d > dia && d < fim);
+                    const numero = Number(d.slice(8));
+                    if (!grupos)
+                        return (
+                            <span key={d} className={cx("flex h-11 flex-col items-center justify-center rounded-lg text-sm tabular-nums", noMeio ? "bg-secondary text-secondary" : "text-quaternary")}>
+                                {numero}
+                            </span>
+                        );
+                    const total = somar(comData.filter((e) => e.data === d));
+                    return (
+                        <button
+                            key={d}
+                            type="button"
+                            aria-pressed={ponta}
+                            aria-label={`${dataComDia(d)}${d === HOJE ? ", hoje" : ""}: ${reais(total)} em liberações`}
+                            onClick={() => escolherDia(d)}
+                            className={cx(
+                                "flex h-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg text-sm font-semibold tabular-nums ring-1 transition duration-100 ease-linear ring-inset",
+                                CLASSE_DO_FOCO,
+                                ponta ? "bg-brand-solid text-white ring-transparent hover:bg-brand-solid_hover" : noMeio ? "bg-secondary text-primary ring-primary hover:bg-secondary_hover" : "bg-primary text-primary ring-primary hover:bg-primary_hover",
+                            )}
+                        >
+                            {numero}
+                            <span className="flex gap-0.5">
+                                {GRUPOS.filter((g) => grupos.has(g.id)).map((g) => (
+                                    <span key={g.id} className={cx("size-1.5 rounded-full", ponta ? "bg-fg-white" : COR_DA_PARTE[g.id])} />
+                                ))}
+                            </span>
+                        </button>
+                    );
+                })}
+            </div>
+        );
     };
 
     const conteudo = () => {
@@ -299,19 +255,20 @@ export function FinancasCalendario() {
             <>
                 {bloqueado && <AvisoDeBloqueio />}
 
-                <TableCard.Root role="region" aria-label="Total a liberar" className="@container flex flex-col">
-                    <dl className="flex items-stretch gap-6 px-6 py-5">
-                        <div className="flex min-w-0 flex-[1.4] flex-col gap-1">
-                            <dt className="text-sm font-medium text-secondary">Total a liberar</dt>
-                            <dd>
-                                <NumeroGrande valor={grafico.total} className="text-display-sm text-primary" classeDosCentavos="text-xl" />
-                            </dd>
-                            <dd className="text-sm text-tertiary">Entra no seu saldo disponível nas datas abaixo</dd>
-                        </div>
-                        <Faixa rotulo={`Até ${dataCurta(resumo.limite7)}`} apoio="Próximos 7 dias" valor={resumo.em7} />
-                        <Faixa rotulo={`Até ${dataCurta(resumo.limite30)}`} apoio="Próximos 30 dias" valor={resumo.em7 + resumo.em30} />
-                        {resumo.semData > 0 && <Faixa rotulo="Sem data definida" apoio="Pix parcelado" valor={resumo.semData} />}
-                    </dl>
+                <Secao titulo="Quando seu saldo fica disponível">
+                    <div className="flex flex-col gap-4 px-6 py-5">
+                        <p className="text-sm text-tertiary">Escolha um dia no calendário para ver quanto você poderá sacar até lá.</p>
+                        <dl className="flex items-stretch gap-4">
+                            <Cartao
+                                rotulo="Disponível para saque hoje"
+                                valor={totais.disponivel}
+                                tom={totais.disponivel > 0 ? "verde" : totais.disponivel < 0 ? "vermelho" : "neutro"}
+                                apoio={bloqueado ? "Saques pausados até a confirmação da conta" : totais.disponivel > 0 ? "Pronto para saque" : totais.disponivel < 0 ? "Negativo: sai das próximas liberações" : "Nada disponível agora"}
+                            />
+                            <Cartao rotulo={`Disponível para saque até ${dataCurta(ate)}`} valor={totais.disponivel + liberaAteLa} apoio={`${reais(totais.disponivel)} de hoje + ${reais(liberaAteLa)} que libera até lá`} />
+                            <Cartao rotulo="Saldo total" valor={totais.disponivel + somar(entradas)} tom="apagado" apoio="Disponível + a liberar" />
+                        </dl>
+                    </div>
                     {totais.aLiberar > 0 && (
                         <div className="flex items-center justify-between gap-4 border-t border-secondary px-6 py-3">
                             <span className="flex items-center gap-2 text-sm text-secondary">
@@ -325,190 +282,133 @@ export function FinancasCalendario() {
                             </Button>
                         </div>
                     )}
-                </TableCard.Root>
+                </Secao>
 
-                {entradas.length > 0 && (
-                    <Secao
-                        titulo={visao === "dia" ? `Liberações por dia · ${nomeDoMes(`${mesEscolhido}-01`)}` : "Liberações por mês"}
-                        selo={
-                            <Badge size="sm" type="modern" color="gray">
-                                {reais(totalDoGrafico)}
-                            </Badge>
-                        }
-                        lateral={
-                            <div className="flex items-center gap-4">
-                                <ul aria-label="Legenda" className="flex items-center gap-4 text-sm text-tertiary">
-                                    {GRUPOS.map((g) => (
-                                        <li key={g.id} className="flex items-center gap-1.5">
-                                            {ponto(g.id)}
-                                            {g.rotulo}
-                                        </li>
-                                    ))}
-                                    {saquesDoMes.length > 0 && (
-                                        <li className="flex items-center gap-1.5">
-                                            <span aria-hidden="true" className={cx("size-2 shrink-0 rounded-full", COR_DA_PARTE.agendado)} />
-                                            Saque agendado
-                                        </li>
-                                    )}
-                                </ul>
-                                {visao === "dia" && mesesDoSeletor.length > 1 && (
-                                    <div className="w-48">
-                                        <Select size="sm" aria-label="Mês do gráfico" selectedKey={mesEscolhido} onSelectionChange={(chave) => mudar({ mes: String(chave) })} items={mesesDoSeletor}>
-                                            {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
-                                        </Select>
-                                    </div>
-                                )}
-                                <ButtonGroup
-                                    size="sm"
-                                    aria-label="Ver as liberações por mês ou por dia"
-                                    selectedKeys={new Set([visao])}
-                                    disallowEmptySelection
-                                    onSelectionChange={(chaves) => {
-                                        const escolhida = [...chaves][0];
-                                        if (escolhida) mudar({ visao: escolhida === "dia" ? "dia" : null });
-                                    }}
-                                >
-                                    <ButtonGroupItem id="mes">Por mês</ButtonGroupItem>
-                                    <ButtonGroupItem id="dia">Por dia</ButtonGroupItem>
-                                </ButtonGroup>
-                            </div>
-                        }
-                    >
-                        {periodos.length === 0 ? (
-                            <p className="px-6 py-5 text-sm text-tertiary">Nenhuma liberação no período escolhido. O Calendário mostra de hoje em diante; o que já liberou está no Extrato.</p>
-                        ) : (
-                            <div role="group" aria-label={visao === "dia" ? `Total de cada dia de ${nomeDoMes(`${mesEscolhido}-01`)}` : "Total de cada mês, de hoje em diante"} className="flex items-stretch gap-1 px-5 py-4">
-                                {periodos.map((p) => (
-                                    <Barra
-                                        key={p.de}
-                                        periodo={p}
-                                        rotulo={rotuloDaBarra(p)}
-                                        apoio={apoioDaBarra(p)}
-                                        maior={maior}
-                                        selecionada={false}
-                                        compacta={visao === "dia"}
-                                        saque={saquesDoMes.some((a) => a.repasse.data === p.de)}
-                                        acao={visao === "dia" ? "Abrir este dia na lista" : "Ver este mês por dia"}
-                                        aoEscolher={() => (visao === "dia" ? setAbertos((atual) => new Set(atual).add(p.de)) : mudar({ visao: "dia", mes: p.de.slice(0, 7) }))}
-                                    />
-                                ))}
-                            </div>
-                        )}
-                        {saquesDoMes.map((a) => (
-                            <p key={`${a.evento.id}-${a.repasse.data}`} className="flex items-center gap-2 border-t border-secondary px-6 py-3 text-sm text-tertiary">
-                                <span aria-hidden="true" className={cx("size-2 shrink-0 rounded-full", COR_DA_PARTE.agendado)} />
-                                <span>
-                                    <span className="font-medium text-secondary">{dataComDia(a.repasse.data)}</span> · Saque agendado de <span className="font-semibold text-primary tabular-nums">{reais(a.repasse.valor)}</span> cai na conta{" "}
-                                    {a.repasse.conta.replace("Conta de terceiro · ", "")}. Não é uma liberação: o valor já saiu do seu saldo disponível.
-                                </span>
-                            </p>
-                        ))}
-                    </Secao>
-                )}
-
-                <Secao
-                    titulo="Próximas liberações"
-                    selo={
-                        <Badge size="sm" type="modern" color="gray">
-                            {lista.length === entradas.length
-                                ? `${quantos(entradas.length, "liberação", "liberações")}${diasNoTotal ? ` em ${quantos(diasNoTotal, "dia", "dias")}` : ""}`
-                                : `${lista.length} de ${quantos(entradas.length, "liberação", "liberações")}`}
-                        </Badge>
-                    }
-                    lateral={
-                        diasNaLista > 1 && (
-                            <Button
-                                size="sm"
-                                color="link-gray"
-                                onClick={() => setAbertos(abertos.size ? new Set() : new Set([...meses.flatMap((m) => m.dias.map((d) => d.data)), "sem-data"]))}
-                            >
-                                {abertos.size ? "Recolher tudo" : "Abrir tudo"}
-                            </Button>
-                        )
-                    }
-                >
-                    {entradas.length > 0 && (
-                        <FilterBar.Root className="items-center border-b border-secondary px-6 py-4">
-                            <FilterBar.Content className="items-center">
-                                {/* Campo com busca, como no Extrato: a organização pode ter dezenas de eventos. Vazio = todos. */}
-                                <div className="w-64">
-                                    <Select.ComboBox
-                                        size="sm"
-                                        shortcut={false}
-                                        icon={<></>}
-                                        status={<ChevronDown aria-hidden="true" className="pointer-events-none size-4 shrink-0 stroke-[2.25px] text-fg-quaternary" />}
-                                        aria-label="Filtrar por evento"
-                                        placeholder="Todos os eventos"
-                                        popoverClassName="w-80"
-                                        selectedKey={eventosDoCalendario.some((e) => e.id === eventoId) ? eventoId : null}
-                                        onSelectionChange={(chave) => mudar({ evento: chave ? String(chave) : null })}
-                                        items={eventosDoCalendario}
-                                    >
-                                        {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
-                                    </Select.ComboBox>
-                                </div>
-                                <div className="w-56">
-                                    <Select size="sm" aria-label="Filtrar por tipo" selectedKey={filtro.id} onSelectionChange={(chave) => mudar({ tipo: chave === "todos" ? null : String(chave) })} items={TIPOS}>
-                                        {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
-                                    </Select>
-                                </div>
-                                {comFiltro && (
-                                    <Button size="sm" color="link-gray" onClick={limpar}>
-                                        Limpar filtros
-                                    </Button>
-                                )}
-                            </FilterBar.Content>
-                        </FilterBar.Root>
-                    )}
-
-                    {lista.length === 0 ? (
+                {entradas.length === 0 ? (
+                    <Secao titulo="Próximas liberações">
                         <div className="flex justify-center px-6 py-16">
                             <EmptyState size="sm">
                                 <EmptyState.Header>
                                     <EmptyState.FeaturedIcon icon={SearchLg} color="gray" theme="modern" />
                                 </EmptyState.Header>
                                 <EmptyState.Content>
-                                    <EmptyState.Title>{entradas.length === 0 ? "Nenhuma liberação prevista" : "Nenhuma liberação com esse filtro"}</EmptyState.Title>
-                                    {entradas.length === 0 && <EmptyState.Description>Quando um evento começar a vender, as datas aparecem aqui.</EmptyState.Description>}
+                                    <EmptyState.Title>Nenhuma liberação prevista</EmptyState.Title>
+                                    <EmptyState.Description>Quando um evento começar a vender, as datas aparecem aqui.</EmptyState.Description>
                                 </EmptyState.Content>
-                                {entradas.length > 0 && (
-                                    <EmptyState.Footer>
-                                        <Button size="md" color="secondary" onClick={limpar}>
-                                            Limpar filtros
-                                        </Button>
-                                    </EmptyState.Footer>
-                                )}
                             </EmptyState>
                         </div>
-                    ) : (
-                        <>
-                            {meses.map(({ mes, dias }) => (
-                                <section key={mes} aria-label={mes}>
-                                    <h3 className="flex items-center justify-between gap-4 border-b border-secondary bg-secondary px-6 py-2 text-xs font-semibold text-quaternary">
-                                        <span>{mes}</span>
-                                        <span className="tabular-nums">{reais(dias.reduce((s, d) => s + d.itens.reduce((t, i) => t + i.valor, 0), 0))}</span>
-                                    </h3>
-                                    <ul className="flex flex-col border-b border-secondary last:border-b-0">
-                                        {dias.map(({ data, itens }) => (
-                                            <Dia key={data} titulo={data === HOJE ? `Hoje, ${dataCurta(data)}` : dataComDia(data)} itens={itens} aberto={estaAberto(data)} aoAlternar={() => alternar(data)} rotaDoEvento={rotaDoEvento} />
+                    </Secao>
+                ) : (
+                    <div className="flex items-start gap-6">
+                        <Secao titulo="Filtrar por data" className="w-md shrink-0">
+                            <div className="flex flex-col gap-5 px-6 py-5">
+                                <div className="flex flex-col gap-2">
+                                    <span id="rotulo-dos-meses" className="text-sm font-semibold text-secondary">
+                                        Mês
+                                    </span>
+                                    <div role="group" aria-labelledby="rotulo-dos-meses" className="grid grid-cols-3 gap-2">
+                                        {DOZE_MESES.map((m) => (
+                                            <button
+                                                key={m}
+                                                type="button"
+                                                aria-pressed={m === mes}
+                                                aria-label={`${nomeDoMes(m)}: ${reais(totalDoMes(m))} em liberações`}
+                                                onClick={() => mudar({ mes: m === DOZE_MESES[0] ? null : m, dia: null, fim: null })}
+                                                className={cx(
+                                                    "flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-lg px-3 py-2.5 text-left ring-inset transition duration-100 ease-linear",
+                                                    CLASSE_DO_FOCO,
+                                                    m === mes ? "bg-secondary ring-2 ring-brand" : "bg-primary ring-1 ring-primary hover:bg-primary_hover",
+                                                )}
+                                            >
+                                                <span className={cx("text-xs font-medium", m === mes ? "text-primary" : "text-tertiary")}>{mesCurto(m)}</span>
+                                                <span className={cx("text-sm font-semibold whitespace-nowrap tabular-nums", totalDoMes(m) ? "text-primary" : "text-quaternary")}>{reais(totalDoMes(m))}</span>
+                                            </button>
                                         ))}
-                                    </ul>
-                                </section>
-                            ))}
-                            {semData.length > 0 && (
-                                <section aria-label="Sem data definida">
-                                    <h3 className="flex items-center justify-between gap-4 border-y border-secondary bg-secondary px-6 py-2 text-xs font-semibold text-quaternary">
-                                        <span>Sem data definida</span>
-                                        <span className="tabular-nums">{reais(semData.reduce((s, i) => s + i.valor, 0))}</span>
-                                    </h3>
-                                    <ul className="flex flex-col">
-                                        <Dia titulo="Sem data" itens={semData} aberto={estaAberto("sem-data")} aoAlternar={() => alternar("sem-data")} rotaDoEvento={rotaDoEvento} />
-                                    </ul>
-                                </section>
+                                    </div>
+                                    {(semData > 0 || depoisDosDozeMeses > 0) && (
+                                        <p className="text-xs text-tertiary">
+                                            {[semData > 0 && `${reais(semData)} sem data definida (Pix parcelado)`, depoisDosDozeMeses > 0 && `${reais(depoisDosDozeMeses)} depois de ${mesCurto(DOZE_MESES[11])}`].filter(Boolean).join(" e ")} não aparecem nos meses.
+                                        </p>
+                                    )}
+                                </div>
+                                <div className="flex flex-col gap-2">
+                                    <div className="flex min-h-5 items-center justify-between gap-2">
+                                        <span className="text-sm font-semibold text-secondary">Dia ou período · {nomeDoMes(mes)}</span>
+                                        {dia && (
+                                            <Button size="sm" color="link-gray" onClick={() => mudar({ dia: null, fim: null })}>
+                                                Limpar datas
+                                            </Button>
+                                        )}
+                                    </div>
+                                    {calendarioDoMes()}
+                                    <p className="text-xs text-tertiary">Clique em um dia para ver as liberações dele, ou em dois dias para escolher um período. Só os dias com liberação são clicáveis.</p>
+                                </div>
+                            </div>
+                        </Secao>
+
+                        <Secao
+                            titulo="Próximas liberações"
+                            className="min-w-0 flex-1"
+                        >
+                            <div className="flex flex-col gap-3 border-b border-secondary px-6 py-4">
+                                <p className="text-sm text-tertiary">{subtitulo}</p>
+                                <ButtonGroup
+                                    size="sm"
+                                    aria-label="Filtrar por tipo de liberação"
+                                    selectedKeys={new Set([filtro])}
+                                    disallowEmptySelection
+                                    onSelectionChange={(chaves) => {
+                                        const escolhido = [...chaves][0];
+                                        if (escolhido) mudar({ tipo: GRUPOS.find((g) => g.id === escolhido)?.naUrl ?? null });
+                                    }}
+                                >
+                                    <ButtonGroupItem id="todos">Todos</ButtonGroupItem>
+                                    {GRUPOS.map((g) => (
+                                        <ButtonGroupItem key={g.id} id={g.id}>
+                                            <span className="flex items-center gap-1.5">
+                                                {ponto(g.id)}
+                                                {g.rotulo}
+                                            </span>
+                                        </ButtonGroupItem>
+                                    ))}
+                                </ButtonGroup>
+                            </div>
+                            {lista.length === 0 ? (
+                                <p className="px-6 py-10 text-center text-sm text-tertiary">
+                                    {noPeriodo.length === 0 ? `Nenhuma liberação em ${nomeDoMes(mes).toLowerCase()}.` : "Nenhuma liberação desse tipo no período."}
+                                </p>
+                            ) : (
+                                <>
+                                    {dias.map(({ data, itens }) => (
+                                        <section key={data} aria-label={dataComDia(data)}>
+                                            <h3 className="flex items-center justify-between gap-4 border-b border-secondary bg-secondary px-6 py-2 text-sm font-semibold text-secondary">
+                                                <span>
+                                                    {dataComDia(data)}
+                                                    {data === HOJE && " · hoje"}
+                                                </span>
+                                                <span className="tabular-nums">{reais(somar(itens))}</span>
+                                            </h3>
+                                            <ul className="flex flex-col divide-y divide-secondary border-b border-secondary">{linhasDoDia(itens)}</ul>
+                                        </section>
+                                    ))}
+                                    <p className="flex items-center justify-between gap-4 px-6 py-4">
+                                        <span className="text-sm text-tertiary">{dia ? "Total do período" : `Total de ${nomeDoMes(mes).toLowerCase()}`}</span>
+                                        <span className="text-xl font-semibold whitespace-nowrap text-primary tabular-nums">{reais(somar(lista))}</span>
+                                    </p>
+                                </>
                             )}
-                        </>
-                    )}
-                </Secao>
+                            {saques.map((a) => (
+                                <p key={`${a.evento.id}-${a.repasse.data}`} className="flex items-center gap-2 border-t border-secondary px-6 py-3 text-sm text-tertiary">
+                                    <span aria-hidden="true" className={cx("size-2 shrink-0 rounded-full", COR_DA_PARTE.agendado)} />
+                                    <span>
+                                        <span className="font-medium text-secondary">{dataComDia(a.repasse.data)}</span> · Saque agendado de <span className="font-semibold text-primary tabular-nums">{reais(a.repasse.valor)}</span> cai na conta{" "}
+                                        {a.repasse.conta.replace("Conta de terceiro · ", "")}. Não é uma liberação: o valor já saiu do seu saldo disponível para saque.
+                                    </span>
+                                </p>
+                            ))}
+                        </Secao>
+                    </div>
+                )}
             </>
         );
     };
@@ -520,10 +420,17 @@ export function FinancasCalendario() {
                 aba={antecipar ? undefined : "calendario"}
                 acoes={
                     !antecipar &&
+                    cenario !== "carregando" &&
+                    cenario !== "erro" &&
                     entradas.length > 0 && (
-                        <Button size="md" color="secondary" iconLeading={Download01} isDisabled={lista.length === 0} onClick={baixar}>
-                            Baixar calendário
-                        </Button>
+                        <>
+                            <Button size="md" color="secondary" iconLeading={Download01} onClick={() => toast(`Aqui baixaria o calendário em PDF, com ${quantos(linhasParaBaixar().length, "liberação", "liberações")}.`)}>
+                                Baixar PDF
+                            </Button>
+                            <Button size="md" color="secondary" iconLeading={Download01} onClick={baixarExcel}>
+                                Baixar Excel
+                            </Button>
+                        </>
                     )
                 }
             />

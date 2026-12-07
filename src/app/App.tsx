@@ -35,10 +35,8 @@ import { GrupoDaEquipe } from '../produtos/backstage/equipe-e-comissarios/pages/
 import { CanalDoGrupo } from '../produtos/backstage/equipe-e-comissarios/pages/canal-do-grupo';
 import { RedirecionarComissario } from '../produtos/backstage/equipe-e-comissarios/pages/redirecionar-comissario';
 import { BackstageOldRotas } from '../produtos/backstage-old/components/backstage-old-rotas';
-import { EquipeDeOperacaoV3 } from '../produtos/backstage-old/equipe-de-operacao-v3/pages/EquipeDeOperacaoV3';
-import { CriarGrupoV3 } from '../produtos/backstage-old/equipe-de-operacao-v3/pages/CriarGrupoV3';
-import { DetalheGrupoV3 } from '../produtos/backstage-old/equipe-de-operacao-v3/pages/DetalheGrupoV3';
-import { ControleDeEntrada } from '../produtos/backstage-old/controle-de-entrada/pages/controle-de-entrada';
+import { BackstageSportsRotas } from '../produtos/backstage-sports/components/backstage-sports-rotas';
+import { LinkPagamento as LinkPagamentoSports } from '../produtos/backstage-sports/pedidos/pages/link-pagamento';
 import { RelatorioComissarios } from '../produtos/backstage/comissarios/pages/relatorio-comissarios';
 import { ChaveDeAcesso } from '../produtos/backstage/chave-de-acesso/pages/ChaveDeAcesso';
 import { VenderIngressos } from '../produtos/backstage/bilheteria/pages/VenderIngressos';
@@ -64,6 +62,15 @@ import { Segmento } from '../produtos/backstage/segmentacoes/pages/segmento';
 import { PedidoDeGrupo } from '../produtos/marketplace/pedido-de-grupo/pages/pedido-de-grupo';
 import { SeletorTimes } from '../produtos/futebol/landing-pages/pages/SeletorTimes';
 import { Gremio } from '../produtos/futebol/landing-pages/pages/Gremio';
+import { ListaDeMultieventos } from '../produtos/backstage/pacotes-multieventos/pages/lista-de-multieventos';
+import { InformacoesDoMultieventos } from '../produtos/backstage/pacotes-multieventos/pages/informacoes-do-multieventos';
+import { PacotesDoMultieventos } from '../produtos/backstage/pacotes-multieventos/pages/pacotes-do-multieventos';
+import { AssistenteDoPacote } from '../produtos/backstage/pacotes-multieventos/pages/assistente-do-pacote';
+import { DetalheDoPacote } from '../produtos/backstage/pacotes-multieventos/pages/detalhe-do-pacote';
+import { AberturasDoMultieventos } from '../produtos/backstage/pacotes-multieventos/pages/aberturas-do-multieventos';
+import { RelatoriosDoMultieventos } from '../produtos/backstage/pacotes-multieventos/pages/relatorios-do-multieventos';
+import { MarketingDoMultieventos } from '../produtos/backstage/pacotes-multieventos/pages/marketing-do-multieventos';
+import { CompraDePacotes } from '../produtos/futebol/pacotes-multieventos/pages/compra-de-pacotes';
 import { Botafogo } from '../produtos/futebol/landing-pages/pages/Botafogo';
 import { SiteEstatico } from './components/SiteEstatico';
 import { AberturasDeVendas } from '../produtos/backstage/aberturas-de-vendas/pages/AberturasDeVendas';
@@ -211,6 +218,8 @@ import { Selecao as TesteBProtecaoSelecao } from '../produtos/payin/teste-b-prot
 import { Checkout as TesteBProtecaoCheckout } from '../produtos/payin/teste-b-protecao-de-compra/pages/checkout';
 import { Selecao as TesteCProtecaoSelecao } from '../produtos/payin/teste-c-protecao-de-compra/pages/selecao';
 import { Checkout as TesteCProtecaoCheckout } from '../produtos/payin/teste-c-protecao-de-compra/pages/checkout';
+import { Atribuicao as ProtecaoDecretoAtribuicao } from '../produtos/payin/protecao-de-compra-decreto/pages/atribuicao';
+import { Checkout as ProtecaoDecretoCheckout } from '../produtos/payin/protecao-de-compra-decreto/pages/checkout';
 import { Pagamento as CheckoutPagamento } from '../produtos/checkout/melhorias-de-compra/pages/pagamento';
 import { Cartao as CheckoutCartao } from '../produtos/checkout/melhorias-de-compra/pages/cartao';
 import { NaoAutorizado as CheckoutNaoAutorizado } from '../produtos/checkout/melhorias-de-compra/pages/nao-autorizado';
@@ -265,6 +274,18 @@ export default function App() {
         <Route path="/backstage" element={<SelecaoOrganizacao />} />
         <Route path="/backstage/eventos" element={<BackstageEventos />} />
         <Route path="/backstage/eventos/novo" element={<BackstageCriarEvento />} />
+        {/* Pacotes multieventos (menu da organização › Pacotes): pacotes-multieventos/rules.md */}
+        <Route path="/backstage/pacotes" element={<ListaDeMultieventos />} />
+        <Route path="/backstage/pacotes/novo" element={<InformacoesDoMultieventos />} />
+        <Route path="/backstage/pacotes/:multieventosId" element={<Navigate to="informacoes" replace />} />
+        <Route path="/backstage/pacotes/:multieventosId/informacoes" element={<InformacoesDoMultieventos />} />
+        <Route path="/backstage/pacotes/:multieventosId/pacotes" element={<PacotesDoMultieventos />} />
+        <Route path="/backstage/pacotes/:multieventosId/pacotes/novo" element={<AssistenteDoPacote />} />
+        <Route path="/backstage/pacotes/:multieventosId/pacotes/:pacoteId" element={<DetalheDoPacote />} />
+        <Route path="/backstage/pacotes/:multieventosId/pacotes/:pacoteId/editar" element={<AssistenteDoPacote />} />
+        <Route path="/backstage/pacotes/:multieventosId/aberturas" element={<AberturasDoMultieventos />} />
+        <Route path="/backstage/pacotes/:multieventosId/relatorios" element={<RelatoriosDoMultieventos />} />
+        <Route path="/backstage/pacotes/:multieventosId/marketing" element={<MarketingDoMultieventos />} />
         <Route path="/backstage/categorias" element={<BackstageCategorias />} />
         <Route path="/backstage/evento/visao-geral" element={<VisaoGeralEvento />} />
         <Route path="/backstage/informacoes-evento" element={<InformacoesEvento />} />
@@ -289,16 +310,12 @@ export default function App() {
         <Route path="/backstage/evento/equipe/:grupoId" element={<GrupoDaEquipe />} />
         <Route path="/backstage/evento/equipe/:grupoId/canal/:canal" element={<CanalDoGrupo />} />
         <Route path="/backstage/equipe-de-operacao/*" element={<Navigate to="/backstage/evento/equipe" replace />} />
-        {/* Backstage antigo: Gerenciamento de cotas como publicado em 30/10/2026, com o layout daquela data. */}
-        <Route path="/backstage-old" element={<BackstageOldRotas />}>
-          <Route index element={<Navigate to="/backstage-old/equipe-de-operacao/v3" replace />} />
-          <Route path="equipe-de-operacao/v3" element={<EquipeDeOperacaoV3 />} />
-          <Route path="equipe-de-operacao/v3/criar" element={<CriarGrupoV3 />} />
-          <Route path="equipe-de-operacao/v3/:grupoId" element={<DetalheGrupoV3 />} />
-          <Route path="equipe-de-operacao/v3/:grupoId/editar" element={<CriarGrupoV3 />} />
-          {/* Experimento: Controle de entrada (antiga Lista de entrada), no Backstage de 30/10. */}
-          <Route path="controle-de-entrada" element={<ControleDeEntrada />} />
-        </Route>
+        {/* Backstage antigo: o Backstage inteiro como publicado em 30/10/2026, com o layout daquela data. As rotas ficam em backstage-old-rotas.tsx. */}
+        <Route path="/backstage-old/*" element={<BackstageOldRotas />} />
+        {/* Backstage Sports: cópia do backstage-old com a troca de inscrição e o criar evento esportivo do dev. As rotas ficam em backstage-sports-rotas.tsx. */}
+        <Route path="/backstage-sports/*" element={<BackstageSportsRotas />} />
+        {/* Link de pagamento da troca (página do participante), fora de /backstage para não pegar o tema do Backstage. */}
+        <Route path="/troca-sports/link/:id" element={<LinkPagamentoSports />} />
         <Route path="/backstage/bilheteria" element={<PedidosBilheteria />} />
         <Route path="/backstage/bilheteria/vender" element={<VenderIngressos />} />
         <Route path="/backstage/bilheteria/ingresso-pdf" element={<IngressoPdf />} />
@@ -406,6 +423,8 @@ export default function App() {
         <Route path="/futebol/landing-pages" element={<SeletorTimes />} />
         <Route path="/futebol/landing-pages/gremio" element={<Gremio />} />
         <Route path="/futebol/landing-pages/botafogo" element={<Botafogo />} />
+        <Route path="/futebol/pacotes" element={<CompraDePacotes />} />
+        <Route path="/futebol/pacotes/:multieventosId" element={<CompraDePacotes />} />
         <Route path="/marketplace" element={<MarketplaceConfig />} />
         <Route path="/marketplace/event" element={<SelecaoEAtribuicao />} />
         <Route path="/marketplace/sucesso" element={<MarketplaceSucesso />} />
@@ -535,6 +554,8 @@ export default function App() {
         <Route path="/payin/teste-b-protecao-de-compra/checkout" element={<TesteBProtecaoCheckout />} />
         <Route path="/payin/teste-c-protecao-de-compra" element={<TesteCProtecaoSelecao />} />
         <Route path="/payin/teste-c-protecao-de-compra/checkout" element={<TesteCProtecaoCheckout />} />
+        <Route path="/payin/protecao-de-compra-decreto" element={<ProtecaoDecretoAtribuicao />} />
+        <Route path="/payin/protecao-de-compra-decreto/checkout" element={<ProtecaoDecretoCheckout />} />
         <Route path="/payout/contrato-quick-win-finance" element={<CashoutEventos />} />
         <Route path="/payout/contrato-quick-win-finance/produtoras" element={<CashoutProdutoras />} />
         {/* Finanças do produtor: protótipos de pesquisa, jornada Eventos como pastas. */}

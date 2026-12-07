@@ -58,6 +58,11 @@ export interface Lancamento {
 export type Modalidade = "Básico" | "Expresso" | "Turbo";
 /** Taxa de transferência de cada modalidade (valores ilustrativos, ver NOTAS.md). */
 export const TAXA_DA_MODALIDADE: Record<Modalidade, number> = { Básico: 0, Expresso: 10, Turbo: 25 };
+/**
+ * Modelo de contrato da organização (pedido do time financeiro, 02/12/2026): prazo de liberação por
+ * meio de pagamento, em dias após a venda, e as duas retenções. Valores ilustrativos, ver NOTAS.md.
+ */
+export const CONTRATO = { pix: 4, cartao: 30, retencaoPreEvento: 10, retencaoAntifraude: 1.9, diasDaAntifraude: 60 };
 export const CONTA_DA_ORGANIZACAO = "Itaú ···4521";
 export const CONTA_DE_TERCEIRO = "Conta de terceiro · Bradesco ···8830";
 
@@ -146,8 +151,8 @@ const contestacoes = (dataDoEvento: string): PodeMudar => {
         titulo: "Contestações no cartão",
         texto:
             liberaRetido > HOJE
-                ? `Podem acontecer até 120 dias depois do evento. Até ${quando}, contestações saem do Retido. Depois disso, saem do seu saldo disponível.`
-                : "Podem acontecer até 120 dias depois do evento. O Retido já foi liberado: se acontecerem, saem do seu saldo disponível.",
+                ? `Podem acontecer até 120 dias depois do evento. Até ${quando}, contestações saem da retenção antifraude. Depois disso, saem do seu saldo disponível para saque.`
+                : "Podem acontecer até 120 dias depois do evento. A retenção antifraude já foi liberada: se acontecerem, saem do seu saldo disponível para saque.",
         ate: somarDias(dataDoEvento, DIAS_DE_CONTESTACAO),
     };
 };
@@ -177,7 +182,7 @@ const EVENTOS_BASE: Evento[] = [
         ],
         ajustesLista: [],
         creditosLista: [
-            { data: "2026-11-15", credito: "rebate", titulo: "Rebate por meta de vendas", motivo: "Regra do contrato: 0,5% do Vendido ao passar de R$ 2.000.000 em vendas.", valor: 12_000 },
+            { data: "2026-11-15", credito: "rebate", titulo: "Rebate por meta de vendas", motivo: "Regra do contrato: 0,5% do Total vendido ao passar de R$ 2.000.000 em vendas.", valor: 12_000 },
         ],
         repasses: [
             { data: "2026-11-24", valor: 600_000, situacao: "agendado", conta: CONTA_DA_ORGANIZACAO, modalidade: "Básico", pedidoEm: "2026-11-12" },
@@ -223,7 +228,7 @@ const EVENTOS_BASE: Evento[] = [
                 data: "2026-11-10",
                 valor: 123_480,
                 situacao: "falhou",
-                nota: "O banco recusou a transferência: os dados da conta não conferem. O valor voltou para o seu saldo disponível.",
+                nota: "O banco recusou a transferência: os dados da conta não conferem. O valor voltou para o seu saldo disponível para saque.",
                 conta: CONTA_DA_ORGANIZACAO,
                 modalidade: "Expresso",
             },
@@ -260,13 +265,13 @@ const EVENTOS_BASE: Evento[] = [
         ],
         ajustesLista: [],
         creditosLista: [],
-        creditoPendente: { valor: 3_250, motivo: "Rebate de 0,5% do Vendido. Entra em Créditos quando você enviar a nota fiscal." },
+        creditoPendente: { valor: 3_250, motivo: "Rebate de 0,5% do Total vendido. Entra em Bonificações quando você enviar a nota fiscal." },
         repasses: [],
         liberadas: [{ data: "2026-11-05", tipo: "aLiberar", valor: 125_325 }],
         podeMudar: [
             {
                 titulo: "Novas vendas e cancelamentos",
-                texto: "O Vendido muda a cada compra ou cancelamento, sempre igual ao seu relatório de vendas.",
+                texto: "O Total vendido muda a cada compra ou cancelamento, sempre igual ao seu relatório de vendas.",
                 ate: "2026-12-12",
             },
             contestacoes("2026-12-12"),
@@ -399,7 +404,7 @@ function gerar(s: Semente): Evento {
     const recebido = s.negativo ? livre + ajustes : sacado === 100 ? livre : emMilhar((livre * sacado) / 100);
 
     const podeMudar: PodeMudar[] = [];
-    if (emVendas) podeMudar.push({ titulo: "Novas vendas e cancelamentos", texto: "O Vendido muda a cada compra ou cancelamento, sempre igual ao seu relatório de vendas.", ate: s.data });
+    if (emVendas) podeMudar.push({ titulo: "Novas vendas e cancelamentos", texto: "O Total vendido muda a cada compra ou cancelamento, sempre igual ao seu relatório de vendas.", ate: s.data });
     if (diasDepois <= DIAS_DE_CONTESTACAO) podeMudar.push(contestacoes(s.data));
 
     const semente = [...s.id].reduce((t, letra) => t + letra.charCodeAt(0), 0);
@@ -412,7 +417,7 @@ function gerar(s: Semente): Evento {
     if (recebido > 0 && dataDoRepasse >= somarDias(HOJE, -DIAS_DO_EXTRATO + 3)) liberadas.push({ data: somarDias(dataDoRepasse, -2), tipo: "aLiberar", valor: recebido });
     if (disponivel > 0 && (emVendas || diasDepois < 60)) liberadas.push({ data: somarDias(HOJE, -(3 + (semente % 20))), tipo: "aLiberar", valor: disponivel });
     const creditoPorTipo: Record<TipoDeCredito, Pick<Lancamento, "titulo" | "motivo">> = {
-        rebate: { titulo: "Rebate por meta de vendas", motivo: "Regra do contrato: percentual do Vendido ao atingir a meta de vendas do evento." },
+        rebate: { titulo: "Rebate por meta de vendas", motivo: "Regra do contrato: percentual do Total vendido ao atingir a meta de vendas do evento." },
         bonificacao: { titulo: "Equipe de portaria", motivo: "Custo de equipe bonificado pela verba do seu contrato." },
         luvas: { titulo: "Luvas de renovação", motivo: "Valor combinado na renovação do contrato." },
         ajuste: { titulo: "Ajuste a crédito", motivo: "Correção de uma taxa cobrada a mais." },
@@ -531,7 +536,7 @@ const SEMENTES: Semente[] = [
                 devolucao: "suspenso",
                 origem: "disponivel",
                 titulo: "Ingressos suspensos",
-                motivo: "Ingressos suspensos para análise. Pode voltar ao seu líquido se o ingresso for liberado.",
+                motivo: "Ingressos suspensos para análise. Pode voltar ao seu saldo se o ingresso for liberado.",
                 valor: 2_500,
             },
         ],
@@ -615,8 +620,8 @@ export function calendario(eventos: Evento[], tipos?: TipoLiberacao[]): Liberaca
 }
 
 export const ROTULO_LIBERACAO: Record<TipoLiberacao, string> = {
-    retidoEvento: "Retido até o evento",
-    retidoSeguranca: "Retido por segurança",
+    retidoEvento: "Retenção pré-evento",
+    retidoSeguranca: "Retenção antifraude",
     aLiberar: "Antecipável",
 };
 
@@ -722,8 +727,8 @@ export interface Entrada {
 
 export const ROTULO_DA_ENTRADA: Record<TipoDeEntrada, string> = {
     processamento: "Em processamento",
-    retidoEvento: "Retido até o evento",
-    retidoSeguranca: "Retido por segurança",
+    retidoEvento: "Retenção pré-evento",
+    retidoSeguranca: "Retenção antifraude",
     aLiberar: "Antecipável",
 };
 
@@ -823,8 +828,8 @@ export type TipoDeMovimento = "venda" | "liberacao" | "taxa" | "credito" | "devo
 export const ROTULO_DO_MOVIMENTO: Record<TipoDeMovimento, string> = {
     venda: "Venda",
     liberacao: "Liberação",
-    taxa: "Taxa ou custo",
-    credito: "Crédito",
+    taxa: "Taxa financeira",
+    credito: "Bonificação",
     devolucao: "Devolução",
     repasse: "Saque",
     antecipacao: "Antecipação",
@@ -881,25 +886,26 @@ export function movimentos(eventos: Evento[]): Movimento[] {
                     valor,
                     efeito: 0,
                     semEfeito: "Em processamento",
-                    descricao: `${ingressos} ingressos vendidos neste dia. As vendas entram primeiro em Em processamento e depois seguem para Retido e Antecipável.`,
+                    descricao: `${ingressos} ingressos vendidos neste dia. As vendas entram primeiro em Em processamento e depois seguem para A liberar e Antecipável.`,
                     partes: [{ parte: "Em processamento", valor }],
                     prova: "vendas",
                 });
             });
         }
         for (const l of e.liberadas ?? []) {
-            const de = l.tipo === "aLiberar" ? "Antecipável" : "Retido";
+            const de = l.tipo === "aLiberar" ? "Antecipável" : "A liberar";
             incluir({
                 data: l.data,
                 tipo: "liberacao",
-                titulo: `${de} liberado`,
+                // "A liberar liberado" não se lê: a liberação do que estava retido leva o nome da retenção.
+                titulo: l.tipo === "aLiberar" ? "Antecipável liberado" : `${ROTULO_LIBERACAO[l.tipo]} liberada`,
                 evento: e,
                 valor: l.valor,
                 efeito: l.valor,
-                descricao: `O valor chegou à data de liberação e passou de ${de} para o saldo disponível.`,
+                descricao: `O valor chegou à data de liberação e passou de ${de} para o saldo disponível para saque.`,
                 partes: [
                     { parte: de, valor: -l.valor },
-                    { parte: "Saldo disponível", valor: l.valor },
+                    { parte: "Disponível para saque", valor: l.valor },
                 ],
                 prova: "calendario",
             });
@@ -913,7 +919,7 @@ export function movimentos(eventos: Evento[]): Movimento[] {
                 valor: -c.valor,
                 efeito: -c.valor,
                 descricao: c.motivo,
-                partes: [{ parte: "Saldo disponível", valor: -c.valor }],
+                partes: [{ parte: "Disponível para saque", valor: -c.valor }],
                 prova: "contrato",
             });
         }
@@ -926,7 +932,7 @@ export function movimentos(eventos: Evento[]): Movimento[] {
                 valor: c.valor,
                 efeito: c.valor,
                 descricao: c.motivo,
-                partes: [{ parte: "Saldo disponível", valor: c.valor }],
+                partes: [{ parte: "Disponível para saque", valor: c.valor }],
                 prova: "contrato",
             });
         }
@@ -941,7 +947,7 @@ export function movimentos(eventos: Evento[]): Movimento[] {
                 efeito: doDisponivel ? -d.valor : 0,
                 semEfeito: doDisponivel ? undefined : "Saiu do Antecipável",
                 descricao: d.motivo,
-                partes: [{ parte: doDisponivel ? "Saldo disponível" : "Antecipável", valor: -d.valor }],
+                partes: [{ parte: doDisponivel ? "Disponível para saque" : "Antecipável", valor: -d.valor }],
                 prova: "transacoes",
             });
         }
@@ -953,10 +959,10 @@ export function movimentos(eventos: Evento[]): Movimento[] {
                 evento: e,
                 valor: a.valor - a.taxa,
                 efeito: a.valor - a.taxa,
-                descricao: "Você antecipou parte do Antecipável. O valor líquido, já sem a taxa da antecipação, entrou no saldo disponível.",
+                descricao: "Você antecipou parte do Antecipável. O valor líquido, já sem a taxa da antecipação, entrou no saldo disponível para saque.",
                 partes: [
                     { parte: "Antecipável", valor: -a.valor },
-                    { parte: "Saldo disponível", valor: a.valor - a.taxa },
+                    { parte: "Disponível para saque", valor: a.valor - a.taxa },
                 ],
                 prova: "comprovante",
                 antecipacao: a,
@@ -974,8 +980,8 @@ export function movimentos(eventos: Evento[]): Movimento[] {
                     situacao: "pago",
                     descricao: "O saque foi pago na conta de destino.",
                     partes: [
-                        { parte: "Saldo disponível", valor: -r.valor },
-                        { parte: "Sacado", valor: r.valor },
+                        { parte: "Disponível para saque", valor: -r.valor },
+                        { parte: "Já sacado", valor: r.valor },
                     ],
                     prova: "comprovante",
                     repasse: r,
@@ -989,9 +995,9 @@ export function movimentos(eventos: Evento[]): Movimento[] {
                     valor: -r.valor,
                     efeito: -r.valor,
                     situacao: "agendado",
-                    descricao: "O valor saiu do saldo disponível quando você solicitou o saque e espera a data de pagamento.",
+                    descricao: "O valor saiu do saldo disponível para saque quando você solicitou o saque e espera a data de pagamento.",
                     partes: [
-                        { parte: "Saldo disponível", valor: -r.valor },
+                        { parte: "Disponível para saque", valor: -r.valor },
                         { parte: "Saque agendado", valor: r.valor },
                     ],
                     prova: "comprovante",
@@ -1006,8 +1012,8 @@ export function movimentos(eventos: Evento[]): Movimento[] {
                     valor: -r.valor,
                     efeito: -r.valor,
                     situacao: "falhou",
-                    descricao: "O valor saiu do saldo disponível quando você solicitou o saque.",
-                    partes: [{ parte: "Saldo disponível", valor: -r.valor }],
+                    descricao: "O valor saiu do saldo disponível para saque quando você solicitou o saque.",
+                    partes: [{ parte: "Disponível para saque", valor: -r.valor }],
                     prova: "comprovante",
                     repasse: r,
                 });
@@ -1019,8 +1025,8 @@ export function movimentos(eventos: Evento[]): Movimento[] {
                     valor: r.valor,
                     efeito: r.valor,
                     situacao: "devolvido",
-                    descricao: r.nota ?? "O saque não foi concluído e o valor voltou para o seu saldo disponível.",
-                    partes: [{ parte: "Saldo disponível", valor: r.valor }],
+                    descricao: r.nota ?? "O saque não foi concluído e o valor voltou para o seu saldo disponível para saque.",
+                    partes: [{ parte: "Disponível para saque", valor: r.valor }],
                     prova: "comprovante",
                     repasse: r,
                 });
@@ -1121,8 +1127,8 @@ export function composicaoDoRepasse(evento: Evento, repasse: Repasse): Composica
         coberto += m.efeito;
     }
     const resto = repasse.valor - linhas.reduce((s, l) => s + l.valor, 0);
-    if (resto > 0) linhas.unshift({ id: "antes", titulo: "Já estava no saldo disponível do evento", valor: resto });
-    if (resto < 0) linhas.push({ id: "ficou", titulo: "Ficou no saldo disponível do evento", valor: resto });
+    if (resto > 0) linhas.unshift({ id: "antes", titulo: "Já estava no saldo disponível para saque do evento", valor: resto });
+    if (resto < 0) linhas.push({ id: "ficou", titulo: "Ficou no saldo disponível para saque do evento", valor: resto });
     return { linhas, total: repasse.valor };
 }
 

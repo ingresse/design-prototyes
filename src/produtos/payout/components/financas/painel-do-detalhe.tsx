@@ -20,11 +20,11 @@ import { dataCurta, dataDoEvento, reais } from "./formato";
  * `conferirContas`). No fim, "Baixar detalhe" (CSV).
  */
 
-const TITULO: Record<ParteComDetalhe, string> = { vendido: "Vendido por evento", taxas: "Taxas e custos", creditos: "Créditos", ajustes: "Devoluções" };
+const TITULO: Record<ParteComDetalhe, string> = { vendido: "Total vendido por evento", taxas: "Taxas financeiras", creditos: "Bonificações", ajustes: "Devoluções" };
 
 const ROTULO_DO_CREDITO: Record<TipoDeCredito, string> = { bonificacao: "Bonificação de custo", rebate: "Rebate", luvas: "Luvas", ajuste: "Ajuste a crédito" };
 const ROTULO_DA_DEVOLUCAO: Record<TipoDeDevolucao, string> = { cancelamento: "Cancelamento", reembolso: "Reembolso parcial", contestacao: "Contestação no cartão", suspenso: "Ingresso suspenso" };
-const ORIGEM = { disponivel: "Saiu do saldo disponível", antecipavel: "Saiu do Antecipável" };
+const ORIGEM = { disponivel: "Saiu do saldo disponível para saque", antecipavel: "Saiu do Antecipável" };
 const ORDEM_DAS_TAXAS: TipoDeTaxa[] = ["pagamentos", "servico", "juros", "pre-impressos", "cortesias", "operacao"];
 
 const numero = new Intl.NumberFormat("pt-BR");
@@ -85,7 +85,7 @@ const Vendido = ({ eventos }: { eventos: Evento[] }) => {
                             valor={e.vendido}
                             extra={
                                 <Button size="sm" color="link-gray" className="self-start" onClick={() => avisoDeProva("o relatório de vendas", e)}>
-                                    Ver relatório de vendas
+                                    Ver no relatório de vendas
                                 </Button>
                             }
                         />
@@ -160,7 +160,7 @@ const Creditos = ({ eventos }: { eventos: Evento[] }) => {
     const tipos: TipoDeCredito[] = ["bonificacao", "rebate", "luvas", "ajuste"];
     return (
         <>
-            {todos.length === 0 && <p className="pt-4 text-sm text-tertiary">Nenhum crédito {umEvento ? "neste evento" : "nos seus eventos"} até agora.</p>}
+            {todos.length === 0 && <p className="pt-4 text-sm text-tertiary">Nenhuma bonificação {umEvento ? "neste evento" : "nos seus eventos"} até agora.</p>}
             {tipos.map((tipo) => {
                 const itens = todos.filter((i) => i.l.credito === tipo).sort((a, b) => b.l.data.localeCompare(a.l.data));
                 if (itens.length === 0) return null;
@@ -258,7 +258,7 @@ const Devolucoes = ({ eventos }: { eventos: Evento[] }) => {
 /* ---------------- CSV ---------------- */
 
 function linhasDoCsv(parte: ParteComDetalhe, eventos: Evento[]): Array<Array<string | number>> {
-    if (parte === "vendido") return [["Evento", "Data do evento", "Vendido"], ...eventos.filter((e) => e.vendido > 0).map((e) => [e.nome, dataDoCsv(e.data), e.vendido])];
+    if (parte === "vendido") return [["Evento", "Data do evento", "Total vendido"], ...eventos.filter((e) => e.vendido > 0).map((e) => [e.nome, dataDoCsv(e.data), e.vendido])];
     if (parte === "taxas") {
         return [
             ["Tipo", "Evento", "Quantidade", "Valor"],
@@ -308,7 +308,7 @@ export function PainelDoDetalhe({ parte, eventos, aoFechar }: PainelDoDetalhePro
                 {parte === "creditos" && <Creditos eventos={eventos} />}
                 {parte === "ajustes" && <Devolucoes eventos={eventos} />}
                 <div className="mt-4 flex items-baseline justify-between gap-4 border-t border-primary py-4">
-                    <span className="text-sm font-semibold text-primary">Total de {ROTULO_DA_PARTE[parte]}</span>
+                    <span className="text-sm font-semibold text-primary">{parte === "vendido" ? "Total vendido" : `Total de ${ROTULO_DA_PARTE[parte].toLowerCase()}`}</span>
                     <span className={cx("text-md font-semibold whitespace-nowrap tabular-nums", erro ? "text-error-primary" : "text-primary")}>{reais(valor)}</span>
                 </div>
             </SlideoutMenu.Content>

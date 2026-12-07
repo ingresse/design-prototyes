@@ -1,7 +1,7 @@
 # Controle de entrada: regras
 
 > **Rotas:** `/backstage-old/controle-de-entrada`
-> **No menu:** Backstage de 30/10 › menu do evento › último item, "Controle de entrada"
+> **No menu:** Backstage de 30/10 › menu do evento › Operação › Controle de entrada
 > **Versão em uso:** experimento v1 (nome provisório)
 > **Revisado em:** 2026-11-30
 
@@ -24,7 +24,8 @@ Tudo é fictício e gerado de forma determinística; recarregar a página volta 
 ## Regras
 
 ### Comportamento
-- **CEN-01** O item "Controle de entrada" fica no fim do menu do evento (depois de Coleta de dados), sem submenu, como Gerenciamento de cotas. _(../components/Backstage.tsx)_
+- ~~**CEN-01** O item "Controle de entrada" fica no fim do menu do evento, sem submenu~~ substituída por CEN-01b.
+- **CEN-01b** (07/12/2026) Grupo "Operação" no menu do evento, no lugar em que ficava Gerenciamento de cotas (depois de Cortesias), com o ícone de antes (Settings03) e dois subitens: "Gerenciamento de cotas" (venda no PDV, portaria e outras plataformas) e "Controle de entrada" (dia do evento). Abrir qualquer um dos dois já abre o grupo. Nome do agente de Writing com ux-copy: é como o time se chama ("o pessoal da operação") e cobre antes e durante o evento; alternativas: "Operação do evento", "Bilheteria e acesso", "Canais e acesso". _(../components/Backstage.tsx, variante "gestao-operacao")_
 - **CEN-02** A tela usa o tema das cotas (escuro, Elza, marca vermelha do AfterDS) e o mesmo cabeçalho fixo: voltar, título e, à direita, Imprimir e Exportar. _(components/ui-entrada.tsx, tema-entrada.css)_
 - **CEN-03** Evento (nome, ID, status/visibilidade) vem do card do evento no menu; a tela não repete. A sessão é o primeiro filtro, com a data, a hora e o total de ingressos de cada sessão. _(pages/controle-de-entrada.tsx)_
 - **CEN-04** Filtros numa linha só: à esquerda, Sessão e Busca (ocupa o espaço que sobra, com foco ao abrir); à direita, Plataforma, Grupos e ingressos (um controle só: o grupo inteiro ou um ingresso do grupo) e Status (Todos, Não validados, Validados). No tablet, a linha quebra mantendo a ordem. Mudar qualquer filtro volta para a página 1.

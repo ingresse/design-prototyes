@@ -64,7 +64,7 @@ export function DetalheGrupoV3() {
                     <nav aria-label="Breadcrumb" className="flex items-center gap-1">
                         <button
                             type="button"
-                            onClick={() => navigate("/backstage/")}
+                            onClick={() => navigate("/backstage-old/")}
                             aria-label="Início"
                             className="rounded-md p-1 text-fg-quaternary transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover"
                         >

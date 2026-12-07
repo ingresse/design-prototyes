@@ -77,7 +77,7 @@ export function SelecaoEAtribuicao() {
     }, [params]);
 
     const [config, setConfig] = useState<EventConfig>(configInicial);
-    // Link curto (?e=<id>): resolve o cfg no Redis de forma assíncrona.
+    // Link curto (?e=<id>): resolve o cfg no banco (/api/links) de forma assíncrona.
     const [carregandoLink, setCarregandoLink] = useState(() => !!params.get("e"));
     useEffect(() => {
         const e = params.get("e");

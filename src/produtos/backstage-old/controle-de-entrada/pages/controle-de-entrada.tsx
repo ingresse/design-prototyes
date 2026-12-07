@@ -8,7 +8,7 @@ import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
 import { BackstageLayout } from "../../components/Backstage";
-import { useEventoAtual } from "../../components/eventos/eventos";
+import { useEventoAtual } from "../../eventos/data/eventos";
 import { LinhaCarregando, LinhaIngresso, type EstadoLinha } from "../components/linha-ingresso";
 import { PainelSimulacao, type Simulacao } from "../components/painel-simulacao";
 import { CabecalhoEntrada, TemaEntrada } from "../components/ui-entrada";
