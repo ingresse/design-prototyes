@@ -172,17 +172,8 @@ export function ControleDeEntrada() {
             atualizar(ingresso.id, {
                 validacao: validar ? { em: new Date().toISOString(), canal: "backstage", por: "Você" } : null,
             });
+            // Sem aviso flutuante de sucesso: a transição da linha (botão vira status) já é o retorno.
             setEstado(ingresso.id, null);
-            if (validar)
-                // Logo depois de validar, o desfazer do aviso não pede confirmação: é o caso do clique errado, com o contexto fresco.
-                toast.success(`Entrada validada · ${ingresso.nome}`, {
-                    description: `${ingresso.grupo} · ${ingresso.tipo}`,
-                    action: { label: "Desfazer", onClick: () => alternar({ ...ingresso, validacao: null }, false) },
-                });
-            else
-                toast.success("Validação desfeita", {
-                    description: `O ingresso de ${ingresso.nome} está liberado de novo.`,
-                });
         }, ATRASO_ACAO);
     };
 
