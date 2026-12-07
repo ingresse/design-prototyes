@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { AlertCircle, ArrowLeft, CheckCircle, FaceId, InfoCircle } from "@untitledui/icons";
+import { AlertCircle, ArrowLeft, CheckCircle, InfoCircle, Ticket01 } from "@untitledui/icons";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
@@ -9,7 +9,7 @@ import { RadioButton, RadioGroup } from "@/components/base/radio-buttons/radio-b
 import { NativeSelect } from "@/components/base/select/select-native";
 import {
     aberturaVigente,
-    brl,
+    brl as brlComCentavos,
     diaDoJogo,
     faixaPara,
     horaDoJogo,
@@ -17,6 +17,7 @@ import {
     jogoDoPacote,
     jogosNoPacote,
     limitesEfetivos,
+    pacotesDaAberturaPara,
     precoNoPacote,
     PUBLICOS_DO_PACOTE,
     registrarCompraDePacote,
@@ -39,6 +40,9 @@ import { MapaDeCadeiras, estadoDaCadeira, todasAsCadeiras } from "../components/
  * Ferramentas de protótipo no topo: perfil do torcedor, simular esgotar e restaurar os dados.
  */
 
+/** Preço sem ",00" (UI-TXT-002): "R$ 243" e "R$ 348,50". */
+const brl = (v: number) => brlComCentavos(v).replace(/,00$/, "");
+
 type Etapa = "pacotes" | "jogos" | "ingressos" | "cadeiras" | "resumo" | "pronto";
 
 const T = {
@@ -53,7 +57,7 @@ const T = {
     clube: "Clube Azul",
     ola: (p: string) => `Olá, torcedor · ${p}`,
     comoFunciona: "Como funciona",
-    comoFuncionaDica: "Você escolhe o pacote, os jogos e o lugar. Cada ingresso sai no jogo dele e fica na sua carteira, com a sua face.",
+    comoFuncionaDica: "Você escolhe o pacote, os jogos e o lugar. Cada ingresso sai no jogo dele e fica na sua carteira.",
     limite: (n: number) => `Você chegou ao limite de ${n} pacotes`,
     limiteDica: "Esse é o máximo por CPF neste evento.",
     jaComprou: (n: number, resta: number) => `Você já comprou ${n} pacote. Pode comprar mais ${resta}.`,
@@ -117,8 +121,6 @@ const T = {
     trocar: "Trocar ingresso deste jogo",
     trocarToast: "Escolha outro ingresso para este jogo",
     cadeira: (c: string) => ` · Cadeira ${c}`,
-    face: "Acesso por face",
-    faceDica: (n: number) => `Sua face já está cadastrada e será vinculada aos ${n} ingressos, um em cada jogo.`,
     acesso: "Acesso",
     acessoDica: "Você recebe um ingresso por jogo na carteira.",
     pagamento: "Pagamento",
@@ -135,7 +137,7 @@ const T = {
     pagar: "Pagar",
     nIngressos: (n: number) => `${n} ingressos`,
     pronto: (n: number) => `Pronto! ${n} ingressos na sua carteira`,
-    prontoDica: (nome: string, v: string, face: boolean) => `Pacote "${nome}": um ingresso em cada jogo${face ? ", com a sua face vinculada" : ""}. Pagamento: ${v}.`,
+    prontoDica: (nome: string, v: string) => `Pacote "${nome}": um ingresso em cada jogo. Pagamento: ${v}.`,
     voltarAosPacotes: "Voltar aos pacotes",
     naoEncontrado: "Pacote multieventos não encontrado.",
 };
@@ -183,7 +185,7 @@ export function CompraDePacotes() {
     // Vitrine: só pacotes à venda, da abertura vigente do público (PMC-01, PMC-02).
     const visiveis = useMemo(() => {
         if (!m) return [];
-        const ids = new Set(m.aberturas.filter((a) => a.publico === perfil && aberturaVigente(a)).flatMap((a) => a.pacotes));
+        const ids = new Set(m.aberturas.filter(aberturaVigente).flatMap((a) => pacotesDaAberturaPara(a, perfil)));
         return E.pacotes.filter((p) => ids.has(p.id) && situacaoDoPacote(E, p).id === "a-venda");
     }, [E, m, perfil]);
 
@@ -259,7 +261,7 @@ export function CompraDePacotes() {
                                             .sort((a, b) => a.aPartirDe - b.aPartirDe)
                                             .map((f) => (
                                                 <span key={f.aPartirDe} className="rounded-full px-2.5 py-0.5 text-xs font-semibold text-secondary ring-1 ring-primary">
-                                                    {T.faixa(fixo, f.aPartirDe, p.desconto.tipo === "valor" ? `−${brl(f.valor)}/ingresso` : `${f.valor}% off`)}
+                                                    {T.faixa(fixo, f.aPartirDe, p.desconto.tipo === "valor" ? `−${brl(f.valor)}/ingresso` : `${f.valor}% de desconto`)}
                                                 </span>
                                             ))}
                                     </div>
@@ -597,10 +599,10 @@ export function CompraDePacotes() {
                     })}
                 </ul>
                 <section className="flex gap-3 rounded-2xl bg-primary p-4 ring-1 ring-secondary">
-                    <FaceId className="size-5 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                    <Ticket01 className="size-5 shrink-0 text-fg-quaternary" aria-hidden="true" />
                     <div>
-                        <p className="text-sm font-semibold text-primary">{m.exigirFace ? T.face : T.acesso}</p>
-                        <p className="text-sm text-tertiary">{m.exigirFace ? T.faceDica(sel.length) : T.acessoDica}</p>
+                        <p className="text-sm font-semibold text-primary">{T.acesso}</p>
+                        <p className="text-sm text-tertiary">{T.acessoDica}</p>
                     </div>
                 </section>
                 <section className="flex flex-col gap-3 rounded-2xl bg-primary p-4 ring-1 ring-secondary">
@@ -651,7 +653,7 @@ export function CompraDePacotes() {
                 <section className="flex flex-col items-center gap-2 rounded-2xl bg-primary p-7 text-center ring-1 ring-secondary">
                     <CheckCircle className="size-10 text-success-primary" aria-hidden="true" />
                     <h1 className="text-xl font-semibold text-primary">{T.pronto(pago.linhas.length)}</h1>
-                    <p className="text-sm text-tertiary">{T.prontoDica(P.nome, brl(pago.total), m.exigirFace)}</p>
+                    <p className="text-sm text-tertiary">{T.prontoDica(P.nome, brl(pago.total))}</p>
                 </section>
                 <ul className="divide-y divide-secondary overflow-hidden rounded-xl ring-1 ring-secondary">
                     {pago.linhas.map(({ jogoId, x, cadeira: c }) => {
@@ -737,8 +739,9 @@ export function CompraDePacotes() {
             </header>
             <main className="mx-auto flex max-w-160 flex-col gap-4 px-4 py-5">{corpo}</main>
             {barra && (
-                <div className="fixed inset-x-0 bottom-0 z-20 border-t border-secondary bg-primary px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-                    <div className="mx-auto flex max-w-160 items-center gap-3">
+                <div className="fixed inset-x-0 bottom-0 z-20 border-t border-secondary bg-primary pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+                    {/* Mesma coluna do conteúdo (max-w-160 com 16 px de cada lado): o total e o botão alinham com os cartões. */}
+                    <div className="mx-auto flex max-w-160 items-center gap-3 px-4">
                         <div className="min-w-0 flex-1 text-sm text-tertiary" aria-live="polite">
                             {barra.info}
                         </div>

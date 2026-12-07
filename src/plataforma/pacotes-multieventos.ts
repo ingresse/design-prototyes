@@ -217,13 +217,31 @@ export interface PacoteDoMultieventos {
     historico: RegistroDoPacote[];
 }
 
-/** Abertura de vendas do pacote multieventos: a abertura da plataforma, com público e pacotes em vez de itens. */
-export interface AberturaDePacotes extends Omit<AberturaDeVendas, "itens" | "configuracoes"> {
-    publico: PublicoDoPacote;
+/**
+ * Uma linha de configuração da abertura (PMV-52), como na tela Aberturas de vendas do Backstage: para
+ * quais públicos (um ou mais) e quais pacotes. O canal é sempre o site nesta versão.
+ */
+export interface ConfiguracaoDaAbertura {
+    id: string;
+    publicos: PublicoDoPacote[];
     pacotes: string[];
+}
+
+/** Abertura de vendas do pacote multieventos: nome, período e as configurações (público × pacotes). */
+export interface AberturaDePacotes extends Omit<AberturaDeVendas, "itens" | "configuracoes"> {
+    configuracoes: ConfiguracaoDaAbertura[];
     /** Só o site nesta versão. */
     canal: "site";
 }
+
+/** Todos os pacotes de uma abertura, sem repetir. */
+export const pacotesDaAbertura = (a: Pick<AberturaDePacotes, "configuracoes">) => [...new Set(a.configuracoes.flatMap((c) => c.pacotes))];
+/** Todos os públicos de uma abertura, sem repetir. */
+export const publicosDaAbertura = (a: Pick<AberturaDePacotes, "configuracoes">) => [...new Set(a.configuracoes.flatMap((c) => c.publicos))];
+/** Pacotes que a abertura vende para um público. */
+export const pacotesDaAberturaPara = (a: Pick<AberturaDePacotes, "configuracoes">, publico: PublicoDoPacote) => [
+    ...new Set(a.configuracoes.filter((c) => c.publicos.includes(publico)).flatMap((c) => c.pacotes)),
+];
 
 export type StatusDoMultieventos = "rascunho" | "publicado" | "encerrado";
 
@@ -243,9 +261,6 @@ export interface PacoteMultieventos {
     descricao: string;
     /** Nome do arquivo do banner enviado. */
     banner?: string;
-    /** Desenho do mapa mostrado na compra. Vazio: sem mapa. */
-    mapa?: string;
-    exigirFace: boolean;
     pixel: string;
     status: StatusDoMultieventos;
     pagamento: { pix: boolean; cartao: boolean; parcelas: number; juros: "organizador" | "comprador" };
@@ -265,7 +280,8 @@ export interface EstadoDosPacotes {
 
 /* ---------------- Seed ---------------- */
 
-const VERSAO = 1;
+/** 2: aberturas com configurações (públicos × pacotes); sem mapa e sem "exigir face" (07/12/2026). */
+const VERSAO = 2;
 
 function semear(): EstadoDosPacotes {
     const vendidosPorLote: Record<string, number> = {};
@@ -331,16 +347,14 @@ function semear(): EstadoDosPacotes {
             limitePorCpf: 4,
             descricao: "Garanta seus jogos do Brasileirão 2027 com desconto.",
             banner: "banner-brasileirao-2027.jpg",
-            mapa: "Arena Azul · mapa principal",
-            exigirFace: true,
             pixel: "",
             status: "publicado",
             pagamento,
             criadoEm: "2027-02-10T10:00",
             aberturas: [
-                { id: "ab1", nome: "Pré-venda Sócio Ouro", publico: "ouro", pacotes: ["p4"], inicio: "2027-02-15T10:00", fim: "2027-06-27T12:00", canal: "site" },
-                { id: "ab2", nome: "Pré-venda Sócio Diamante", publico: "diamante", pacotes: ["p5"], inicio: "2027-02-15T10:00", fim: "2027-06-27T12:00", canal: "site" },
-                { id: "ab3", nome: "Venda geral", publico: "geral", pacotes: ["p1", "p2", "p3", "p6"], inicio: "2027-02-20T10:00", fim: "2027-06-27T12:00", canal: "site" },
+                { id: "ab1", nome: "Pré-venda Sócio Ouro", configuracoes: [{ id: "cfg1", publicos: ["ouro"], pacotes: ["p4"] }], inicio: "2027-02-15T10:00", fim: "2027-06-27T12:00", canal: "site" },
+                { id: "ab2", nome: "Pré-venda Sócio Diamante", configuracoes: [{ id: "cfg2", publicos: ["diamante"], pacotes: ["p5"] }], inicio: "2027-02-15T10:00", fim: "2027-06-27T12:00", canal: "site" },
+                { id: "ab3", nome: "Venda geral", configuracoes: [{ id: "cfg3", publicos: ["geral"], pacotes: ["p1", "p2", "p3", "p6"] }], inicio: "2027-02-20T10:00", fim: "2027-06-27T12:00", canal: "site" },
             ],
         },
         {
@@ -355,15 +369,13 @@ function semear(): EstadoDosPacotes {
             limitePorCpf: 4,
             descricao: "",
             banner: "banner-estadual-2027.jpg",
-            mapa: "Arena Azul · mapa principal",
-            exigirFace: true,
             pixel: "",
             status: "encerrado",
             pagamento: { ...pagamento, parcelas: 6 },
             criadoEm: "2026-12-20T10:00",
             aberturas: [
-                { id: "ab4", nome: "Venda geral", publico: "geral", pacotes: ["p8"], inicio: "2027-01-05T10:00", fim: "2027-01-24T12:00", canal: "site" },
-                { id: "ab5", nome: "Pré-venda Sócio Ouro", publico: "ouro", pacotes: ["p9"], inicio: "2027-01-03T10:00", fim: "2027-01-24T12:00", canal: "site" },
+                { id: "ab4", nome: "Venda geral", configuracoes: [{ id: "cfg4", publicos: ["geral"], pacotes: ["p8"] }], inicio: "2027-01-05T10:00", fim: "2027-01-24T12:00", canal: "site" },
+                { id: "ab5", nome: "Pré-venda Sócio Ouro", configuracoes: [{ id: "cfg5", publicos: ["ouro"], pacotes: ["p9"] }], inicio: "2027-01-03T10:00", fim: "2027-01-24T12:00", canal: "site" },
             ],
         },
     ];
@@ -502,7 +514,7 @@ export const multieventosDoPacote = (E: EstadoDosPacotes, p: Pick<PacoteDoMultie
 export const pacotesDoMultieventos = (E: EstadoDosPacotes, m: Pick<PacoteMultieventos, "id">) => E.pacotes.filter((p) => p.multieventosId === m.id);
 export const aberturasDoPacote = (E: EstadoDosPacotes, p: PacoteDoMultieventos) => {
     const m = multieventosDoPacote(E, p);
-    return m ? m.aberturas.filter((a) => a.pacotes.includes(p.id)).map((abertura) => ({ multieventos: m, abertura })) : [];
+    return m ? m.aberturas.filter((a) => pacotesDaAbertura(a).includes(p.id)).map((abertura) => ({ multieventos: m, abertura })) : [];
 };
 
 export type SituacaoDoMultieventos = { id: "encerrado" | "rascunho" | "a-venda" | "sem-abertura-vigente"; rotulo: string; cor: "gray" | "warning" | "success" };
@@ -625,7 +637,7 @@ const QUEM = "Você";
 const idNovo = (prefixo: string) => `${prefixo}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const ordenarJogos = (ids: string[]) => JOGOS_DOS_PACOTES.map((j) => j.id).filter((id) => ids.includes(id));
 
-export type DadosDoMultieventos = Pick<PacoteMultieventos, "nome" | "jogos" | "programaDeMembros" | "local" | "inicio" | "fim" | "limitePorCpf" | "descricao" | "banner" | "mapa" | "exigirFace">;
+export type DadosDoMultieventos = Pick<PacoteMultieventos, "nome" | "jogos" | "programaDeMembros" | "local" | "inicio" | "fim" | "limitePorCpf" | "descricao" | "banner">;
 
 export function criarMultieventos(dados: DadosDoMultieventos): PacoteMultieventos {
     const m: PacoteMultieventos = {
@@ -713,6 +725,7 @@ export function duplicarPacote(id: string): PacoteDoMultieventos | undefined {
 }
 
 export type DadosDaAbertura = Omit<AberturaDePacotes, "id" | "canal">;
+export const novoIdDeConfiguracao = () => idNovo("cfg");
 export function salvarAberturaDePacotes(multieventosId: string, dados: DadosDaAbertura, editarId?: string) {
     gravar({
         ...estado,
@@ -724,6 +737,10 @@ export function salvarAberturaDePacotes(multieventosId: string, dados: DadosDaAb
             return { ...m, aberturas };
         }),
     });
+}
+
+export function excluirAberturaDePacotes(multieventosId: string, aberturaId: string) {
+    gravar({ ...estado, multieventos: estado.multieventos.map((m) => (m.id === multieventosId ? { ...m, aberturas: m.aberturas.filter((a) => a.id !== aberturaId) } : m)) });
 }
 
 /** Compra de um pacote: um ingresso por jogo sai do lote vigente do jogo de origem; as cadeiras ficam vendidas nos jogos. */

@@ -38,12 +38,14 @@ export function ListaDeJogos({
     resumo?: ReactNode;
     invalido?: boolean;
 }) {
-    const marcaveis = jogos.filter((j) => !jogoJaAconteceu(j));
+    // O total conta os jogos que dá para marcar e os que já estão no pacote (mesmo que já tenham
+    // acontecido): sem isso, editando, aparecia "10 de 9 jogos marcados".
+    const total = jogos.filter((j) => !jogoJaAconteceu(j) || marcados.includes(j.id)).length;
     return (
         <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="text-sm text-tertiary">
-                    <span className="font-semibold text-primary">{marcados.length}</span> {T.marcados(marcaveis.length)}
+                    <span className="font-semibold text-primary">{marcados.length}</span> {T.marcados(total)}
                     {resumo}
                 </span>
                 <div className="ml-auto flex gap-1">

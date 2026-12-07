@@ -6,7 +6,7 @@ import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import {
-    brl,
+    brl as brlComCentavos,
     diaDoJogo,
     ingressoDoJogo,
     ingressosDoJogo,
@@ -17,6 +17,7 @@ import {
     type EstadoDosPacotes,
     type IngressoDoJogo,
 } from "@/plataforma";
+import { Surgir } from "@/components/foundations/transicao";
 import { cx } from "@/utils/cx";
 import { Aviso } from "./aviso";
 
@@ -33,12 +34,12 @@ const T = {
     subtitulo: "Marque o setor inteiro ou só alguns ingressos, em cada jogo.",
     buscar: "Buscar",
     buscarPlaceholder: "Ingresso, setor ou jogo. Ex.: Inteira, Gold, Sertão",
-    buscarDica: 'Os resultados aparecem já abertos. Use "Marcar os resultados" para marcar tudo o que a busca encontrou.',
-    encontrados: (n: number, marcados: number) => `${n} ingressos encontrados · ${marcados} marcados`,
+    encontrados: (n: number, marcados: number) => `${n} ingressos encontrados, ${marcados} marcados`,
+    muitos: "Muitos resultados: abra um jogo para conferir.",
     marcarResultados: (n: number) => `Marcar os ${n} resultados`,
     desmarcarResultados: "Desmarcar resultados",
     limparBusca: "Limpar busca",
-    semBusca: (n: number) => `${n} jogos · abra um jogo ou busque para marcar`,
+    semBusca: (n: number) => `${n} jogos. Abra um jogo ou busque para marcar.`,
     nada: (q: string) => `Nada encontrado para "${q}". Busque pelo nome do ingresso (Inteira, Meia-entrada, Sócio Ouro), do setor ou do adversário.`,
     marcadosNoJogo: (n: number) => (n ? `${n} marcados` : "nenhum marcado"),
     abrirJogo: (nome: string) => `Abrir ${nome}`,
@@ -48,7 +49,7 @@ const T = {
     cadeira: "cadeira marcada",
     categoria: "Categoria {c}",
     selecionados: "Selecionados",
-    contagem: (ingressos: number, comIngresso: number, jogos: number) => `${ingressos} ingressos · ${comIngresso} de ${jogos} jogos`,
+    contagem: (ingressos: number, comIngresso: number, jogos: number) => `${ingressos} ingressos em ${comIngresso} de ${jogos} jogos`,
     emTodos: (n: number) => `em todos os ${n} jogos`,
     emAlguns: (n: number, total: number) => `em ${n} de ${total} jogos`,
     tirar: (nome: string) => `Tirar ${nome}`,
@@ -58,6 +59,14 @@ const T = {
     mistura: "Mistura de públicos",
     misturaDica: (publicos: string) => `${publicos}. Cada abertura de vendas mostra só os ingressos do seu público. O normal é um pacote por público.`,
 };
+
+/** Preço sem ",00" (UI-TXT-002). */
+const brl = (v: number) => brlComCentavos(v).replace(/,00$/, "");
+/**
+ * Escala (UI-LST-001): até este número de ingressos encontrados, os resultados aparecem abertos; acima,
+ * cada jogo vem fechado com a contagem, e "Marcar os N resultados" continua marcando tudo de uma vez.
+ */
+const ABRIR_ATE = 200;
 
 const nomeDoSetor = (id: string) => setorDoEstadio(id)?.nome ?? id;
 
@@ -111,6 +120,7 @@ export function PassoIngressos({
         return { isSelected: n > 0 && n === lista.length, isIndeterminate: n > 0 && n < lista.length };
     };
     const nMarcados = encontrados.filter((x) => sel.has(x.id)).length;
+    const muitos = !!q && encontrados.length > ABRIR_ATE;
 
     // Resumo: por setor e tipo, em quantos jogos.
     const itens = marcados.map(ingressoDoJogo).filter((x): x is IngressoDoJogo => !!x);
@@ -133,11 +143,15 @@ export function PassoIngressos({
                     <p className="text-sm text-tertiary">{T.subtitulo}</p>
                 </div>
                 {erro}
-                <Input label={T.buscar} icon={SearchLg} placeholder={T.buscarPlaceholder} hint={T.buscarDica} value={busca} onChange={setBusca} autoComplete="off" />
-                <div className="flex flex-wrap items-center gap-2 text-sm text-tertiary">
+                <Input label={T.buscar} icon={SearchLg} placeholder={T.buscarPlaceholder} value={busca} onChange={setBusca} autoComplete="off" />
+                <div className="flex flex-col gap-2 text-sm text-tertiary">
                     {q ? (
                         <>
-                            <span>{T.encontrados(encontrados.length, nMarcados)}</span>
+                            <span role="status">
+                                {T.encontrados(encontrados.length, nMarcados)}
+                                {muitos && ` ${T.muitos}`}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
                             {encontrados.length > 0 && (
                                 <>
                                     <Button size="sm" color="secondary" onClick={() => onMarcar(encontrados.map((x) => x.id), true)}>
@@ -151,6 +165,7 @@ export function PassoIngressos({
                             <Button size="sm" color="tertiary" onClick={() => setBusca("")}>
                                 {T.limparBusca}
                             </Button>
+                            </div>
                         </>
                     ) : (
                         <span>{T.semBusca(jogos.length)}</span>
@@ -169,7 +184,7 @@ export function PassoIngressos({
                                 const j = jogoDoPacote(jid)!;
                                 const setores = porJogo.get(jid)!;
                                 const todos = [...setores.values()].flat();
-                                const aberto = !!q || abertos.has(jid);
+                                const aberto = (!!q && !muitos) || abertos.has(jid);
                                 const n = todos.filter((x) => sel.has(x.id)).length;
                                 return (
                                     <li key={jid} className="overflow-hidden rounded-xl ring-1 ring-secondary">
@@ -179,7 +194,7 @@ export function PassoIngressos({
                                                 color="tertiary"
                                                 icon={ChevronRight}
                                                 tooltip={aberto ? T.fecharJogo(j.nome) : T.abrirJogo(j.nome)}
-                                                isDisabled={!!q}
+                                                isDisabled={!!q && !muitos}
                                                 className={cx("transition-transform", aberto && "rotate-90")}
                                                 onClick={() =>
                                                     setAbertos((a) => {
@@ -196,12 +211,12 @@ export function PassoIngressos({
                                                     <Destaque texto={j.nome} termo={q} />
                                                 </span>
                                                 <span className="text-xs text-tertiary">
-                                                    {diaDoJogo(j.data)} · {T.categoria.replace("{c}", j.categoria)}
+                                                    {`${diaDoJogo(j.data)}, ${T.categoria.replace("{c}", j.categoria)}`}
                                                 </span>
                                             </div>
                                             <span className={cx("text-xs", n ? "font-semibold text-primary" : "text-tertiary")}>{T.marcadosNoJogo(n)}</span>
                                         </div>
-                                        {aberto && (
+                                        <Surgir visivel={aberto}>
                                             <ul className="divide-y divide-secondary">
                                                 {[...setores.entries()].map(([setorId, lista]) => (
                                                     <li key={setorId} className="flex flex-col gap-2 px-4 py-3 pl-12">
@@ -232,7 +247,7 @@ export function PassoIngressos({
                                                     </li>
                                                 ))}
                                             </ul>
-                                        )}
+                                        </Surgir>
                                     </li>
                                 );
                             })}

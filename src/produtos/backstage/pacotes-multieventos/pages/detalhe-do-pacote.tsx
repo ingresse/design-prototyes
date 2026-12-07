@@ -1,5 +1,6 @@
 import { useNavigate, useParams } from "react-router";
 import { Copy01, Edit01 } from "@untitledui/icons";
+import { Toggle } from "@/components/base/toggle/toggle";
 import { BadgeWithDot } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import {
@@ -11,6 +12,7 @@ import {
     jogosNoPacote,
     limitesEfetivos,
     PUBLICOS_DO_PACOTE,
+    publicosDaAbertura,
     receitaDoPacote,
     resumoDoDesconto,
     segueComRestantes,
@@ -18,6 +20,7 @@ import {
 } from "@/plataforma";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
 import { CabecalhoDaTabela, CartaoDaTabela, Celula, LinhaDaTabela, TituloDaLinha } from "../../components/tabela";
+import { DetalhesDaLinha, ListaDaTabela, useLinhaAberta } from "../../relatorios/components/TabelaLista";
 import { useAcoesDoPacote } from "../components/acoes-do-pacote";
 import { Aviso } from "../components/aviso";
 import { Indicador } from "../components/indicador";
@@ -32,12 +35,12 @@ import { rotaDoMultieventos, rotaDoPacote, useMultieventosDaRota } from "../data
 
 const T = {
     voltar: "Pacotes",
-    sub: (nome: string, qtd: string, desconto: string) => `${nome} · ${qtd} · ${desconto}`,
+    sub: (nome: string, qtd: string, desconto: string) => `${nome}, ${qtd}, desconto ${desconto}`,
     qtdFixa: (n: number) => `${n} jogos`,
     qtdFaixa: (a: number, b: number) => `de ${a} a ${b} jogos`,
     duplicar: "Duplicar",
-    desligar: "Desligar",
-    ligar: "Ligar",
+    ligado: "Ligado",
+    ligadoAria: (nome: string) => `Ligado, ${nome}`,
     editar: "Editar",
     comoResolver: {
         parado: 'Como resolver: nos jogos marcados como indisponíveis abaixo, reative o ingresso, aumente o estoque ou inclua outro ingresso no pacote. Outra saída é reduzir o mínimo de jogos ou ligar "Continuar vendendo com os jogos que restam".',
@@ -49,9 +52,9 @@ const T = {
         vendidos: "Pacotes vendidos",
         emitidos: "Ingressos emitidos nos jogos",
         receita: "Receita nos jogos de origem",
-        receitaDica: "borderô e repasse ficam em cada jogo",
+        receitaDica: "Borderô e repasse ficam em cada jogo.",
         disponiveis: "Jogos disponíveis",
-        disponiveisDica: (min: number, restantes?: number) => `mínimo do pacote: ${min}${restantes ? ` · para abaixo de ${restantes}` : ""}`,
+        disponiveisDica: (min: number, restantes?: number) => `Mínimo do pacote: ${min}.${restantes ? ` Para abaixo de ${restantes}.` : ""}`,
     },
     jogos: "Jogos do pacote",
     colunas: { jogo: "Jogo", data: "Data", ingressos: "Ingressos", situacao: "Situação", vendidos: "Vendidos no pacote" },
@@ -66,7 +69,23 @@ const T = {
     vigente: "Vigente",
     foraDoPeriodo: "Fora do período",
     historico: "Histórico",
+    aberturaApoio: (publicos: string, inicio: string, fim: string) => `${publicos}, de ${inicio} a ${fim}`,
+    registro: (quem: string, quando: string) => `${quem}, ${quando}`,
+    listaDeJogos: "Jogos do pacote",
 };
+
+/**
+ * Vendidos do pacote em cada jogo. Protótipo: os ingressos emitidos do pacote repartidos entre os jogos
+ * com pesos fixos, de modo que a soma da coluna feche com "Ingressos emitidos nos jogos".
+ */
+function vendidosPorJogo(total: number, jogos: number) {
+    const pesos = Array.from({ length: jogos }, (_, i) => 3 + ((i * 13) % 7));
+    const soma = pesos.reduce((a, b) => a + b, 0);
+    const base = pesos.map((w) => Math.floor((total * w) / soma));
+    let resto = total - base.reduce((a, b) => a + b, 0);
+    for (let i = 0; resto > 0; i = (i + 1) % jogos, resto--) base[i] += 1;
+    return base;
+}
 
 const dataDoRegistro = (iso: string) => (/^\d{4}-\d{2}-\d{2}T/.test(iso) ? dataCurtaDoPacote(iso) : iso);
 
@@ -75,10 +94,12 @@ export function DetalheDoPacote() {
     const { pacoteId } = useParams();
     const navegar = useNavigate();
     const acoes = useAcoesDoPacote();
+    const linha = useLinhaAberta<{ x: ReturnType<typeof jogosNoPacote>[number]; vendidos: number }>();
     const p = E.pacotes.find((x) => x.id === pacoteId);
     if (!m || !p) return null;
 
     const s = situacaoDoPacote(E, p);
+    const porJogo = vendidosPorJogo(ingressosEmitidos(p), p.jogos.length);
     const js = jogosNoPacote(E, p);
     const lim = limitesEfetivos(E, p);
     const abs = aberturasDoPacote(E, p);
@@ -92,21 +113,19 @@ export function DetalheDoPacote() {
                 voltar={{ rotulo: T.voltar, href: rotaDoMultieventos(m.id, "pacotes") }}
                 titulo={p.nome}
                 subtitulo={T.sub(m.nome, p.minimo === p.maximo ? T.qtdFixa(p.minimo) : T.qtdFaixa(p.minimo, p.maximo), resumoDoDesconto(p))}
+                // Liga e desliga na linha do título (UI-VIS-015). Desligar continua pedindo confirmação (PMV-06).
+                selo={
+                    !encerrado && (
+                        <Toggle size="md" label={T.ligado} aria-label={T.ligadoAria(p.nome)} isSelected={p.ativo} onChange={(v) => (v ? acoes.ligar(p) : acoes.pedirParaDesligar(p))} className="py-2.5" />
+                    )
+                }
+                seloNoPe
                 acoes={
                     !encerrado && (
                         <>
                             <Button size="md" color="secondary" iconLeading={Copy01} onClick={() => acoes.duplicar(p)}>
                                 {T.duplicar}
                             </Button>
-                            {p.ativo ? (
-                                <Button size="md" color="secondary-destructive" onClick={() => acoes.pedirParaDesligar(p)}>
-                                    {T.desligar}
-                                </Button>
-                            ) : (
-                                <Button size="md" color="secondary" onClick={() => acoes.ligar(p)}>
-                                    {T.ligar}
-                                </Button>
-                            )}
                             <Button size="md" iconLeading={Edit01} onClick={() => navegar(`${rotaDoPacote(m.id, p.id)}/editar`)}>
                                 {T.editar}
                             </Button>
@@ -144,6 +163,21 @@ export function DetalheDoPacote() {
             <section className="flex flex-col gap-3">
                 <h2 className="text-lg font-semibold text-primary">{T.jogos}</h2>
                 <CartaoDaTabela>
+                    {/* Celular: tabela-lista (UI-MOB-005); o toque abre todas as colunas do jogo. */}
+                    <ListaDaTabela
+                        rotulo={T.listaDeJogos}
+                        itens={js.map((x, i) => ({ x, vendidos: porJogo[i] }))}
+                        chave={({ x }) => x.jogo.id}
+                        titulo={({ x }) => x.jogo.nome}
+                        apoio={({ x }) => dataCurtaDoPacote(x.jogo.data)}
+                        destaque={({ x }) => (
+                            <BadgeWithDot size="sm" type="pill-color" color={x.ok ? "success" : "error"}>
+                                {x.ok ? T.disponivel : T.indisponivel}
+                            </BadgeWithDot>
+                        )}
+                        onAbrir={linha.abrir}
+                    />
+                    <div className="max-md:hidden">
                     <CabecalhoDaTabela>
                         <span className="min-w-0 flex-[2]">{T.colunas.jogo}</span>
                         <span className="w-32 shrink-0">{T.colunas.data}</span>
@@ -168,12 +202,30 @@ export function DetalheDoPacote() {
                                     {!x.ok && <span className="text-xs text-tertiary">{x.motivo}</span>}
                                 </div>
                                 <Celula rotulo={T.colunas.vendidos} numero className="w-full shrink-0 @min-[44rem]:w-32">
-                                    {Math.round(p.vendidos * (0.3 + ((i * 13) % 7) / 10)).toLocaleString("pt-BR")}
+                                    {porJogo[i].toLocaleString("pt-BR")}
                                 </Celula>
                             </LinhaDaTabela>
                         ))}
                     </ul>
+                    </div>
                 </CartaoDaTabela>
+                {linha.aberta && (
+                    <DetalhesDaLinha
+                        titulo={linha.aberta.x.jogo.nome}
+                        subtitulo={dataCurtaDoPacote(linha.aberta.x.jogo.data)}
+                        onFechar={linha.fechar}
+                        grupos={[
+                            {
+                                campos: [
+                                    { rotulo: T.colunas.data, valor: dataCurtaDoPacote(linha.aberta.x.jogo.data) },
+                                    { rotulo: T.colunas.ingressos, valor: T.disponiveis(linha.aberta.x.disponiveis.length, linha.aberta.x.itens.length) },
+                                    { rotulo: T.colunas.situacao, valor: linha.aberta.x.ok ? T.disponivel : `${T.indisponivel}. ${linha.aberta.x.motivo}` },
+                                    { rotulo: T.colunas.vendidos, valor: linha.aberta.vendidos.toLocaleString("pt-BR") },
+                                ],
+                            },
+                        ]}
+                    />
+                )}
             </section>
 
             <section className="flex flex-col gap-3">
@@ -187,7 +239,16 @@ export function DetalheDoPacote() {
                     <ul className="divide-y divide-secondary rounded-2xl bg-primary ring-1 ring-secondary">
                         {abs.map(({ abertura: a }) => (
                             <li key={a.id} className="flex items-center gap-3 px-5 py-3">
-                                <TituloDaLinha titulo={a.nome} apoio={`${PUBLICOS_DO_PACOTE[a.publico]} · ${dataCurtaDoPacote(a.inicio)} a ${dataCurtaDoPacote(a.fim)}`} />
+                                <TituloDaLinha
+                                    titulo={a.nome}
+                                    apoio={T.aberturaApoio(
+                                        publicosDaAbertura(a)
+                                            .map((x) => PUBLICOS_DO_PACOTE[x])
+                                            .join(", "),
+                                        dataCurtaDoPacote(a.inicio),
+                                        dataCurtaDoPacote(a.fim),
+                                    )}
+                                />
                                 <BadgeWithDot size="sm" type="pill-color" color={aberturaVigente(a) ? "success" : "gray"}>
                                     {aberturaVigente(a) ? T.vigente : T.foraDoPeriodo}
                                 </BadgeWithDot>
@@ -216,7 +277,7 @@ export function DetalheDoPacote() {
                         <li key={i} className="flex flex-col border-l-2 border-secondary pl-3">
                             <span className="text-sm text-primary">{h.acao}</span>
                             <span className="text-xs text-tertiary">
-                                {h.quem} · {dataDoRegistro(h.quando)}
+                                {T.registro(h.quem, dataDoRegistro(h.quando))}
                             </span>
                         </li>
                     ))}

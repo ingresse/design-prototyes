@@ -1,10 +1,11 @@
-import { type FC, type HTMLAttributes, type ReactNode } from "react";
+import { type FC, type HTMLAttributes, type ReactNode, useEffect, useRef } from "react";
+import { Link } from "react-router";
 import { toast } from "sonner";
-import { Announcement02, BarChart07, CalendarCheck01, Edit05, LinkExternal01, Package } from "@untitledui/icons";
+import { Announcement02, BarChart07, CalendarCheck01, CheckCircle, Circle, Edit05, LinkExternal01, Package } from "@untitledui/icons";
 import { NavItemBase } from "@/components/application/app-navigation/base-components/nav-item";
 import { BadgeWithDot } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
-import { publicarMultieventos, situacaoDoMultieventos, type PacoteMultieventos } from "@/plataforma";
+import { faltasParaPublicar, pacotesDoMultieventos, publicarMultieventos, situacaoDoMultieventos, usePacotesMultieventos, type PacoteMultieventos } from "@/plataforma";
 import { cx } from "@/utils/cx";
 import { BackstageLayout } from "../../components/Backstage";
 import { rotaDaCompra, rotaDoMultieventos } from "../data/plataforma";
@@ -32,6 +33,12 @@ const T = {
     publicadoDica: "Os pacotes das aberturas vigentes já aparecem no site.",
     naoDa: "Ainda não dá para publicar",
     salveAntes: "Salve as informações primeiro. Depois você cria os pacotes e as aberturas de vendas.",
+    paraPublicar: "Para publicar",
+    passoPacote: "Um pacote ligado",
+    passoAbertura: "Uma abertura de vendas",
+    feito: "feito",
+    falta: "falta",
+    local: (local: string) => `${local}, pacote multieventos`,
     secoes: {
         informacoes: "Informações do evento",
         pacotes: "Pacotes",
@@ -67,7 +74,25 @@ const iconeDoItem = (Icone: FC<{ className?: string }>, atual: boolean): FC<HTML
 };
 
 export function MolduraDoMultieventos({ multieventos, atual, children }: { multieventos?: PacoteMultieventos; atual: SecaoDoMultieventos; children: ReactNode }) {
+    const E = usePacotesMultieventos();
     const situacao = multieventos ? situacaoDoMultieventos(multieventos) : undefined;
+    const menuRef = useRef<HTMLUListElement>(null);
+    // No celular o menu rola de lado: o item atual entra na tela ao abrir a página (UI-NAV-004).
+    useEffect(() => {
+        const ul = menuRef.current;
+        const atualEl = ul?.querySelector<HTMLElement>('[aria-current="page"]');
+        if (!ul || !atualEl || ul.scrollWidth <= ul.clientWidth) return;
+        ul.scrollLeft = atualEl.offsetLeft - (ul.clientWidth - atualEl.offsetWidth) / 2;
+    }, [atual]);
+    // O que falta para publicar fica à vista, embaixo do botão, e não só num toast (PMV-03, PMV-50).
+    const rascunho = !!multieventos && multieventos.status !== "publicado" && situacao?.id !== "encerrado";
+    const passos = multieventos
+        ? [
+              { rotulo: T.passoPacote, ok: pacotesDoMultieventos(E, multieventos).some((p) => p.ativo), href: rotaDoMultieventos(multieventos.id, "pacotes") },
+              { rotulo: T.passoAbertura, ok: multieventos.aberturas.length > 0, href: rotaDoMultieventos(multieventos.id, "aberturas") },
+          ]
+        : [];
+    const podePublicar = !!multieventos && !faltasParaPublicar(E, multieventos).length;
 
     const publicar = () => {
         if (!multieventos) return toast.warning(T.salveAntes);
@@ -96,7 +121,7 @@ export function MolduraDoMultieventos({ multieventos, atual, children }: { multi
 
     const menu = (
         <nav aria-label={T.menu}>
-            <ul className="flex flex-col gap-0.5 max-lg:flex-row max-lg:overflow-x-auto">
+            <ul ref={menuRef} className="flex flex-col gap-0.5 max-lg:flex-row max-lg:overflow-x-auto max-lg:[scrollbar-width:none]">
                 {SECOES.map((s) => {
                     const ativo = s === atual;
                     const bloqueado = !multieventos && s !== "informacoes";
@@ -139,9 +164,33 @@ export function MolduraDoMultieventos({ multieventos, atual, children }: { multi
                                 <span className="line-clamp-2 text-sm font-semibold text-primary" title={multieventos?.nome}>
                                     {multieventos?.nome ?? T.novo}
                                 </span>
-                                <span className="text-xs text-tertiary">{multieventos ? `${multieventos.local} · ${T.tipo}` : T.tipo}</span>
+                                <span className="text-xs text-tertiary">{multieventos ? T.local(multieventos.local) : T.tipo}</span>
                             </div>
                             <div className="flex gap-2">{acao}</div>
+                            {rascunho && !podePublicar && (
+                                <div className="flex flex-col gap-1.5">
+                                    <span className="text-xs font-semibold text-tertiary">{T.paraPublicar}</span>
+                                    <ul className="flex flex-col gap-1">
+                                        {passos.map((x) => (
+                                            <li key={x.rotulo} className="flex items-center gap-2 text-sm">
+                                                {x.ok ? (
+                                                    <CheckCircle className="size-4 shrink-0 text-fg-success-primary" aria-hidden="true" />
+                                                ) : (
+                                                    <Circle className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                                                )}
+                                                {x.ok ? (
+                                                    <span className="text-tertiary line-through">{x.rotulo}</span>
+                                                ) : (
+                                                    <Link to={x.href} className="rounded-sm text-secondary underline underline-offset-2 outline-focus-ring hover:text-primary focus-visible:outline-2">
+                                                        {x.rotulo}
+                                                    </Link>
+                                                )}
+                                                <span className="sr-only">{x.ok ? T.feito : T.falta}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
                             <div className="border-t border-secondary pt-2">{menu}</div>
                         </div>
                     </div>

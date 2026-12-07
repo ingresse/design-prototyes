@@ -4,8 +4,8 @@ import { toast } from "sonner";
 import { Image01, Trash01 } from "@untitledui/icons";
 import { FileUpload } from "@/components/application/file-upload/file-upload-base";
 import { Button } from "@/components/base/buttons/button";
+import { Surgir } from "@/components/foundations/transicao";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
-import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
 import { TextArea } from "@/components/base/textarea/textarea";
@@ -31,14 +31,15 @@ import { MolduraDoMultieventos } from "../components/moldura-do-multieventos";
 import { rotaDoMultieventos, useMultieventosDaRota } from "../data/plataforma";
 
 /*
- * Informações do evento do pacote multieventos (PMV-10 a PMV-19). Criar abre por aqui: os jogos,
- * nome, local, período, limite por CPF, descrição, banner, mapa e face. Criar leva aos Pacotes.
+ * Informações do evento do pacote multieventos (PMV-10 a PMV-17). Criar abre por aqui: programa de
+ * membros, nome, local, período, limite por CPF, descrição, banner e, por último, os jogos. Criar
+ * leva aos Pacotes.
  */
 
 const T = {
     tituloNovo: "Criar pacote multieventos",
     titulo: "Informações do evento",
-    subtituloNovo: "Escolha os jogos e preencha as informações. Depois, você cria os pacotes que o torcedor compra.",
+    subtituloNovo: "Preencha as informações e escolha os jogos. Depois, você cria os pacotes que o torcedor compra.",
     jogos: "Jogos do pacote multieventos",
     jogosDica: "Os próximos jogos já vêm marcados. Desmarque os que não entram.",
     vigenteAte: (data: string) => ` · vigente até ${data} (último jogo)`,
@@ -51,8 +52,10 @@ const T = {
     nomePlaceholder: "Ex.: Pacotes Brasileirão 2027",
     local: "Local",
     localPlaceholder: "Ex.: Arena Azul",
-    inicio: "Início",
-    fim: "Fim",
+    dataInicio: "Data de início",
+    horaInicio: "Hora de início",
+    dataFim: "Data de término",
+    horaFim: "Hora de término",
     fimDica: (data: string, adv: string) => `Sugestão: ${data}, início do último jogo (${adv}).`,
     moeda: "Moeda",
     real: "Real (R$)",
@@ -62,12 +65,6 @@ const T = {
     banner: "Banner",
     bannerDica: "JPG ou PNG, 1200 × 630 px. Aparece no site.",
     removerBanner: "Remover banner",
-    mapa: "Mapa exibido na compra",
-    mapaAjuda: "Só o desenho mostrado ao torcedor. As cadeiras e o estoque são de cada jogo: a mesma cadeira é reservada em todos os jogos que o torcedor comprar.",
-    mapaPrincipal: "Arena Azul · mapa principal",
-    semMapa: "Sem mapa",
-    face: "Exigir face cadastrada para comprar",
-    faceDica: "A face é vinculada ao ingresso de cada jogo de origem. Sem face, o torcedor não conclui a compra.",
     opcional: "(opcional)",
     criar: "Criar e seguir para os pacotes",
     salvar: "Salvar",
@@ -112,8 +109,6 @@ export function InformacoesDoMultieventos() {
         limitePorCpf: m?.limitePorCpf ?? 4,
         descricao: m?.descricao ?? "",
         banner: m?.banner,
-        mapa: m ? m.mapa : T.mapaPrincipal,
-        exigirFace: m?.exigirFace ?? true,
     }));
     const [tentou, setTentou] = useState(false);
     const resumoRef = useRef<HTMLDivElement>(null);
@@ -128,7 +123,6 @@ export function InformacoesDoMultieventos() {
         .sort((a, b) => +new Date(b.data) - +new Date(a.data))[0];
 
     const erros: Partial<Record<Campo, string>> = {};
-    if (jogos.length < 2) erros.jogos = T.erros.jogos;
     if (!dados.nome.trim()) erros.nome = T.erros.nome;
     if (!dados.local.trim()) erros.local = T.erros.local;
     if (!dados.inicio) erros.inicio = T.erros.inicio;
@@ -137,6 +131,8 @@ export function InformacoesDoMultieventos() {
     else if (ultimo && new Date(dados.fim) > new Date(ultimo.data)) erros.fim = T.erros.fimDepois(dataCurtaDoPacote(ultimo.data));
     if (!(dados.limitePorCpf >= 1 && dados.limitePorCpf <= 20)) erros.limite = T.erros.limite;
     if (!dados.banner) erros.banner = T.erros.banner;
+    // Na ordem da tela: os jogos vêm por último.
+    if (jogos.length < 2) erros.jogos = T.erros.jogos;
     const ver = (c: Campo) => (tentou ? erros[c] : undefined);
     const listaDeErros = Object.entries(erros) as [Campo, string][];
 
@@ -161,7 +157,7 @@ export function InformacoesDoMultieventos() {
         <MolduraDoMultieventos multieventos={m} atual="informacoes">
             <CabecalhoDaPagina titulo={m ? T.titulo : T.tituloNovo} subtitulo={m ? undefined : T.subtituloNovo} />
 
-            {tentou && listaDeErros.length > 0 && (
+            <Surgir visivel={tentou && listaDeErros.length > 0}>
                 <div ref={resumoRef}>
                     <Aviso tom="erro" titulo={T.corrija}>
                         <ul className="list-disc pl-5">
@@ -175,24 +171,7 @@ export function InformacoesDoMultieventos() {
                         </ul>
                     </Aviso>
                 </div>
-            )}
-
-            <section id="campo-jogos" className="flex flex-col gap-3 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
-                <div>
-                    <h2 className="text-lg font-semibold text-primary">{T.jogos}</h2>
-                    <p className="text-sm text-tertiary">{T.jogosDica}</p>
-                </div>
-                <ListaDeJogos
-                    jogos={disponiveis}
-                    marcados={jogos}
-                    travados={travados}
-                    invalido={!!ver("jogos")}
-                    resumo={ultimo ? T.vigenteAte(dataLongaDoPacote(ultimo.data)) : undefined}
-                    onMudar={(id, on) => setJogos((js) => (on ? [...js, id] : js.filter((x) => x !== id)))}
-                    onTodos={(on) => setJogos(on ? disponiveis.filter((j) => !jogoJaAconteceu(j) || jogos.includes(j.id)).map((j) => j.id) : jogos.filter((id) => !!travados[id]))}
-                />
-                {ver("jogos") && <p className="text-sm text-error-primary">{ver("jogos")}</p>}
-            </section>
+            </Surgir>
 
             <section className="flex flex-col gap-5 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
                 <Select
@@ -215,11 +194,12 @@ export function InformacoesDoMultieventos() {
                 </div>
                 <div className="grid gap-5 md:grid-cols-2">
                     <div id="campo-inicio">
-                        <CampoDataHora rotulo={T.inicio} valor={dados.inicio} onChange={(v) => mudar("inicio", v)} erro={ver("inicio")} />
+                        <CampoDataHora rotuloData={T.dataInicio} rotuloHora={T.horaInicio} valor={dados.inicio} onChange={(v) => mudar("inicio", v)} erro={ver("inicio")} />
                     </div>
                     <div id="campo-fim">
                         <CampoDataHora
-                            rotulo={T.fim}
+                            rotuloData={T.dataFim}
+                            rotuloHora={T.horaFim}
                             valor={dados.fim}
                             onChange={(v) => mudar("fim", v)}
                             erro={ver("fim")}
@@ -259,19 +239,25 @@ export function InformacoesDoMultieventos() {
                     )}
                     {ver("banner") && <p className="text-sm text-error-primary">{ver("banner")}</p>}
                 </div>
-                <Select
-                    label={`${T.mapa} ${T.opcional}`}
-                    tooltip={T.mapaAjuda}
-                    selectedKey={dados.mapa ? "principal" : "sem"}
-                    onSelectionChange={(k) => mudar("mapa", k === "principal" ? T.mapaPrincipal : undefined)}
-                    items={[
-                        { id: "principal", label: T.mapaPrincipal },
-                        { id: "sem", label: T.semMapa },
-                    ]}
-                >
-                    {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
-                </Select>
-                <Checkbox isSelected={dados.exigirFace} onChange={(v) => mudar("exigirFace", v)} label={T.face} hint={T.faceDica} />
+            </section>
+
+            <section id="campo-jogos" className="flex flex-col gap-3 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
+                <div>
+                    <h2 className="text-lg font-semibold text-primary">{T.jogos}</h2>
+                    <p className="text-sm text-tertiary">{T.jogosDica}</p>
+                </div>
+                <ListaDeJogos
+                    jogos={disponiveis}
+                    marcados={jogos}
+                    travados={travados}
+                    invalido={!!ver("jogos")}
+                    resumo={ultimo ? T.vigenteAte(dataLongaDoPacote(ultimo.data)) : undefined}
+                    onMudar={(id, on) => setJogos((js) => (on ? [...js, id] : js.filter((x) => x !== id)))}
+                    onTodos={(on) => setJogos(on ? disponiveis.filter((j) => !jogoJaAconteceu(j) || jogos.includes(j.id)).map((j) => j.id) : jogos.filter((id) => !!travados[id]))}
+                />
+                <Surgir visivel={!!ver("jogos")}>
+                    <p className="text-sm text-error-primary">{ver("jogos")}</p>
+                </Surgir>
             </section>
 
             <div className="flex justify-end">

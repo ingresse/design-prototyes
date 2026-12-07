@@ -12,7 +12,7 @@ em vez de escolher um lado em silêncio.
 ## O que é
 
 O torcedor escolhe um pacote, os jogos, os ingressos e a mesma cadeira em todos os jogos, e paga
-numa compra só. Sai um ingresso por jogo na carteira, com a face dele. A configuração é feita no
+numa compra só. Sai um ingresso por jogo na carteira. A configuração é feita no
 Backstage (`backstage/pacotes-multieventos`, PMV-xx). Fica em futebol porque o checkout do
 marketplace não tem mapa de cadeiras e imports entre produtos são proibidos.
 
@@ -26,7 +26,7 @@ marketplace não tem mapa de cadeiras e imports entre produtos são proibidos.
 
 ## Regras
 
-- **PMC-01** Só aparecem os pacotes "À venda" (PMV-40) das aberturas vigentes para o perfil do torcedor (geral ou sócio).
+- **PMC-01** Só aparecem os pacotes "À venda" (PMV-40) das aberturas vigentes que têm o perfil do torcedor (geral ou sócio) em alguma configuração; da abertura, valem os pacotes das configurações com esse perfil (PMV-52).
 - **PMC-02** Sem abertura vigente para o perfil: "Volte na próxima abertura".
 - **PMC-03** Passos: pacote › jogos › ingressos › cadeiras › resumo › pronto. Barra fixa embaixo com total e avançar.
 - **PMC-04** Limite por CPF (PMV-16): atingido, o torcedor não compra mais ("Esse é o máximo por CPF neste evento").
@@ -34,14 +34,14 @@ marketplace não tem mapa de cadeiras e imports entre produtos são proibidos.
 - **PMC-11** Jogo em que o sócio já tem ingresso de sócio fica bloqueado (limite de 1 por jogo).
 - **PMC-12** O desconto mostrado acompanha a faixa da quantidade escolhida (PMV-09).
 - **PMC-20** Ingressos: "o mesmo em todos os jogos" (setor e ingresso); se um jogo não tem esse ingresso, o torcedor escolhe outro só para ele. Ou jogo a jogo. Todos os jogos precisam de ingresso.
-- **PMC-30** Cadeiras: um mapa por setor com lugar marcado. A cadeira só está livre se estiver livre em todos os jogos escolhidos. A1 a A4 são de sócio. Reserva de 10 minutos.
-- **PMC-40** Resumo: face cadastrada, pagamento (Pix ou cartão com parcelas), total e desconto. Não mostra valor por jogo (depende de validação jurídica).
+- **PMC-30** Cadeiras: um mapa por setor com lugar marcado. A cadeira só está livre se estiver livre em todos os jogos escolhidos. A1 a A4 são de sócio. Reserva de 10 minutos. No celular, o mapa rola para o lado dentro do cartão, com a dica "Arraste o mapa".
+- **PMC-40** Resumo: acesso pelo ingresso de cada jogo na carteira (o pacote multieventos não exige face), pagamento (Pix ou cartão com parcelas), total e desconto. Não mostra valor por jogo (depende de validação jurídica). Preços sem centavos quando redondos; desconto escrito como "N% de desconto".
 - **PMC-41** "Simular esgotar" (`?esgota=1`): na hora de pagar, um ingresso esgota; os outros jogos continuam reservados e o torcedor troca só aquele.
 - **PMC-50** Pronto: um ingresso por jogo na carteira. A compra soma em vendidos, lote e cadeiras.
 
 ## Em aberto
 
-- Pagamento, face e carteira são simulados.
+- Pagamento e carteira são simulados.
 - Perfil do torcedor vem da barra do protótipo, não de login.
 
 ## Fontes

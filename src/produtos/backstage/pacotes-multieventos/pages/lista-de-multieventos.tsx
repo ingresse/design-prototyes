@@ -37,7 +37,7 @@ const T = {
     acoes: "Ações de {nome}",
     menu: { informacoes: "Informações", pacotes: "Pacotes", aberturas: "Aberturas de vendas", relatorios: "Relatórios" },
     vendas: (inicio: string, fim: string) => `Vendas de ${inicio} a ${fim}`,
-    pacotes: (n: number, vendidos: number) => `${n} ${n === 1 ? "pacote" : "pacotes"} · ${vendidos.toLocaleString("pt-BR")} vendidos`,
+    pacotes: (n: number, vendidos: number) => `${n} ${n === 1 ? "pacote" : "pacotes"}, ${vendidos.toLocaleString("pt-BR")} vendidos`,
 };
 
 const diaEMes = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });

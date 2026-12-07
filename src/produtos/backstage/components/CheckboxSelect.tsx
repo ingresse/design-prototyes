@@ -38,6 +38,12 @@ interface CheckboxSelectProps {
     erro?: ReactNode;
     /** Renderiza chips das opções selecionadas (com × para remover). Default: true. */
     showChips?: boolean;
+    /** Opções que aparecem mas não podem ser marcadas (o motivo vai no `sub`). */
+    disabledKeys?: string[];
+    /** Texto do gatilho com mais de uma marcada (padrão: "N selecionados"). */
+    resumoDeVarios?: (n: number) => string;
+    /** Campo só leitura. */
+    isDisabled?: boolean;
 }
 
 /**
@@ -46,7 +52,7 @@ interface CheckboxSelectProps {
  * semântica de listbox, setas e Enter marcam as opções, e Esc fecha só a lista (não o modal).
  * Os itens são o `SelectItem` do DS com checkbox à esquerda.
  */
-export function CheckboxSelect({ label, placeholder, options, selected, onChange, required, hint, erro, showChips = true }: CheckboxSelectProps) {
+export function CheckboxSelect({ label, placeholder, options, selected, onChange, required, hint, erro, showChips = true, disabledKeys, resumoDeVarios, isDisabled }: CheckboxSelectProps) {
     const { contains } = useFilter({ sensitivity: "base" });
     const isInvalid = Boolean(erro);
 
@@ -60,7 +66,7 @@ export function CheckboxSelect({ label, placeholder, options, selected, onChange
     const resumo = (() => {
         if (selected.size === 0) return placeholder;
         if (selected.size === 1) return options.find((o) => selected.has(o.id))?.label ?? "1 selecionado";
-        return `${selected.size} selecionados`;
+        return resumoDeVarios ? resumoDeVarios(selected.size) : `${selected.size} selecionados`;
     })();
 
     const chips = showChips ? options.filter((o) => selected.has(o.id)) : [];
@@ -74,6 +80,8 @@ export function CheckboxSelect({ label, placeholder, options, selected, onChange
                 placeholder={placeholder}
                 isRequired={required}
                 isInvalid={isInvalid}
+                isDisabled={isDisabled}
+                disabledKeys={disabledKeys}
                 validationBehavior="aria"
                 aria-label={label ? undefined : placeholder}
                 className="flex flex-col gap-1.5"
@@ -88,6 +96,7 @@ export function CheckboxSelect({ label, placeholder, options, selected, onChange
                     className={(state) =>
                         cx(
                             "flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg bg-primary px-3 py-2.5 text-left shadow-xs ring-1 outline-hidden transition duration-100 ease-linear ring-inset",
+                            state.isDisabled && "cursor-not-allowed bg-disabled_subtle",
                             isInvalid ? "ring-error_subtle" : "ring-primary",
                             !state.isFocusVisible && !state.isPressed && "hover:bg-primary_hover",
                             (state.isFocusVisible || state.isPressed) && (isInvalid ? "ring-2 ring-error" : "ring-2 ring-brand"),

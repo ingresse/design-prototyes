@@ -17,7 +17,8 @@ import {
     ultimoJogo,
 } from "@/plataforma";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
-import { CabecalhoDaTabela, CartaoDaTabela, Celula, LinhaDaTabela, TituloDaLinha, VazioDaTabela } from "../../components/tabela";
+import { ListaDaTabela } from "../../relatorios/components/TabelaLista";
+import { CabecalhoDaTabela, CartaoDaTabela, Celula, LinhaDaTabela, VazioDaTabela } from "../../components/tabela";
 import { useAcoesDoPacote } from "../components/acoes-do-pacote";
 import { Aviso } from "../components/aviso";
 import { MolduraDoMultieventos } from "../components/moldura-do-multieventos";
@@ -32,12 +33,15 @@ import { rotaDoPacote, useMultieventosDaRota } from "../data/plataforma";
 
 const T = {
     titulo: "Pacotes",
-    vigente: (n: number, data: string, faltam: number) => `${n} jogos · vigente até ${data} (último jogo) · faltam ${faltam} ${faltam === 1 ? "jogo" : "jogos"}`,
-    encerrado: (n: number, data: string) => `${n} jogos · encerrado em ${data}`,
+    vigente: (n: number, data: string, faltam: number) => `${n} jogos, vigente até ${data} (último jogo). ${faltam === 1 ? "Falta 1 jogo" : `Faltam ${faltam} jogos`}.`,
+    encerrado: (n: number, data: string) => `${n} jogos, encerrado em ${data}.`,
     novo: "Novo pacote",
     parados: (n: number) => (n === 1 ? "1 pacote parou de vender" : `${n} pacotes pararam de vender`),
     vazio: "Nenhum pacote ainda",
-    vazioDica: "Crie as opções que o torcedor vai comprar. Ex.: 5 jogos · Inteira, 10 jogos · Sócio Ouro.",
+    vazioDica: "Crie as opções que o torcedor vai comprar, como 5 jogos de Inteira ou 10 jogos para Sócio Ouro.",
+    lista: "Pacotes",
+    apoioDoCelular: (quantidade: string, desconto: string) => `${quantidade}, ${desconto}`,
+    vendidosNoCelular: (n: string) => `${n} vendidos`,
     colunas: { ligado: "Ligado", pacote: "Pacote", publico: "Público", jogos: "Jogos por compra", desconto: "Desconto", situacao: "Situação", vendidos: "Vendidos" },
     apoio: (ingressos: number, jogos: number) => `${ingressos} ingressos em ${jogos} jogos`,
     restantes: "segue com os restantes",
@@ -66,7 +70,8 @@ export function PacotesDoMultieventos() {
                 titulo={T.titulo}
                 subtitulo={ultimo ? (encerrado ? T.encerrado(m.jogos.length, dataLongaDoPacote(ultimo.data)) : T.vigente(m.jogos.length, dataLongaDoPacote(ultimo.data), jogosRestantes(m))) : undefined}
                 acoes={
-                    !encerrado && (
+                    !encerrado &&
+                    pacotes.length > 0 && (
                         <Button size="md" iconLeading={Plus} onClick={novo}>
                             {T.novo}
                         </Button>
@@ -90,6 +95,23 @@ export function PacotesDoMultieventos() {
             )}
 
             <CartaoDaTabela>
+                {pacotes.length > 0 && (
+                    // Celular: tabela-lista (UI-MOB-005). O toque abre o detalhe, com todas as colunas e o liga e desliga.
+                    <ListaDaTabela
+                        rotulo={T.lista}
+                        itens={pacotes}
+                        chave={({ p }) => p.id}
+                        titulo={({ p }) => p.nome}
+                        apoio={({ p }) => T.apoioDoCelular(resumoDaQuantidade(p), resumoDoDesconto(p))}
+                        destaque={({ p, s }) => (
+                            <>
+                                <SeloDeSituacao situacao={s} comMotivo={false} />
+                                <span className="text-xs text-tertiary">{T.vendidosNoCelular(p.vendidos.toLocaleString("pt-BR"))}</span>
+                            </>
+                        )}
+                        onAbrir={({ p }) => navegar(rotaDoPacote(m.id, p.id))}
+                    />
+                )}
                 {!pacotes.length ? (
                     <VazioDaTabela
                         icone={Package}
@@ -104,13 +126,13 @@ export function PacotesDoMultieventos() {
                         }
                     />
                 ) : (
-                    <>
+                    <div className="max-md:hidden">
                         <CabecalhoDaTabela>
-                            {!encerrado && <span className="w-14 shrink-0">{T.colunas.ligado}</span>}
+                            {!encerrado && <span className="w-12 shrink-0">{T.colunas.ligado}</span>}
                             <span className="min-w-0 flex-[2]">{T.colunas.pacote}</span>
-                            <span className="w-32 shrink-0">{T.colunas.publico}</span>
-                            <span className="w-32 shrink-0">{T.colunas.jogos}</span>
-                            <span className="w-44 shrink-0">{T.colunas.desconto}</span>
+                            <span className="w-28 shrink-0">{T.colunas.publico}</span>
+                            <span className="w-28 shrink-0">{T.colunas.jogos}</span>
+                            <span className="w-36 shrink-0">{T.colunas.desconto}</span>
                             <span className="min-w-0 flex-[1.5]">{T.colunas.situacao}</span>
                             <span className="w-20 shrink-0 text-right">{T.colunas.vendidos}</span>
                             <span className="w-9 shrink-0" />
@@ -119,7 +141,7 @@ export function PacotesDoMultieventos() {
                             {pacotes.map(({ p, s }) => (
                                 <LinhaDaTabela key={p.id} interativa className="flex-wrap @min-[44rem]:flex-nowrap">
                                     {!encerrado && (
-                                        <div className="w-14 shrink-0">
+                                        <div className="w-12 shrink-0">
                                             <Toggle
                                                 size="sm"
                                                 isSelected={p.ativo}
@@ -128,17 +150,19 @@ export function PacotesDoMultieventos() {
                                             />
                                         </div>
                                     )}
-                                    <button type="button" onClick={() => navegar(rotaDoPacote(m.id, p.id))} className="min-w-0 flex-[2] cursor-pointer rounded-md text-left outline-focus-ring focus-visible:outline-2">
-                                        <TituloDaLinha titulo={p.nome} apoio={T.apoio(p.ingressos.length, p.jogos.length)} />
+                                    {/* O nome inteiro, quebrando linha: truncado, "Todos os jogos · I…" não dizia qual pacote era. */}
+                                    <button type="button" onClick={() => navegar(rotaDoPacote(m.id, p.id))} className="flex min-w-0 flex-[2] cursor-pointer flex-col rounded-md text-left outline-focus-ring focus-visible:outline-2">
+                                        <span className="text-sm font-semibold break-words text-primary">{p.nome}</span>
+                                        <span className="text-sm text-tertiary">{T.apoio(p.ingressos.length, p.jogos.length)}</span>
                                     </button>
-                                    <Celula rotulo={T.colunas.publico} className="w-full shrink-0 @min-[44rem]:w-32">
+                                    <Celula rotulo={T.colunas.publico} className="w-full shrink-0 @min-[44rem]:w-28">
                                         {rotuloDoPublico(p)}
                                     </Celula>
-                                    <Celula rotulo={T.colunas.jogos} className="w-full shrink-0 @min-[44rem]:w-32">
+                                    <Celula rotulo={T.colunas.jogos} className="w-full shrink-0 @min-[44rem]:w-28">
                                         {resumoDaQuantidade(p)}
                                         {segueComRestantes(p) && <span className="block text-xs text-tertiary">{T.restantes}</span>}
                                     </Celula>
-                                    <Celula rotulo={T.colunas.desconto} className="w-full shrink-0 @min-[44rem]:w-44">
+                                    <Celula rotulo={T.colunas.desconto} className="w-full shrink-0 @min-[44rem]:w-36">
                                         {resumoDoDesconto(p)}
                                     </Celula>
                                     <div className="w-full min-w-0 @min-[44rem]:w-auto @min-[44rem]:flex-[1.5]">
@@ -162,14 +186,7 @@ export function PacotesDoMultieventos() {
                                 </LinhaDaTabela>
                             ))}
                         </ul>
-                        {!encerrado && (
-                            <div className="border-t border-secondary px-5 py-3 md:px-6">
-                                <Button color="link-color" size="sm" iconLeading={Plus} onClick={novo}>
-                                    {T.novo}
-                                </Button>
-                            </div>
-                        )}
-                    </>
+                    </div>
                 )}
             </CartaoDaTabela>
             {acoes.modal}

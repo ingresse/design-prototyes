@@ -8,6 +8,7 @@ import { cx } from "@/utils/cx";
 
 const T = {
     campo: "CAMPO",
+    arraste: "Arraste o mapa para o lado para ver todas as cadeiras.",
     cadeira: (c: string) => `Cadeira ${c}`,
     ocupada: ", ocupada em algum dos seus jogos",
     socio: ", cadeira fixa de sócio",
@@ -64,6 +65,7 @@ export function MapaDeCadeiras({ E, jogos, setorId, escolhida, onEscolher }: { E
                     ))}
                 </div>
             </div>
+            <p className="text-xs text-tertiary sm:hidden">{T.arraste}</p>
             <ul className="flex flex-wrap gap-4 text-xs text-tertiary">
                 <li className="flex items-center gap-1.5">
                     <span className="size-3.5 rounded-sm bg-primary ring-1 ring-brand" aria-hidden="true" />

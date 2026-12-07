@@ -7,8 +7,9 @@ import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import { RadioButton, RadioGroup } from "@/components/base/radio-buttons/radio-buttons";
+import { Surgir } from "@/components/foundations/transicao";
 import {
-    brl,
+    brl as brlComCentavos,
     ingressoDoJogo,
     jogoDoPacote,
     jogoJaAconteceu,
@@ -49,7 +50,7 @@ const T = {
     novo: "Novo pacote",
     editar: "Editar pacote",
     passos: ["Jogos", "Ingressos", "Quantidade", "Desconto", "Revisar e nomear"],
-    contexto: (nome: string, jogos: number, data: string) => `Em ${nome} · ${jogos} jogos, vigente até ${data}. Cada ingresso vendido sai do jogo de origem.`,
+    contexto: (nome: string, jogos: number, data: string) => `Em ${nome}, com ${jogos} jogos, vigente até ${data}. Cada ingresso vendido sai do jogo de origem.`,
     comVenda: "Este pacote já tem vendas. As mudanças valem para as próximas compras; os jogos com venda pelo pacote não saem.",
     resumoTitulo: "Seu pacote",
     alterar: "Alterar",
@@ -156,6 +157,9 @@ interface Formulario {
     nome: string;
     nomeManual: boolean;
 }
+
+/** Preço sem ",00" (UI-TXT-002). */
+const brl = (v: number) => brlComCentavos(v).replace(/,00$/, "");
 
 const nomeDoIngresso = (x: IngressoDoJogo) => `${setorDoEstadio(x.setorId)?.nome} · ${x.nome}`;
 
@@ -326,23 +330,26 @@ export function AssistenteDoPacote() {
 
     if (!m) return null;
     const ultimo = ultimoJogo(m);
-    const caixaDeErro = erros.length ? (
-        <Aviso tom="erro" titulo={erros.length === 1 ? erros[0] : T.corrija}>
-            {erros.length > 1 && (
-                <ul className="list-disc pl-5">
-                    {erros.map((e) => (
-                        <li key={e}>{e}</li>
-                    ))}
-                </ul>
-            )}
-        </Aviso>
-    ) : null;
+    // O erro entra e sai deslizando: o conteúdo abaixo não pula (UI-VIS-008).
+    const caixaDeErro = (
+        <Surgir visivel={erros.length > 0} gap={16}>
+            <Aviso tom="erro" titulo={erros.length === 1 ? erros[0] : T.corrija}>
+                {erros.length > 1 && (
+                    <ul className="list-disc pl-5">
+                        {erros.map((e) => (
+                            <li key={e}>{e}</li>
+                        ))}
+                    </ul>
+                )}
+            </Aviso>
+        </Surgir>
+    );
 
     const resumoDoPasso = (k: number): string => {
         if (k === 0) return n ? `${n} jogos` : "";
         if (k === 1) return itens.length ? `${itens.length} ingressos` : "";
         if (k === 2) return F.modo === "todos" ? (n ? `Todos obrigatórios (${n})` : "") : F.minimo && F.maximo ? (F.minimo === F.maximo ? `${F.minimo} ingressos` : `De ${F.minimo} a ${F.maximo}`) : "";
-        if (k === 3) return F.tipoDeDesconto === "nenhum" ? "Sem desconto" : T.desc.tipos[F.tipoDeDesconto][0];
+        if (k === 3) return F.tipoDeDesconto === "nenhum" ? "Sem desconto" : faixasValidas.some((f) => f.valor > 0) ? resumoDoDesconto({ desconto, minimo: qtd.minimo, maximo: qtd.maximo }) : T.desc.tipos[F.tipoDeDesconto][0];
         return nome;
     };
 
@@ -466,11 +473,11 @@ export function AssistenteDoPacote() {
                         ) : (
                             <div className="flex flex-col gap-3 rounded-xl bg-secondary_subtle p-4">
                                 <Checkbox isSelected={F.seguirComRestantes} onChange={(v) => mudar({ seguirComRestantes: v })} label={T.qtd.restantes} hint={T.qtd.restantesDica} />
-                                {F.seguirComRestantes && (
+                                <Surgir visivel={F.seguirComRestantes} gap={12}>
                                     <div className="max-w-xs pl-6">
                                         <CampoNumero label={T.qtd.pararAbaixo} valor={F.minimoRestantes} vazio onChange={(v) => mudar({ minimoRestantes: v })} />
                                     </div>
-                                )}
+                                </Surgir>
                             </div>
                         )}
                     </Cartao>
@@ -489,9 +496,11 @@ export function AssistenteDoPacote() {
                                 <RadioButton key={t} value={t} label={T.desc.tipos[t][0]} hint={T.desc.tipos[t][1]} className={CARTAO_DE_OPCAO} />
                             ))}
                         </RadioGroup>
-                        {F.tipoDeDesconto !== "nenhum" && (
-                            <CamposDeDesconto tipo={F.tipoDeDesconto} fixo={fixo} faixas={faixasDoFormulario} onMudar={(faixas) => mudar({ faixas })} itens={itens} precoDe={precoDe} />
-                        )}
+                        <Surgir visivel={F.tipoDeDesconto !== "nenhum"} gap={16}>
+                            {F.tipoDeDesconto !== "nenhum" && (
+                                <CamposDeDesconto tipo={F.tipoDeDesconto} fixo={fixo} faixas={faixasDoFormulario} onMudar={(faixas) => mudar({ faixas })} itens={itens} precoDe={precoDe} />
+                            )}
+                        </Surgir>
                     </Cartao>
                 )}
 
@@ -502,8 +511,8 @@ export function AssistenteDoPacote() {
                             <Input label={T.rev.nome} isRequired maxLength={60} value={nome} onChange={(v) => mudar({ nome: v, nomeManual: true })} hint={F.nomeManual ? T.rev.nomeDica : T.rev.sugerido} />
                             <dl className="divide-y divide-secondary rounded-xl ring-1 ring-secondary">
                                 {[
-                                    [0, T.rev.jogos, `${n} jogos · ${F.jogos.map((id) => jogoDoPacote(id)!.adversario).join(", ")}`],
-                                    [1, T.rev.ingressos, `${itens.length} ingressos · ${[...new Set(itens.map(nomeDoIngresso))].join(", ")}`],
+                                    [0, T.rev.jogos, `${n} jogos: ${F.jogos.map((id) => jogoDoPacote(id)!.adversario).join(", ")}`],
+                                    [1, T.rev.ingressos, `${itens.length} ingressos: ${[...new Set(itens.map(nomeDoIngresso))].join(", ")}`],
                                     [
                                         2,
                                         T.rev.quantidade,
@@ -575,9 +584,12 @@ function CamposDeDesconto({
     const temMeia = tipo === "valor" && itens.some((x) => x.tipo === "meia");
 
     const campoDeValor = (f: FaixaNoFormulario, i: number) => (
-        <div className="flex items-center gap-2">
+        <div className="flex w-fit items-center gap-2">
             {tipo === "valor" && <span className="text-sm text-tertiary">{unidade}</span>}
-            <CampoNumero aria-label={fixo ? T.desc.unico : T.desc.valorDaFaixa(i + 1)} valor={f.valor} vazio onChange={(v) => mudarFaixa(i, { valor: v })} wrapperClassName="w-24" />
+            {/* A unidade fica colada ao campo: o campo ocupa só a própria largura (antes o "%" ia para a borda do cartão). */}
+            <div className="w-24 shrink-0">
+                <CampoNumero aria-label={fixo ? T.desc.unico : T.desc.valorDaFaixa(i + 1)} valor={f.valor} vazio onChange={(v) => mudarFaixa(i, { valor: v })} />
+            </div>
             {tipo === "percentual" && <span className="text-sm text-tertiary">{unidade}</span>}
         </div>
     );
@@ -599,7 +611,9 @@ function CamposDeDesconto({
                         {lista.map((f, i) => (
                             <li key={i} className="flex flex-wrap items-center gap-2 text-sm text-secondary">
                                 <span>{T.desc.levando}</span>
-                                <CampoNumero aria-label={T.desc.aPartirDe(i + 1)} valor={f.aPartirDe} vazio onChange={(v) => mudarFaixa(i, { aPartirDe: v })} wrapperClassName="w-20" />
+                                <div className="w-20 shrink-0">
+                                    <CampoNumero aria-label={T.desc.aPartirDe(i + 1)} valor={f.aPartirDe} vazio onChange={(v) => mudarFaixa(i, { aPartirDe: v })} />
+                                </div>
                                 <span>{T.desc.ouMais}</span>
                                 {campoDeValor(f, i)}
                                 {lista.length > 1 && <ButtonUtility size="sm" color="tertiary" icon={Trash01} tooltip={T.desc.remover(i + 1)} onClick={() => onMudar(lista.filter((_, k) => k !== i))} />}
@@ -618,8 +632,8 @@ function CamposDeDesconto({
                     {T.desc.exemplo(nomeDoIngresso(maisCaro), brl(precoDe(maisCaro)))}
                     {validas.map((f, i) => (
                         <span key={i}>
-                            {i > 0 && " · "}
-                            {fixo ? "" : `levando ${f.aPartirDe}+ → `}
+                            {i > 0 && "; "}
+                            {fixo ? "" : `levando ${f.aPartirDe} ou mais, `}
                             <strong className="font-semibold text-primary">{brl(precoNoPacote(precoDe(maisCaro), { valor: f.valor ?? 0 }, tipo))}</strong>
                         </span>
                     ))}
