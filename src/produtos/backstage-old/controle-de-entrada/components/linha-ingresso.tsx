@@ -21,13 +21,13 @@ export type DesenhoLinha = "colunas" | "hover";
 
 /** Grade do desenho "hover": sem coluna de status; a coluna da ação (200 px) mostra o botão ou o validado. */
 export const GRADE_LINHA_HOVER =
-    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_200px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_200px]";
+    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_200px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_200px]";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 /** Colunas da linha. Celular: dados em cima, status e ação embaixo. Tablet (md): dados compactos, status e ação. A partir de 1280 px: pessoa, ingresso, status e ação. */
 export const GRADE_LINHA =
-    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_184px_156px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_184px_156px]";
+    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_184px_156px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_184px_156px]";
 
 /** Validar entrada (secundário, com contorno) e Desfazer (terciário, sem contorno) ocupam a mesma largura: a coluna da ação continua uma coluna nos dois estados. */
 const LARGURA_ACAO = "w-[156px] shrink-0";
@@ -73,14 +73,14 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                 </span>
             </div>
 
-            {/* A partir de 1280 px: pessoa e ingresso lado a lado, cada um em três linhas (nome, e-mail, CPF · ingresso, origem, código). */}
-            <div className="relative hidden min-w-0 grid-cols-2 gap-6 xl:col-span-2 xl:grid">
-                <div className="flex min-w-0 flex-col">
+            {/* A partir de 1280 px: pessoa e ingresso lado a lado, cada um em três linhas (nome, e-mail, CPF · ingresso, origem, código), 4 px entre as linhas e 60 px entre as colunas. */}
+            <div className="relative hidden min-w-0 grid-cols-[260px_minmax(0,1fr)] gap-x-[60px] xl:grid">
+                <div className="flex min-w-0 flex-col gap-1">
                     <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
                     <span className="truncate text-sm text-tertiary">{ingresso.email}</span>
                     <span className="truncate text-sm text-tertiary tabular-nums">CPF {ingresso.documento}</span>
                 </div>
-                <div className="flex min-w-0 flex-col">
+                <div className="flex min-w-0 flex-col gap-1">
                     <span className="truncate text-sm font-medium text-primary">
                         {ingresso.grupo} · {ingresso.tipo}
                     </span>
@@ -269,7 +269,7 @@ function Status({ ingresso, estado }: { ingresso: IngressoEntrada; estado: Estad
 export function LinhaCarregando() {
     return (
         <div className={cx("min-h-[72px] rounded-xl bg-primary px-4 py-4 md:px-6 ring-1 ring-border-secondary ring-inset", GRADE_LINHA)} aria-hidden="true">
-            <div className="col-span-2 grid grid-cols-1 gap-3 md:col-span-1 xl:col-span-2 xl:grid-cols-2 xl:gap-6">
+            <div className="col-span-2 grid grid-cols-1 gap-3 md:col-span-1 xl:grid-cols-[260px_minmax(0,1fr)] xl:gap-x-[60px]">
                 <div className="flex flex-col gap-2">
                     <span className="h-3.5 w-40 animate-pulse rounded bg-tertiary" />
                     <span className="h-3 w-64 animate-pulse rounded bg-secondary" />
