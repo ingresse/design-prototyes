@@ -2,18 +2,10 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlertCircle, CheckCircle, FlipBackward } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
-import { ROTULO_CANAL, rotuloValidacao, type IngressoEntrada, type Plataforma } from "../data/ingressos-entrada";
+import { ROTULO_CANAL, ROTULO_PLATAFORMA, rotuloValidacao, type IngressoEntrada } from "../data/ingressos-entrada";
 
 export type EstadoLinha = "validando" | "desfazendo" | "erro-validar" | "erro-desfazer" | null;
 
-/** Origem dita por extenso, para não ser lida como dado da pessoa. */
-const ORIGEM: Record<Plataforma, string> = {
-    site: "Vendido no site",
-    app: "Vendido no app",
-    bilheteria: "Vendido na bilheteria",
-    pdv: "Vendido no PDV",
-    cortesia: "Cortesia",
-};
 
 interface Props {
     ingresso: IngressoEntrada;
@@ -96,7 +88,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                         {ingresso.grupo} · {ingresso.tipo}
                     </span>
                     <span className="flex flex-wrap gap-x-1 text-sm text-tertiary">
-                        <span className="whitespace-nowrap">{ORIGEM[ingresso.plataforma]} •</span>
+                        <span className="whitespace-nowrap">{ROTULO_PLATAFORMA[ingresso.plataforma]} •</span>
                         <span className="font-mono whitespace-nowrap tabular-nums">{ingresso.codigo}</span>
                     </span>
                 </div>

@@ -228,7 +228,7 @@ export function ControleDeEntrada() {
             Nome: i.nome,
             "E-mail": i.email,
             CPF: i.documento,
-            Plataforma: ROTULO_PLATAFORMA[i.plataforma],
+            Origem: ROTULO_PLATAFORMA[i.plataforma],
             Ingresso: `${i.grupo} · ${i.tipo}`,
             Código: i.codigo,
             Status: i.validacao ? "Validado" : "Não validado",
@@ -350,7 +350,7 @@ export function ControleDeEntrada() {
                             <div className="w-full sm:w-32">
                                 <Select
                                     size="sm"
-                                    label="Plataforma"
+                                    label="Origem"
                                     popoverClassName="tema-entrada"
                                     selectedKey={plataforma}
                                     onSelectionChange={(k) => k && comReset(setPlataforma)(k as typeof plataforma)}
