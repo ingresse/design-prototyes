@@ -72,9 +72,6 @@ const T = {
         escolheDica: (n: number) => `Você define o mínimo e o máximo de ingressos. Ex.: de 3 a ${n}.`,
         minimo: "Mínimo de ingressos",
         maximo: "Máximo de ingressos",
-        atalhos: "Atalhos",
-        exatamente: (n: number) => `Exatamente ${n}`,
-        deAte: (a: number, b: number) => `De ${a} a ${b}`,
         dicaExata: (a: number, n: number) => `O torcedor escolhe exatamente ${a} dos ${n} jogos.`,
         dicaFaixa: (a: number, b: number, n: number) => `O torcedor escolhe de ${a} a ${b} dos ${n} jogos.`,
         dicaInvalida: (n: number) => `Use números de 1 a ${n}.`,
@@ -325,7 +322,9 @@ export function AssistenteDoPacote() {
         if (s.id === "a-venda") toast.success(titulo, { description: T.jaVende });
         else toast.warning(titulo, { description: s.id === "sem-abertura" ? T.semAbertura : s.motivo });
         setAlterado(false);
-        navegar(rotaDoPacote(m.id, p.id));
+        // Criar volta para a tabela, com a linha nova em destaque (PMV-32); editar volta para o detalhe (PMV-33).
+        if (editando) navegar(rotaDoPacote(m.id, p.id));
+        else navegar(rotaDoMultieventos(m.id, "pacotes"), { state: { pacoteNovo: p.id } });
     };
 
     if (!m) return null;
@@ -454,21 +453,6 @@ export function AssistenteDoPacote() {
                                 <p className="text-sm text-tertiary">
                                     {F.minimo && F.maximo && F.minimo <= F.maximo && F.maximo <= n ? (F.minimo === F.maximo ? T.qtd.dicaExata(F.minimo, n) : T.qtd.dicaFaixa(F.minimo, F.maximo, n)) : T.qtd.dicaInvalida(n)}
                                 </p>
-                                <div className="flex flex-wrap items-center gap-2" role="group" aria-label={T.qtd.atalhos}>
-                                    {(
-                                        [
-                                            [3, n],
-                                            [5, 5],
-                                            [n, n],
-                                        ] as const
-                                    )
-                                        .filter(([a, b]) => a <= n && b <= n)
-                                        .map(([a, b]) => (
-                                            <Button key={`${a}-${b}`} size="sm" color="secondary" onClick={() => mudar({ minimo: a, maximo: b })}>
-                                                {a === b ? T.qtd.exatamente(a) : T.qtd.deAte(a, b)}
-                                            </Button>
-                                        ))}
-                                </div>
                             </div>
                         ) : (
                             <div className="flex flex-col gap-3 rounded-xl bg-secondary_subtle p-4">

@@ -161,6 +161,11 @@ function montarJogos(): JogoDoPacote[] {
 export const JOGOS_DOS_PACOTES: JogoDoPacote[] = montarJogos();
 const JOGO_POR_ID = new Map(JOGOS_DOS_PACOTES.map((j) => [j.id, j]));
 export const jogoDoPacote = (id: string) => JOGO_POR_ID.get(id);
+/** Local do pacote multieventos, tirado dos jogos: o mesmo em todos, ou nenhum quando os jogos são em locais diferentes. */
+export function localDoMultieventos(m: Pick<PacoteMultieventos, "jogos">): string | undefined {
+    const locais = new Set(m.jogos.map((id) => jogoDoPacote(id)?.local).filter(Boolean));
+    return locais.size === 1 ? [...locais][0] : undefined;
+}
 
 const INGRESSOS: IngressoDoJogo[] = JOGOS_DOS_PACOTES.flatMap((j) =>
     j.evento.sessoes[0].grupos.flatMap((g) =>
@@ -252,7 +257,6 @@ export interface PacoteMultieventos {
     jogos: string[];
     /** Programa de membros que libera as aberturas de sócios. Vazio: só público geral. */
     programaDeMembros?: string;
-    local: string;
     inicio: string;
     fim: string;
     moeda: "BRL";
@@ -340,7 +344,6 @@ function semear(): EstadoDosPacotes {
             nome: "Pacotes Brasileirão 2027",
             jogos: brasileirao,
             programaDeMembros: "Sócio Azul",
-            local: "Arena Azul",
             inicio: "2027-02-15T10:00",
             fim: "2027-06-27T12:00",
             moeda: "BRL",
@@ -362,7 +365,6 @@ function semear(): EstadoDosPacotes {
             nome: "Pacotes Estadual 2027",
             jogos: estadual,
             programaDeMembros: "Sócio Azul",
-            local: "Arena Azul",
             inicio: "2027-01-05T10:00",
             fim: "2027-03-07T12:00",
             moeda: "BRL",
@@ -637,7 +639,7 @@ const QUEM = "Você";
 const idNovo = (prefixo: string) => `${prefixo}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const ordenarJogos = (ids: string[]) => JOGOS_DOS_PACOTES.map((j) => j.id).filter((id) => ids.includes(id));
 
-export type DadosDoMultieventos = Pick<PacoteMultieventos, "nome" | "jogos" | "programaDeMembros" | "local" | "inicio" | "fim" | "limitePorCpf" | "descricao" | "banner">;
+export type DadosDoMultieventos = Pick<PacoteMultieventos, "nome" | "jogos" | "programaDeMembros" | "inicio" | "fim" | "limitePorCpf" | "descricao" | "banner">;
 
 export function criarMultieventos(dados: DadosDoMultieventos): PacoteMultieventos {
     const m: PacoteMultieventos = {

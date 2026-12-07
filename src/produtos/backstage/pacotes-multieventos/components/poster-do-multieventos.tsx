@@ -1,4 +1,4 @@
-import { primeiroJogo, ultimoJogo, type PacoteMultieventos } from "@/plataforma";
+import { localDoMultieventos, primeiroJogo, ultimoJogo, type PacoteMultieventos } from "@/plataforma";
 import { cx } from "@/utils/cx";
 
 /*
@@ -33,7 +33,7 @@ export function PosterDoMultieventos({ multieventos, indice = 0, encerrado = fal
                     </span>
                 )}
             </div>
-            <span className="text-xs text-secondary">{multieventos?.local ?? ""}</span>
+            <span className="text-xs text-secondary">{multieventos ? (localDoMultieventos(multieventos) ?? "") : ""}</span>
         </div>
     );
 }

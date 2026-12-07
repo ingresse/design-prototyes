@@ -1,5 +1,7 @@
-import { useNavigate } from "react-router";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { Copy01, DotsVertical, Edit01, Eye, Package, Plus } from "@untitledui/icons";
+import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
@@ -24,6 +26,7 @@ import { Aviso } from "../components/aviso";
 import { MolduraDoMultieventos } from "../components/moldura-do-multieventos";
 import { SeloDeSituacao } from "../components/selo-de-situacao";
 import { rotaDoPacote, useMultieventosDaRota } from "../data/plataforma";
+import { cx } from "@/utils/cx";
 
 /*
  * Pacotes do pacote multieventos (PMV-05, PMV-40 a PMV-46): a tabela com Ligado, Pacote, Público,
@@ -36,6 +39,7 @@ const T = {
     vigente: (n: number, data: string, faltam: number) => `${n} jogos, vigente até ${data} (último jogo). ${faltam === 1 ? "Falta 1 jogo" : `Faltam ${faltam} jogos`}.`,
     encerrado: (n: number, data: string) => `${n} jogos, encerrado em ${data}.`,
     novo: "Novo pacote",
+    novoSelo: "Novo",
     parados: (n: number) => (n === 1 ? "1 pacote parou de vender" : `${n} pacotes pararam de vender`),
     vazio: "Nenhum pacote ainda",
     vazioDica: "Crie as opções que o torcedor vai comprar, como 5 jogos de Inteira ou 10 jogos para Sócio Ouro.",
@@ -57,6 +61,17 @@ export function PacotesDoMultieventos() {
     const { E, multieventos: m } = useMultieventosDaRota();
     const navegar = useNavigate();
     const acoes = useAcoesDoPacote();
+    // Pacote recém-criado (PMV-32): a linha chega em destaque, a tela rola até ela e o destaque some sozinho.
+    const pacoteNovo = (useLocation().state as { pacoteNovo?: string } | null)?.pacoteNovo;
+    const [realce, setRealce] = useState(pacoteNovo);
+    useEffect(() => {
+        if (!pacoteNovo) return;
+        setRealce(pacoteNovo);
+        const alvo = [...document.querySelectorAll<HTMLElement>("[data-pacote-novo]")].find((e) => e.offsetParent);
+        alvo?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        const t = window.setTimeout(() => setRealce(undefined), 4000);
+        return () => window.clearTimeout(t);
+    }, [pacoteNovo]);
     if (!m) return null;
     const encerrado = multieventosEncerrado(m);
     const ultimo = ultimoJogo(m);
@@ -105,6 +120,13 @@ export function PacotesDoMultieventos() {
                         apoio={({ p }) => T.apoioDoCelular(resumoDaQuantidade(p), resumoDoDesconto(p))}
                         destaque={({ p, s }) => (
                             <>
+                                {p.id === pacoteNovo && (
+                                    <span data-pacote-novo>
+                                        <Badge size="sm" color="brand" type="pill-color">
+                                            {T.novoSelo}
+                                        </Badge>
+                                    </span>
+                                )}
                                 <SeloDeSituacao situacao={s} comMotivo={false} />
                                 <span className="text-xs text-tertiary">{T.vendidosNoCelular(p.vendidos.toLocaleString("pt-BR"))}</span>
                             </>
@@ -139,7 +161,7 @@ export function PacotesDoMultieventos() {
                         </CabecalhoDaTabela>
                         <ul className="divide-y divide-secondary">
                             {pacotes.map(({ p, s }) => (
-                                <LinhaDaTabela key={p.id} interativa className="flex-wrap @min-[44rem]:flex-nowrap">
+                                <LinhaDaTabela key={p.id} interativa className={cx("flex-wrap transition-colors duration-700 @min-[44rem]:flex-nowrap", p.id === realce && "bg-brand-primary_alt")}>
                                     {!encerrado && (
                                         <div className="w-12 shrink-0">
                                             <Toggle
@@ -152,7 +174,14 @@ export function PacotesDoMultieventos() {
                                     )}
                                     {/* O nome inteiro, quebrando linha: truncado, "Todos os jogos · I…" não dizia qual pacote era. */}
                                     <button type="button" onClick={() => navegar(rotaDoPacote(m.id, p.id))} className="flex min-w-0 flex-[2] cursor-pointer flex-col rounded-md text-left outline-focus-ring focus-visible:outline-2">
-                                        <span className="text-sm font-semibold break-words text-primary">{p.nome}</span>
+                                        <span className="flex flex-wrap items-center gap-2 text-sm font-semibold break-words text-primary" data-pacote-novo={p.id === pacoteNovo || undefined}>
+                                            {p.nome}
+                                            {p.id === pacoteNovo && (
+                                                <Badge size="sm" color="brand" type="pill-color">
+                                                    {T.novoSelo}
+                                                </Badge>
+                                            )}
+                                        </span>
                                         <span className="text-sm text-tertiary">{T.apoio(p.ingressos.length, p.jogos.length)}</span>
                                     </button>
                                     <Celula rotulo={T.colunas.publico} className="w-full shrink-0 @min-[44rem]:w-28">

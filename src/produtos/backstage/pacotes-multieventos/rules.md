@@ -12,7 +12,7 @@ em vez de escolher um lado em silêncio.
 ## O que é
 
 O clube de futebol vende vários jogos numa compra só. O **pacote multieventos** é o próprio
-"evento": junta os jogos (cada um continua sendo um evento com estoque próprio), tem nome, local,
+"evento": junta os jogos (cada um continua sendo um evento com estoque próprio), tem nome,
 período, limite por CPF, banner, aberturas de vendas e pixel. Dentro dele, o produtor cria
 os **pacotes** que o torcedor compra: quais ingressos, quantos jogos e o desconto. O ingresso
 emitido é sempre o do jogo de origem, na carteira do torcedor. A forma de pagamento continua a de
@@ -33,7 +33,7 @@ cada evento e não é configurada aqui. A compra fica em `futebol/pacotes-multie
 
 - **PMV-01** Menu da organização › Pacotes abre a lista de pacotes multieventos em cartões com pôster, situação, nome, local, período, jogos restantes e pacotes. Busca por nome. O cartão "Criar pacote multieventos" abre a criação. O menu do cartão leva a Informações, Pacotes, Aberturas e Relatórios.
 - **PMV-02** Filtro Em vigência / Encerrados, com contagem. O pacote multieventos vale até o último jogo: sem jogo pela frente (ou status encerrado), vai para Encerrados e fica só leitura.
-- **PMV-03** Dentro do pacote multieventos, a moldura tem cara de evento: pôster, situação, nome e local à esquerda, menu com Informações, Pacotes, Aberturas de vendas, Relatórios e Marketing. Na criação, só Informações fica habilitado. Em rascunho, abaixo do Publicar, a lista "Para publicar" mostra o que já foi feito e o que falta (um pacote ligado, uma abertura de vendas), com link para cada seção. No celular, o menu rola até o item ativo.
+- **PMV-03** Dentro do pacote multieventos, a moldura tem cara de evento: pôster, situação, nome e local à esquerda (PMV-13), menu com Informações, Pacotes, Aberturas de vendas, Relatórios e Marketing. Na criação, só Informações fica habilitado. Em rascunho, abaixo do Publicar, a lista "Para publicar" mostra o que já foi feito e o que falta (um pacote ligado, uma abertura de vendas), com link para cada seção. No celular, o menu rola até o item ativo.
 - **PMV-04** Situação do pacote multieventos: Encerrado, Rascunho, À venda (publicado com abertura vigente) ou "Publicado · sem abertura vigente".
 
 ### Pacotes (tabela)
@@ -49,7 +49,7 @@ cada evento e não é configurada aqui. A compra fica em `futebol/pacotes-multie
 - **PMV-10** Criar e editar usam o mesmo formulário, nesta ordem: programa de membros, nome, período, moeda, limite por CPF, banner e, por último, os jogos do pacote multieventos. Criar termina em "Criar e seguir para os pacotes", que abre a aba Pacotes.
 - **PMV-11** Jogos: os próximos jogos já vêm marcados; editando, aparecem os do pacote multieventos e os próximos. Jogo que já aconteceu não marca. Jogo usado em algum pacote fica travado, com o motivo. Mínimo de 2 jogos. A contagem "N de M jogos marcados" considera os jogos que ainda vão acontecer mais os já marcados.
 - **PMV-12** Programa de membros (opcional): libera aberturas para sócios.
-- **PMV-13** Nome obrigatório.
+- **PMV-13** Nome obrigatório. Não há campo de local: o local exibido (pôster, cartão da lista, moldura, compra) vem dos jogos. Se todos os jogos são no mesmo local, ele aparece; se são em locais diferentes, não aparece local nenhum. O local não é exigido para publicar.
 - **PMV-14** Início e fim obrigatórios, em campos de data e hora separados (Data de início, Hora de início, Data de término, Hora de término). O fim é sugerido como o início do último jogo e não pode passar dele. Fim depois do início.
 - **PMV-15** Moeda vem fixa em BRL.
 - **PMV-16** Limite por CPF de 1 a 20 compras, somando todos os pacotes do pacote multieventos.
@@ -64,14 +64,14 @@ cada evento e não é configurada aqui. A compra fica em `futebol/pacotes-multie
 - **PMV-22** Árvore jogo › setor › ingresso, com seleção em três estados.
 - **PMV-23** Resumo lateral dos ingressos escolhidos, agrupados por setor e tipo, com remover. Avisos: jogos sem ingresso (clicar busca pelo adversário) e mistura de públicos.
 - **PMV-24** Cada ingresso mostra a situação no jogo (encerrado, inativo, esgotado ou disponível) e o preço do lote vigente.
-- **PMV-25** Quantidade: "Todos os jogos" ou "O torcedor escolhe" (mínimo e máximo). Mínimo 1 ou mais, máximo informado, mínimo ≤ máximo.
+- **PMV-25** Quantidade: "Todos os jogos" ou "O torcedor escolhe" (mínimo e máximo, digitados; sem atalhos de faixa). Mínimo 1 ou mais, máximo informado, mínimo ≤ máximo.
 - **PMV-26** Todos os jogos: "Continuar vendendo com os jogos que restam", com "parar quando restarem menos de N jogos".
 - **PMV-27** Desconto: nenhum, % ou R$ por ingresso, sobre o lote vigente de cada ingresso no jogo de origem.
 - **PMV-28** Faixas de desconto: a primeira começa no mínimo. Quem leva mais precisa ter desconto maior.
 - **PMV-29** Desconto em R$ com meia-entrada no pacote mostra alerta: o mesmo valor em R$ quebra a proporção da meia. Prefira %.
 - **PMV-30** Prévia de preços: por jogo, cada ingresso com a situação, o preço avulso de hoje e o preço em cada faixa.
 - **PMV-31** Nome obrigatório e único no pacote multieventos. O assistente sugere um nome.
-- **PMV-32** Revisar mostra tudo com "Alterar" em cada bloco e a prévia. Salvar cria o pacote ligado e lembra de incluí-lo numa abertura.
+- **PMV-32** Revisar mostra tudo com "Alterar" em cada bloco e a prévia. Criar o pacote o deixa ligado, lembra de incluí-lo numa abertura e volta para a tabela de Pacotes, com a linha nova marcada "Novo" e em destaque por alguns segundos.
 - **PMV-33** Editar abre direto em Revisar, com todos os passos visitados. Pacote com vendas avisa que as mudanças valem para as próximas compras, e os jogos com venda pelo pacote não saem.
 - **PMV-34** Cancelar com algo preenchido pede confirmação.
 - **PMV-35** Pacote multieventos encerrado não abre o assistente (só leitura).
@@ -85,7 +85,7 @@ cada evento e não é configurada aqui. A compra fica em `futebol/pacotes-multie
 - **PMV-44** Vendidos = pacotes vendidos. Ingressos emitidos e receita saem das compras registradas.
 - **PMV-45** Pacote multieventos encerrado: toggles e ações desabilitados.
 - **PMV-46** O detalhe mostra a situação com o motivo e como resolver.
-- **PMV-47** Ligado/desligado é um toggle no cabeçalho do detalhe (desligar pede confirmação, PMV-06). Ações: Duplicar e Editar. Vendidos por jogo somam os ingressos emitidos. No celular, os jogos viram tabela-lista.
+- **PMV-47** Ligado/desligado é um toggle no cabeçalho do detalhe (desligar pede confirmação, PMV-06). Ações: Novo pacote (abre o assistente no mesmo pacote multieventos), Duplicar e Editar. Vendidos por jogo somam os ingressos emitidos. No celular, os jogos viram tabela-lista.
 - **PMV-48** Indicadores (vendidos, ingressos, receita), jogos com situação e prévia.
 - **PMV-49** Aberturas em que o pacote está (ou alerta quando não há) e histórico de mudanças.
 

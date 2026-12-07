@@ -5,7 +5,7 @@ import { Announcement02, BarChart07, CalendarCheck01, CheckCircle, Circle, Edit0
 import { NavItemBase } from "@/components/application/app-navigation/base-components/nav-item";
 import { BadgeWithDot } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
-import { faltasParaPublicar, pacotesDoMultieventos, publicarMultieventos, situacaoDoMultieventos, usePacotesMultieventos, type PacoteMultieventos } from "@/plataforma";
+import { faltasParaPublicar, localDoMultieventos, pacotesDoMultieventos, publicarMultieventos, situacaoDoMultieventos, usePacotesMultieventos, type PacoteMultieventos } from "@/plataforma";
 import { cx } from "@/utils/cx";
 import { BackstageLayout } from "../../components/Backstage";
 import { rotaDaCompra, rotaDoMultieventos } from "../data/plataforma";
@@ -164,7 +164,7 @@ export function MolduraDoMultieventos({ multieventos, atual, children }: { multi
                                 <span className="line-clamp-2 text-sm font-semibold text-primary" title={multieventos?.nome}>
                                     {multieventos?.nome ?? T.novo}
                                 </span>
-                                <span className="text-xs text-tertiary">{multieventos ? T.local(multieventos.local) : T.tipo}</span>
+                                <span className="text-xs text-tertiary">{multieventos && localDoMultieventos(multieventos) ? T.local(localDoMultieventos(multieventos)!) : T.tipo}</span>
                             </div>
                             <div className="flex gap-2">{acao}</div>
                             {rascunho && !podePublicar && (

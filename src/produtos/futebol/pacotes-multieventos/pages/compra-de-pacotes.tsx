@@ -21,6 +21,7 @@ import {
     precoNoPacote,
     PUBLICOS_DO_PACOTE,
     registrarCompraDePacote,
+    localDoMultieventos,
     restaurarPacotesMultieventos,
     setorDoEstadio,
     situacaoDoIngresso,
@@ -235,7 +236,7 @@ export function CompraDePacotes() {
             <>
                 <div className="flex h-40 flex-col justify-end rounded-2xl bg-linear-to-br from-brand-600 to-brand-900 p-5 text-white">
                     <h1 className="text-display-xs font-bold">{m.nome}</h1>
-                    <p className="text-sm opacity-85">{`${m.local} · ${PUBLICOS_DO_PACOTE[perfil]}`}</p>
+                    <p className="text-sm opacity-85">{[localDoMultieventos(m), PUBLICOS_DO_PACOTE[perfil]].filter(Boolean).join(", ")}</p>
                 </div>
                 <Caixa tom="info" titulo={T.comoFunciona}>
                     {T.comoFuncionaDica}

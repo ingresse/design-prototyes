@@ -30,6 +30,7 @@ marketplace não tem mapa de cadeiras e imports entre produtos são proibidos.
 - **PMC-02** Sem abertura vigente para o perfil: "Volte na próxima abertura".
 - **PMC-03** Passos: pacote › jogos › ingressos › cadeiras › resumo › pronto. Barra fixa embaixo com total e avançar.
 - **PMC-04** Limite por CPF (PMV-16): atingido, o torcedor não compra mais ("Esse é o máximo por CPF neste evento").
+- **PMC-05** O topo mostra o local, só quando todos os jogos são no mesmo local (PMV-13), e o público do torcedor.
 - **PMC-10** Quantidade fixa (todos os jogos): os jogos vêm marcados e travados. O torcedor escolhe: marca entre o mínimo e o máximo efetivos (PMV-08). No máximo, desmarque um para trocar.
 - **PMC-11** Jogo em que o sócio já tem ingresso de sócio fica bloqueado (limite de 1 por jogo).
 - **PMC-12** O desconto mostrado acompanha a faixa da quantidade escolhida (PMV-09).

@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from "react-router";
-import { Copy01, Edit01 } from "@untitledui/icons";
+import { Copy01, Edit01, Plus } from "@untitledui/icons";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { BadgeWithDot } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
@@ -39,6 +39,7 @@ const T = {
     qtdFixa: (n: number) => `${n} jogos`,
     qtdFaixa: (a: number, b: number) => `de ${a} a ${b} jogos`,
     duplicar: "Duplicar",
+    novo: "Novo pacote",
     ligado: "Ligado",
     ligadoAria: (nome: string) => `Ligado, ${nome}`,
     editar: "Editar",
@@ -123,6 +124,9 @@ export function DetalheDoPacote() {
                 acoes={
                     !encerrado && (
                         <>
+                            <Button size="md" color="secondary" iconLeading={Plus} onClick={() => navegar(`${rotaDoMultieventos(m.id, "pacotes")}/novo`)}>
+                                {T.novo}
+                            </Button>
                             <Button size="md" color="secondary" iconLeading={Copy01} onClick={() => acoes.duplicar(p)}>
                                 {T.duplicar}
                             </Button>

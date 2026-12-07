@@ -32,7 +32,7 @@ import { rotaDoMultieventos, useMultieventosDaRota } from "../data/plataforma";
 
 /*
  * Informações do evento do pacote multieventos (PMV-10 a PMV-17). Criar abre por aqui: programa de
- * membros, nome, local, período, limite por CPF, descrição, banner e, por último, os jogos. Criar
+ * membros, nome, período, limite por CPF, descrição, banner e, por último, os jogos. Criar
  * leva aos Pacotes.
  */
 
@@ -50,8 +50,6 @@ const T = {
     programaNenhum: "Nenhum",
     nome: "Nome do pacote multieventos",
     nomePlaceholder: "Ex.: Pacotes Brasileirão 2027",
-    local: "Local",
-    localPlaceholder: "Ex.: Arena Azul",
     dataInicio: "Data de início",
     horaInicio: "Hora de início",
     dataFim: "Data de término",
@@ -75,7 +73,6 @@ const T = {
     erros: {
         jogos: "Deixe pelo menos 2 jogos marcados.",
         nome: "Digite o nome do pacote multieventos.",
-        local: "Digite o local.",
         inicio: "Informe data e hora de início.",
         fim: "Informe data e hora de fim.",
         fimAntes: "O fim precisa ser depois do início.",
@@ -85,7 +82,7 @@ const T = {
     },
 };
 
-type Campo = "jogos" | "nome" | "local" | "inicio" | "fim" | "limite" | "banner";
+type Campo = "jogos" | "nome" | "inicio" | "fim" | "limite" | "banner";
 
 export function InformacoesDoMultieventos() {
     const { E, multieventos: m } = useMultieventosDaRota();
@@ -103,7 +100,6 @@ export function InformacoesDoMultieventos() {
     const [dados, setDados] = useState<Omit<DadosDoMultieventos, "jogos">>(() => ({
         nome: m?.nome ?? "",
         programaDeMembros: m ? m.programaDeMembros : "Sócio Azul",
-        local: m?.local ?? "Arena Azul",
         inicio: m?.inicio ?? "",
         fim: m?.fim ?? "",
         limitePorCpf: m?.limitePorCpf ?? 4,
@@ -124,7 +120,6 @@ export function InformacoesDoMultieventos() {
 
     const erros: Partial<Record<Campo, string>> = {};
     if (!dados.nome.trim()) erros.nome = T.erros.nome;
-    if (!dados.local.trim()) erros.local = T.erros.local;
     if (!dados.inicio) erros.inicio = T.erros.inicio;
     if (!dados.fim) erros.fim = T.erros.fim;
     else if (dados.inicio && new Date(dados.fim) <= new Date(dados.inicio)) erros.fim = T.erros.fimAntes;
@@ -142,7 +137,7 @@ export function InformacoesDoMultieventos() {
             requestAnimationFrame(() => resumoRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }));
             return;
         }
-        const completos: DadosDoMultieventos = { ...dados, nome: dados.nome.trim(), local: dados.local.trim(), jogos };
+        const completos: DadosDoMultieventos = { ...dados, nome: dados.nome.trim(), jogos };
         if (m) {
             salvarInformacoesDoMultieventos(m.id, completos);
             toast.success(T.salvo);
@@ -188,9 +183,6 @@ export function InformacoesDoMultieventos() {
                 </Select>
                 <div id="campo-nome">
                     <Input label={T.nome} isRequired maxLength={80} placeholder={T.nomePlaceholder} value={dados.nome} onChange={(v) => mudar("nome", v)} isInvalid={!!ver("nome")} hint={ver("nome")} />
-                </div>
-                <div id="campo-local">
-                    <Input label={T.local} isRequired placeholder={T.localPlaceholder} value={dados.local} onChange={(v) => mudar("local", v)} isInvalid={!!ver("local")} hint={ver("local")} />
                 </div>
                 <div className="grid gap-5 md:grid-cols-2">
                     <div id="campo-inicio">
