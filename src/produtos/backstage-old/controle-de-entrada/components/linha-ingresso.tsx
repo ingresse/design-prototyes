@@ -73,24 +73,19 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                 </span>
             </div>
 
-            {/* A partir de 1280 px: pessoa e ingresso lado a lado, com e-mail e origem. */}
+            {/* A partir de 1280 px: pessoa e ingresso lado a lado, cada um em três linhas (nome, e-mail, CPF · ingresso, origem, código). */}
             <div className="relative hidden min-w-0 grid-cols-2 gap-6 xl:col-span-2 xl:grid">
                 <div className="flex min-w-0 flex-col">
                     <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
-                    {/* Quebra em vez de cortar: no tablet o CPF desce para a linha de baixo inteiro. */}
-                    <span className="flex flex-wrap gap-x-1 text-sm text-tertiary">
-                        <span className="min-w-0 truncate">{ingresso.email} •</span>
-                        <span className="whitespace-nowrap tabular-nums">CPF {ingresso.documento}</span>
-                    </span>
+                    <span className="truncate text-sm text-tertiary">{ingresso.email}</span>
+                    <span className="truncate text-sm text-tertiary tabular-nums">CPF {ingresso.documento}</span>
                 </div>
                 <div className="flex min-w-0 flex-col">
                     <span className="truncate text-sm font-medium text-primary">
                         {ingresso.grupo} · {ingresso.tipo}
                     </span>
-                    <span className="flex flex-wrap gap-x-1 text-sm text-tertiary">
-                        <span className="whitespace-nowrap">{ROTULO_PLATAFORMA[ingresso.plataforma]} •</span>
-                        <span className="font-mono whitespace-nowrap tabular-nums">{ingresso.codigo}</span>
-                    </span>
+                    <span className="truncate text-sm text-tertiary">{ROTULO_PLATAFORMA[ingresso.plataforma]}</span>
+                    <span className="truncate font-mono text-sm text-tertiary tabular-nums">{ingresso.codigo}</span>
                 </div>
             </div>
 

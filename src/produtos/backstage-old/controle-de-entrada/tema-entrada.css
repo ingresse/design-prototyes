@@ -94,3 +94,9 @@ body.entrada-aberto [role="tooltip"] > div,
     outline: 1px solid var(--color-border-primary);
     outline-offset: -1px;
 }
+
+/* Os filtros (Select) travam a rolagem da página ao abrir e a barra de rolagem some: o conteúdo andava ~10 px
+   para o lado a cada clique. Com a barra sempre reservada, nada se mexe. */
+html:has(body.entrada-aberto) {
+    overflow-y: scroll !important;
+}
