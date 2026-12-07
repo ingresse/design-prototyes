@@ -20,7 +20,7 @@ import {
     Package,
     Settings01,
     Settings03,
-    Tool02,
+    Dataflow03,
     ShoppingCart01,
     Ticket01,
     Users01,
@@ -1169,7 +1169,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
 
                 {/* Operação: o que o time de operações usa, das cotas de venda (PDV, portaria, outras plataformas) à entrada no dia do evento. */}
                 <TreeView.Item id="operacao" textValue="Operação">
-                    <TreeView.ItemContent icon={Tool02}>Operação</TreeView.ItemContent>
+                    <TreeView.ItemContent icon={Dataflow03}>Operação</TreeView.ItemContent>
                     <TreeView.Item id="gerenciamento-cotas" textValue="Gerenciamento de cotas" href="/backstage-old/equipe-de-operacao/v3">
                         <TreeView.ItemContent className={activeSection === "gerenciamento-cotas" ? ACTIVE_CLASS : undefined}>Gerenciamento de cotas</TreeView.ItemContent>
                     </TreeView.Item>
