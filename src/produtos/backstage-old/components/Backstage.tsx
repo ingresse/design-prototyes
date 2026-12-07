@@ -14,12 +14,10 @@ import {
     InfoCircle,
     LayoutLeft,
     LayoutTop,
-    LogIn04,
     LogOut01,
     Menu02,
     Package,
     Settings01,
-    Settings03,
     Scan,
     ShoppingCart01,
     Ticket01,
@@ -122,8 +120,14 @@ interface BackstageLayoutProps {
     showLayoutSwitcher?: boolean;
     /** Variante do menu de funcionalidades do evento (event rail). Default: menu padrão. */
     railVariant?: RailVariant;
+    /** Telas de operação usadas no tablet (ex.: Controle de entrada): o menu do celular vale até 1280 px,
+     *  e os menus laterais só aparecem a partir de xl, para o conteúdo não ficar espremido no tablet em pé. */
+    compactoAteXl?: boolean;
     children: ReactNode;
 }
+
+/** true quando a tela pediu o menu do celular até xl (compactoAteXl). */
+const CompactoAteXl = createContext(false);
 
 /* ------------------------------------------------------------------ */
 /*  Variante de layout — alterna entre a shell clássica (rails         */
@@ -183,6 +187,7 @@ export function BackstageLayout({
     showEventContext = true,
     showLayoutSwitcher = true,
     railVariant,
+    compactoAteXl = false,
     children,
 }: BackstageLayoutProps) {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -261,9 +266,10 @@ export function BackstageLayout({
 
     return (
         <EventStatusModalContext.Provider value={abrirModalDeStatus}>
+          <CompactoAteXl.Provider value={compactoAteXl}>
             <div className="min-h-screen bg-primary_alt">
                 {mobileChrome}
-                <div className="flex min-h-screen flex-col gap-3 px-2 py-3 md:flex-row md:px-3 md:py-6">
+                <div className={cx("flex min-h-screen flex-col gap-3 px-2 py-3", compactoAteXl ? "xl:flex-row xl:px-3 xl:py-6" : "md:flex-row md:px-3 md:py-6")}>
                     <ProducerRail activeProducer={activeProducer} />
                     {showEventContext && <EventRail activeSection={activeSection} activeItem={activeItem} railVariant={railVariant} />}
                     {children}
@@ -272,6 +278,7 @@ export function BackstageLayout({
                 {showLayoutSwitcher && mostrarSwitcher && <LayoutSwitcher variant={variant} onChange={setVariant} />}
                 {statusModal}
             </div>
+          </CompactoAteXl.Provider>
         </EventStatusModalContext.Provider>
     );
 }
@@ -315,8 +322,9 @@ const LayoutSwitcher = ({ variant, onChange }: { variant: LayoutVariant; onChang
 const MobileTopBar = ({ onOpenMenu, showEventContext }: { onOpenMenu: () => void; showEventContext?: boolean }) => {
     const evento = useEventoAtual();
     const abrirModalDeStatus = useAbrirModalDeStatus();
+    const compacto = useContext(CompactoAteXl);
     return (
-        <header className="sticky top-0 z-30 md:hidden">
+        <header className={cx("sticky top-0 z-30", compacto ? "xl:hidden" : "md:hidden")}>
             <div className="flex items-center justify-between gap-3 border-b border-secondary bg-primary px-4 py-3">
                 <BrandLogo className="h-5" />
                 <button
@@ -581,7 +589,6 @@ const EVENT_NAV_GESTAO_OPERACAO: EventNavSection[] = [
         ],
     },
     // Primeiro nível, logo abaixo de Cortesias e sem submenu — como no Figma.
-    { id: "gerenciamento-cotas", label: "Gerenciamento de cotas", icon: Settings03, items: [] },
     {
         id: "relatorios", label: "Relatórios", icon: File03, items: [
             { id: "vendas-por-grupo", label: "Vendas", href: "/backstage-old/relatorios/vendas-por-grupo" },
@@ -595,9 +602,14 @@ const EVENT_NAV_GESTAO_OPERACAO: EventNavSection[] = [
         ],
     },
     { id: "marketing", label: "Marketing", icon: Announcement01, items: [{ id: "chave-de-acesso", label: "Chave de acesso", href: "/backstage-old/marketing/chave-de-acesso" }] },
+    // Operação (menu do celular), como no menu lateral: fim do menu, antes de Coleta de dados (ver controle-de-entrada/rules.md).
+    {
+        id: "operacao", label: "Operação", icon: Scan, items: [
+            { id: "gerenciamento-cotas", label: "Gerenciamento de cotas", href: "/backstage-old/equipe-de-operacao/v3" },
+            { id: "controle-de-entrada", label: "Controle de entrada", href: "/backstage-old/controle-de-entrada" },
+        ],
+    },
     { id: "coleta-dados", label: "Coleta de dados", icon: ClipboardCheck, items: [] },
-    // Experimento: fim do menu, sem submenu (ver controle-de-entrada/rules.md).
-    { id: "controle-de-entrada", label: "Controle de entrada", icon: LogIn04, items: [{ id: "controle-de-entrada", label: "Controle de entrada", href: "/backstage-old/controle-de-entrada" }] },
 ];
 
 const ItemBadges = ({ item }: { item: EventNavItem }) => (
@@ -678,6 +690,7 @@ const MobileEventNav = ({ activeSection, activeItem, railVariant, onNavigate }: 
 const MobileDrawer = ({ isOpen, onClose, showEventContext, activeSection, activeItem, activeProducer, railVariant }: MobileDrawerProps) => {
     const navigate = useNavigate();
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
+    const compacto = useContext(CompactoAteXl);
     if (!isOpen) return null;
     const toggle = (id: string) =>
         setExpanded((prev) => {
@@ -688,7 +701,7 @@ const MobileDrawer = ({ isOpen, onClose, showEventContext, activeSection, active
         });
 
     return (
-        <div className="fixed inset-0 z-50 flex md:hidden">
+        <div className={cx("fixed inset-0 z-50 flex", compacto ? "xl:hidden" : "md:hidden")}>
             <aside className="relative flex h-full w-[85%] max-w-[340px] flex-col gap-1 overflow-y-auto bg-secondary p-3 shadow-xl">
                 <div className="flex items-center justify-between gap-2 pb-2">
                     <BrandLogo className="h-5" />
@@ -851,7 +864,12 @@ const ProducerRailItem = ({ icon: Icon, label, isActive, href }: ProducerRailIte
 };
 
 const ProducerRail = ({ activeProducer }: { activeProducer?: string }) => (
-    <aside className="sticky top-6 hidden h-[calc(100vh-3rem)] w-[72px] shrink-0 flex-col items-center justify-between rounded-2xl bg-primary py-4 lg:flex">
+    <aside
+        className={cx(
+            "sticky top-6 hidden h-[calc(100vh-3rem)] w-[72px] shrink-0 flex-col items-center justify-between rounded-2xl bg-primary py-4",
+            useContext(CompactoAteXl) ? "xl:flex" : "lg:flex",
+        )}
+    >
         <div className="flex flex-col items-center gap-4">
             <div className="relative">
                 <span className="flex size-10 items-center justify-center overflow-hidden rounded-lg bg-secondary-solid text-xs font-bold text-base-white">
@@ -895,7 +913,13 @@ const SOFT_SCROLLBAR =
     "[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[var(--color-border-secondary)] hover:[&::-webkit-scrollbar-thumb]:bg-[var(--color-border-primary)]";
 
 const EventRail = ({ activeSection, activeItem, railVariant }: EventRailProps) => (
-    <aside className={cx("sticky top-6 hidden h-[calc(100vh-3rem)] w-[280px] shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl bg-primary p-3 md:flex", SOFT_SCROLLBAR)}>
+    <aside
+        className={cx(
+            "sticky top-6 hidden h-[calc(100vh-3rem)] w-[280px] shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl bg-primary p-3",
+            useContext(CompactoAteXl) ? "xl:flex" : "md:flex",
+            SOFT_SCROLLBAR,
+        )}
+    >
         <EventDetailsCard />
         <EventFunctionalitiesList activeSection={activeSection} activeItem={activeItem} railVariant={railVariant} />
     </aside>

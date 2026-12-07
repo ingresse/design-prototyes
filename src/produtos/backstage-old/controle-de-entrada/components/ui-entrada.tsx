@@ -42,16 +42,16 @@ export function CabecalhoEntrada({ titulo, apoio, onVoltar, acoes }: { titulo: s
     return (
         <header
             className={cx(
-                "sticky top-0 z-30 flex flex-wrap items-center gap-3 border-b bg-[var(--entrada-fundo-pagina)] px-6 py-5 transition-colors duration-200 ease-out",
+                "relative z-20 flex items-center gap-3 border-b bg-[var(--entrada-fundo-pagina)] px-4 py-5 md:px-6 xl:sticky xl:top-0 xl:z-30 transition-colors duration-200 ease-out",
                 rolou ? "border-secondary" : "border-transparent",
             )}
         >
             <ButtonUtility size="sm" color="secondary" icon={ChevronLeft} tooltip="Voltar" onClick={onVoltar} />
             <div className="flex min-w-0 flex-1 flex-col">
-                <h1 className="text-display-xs font-bold text-primary">{titulo}</h1>
+                <h1 className="truncate text-lg font-bold text-primary md:text-display-xs">{titulo}</h1>
                 {apoio && <p className="text-sm text-tertiary">{apoio}</p>}
             </div>
-            {acoes && <div className="flex items-center gap-3">{acoes}</div>}
+            {acoes && <div className="flex items-center gap-2 sm:gap-3">{acoes}</div>}
         </header>
     );
 }

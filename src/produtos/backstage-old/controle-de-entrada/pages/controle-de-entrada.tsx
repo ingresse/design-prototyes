@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
-import { AlertCircle, Download01, Printer, RefreshCw01, SearchLg, Ticket02 } from "@untitledui/icons";
+import { AlertCircle, Download01, FilterLines, Printer, RefreshCw01, SearchLg, Ticket02 } from "@untitledui/icons";
 import { EmptyState } from "@/components/application/empty-state/empty-state";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
+import { cx } from "@/utils/cx";
 import { BackstageLayout } from "../../components/Backstage";
 import { useEventoAtual } from "../../eventos/data/eventos";
 import { LinhaCarregando, LinhaIngresso, type EstadoLinha } from "../components/linha-ingresso";
@@ -75,6 +76,8 @@ export function ControleDeEntrada() {
 
     const [sessaoId, setSessaoId] = useState(sessoes[0].id);
     /** Validar ou desfazer à espera de confirmação no modal. */
+    /** Celular: Plataforma, Grupos e Status ficam atrás do botão "Filtros". */
+    const [filtrosAbertos, setFiltrosAbertos] = useState(false);
     const [pedido, setPedido] = useState<{ ingresso: IngressoEntrada; acao: AcaoEntrada } | null>(null);
     const [busca, setBusca] = useState("");
     const [plataforma, setPlataforma] = useState<"todas" | Plataforma>("todas");
@@ -131,6 +134,7 @@ export function ControleDeEntrada() {
     const inicio = safePage * pageSize;
     const visiveis = filtrados.slice(inicio, inicio + pageSize);
     const temFiltro = busca.trim() !== "" || plataforma !== "todas" || grupo !== "todos" || status !== "todos";
+    const filtrosAtivos = [plataforma !== "todas", grupo !== "todos", status !== "todos"].filter(Boolean).length;
 
     const comReset =
         <T,>(set: (v: T) => void) =>
@@ -277,28 +281,30 @@ export function ControleDeEntrada() {
     const semDados = carregamento !== "ok" || filtrados.length === 0;
 
     return (
-        <BackstageLayout activeSection="controle-de-entrada" railVariant="gestao-operacao">
+        <BackstageLayout activeSection="controle-de-entrada" railVariant="gestao-operacao" compactoAteXl>
             <TemaEntrada>
                 <CabecalhoEntrada
                     titulo="Controle de entrada"
                     onVoltar={() => navigate("/backstage/")}
                     acoes={
                         <>
-                            <Button size="md" color="secondary" iconLeading={Printer} isDisabled={semDados} onClick={imprimir}>
-                                Imprimir
+                            {/* No celular, só o ícone (o nome fica para leitor de tela). */}
+                            <Button size="md" color="secondary" iconLeading={Printer} isDisabled={semDados} onClick={imprimir} aria-label="Imprimir" className="max-sm:size-10 max-sm:gap-0 max-sm:px-0">
+                                <span className="max-sm:sr-only">Imprimir</span>
                             </Button>
-                            <Button size="md" color="secondary" iconLeading={Download01} isDisabled={semDados} onClick={exportar}>
-                                Exportar
+                            <Button size="md" color="secondary" iconLeading={Download01} isDisabled={semDados} onClick={exportar} aria-label="Exportar" className="max-sm:size-10 max-sm:gap-0 max-sm:px-0">
+                                <span className="max-sm:sr-only">Exportar</span>
                             </Button>
                         </>
                     }
                 />
 
-                <main className="flex flex-1 flex-col gap-6 px-6 pt-2 pb-10">
-                    {/* Uma linha só: sessão e busca à esquerda (a busca ocupa o espaço que sobra), filtros à direita. No tablet, quebra mantendo a ordem. */}
+                <main className="flex flex-1 flex-col gap-6 px-4 pt-2 pb-10 md:px-6">
+                    {/* Desktop: uma linha só (sessão e busca à esquerda, filtros à direita). Tablet: sessão e busca numa linha, filtros na de baixo.
+                        Celular: sessão e busca, e os outros filtros atrás do botão "Filtros". */}
                     <div className="flex flex-wrap items-end gap-3">
-                        <div className="contents">
-                            <div className="w-full sm:w-48">
+                        <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-end xl:contents">
+                            <div className="w-full sm:w-48 sm:shrink-0">
                                 <Select
                                     size="sm"
                                     label="Sessão"
@@ -314,7 +320,8 @@ export function ControleDeEntrada() {
                                     )}
                                 </Select>
                             </div>
-                            <div className="min-w-[200px] flex-1">
+                            <div className="flex min-w-0 flex-1 items-end gap-3">
+                                <div className="min-w-0 flex-1">
                                 <Input
                                     size="sm"
                                     label="Busca"
@@ -324,9 +331,21 @@ export function ControleDeEntrada() {
                                     onChange={comReset(setBusca)}
                                     autoFocus
                                 />
+                                </div>
+                                <Button
+                                    size="md"
+                                    color="secondary"
+                                    iconLeading={FilterLines}
+                                    className="sm:hidden"
+                                    aria-expanded={filtrosAbertos}
+                                    aria-label={filtrosAtivos ? `Filtros, ${filtrosAtivos} ativos` : "Filtros"}
+                                    onClick={() => setFiltrosAbertos((a) => !a)}
+                                >
+                                    {filtrosAtivos ? String(filtrosAtivos) : null}
+                                </Button>
                             </div>
                         </div>
-                        <div className="contents">
+                        <div className={cx("w-full flex-col gap-3 sm:flex sm:w-auto sm:flex-row sm:items-end xl:contents", filtrosAbertos ? "flex" : "hidden")}>
                             <div className="w-full sm:w-32">
                                 <Select
                                     size="sm"

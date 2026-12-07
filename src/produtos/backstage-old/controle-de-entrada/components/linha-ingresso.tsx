@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlertCircle, CheckCircle, FlipBackward } from "@untitledui/icons";
+import { AlertCircle, CheckCircle } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
 import { ROTULO_CANAL, rotuloValidacao, type IngressoEntrada, type Plataforma } from "../data/ingressos-entrada";
@@ -25,11 +25,11 @@ interface Props {
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-/** Colunas da linha: pessoa, ingresso, status e ação. No tablet, pessoa e ingresso dividem a primeira coluna; a partir de 1280 px, quatro colunas. */
+/** Colunas da linha. Celular: dados em cima, status e ação embaixo. Tablet (md): dados compactos, status e ação. A partir de 1280 px: pessoa, ingresso, status e ação. */
 export const GRADE_LINHA =
-    "grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_184px_156px] md:items-center md:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_184px_156px]";
+    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_184px_156px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_184px_156px]";
 
-/** Validar entrada e Desfazer têm a mesma largura: a coluna da ação fica igual nos dois estados. */
+/** Validar entrada (secundário, com contorno) e Desfazer (terciário, sem contorno) ocupam a mesma largura: a coluna da ação continua uma coluna nos dois estados. */
 const LARGURA_ACAO = "w-[156px] shrink-0";
 
 /**
@@ -44,7 +44,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
     return (
         <div
             className={cx(
-                "relative min-h-[72px] rounded-xl bg-primary px-6 py-4 ring-1 ring-border-secondary transition-shadow duration-200 ring-inset",
+                "relative min-h-[72px] rounded-xl bg-primary px-4 py-4 md:px-6 ring-1 ring-border-secondary transition-shadow duration-200 ring-inset",
                 GRADE_LINHA,
                 (estado === "validando" || estado === "desfazendo") && "ring-2 ring-border-primary",
                 erro && "ring-2 ring-border-error",
@@ -61,8 +61,20 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                 />
             )}
 
-            {/* Pessoa e ingresso: um embaixo do outro no tablet, lado a lado a partir de 1280 px. */}
-            <div className="relative grid min-w-0 grid-cols-1 gap-3 xl:col-span-2 xl:grid-cols-2 xl:gap-6">
+            {/* Tablet e celular: só o que a portaria confere (nome, ingresso, CPF e código), em três linhas. */}
+            <div className="relative col-span-2 flex min-w-0 flex-col md:col-span-1 xl:hidden">
+                <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
+                <span className="truncate text-sm text-secondary">
+                    {ingresso.grupo} · {ingresso.tipo}
+                </span>
+                <span className="flex flex-wrap gap-x-1 text-sm text-tertiary">
+                    <span className="whitespace-nowrap tabular-nums">CPF {ingresso.documento} •</span>
+                    <span className="font-mono whitespace-nowrap tabular-nums">{ingresso.codigo}</span>
+                </span>
+            </div>
+
+            {/* A partir de 1280 px: pessoa e ingresso lado a lado, com e-mail e origem. */}
+            <div className="relative hidden min-w-0 grid-cols-2 gap-6 xl:col-span-2 xl:grid">
                 <div className="flex min-w-0 flex-col">
                     <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
                     {/* Quebra em vez de cortar: no tablet o CPF desce para a linha de baixo inteiro. */}
@@ -99,12 +111,11 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             </div>
 
             {/* Ação: Validar entrada ou Desfazer, com a mesma largura, para a coluna não mudar entre os estados. */}
-            <div className="relative flex items-center md:justify-end">
+            <div className="relative flex items-center justify-end">
                 {ingresso.validacao ? (
                     <Button
                         size="md"
-                        color="secondary"
-                        iconLeading={FlipBackward}
+                        color="tertiary"
                         className={LARGURA_ACAO}
                         isLoading={estado === "desfazendo"}
                         showTextWhileLoading
@@ -166,8 +177,8 @@ function Status({ ingresso, estado }: { ingresso: IngressoEntrada; estado: Estad
 /** Linha de carregamento, com a mesma grade e altura da linha real. */
 export function LinhaCarregando() {
     return (
-        <div className={cx("min-h-[72px] rounded-xl bg-primary px-6 py-4 ring-1 ring-border-secondary ring-inset", GRADE_LINHA)} aria-hidden="true">
-            <div className="grid grid-cols-1 gap-3 xl:col-span-2 xl:grid-cols-2 xl:gap-6">
+        <div className={cx("min-h-[72px] rounded-xl bg-primary px-4 py-4 md:px-6 ring-1 ring-border-secondary ring-inset", GRADE_LINHA)} aria-hidden="true">
+            <div className="col-span-2 grid grid-cols-1 gap-3 md:col-span-1 xl:col-span-2 xl:grid-cols-2 xl:gap-6">
                 <div className="flex flex-col gap-2">
                     <span className="h-3.5 w-40 animate-pulse rounded bg-tertiary" />
                     <span className="h-3 w-64 animate-pulse rounded bg-secondary" />
