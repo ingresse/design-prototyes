@@ -309,14 +309,10 @@ export function ControleDeEntrada() {
                                     popoverClassName="tema-entrada"
                                     selectedKey={sessaoId}
                                     onSelectionChange={(k) => k && comReset(setSessaoId)(String(k))}
-                                    items={sessoes.map((s) => ({
-                                        id: s.id,
-                                        label: rotuloSessao(s.inicio),
-                                        supportingText: plural(ingressos.filter((i) => i.sessaoId === s.id).length, "ingresso", "ingressos"),
-                                    }))}
+                                    items={sessoes.map((s) => ({ id: s.id, label: rotuloSessao(s.inicio) }))}
                                 >
                                     {(item) => (
-                                        <Select.Item id={item.id} supportingText={item.supportingText} selectionIndicator="none">
+                                        <Select.Item id={item.id} selectionIndicator="none">
                                             {item.label}
                                         </Select.Item>
                                     )}
