@@ -302,7 +302,7 @@ export function ControleDeEntrada() {
                     {/* Uma linha só: sessão e busca à esquerda (a busca ocupa o espaço que sobra), filtros à direita. No tablet, quebra mantendo a ordem. */}
                     <div className="flex flex-wrap items-end gap-3">
                         <div className="contents">
-                            <div className="w-full sm:w-64">
+                            <div className="w-full sm:w-48">
                                 <Select
                                     size="sm"
                                     label="Sessão"

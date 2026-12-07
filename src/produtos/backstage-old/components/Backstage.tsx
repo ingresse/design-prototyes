@@ -1167,17 +1167,6 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
                     </TreeView.Item>
                 </TreeView.Item>
 
-                {/* Operação: o que o time de operações usa, das cotas de venda (PDV, portaria, outras plataformas) à entrada no dia do evento. */}
-                <TreeView.Item id="operacao" textValue="Operação">
-                    <TreeView.ItemContent icon={Scan}>Operação</TreeView.ItemContent>
-                    <TreeView.Item id="gerenciamento-cotas" textValue="Gerenciamento de cotas" href="/backstage-old/equipe-de-operacao/v3">
-                        <TreeView.ItemContent className={activeSection === "gerenciamento-cotas" ? ACTIVE_CLASS : undefined}>Gerenciamento de cotas</TreeView.ItemContent>
-                    </TreeView.Item>
-                    <TreeView.Item id="controle-de-entrada" textValue="Controle de entrada" href="/backstage-old/controle-de-entrada">
-                        <TreeView.ItemContent className={activeSection === "controle-de-entrada" ? ACTIVE_CLASS : undefined}>Controle de entrada</TreeView.ItemContent>
-                    </TreeView.Item>
-                </TreeView.Item>
-
                 <TreeView.Item id="relatorios" textValue="Relatórios">
                     <TreeView.ItemContent icon={File03}>Relatórios</TreeView.ItemContent>
                     <TreeView.Item id="vendas-por-grupo" textValue="Vendas" href="/backstage-old/relatorios/vendas-por-grupo">
@@ -1221,6 +1210,18 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
                         <TreeView.ItemContent className={itemClass("chave-de-acesso")}>Chave de acesso</TreeView.ItemContent>
                     </TreeView.Item>
                 </TreeView.Item>
+
+                {/* Operação: o que o time de operações usa, das cotas de venda (PDV, portaria, outras plataformas) à entrada no dia do evento. */}
+                <TreeView.Item id="operacao" textValue="Operação">
+                    <TreeView.ItemContent icon={Scan}>Operação</TreeView.ItemContent>
+                    <TreeView.Item id="gerenciamento-cotas" textValue="Gerenciamento de cotas" href="/backstage-old/equipe-de-operacao/v3">
+                        <TreeView.ItemContent className={activeSection === "gerenciamento-cotas" ? ACTIVE_CLASS : undefined}>Gerenciamento de cotas</TreeView.ItemContent>
+                    </TreeView.Item>
+                    <TreeView.Item id="controle-de-entrada" textValue="Controle de entrada" href="/backstage-old/controle-de-entrada">
+                        <TreeView.ItemContent className={activeSection === "controle-de-entrada" ? ACTIVE_CLASS : undefined}>Controle de entrada</TreeView.ItemContent>
+                    </TreeView.Item>
+                </TreeView.Item>
+
 
                 <TreeView.Item id="coleta-dados" textValue="Coleta de dados">
                     <TreeView.ItemContent icon={ClipboardCheck}>Coleta de dados</TreeView.ItemContent>
