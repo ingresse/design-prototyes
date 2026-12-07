@@ -250,12 +250,24 @@ export function rotuloSessao(iso: string) {
     return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${v("day")} ${v("month")} · ${v("hour")}h${v("minute")}`;
 }
 
-/** "03/10 às 22:41" */
+/** "Hoje às 22h41" no dia; "03/10 às 22h41" em outro dia. Hora no mesmo formato da sessão (22h00). */
 export function rotuloValidacao(iso: string) {
-    const p = fmtValidacao.formatToParts(new Date(iso));
+    const d = new Date(iso);
+    const p = fmtValidacao.formatToParts(d);
     const v = (t: string) => p.find((x) => x.type === t)?.value ?? "";
-    return `${v("day")}/${v("month")} às ${v("hour")}:${v("minute")}`;
+    const hora = `${v("hour")}h${v("minute")}`;
+    return d.toDateString() === new Date().toDateString() ? `Hoje às ${hora}` : `${v("day")}/${v("month")} às ${hora}`;
 }
+
+/** Para planilha: "03/10/2026 22:41". */
+export function dataHoraCompleta(iso: string) {
+    const d = new Date(iso);
+    const dd = (n: number) => String(n).padStart(2, "0");
+    return `${dd(d.getDate())}/${dd(d.getMonth() + 1)}/${d.getFullYear()} ${dd(d.getHours())}:${dd(d.getMinutes())}`;
+}
+
+/** Quem validou, para "Validado por …": "você" ou o operador do app ("Rafael (Portão 2)"). */
+export const quemValidou = (por: string) => (por === "Você" ? "você" : por);
 
 export const plural = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
 

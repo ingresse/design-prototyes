@@ -1,7 +1,7 @@
 import { XClose } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { Button } from "@/components/base/buttons/button";
-import { rotuloValidacao, type IngressoEntrada } from "../data/ingressos-entrada";
+import { quemValidou, rotuloValidacao, type IngressoEntrada } from "../data/ingressos-entrada";
 
 export type AcaoEntrada = "validar" | "desfazer";
 
@@ -41,7 +41,7 @@ export function ModalEntrada({ pedido, onCancelar, onConfirmar }: Props) {
                                 {/* Validar: sem legenda, o resumo basta (dá para desfazer e validar de novo). */}
                                 {!validar && (
                                     <p className="text-sm text-tertiary">
-                                        O ingresso de {ingresso.nome} volta a ficar liberado para entrada. Use só se a validação foi feita por engano.
+                                        O ingresso de {ingresso.nome} volta a valer para a entrada. Faça isso só se a validação foi um engano.
                                     </p>
                                 )}
                             </div>
@@ -59,7 +59,9 @@ export function ModalEntrada({ pedido, onCancelar, onConfirmar }: Props) {
                                 {!validar && ingresso.validacao && (
                                     <>
                                         <dt className="text-tertiary">Validado</dt>
-                                        <dd className="text-primary tabular-nums">{rotuloValidacao(ingresso.validacao.em)}</dd>
+                                        <dd className="text-primary tabular-nums">
+                                            {rotuloValidacao(ingresso.validacao.em)}, {ingresso.validacao.canal === "app" ? "no app" : "no Backstage"} ({quemValidou(ingresso.validacao.por)})
+                                        </dd>
                                     </>
                                 )}
                             </dl>

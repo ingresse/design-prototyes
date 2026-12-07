@@ -23,6 +23,7 @@ import {
     normalizar,
     plural,
     rotuloSessao,
+    dataHoraCompleta,
     rotuloValidacao,
     sessoesDoEvento,
     type IngressoEntrada,
@@ -165,8 +166,8 @@ export function ControleDeEntrada() {
             const falhou = validar ? simRef.current.falharValidacao : simRef.current.falharDesfazer;
             if (falhou) {
                 setEstado(ingresso.id, validar ? "erro-validar" : "erro-desfazer");
-                toast.error(validar ? `Não foi possível validar o ingresso de ${ingresso.nome}` : `Não foi possível desfazer a validação de ${ingresso.nome}`, {
-                    description: "A conexão falhou. O status do ingresso não mudou.",
+                toast.error(validar ? `Não foi possível validar a entrada de ${ingresso.nome}` : `Não foi possível desfazer a validação de ${ingresso.nome}`, {
+                    description: validar ? "A conexão falhou e o ingresso continua sem validar." : "A conexão falhou e o ingresso continua validado.",
                     action: {
                         label: "Tentar de novo",
                         onClick: () => alternar(ingresso, validar),
@@ -216,8 +217,8 @@ export function ControleDeEntrada() {
                 : null,
         });
         destacar(alvo.id);
-        toast.info(validar ? `${alvo.nome} entrou pelo app de validação` : `Validação de ${alvo.nome} desfeita pelo app`, {
-            description: `${OPERADOR_APP_SIMULADO} · agora`,
+        toast.info(validar ? `Entrada de ${alvo.nome} validada no app` : `Validação de ${alvo.nome} desfeita no app`, {
+            description: `Por ${OPERADOR_APP_SIMULADO}, agora`,
         });
     };
 
@@ -232,10 +233,14 @@ export function ControleDeEntrada() {
             Ingresso: `${i.grupo} · ${i.tipo}`,
             Código: i.codigo,
             Status: i.validacao ? "Validado" : "Não validado",
-            "Validado em": i.validacao ? `${rotuloValidacao(i.validacao.em)} (${ROTULO_CANAL[i.validacao.canal]})` : "",
+            // Planilha: data com ano e colunas separadas, para dar para filtrar.
+            "Validado em": i.validacao ? dataHoraCompleta(i.validacao.em) : "",
+            "Validado no": i.validacao ? ROTULO_CANAL[i.validacao.canal] : "",
+            "Validado por": i.validacao ? i.validacao.por : "",
         }));
 
-    const recorte = `${plural(filtrados.length, "ingresso", "ingressos")} da sessão de ${rotuloSessao(sessao.inicio)}${temFiltro ? ", com os filtros aplicados" : ""}`;
+    const sessaoNaFrase = rotuloSessao(sessao.inicio).charAt(0).toLowerCase() + rotuloSessao(sessao.inicio).slice(1);
+    const recorte = `${plural(filtrados.length, "ingresso", "ingressos")} da sessão de ${sessaoNaFrase}${temFiltro ? ", com os filtros aplicados" : ""}`;
 
     const exportar = () => {
         const linhas = linhasParaSaida();
@@ -254,6 +259,9 @@ export function ControleDeEntrada() {
         });
     };
 
+    /** "07/12 às 19h40" para a impressão, mesmo quando é hoje (o papel fica). */
+    const hojeCurto = () => { const d = new Date(); const dd = (n: number) => String(n).padStart(2, "0"); return `${dd(d.getDate())}/${dd(d.getMonth() + 1)} às`; };
+
     const imprimir = () => {
         const janela = window.open("", "_blank", "width=900,height=700");
         if (!janela) {
@@ -267,16 +275,14 @@ export function ControleDeEntrada() {
         const esc = (t: string) => t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
         janela.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Controle de entrada · ${esc(evento.nome)}</title>
 <style>body{font:12px system-ui,sans-serif;margin:24px;color:#111}h1{font-size:18px;margin:0}p{margin:4px 0 16px;color:#555}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}th{font-size:11px;text-transform:uppercase;color:#555}</style></head><body>
-<h1>${esc(evento.nome)} · ID ${esc(evento.id)}</h1><p>Controle de entrada · ${esc(recorte)}</p>
+<h1>${esc(evento.nome)} · ID ${esc(evento.id)}</h1><p>Controle de entrada · ${esc(recorte)} · ${validadosNaSessao.toLocaleString("pt-BR")} de ${daSessao.length.toLocaleString("pt-BR")} validados · Impresso em ${esc(rotuloValidacao(new Date().toISOString()).replace("Hoje às", hojeCurto()))}</p>
 <table><thead><tr>${cab.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${linhas
             .map((l) => `<tr>${cab.map((c) => `<td>${esc(String(l[c as keyof typeof l]))}</td>`).join("")}</tr>`)
             .join("")}</tbody></table></body></html>`);
         janela.document.close();
         janela.focus();
         janela.print();
-        toast.success("Lista enviada para impressão", {
-            description: recorte.charAt(0).toUpperCase() + recorte.slice(1) + ".",
-        });
+        // Sem aviso de sucesso: a janela de impressão já é o retorno.
     };
 
     const semDados = carregamento !== "ok" || filtrados.length === 0;
@@ -339,7 +345,7 @@ export function ControleDeEntrada() {
                                     iconLeading={FilterLines}
                                     className="sm:hidden"
                                     aria-expanded={filtrosAbertos}
-                                    aria-label={filtrosAtivos ? `Filtros, ${filtrosAtivos} ativos` : "Filtros"}
+                                    aria-label={filtrosAtivos ? `Filtros, ${filtrosAtivos} ${filtrosAtivos === 1 ? "ativo" : "ativos"}` : "Filtros"}
                                     onClick={() => setFiltrosAbertos((a) => !a)}
                                 >
                                     {filtrosAtivos ? String(filtrosAtivos) : null}
@@ -366,7 +372,7 @@ export function ControleDeEntrada() {
                             <div className="w-full sm:w-44">
                                 <Select
                                     size="sm"
-                                    label="Grupos e ingressos"
+                                    label="Ingresso"
                                     popoverClassName="tema-entrada"
                                     selectedKey={grupo}
                                     onSelectionChange={(k) => k && comReset(setGrupo)(String(k))}
@@ -410,7 +416,7 @@ export function ControleDeEntrada() {
                             icone={AlertCircle}
                             cor="error"
                             titulo="Não foi possível carregar os ingressos"
-                            descricao="A conexão falhou. Os filtros continuam como estavam."
+                            descricao="A conexão falhou. Confira a internet e tente de novo."
                             acao={{
                                 label: "Tentar de novo",
                                 icone: RefreshCw01,
@@ -421,30 +427,49 @@ export function ControleDeEntrada() {
                         <Vazio
                             icone={Ticket02}
                             titulo="Esta sessão ainda não tem ingressos"
-                            descricao="Quando houver ingressos vendidos ou emitidos para esta sessão, eles aparecem aqui."
+                            descricao="Os ingressos vendidos ou emitidos para esta sessão aparecem aqui."
                         />
                     ) : (
                         <>
                             {/* Contador e, embaixo, quantos já entraram na sessão. */}
                             <div className="flex flex-col gap-0.5">
-                                <p className="text-lg font-semibold text-primary" aria-live="polite">
-                                    {filtrados.length === 0
-                                        ? "Nenhum ingresso encontrado"
-                                        : `${plural(filtrados.length, "ingresso encontrado", "ingressos encontrados")}`}
-                                </p>
+                                {/* Sem busca nem filtro: o total. Com: "encontrados". Sem resultado, o contador some (o vazio já diz). */}
+                                {filtrados.length > 0 && (
+                                    <p className="text-lg font-semibold text-primary" aria-live="polite">
+                                        {temFiltro
+                                            ? plural(filtrados.length, "ingresso encontrado", "ingressos encontrados")
+                                            : plural(filtrados.length, "ingresso", "ingressos")}
+                                    </p>
+                                )}
                                 <p className="text-sm text-tertiary tabular-nums">
-                                    {validadosNaSessao.toLocaleString("pt-BR")} de {plural(daSessao.length, "ingresso validado", "ingressos validados")} nesta
-                                    sessão
+                                    {validadosNaSessao.toLocaleString("pt-BR")} de {daSessao.length.toLocaleString("pt-BR")} validados nesta sessão
                                 </p>
                             </div>
 
                             {filtrados.length === 0 ? (
-                                <Vazio
-                                    icone={SearchLg}
-                                    titulo="Nenhum ingresso com essa busca"
-                                    descricao="Confira o que foi digitado ou limpe os filtros para buscar em toda a sessão."
-                                    acao={{ label: "Limpar filtros", onClick: limparFiltros }}
-                                />
+                                // Um vazio para cada causa: só busca, só filtros, ou os dois.
+                                busca.trim() && !filtrosAtivos ? (
+                                    <Vazio
+                                        icone={SearchLg}
+                                        titulo={`Nenhum ingresso encontrado para "${busca.trim()}"`}
+                                        descricao="Confira o que foi digitado ou busque pelo CPF ou código."
+                                        acao={{ label: "Limpar busca", onClick: () => comReset(setBusca)("") }}
+                                    />
+                                ) : !busca.trim() ? (
+                                    <Vazio
+                                        icone={SearchLg}
+                                        titulo="Nenhum ingresso com esses filtros"
+                                        descricao="Mude ou limpe os filtros para ver os outros ingressos da sessão."
+                                        acao={{ label: "Limpar filtros", onClick: limparFiltros }}
+                                    />
+                                ) : (
+                                    <Vazio
+                                        icone={SearchLg}
+                                        titulo="Nenhum ingresso com essa busca e esses filtros"
+                                        descricao="Confira o que foi digitado ou limpe os filtros para buscar na sessão inteira."
+                                        acao={{ label: "Limpar busca e filtros", onClick: limparFiltros }}
+                                    />
+                                )
                             ) : (
                                 <>
                                     <div className="-mt-3 flex flex-col gap-3">

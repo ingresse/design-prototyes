@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { AlertCircle, CheckCircle, FlipBackward } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
-import { ROTULO_CANAL, ROTULO_PLATAFORMA, rotuloValidacao, type IngressoEntrada } from "../data/ingressos-entrada";
+import { ROTULO_PLATAFORMA, quemValidou, rotuloValidacao, type IngressoEntrada } from "../data/ingressos-entrada";
 
 export type EstadoLinha = "validando" | "desfazendo" | "erro-validar" | "erro-desfazer" | null;
 
@@ -94,7 +94,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                     <AnimatePresence mode="wait" initial={false}>
                         <motion.div
                             key={ingresso.validacao ? "validado" : "pendente"}
-                            className="flex w-full justify-end"
+                            className="flex w-full flex-col items-end gap-1"
                             initial={reduzir ? false : { opacity: 0, scale: 0.97 }}
                             animate={{ opacity: 1, scale: 1 }}
                             exit={reduzir ? undefined : { opacity: 0, scale: 0.97 }}
@@ -109,11 +109,17 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                                     className="w-[200px] shrink-0"
                                     isLoading={estado === "validando"}
                                     showTextWhileLoading
-                                    aria-label={`Validar a entrada de ${ingresso.nome}`}
+                                    aria-label={estado === "erro-validar" ? `Tentar validar de novo a entrada de ${ingresso.nome}` : `Validar a entrada de ${ingresso.nome}`}
                                     onClick={() => onAlternar(true)}
                                 >
                                     {estado === "validando" ? "Validando…" : estado === "erro-validar" ? "Tentar de novo" : "Validar entrada"}
                                 </Button>
+                            )}
+                            {(estado === "erro-validar" || estado === "erro-desfazer") && (
+                                <span className="flex w-[200px] items-center gap-1 text-sm text-error-primary" role="alert">
+                                    <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                                    {estado === "erro-validar" ? "Erro ao validar" : "Erro ao desfazer"}
+                                </span>
                             )}
                         </motion.div>
                     </AnimatePresence>
@@ -145,7 +151,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                         className={LARGURA_ACAO}
                         isLoading={estado === "desfazendo"}
                         showTextWhileLoading
-                        aria-label={`Desfazer a validação de ${ingresso.nome}`}
+                        aria-label={estado === "erro-desfazer" ? `Tentar desfazer de novo a validação de ${ingresso.nome}` : `Desfazer a validação de ${ingresso.nome}`}
                         onClick={() => onAlternar(false)}
                     >
                         {estado === "desfazendo" ? "Desfazendo…" : estado === "erro-desfazer" ? "Tentar de novo" : "Desfazer"}
@@ -157,7 +163,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                         className={LARGURA_ACAO}
                         isLoading={estado === "validando"}
                         showTextWhileLoading
-                        aria-label={`Validar a entrada de ${ingresso.nome}`}
+                        aria-label={estado === "erro-validar" ? `Tentar validar de novo a entrada de ${ingresso.nome}` : `Validar a entrada de ${ingresso.nome}`}
                         onClick={() => onAlternar(true)}
                     >
                         {estado === "validando" ? "Validando…" : estado === "erro-validar" ? "Tentar de novo" : "Validar entrada"}
@@ -188,8 +194,8 @@ function ValidadoQueDesfaz({ ingresso, estado, onDesfazer }: { ingresso: Ingress
             type="button"
             onClick={onDesfazer}
             disabled={desfazendo}
-            title={`${ROTULO_CANAL[v.canal]} · ${v.por}`}
-            aria-label={`${onde}, ${quando}. Desfazer a validação de ${ingresso.nome}`}
+            title={`Validado por ${quemValidou(v.por)}`}
+            aria-label={erro ? `Tentar desfazer de novo a validação de ${ingresso.nome}` : `${onde}, ${quando}. Desfazer a validação de ${ingresso.nome}`}
             className={cx(
                 "group/val relative h-11 w-[200px] shrink-0 cursor-pointer overflow-hidden rounded-lg text-left ring-1 ring-transparent ring-inset transition duration-150 ease-out outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2",
                 "hover:bg-primary_hover hover:ring-border-primary focus-visible:ring-border-primary",
@@ -242,7 +248,7 @@ function Status({ ingresso, estado }: { ingresso: IngressoEntrada; estado: Estad
             estado === "erro-validar" ? (
                 <span className="flex items-center gap-1 text-sm text-error-primary" role="alert">
                     <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
-                    Não validou
+                    Erro ao validar
                 </span>
             ) : null
         );
@@ -251,13 +257,13 @@ function Status({ ingresso, estado }: { ingresso: IngressoEntrada; estado: Estad
             <CheckCircle className="size-5 shrink-0 text-fg-success-primary" aria-hidden="true" />
             <div className="flex min-w-0 flex-col">
                 {/* Quem validou fica no título (passar o mouse). */}
-                <span className="truncate text-sm font-medium text-primary" title={`${ROTULO_CANAL[v.canal]} · ${v.por}`}>
+                <span className="truncate text-sm font-medium text-primary" title={`Validado por ${quemValidou(v.por)}`}>
                     {v.canal === "app" ? "Validado no app" : "Validado no Backstage"}
                 </span>
                 <span className="truncate text-sm text-tertiary tabular-nums">{rotuloValidacao(v.em)}</span>
                 {estado === "erro-desfazer" && (
                     <span className="text-sm text-error-primary" role="alert">
-                        Não desfez
+                        Erro ao desfazer
                     </span>
                 )}
             </div>
