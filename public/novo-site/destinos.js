@@ -89,8 +89,8 @@
       { t: 'Circuito esportivo', links: [['Circuito Pulso', 'Esportes.dc.html?circuito=circuito-pulso'], ['Circuito Orla Aberta', 'Esportes.dc.html?circuito=circuito-orla-aberta'], ['Todos os circuitos', 'Esportes.dc.html?formato=circuito']] }
     ] },
     { t: 'Categorias de entretenimento', links: [
-      ['Shows', categoria('shows')], ['Festivais', categoria('festivais')], ['Festa e balada', categoria('baladas')], ['Música eletrônica', categoria('musica-eletronica')],
-      ['Futebol', categoria('futebol')], ['Teatro', categoria('teatro')], ['Gastronomia', categoria('gastronomia')], ['Kids', categoria('infantil')]] },
+      ['Shows', categoria('shows')], ['Festivais', categoria('festivais')], ['Festas e Baladas', categoria('baladas')], ['Música eletrônica', categoria('musica-eletronica')],
+      ['Futebol', categoria('futebol')], ['Teatro', categoria('teatro')], ['Gastronomia', categoria('gastronomia')], ['Kids e Família', categoria('infantil')]] },
     { t: 'Categorias esportivas', links: [
       ['Ingresse Sports', 'Esportes.dc.html'], ['Corrida', 'Esportes.dc.html?modalidade=corrida'], ['Trail run', 'Esportes.dc.html?modalidade=trail-run'], ['Ciclismo', 'Esportes.dc.html?modalidade=ciclismo'],
       ['Triathlon', 'Esportes.dc.html?modalidade=triathlon'], ['Natação', 'Esportes.dc.html?modalidade=natacao'], ['Beach tennis', 'Esportes.dc.html?modalidade=beach-tennis'],
