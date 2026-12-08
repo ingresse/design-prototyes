@@ -64,7 +64,7 @@ cada evento e não é configurada aqui. A compra fica em `futebol/pacotes-multie
 - **PMV-22** Árvore jogo › setor › ingresso, com seleção em três estados.
 - **PMV-23** Resumo lateral dos ingressos escolhidos, agrupados por setor e tipo, com remover. Avisos: jogos sem ingresso (clicar busca pelo adversário) e mistura de públicos.
 - **PMV-24** Cada ingresso mostra a situação no jogo (encerrado, inativo, esgotado ou disponível) e o preço do lote vigente.
-- **PMV-25** Quantidade: "Todos os jogos" ou "O torcedor escolhe" (mínimo e máximo, digitados; sem atalhos de faixa). Mínimo 1 ou mais, máximo informado, mínimo ≤ máximo.
+- **PMV-25** Quantidade: "Todos obrigatórios" ou "O torcedor escolhe" (mínimo e máximo, digitados; sem atalhos de faixa). Mínimo 1 ou mais, máximo informado, mínimo ≤ máximo.
 - **PMV-26** Todos os jogos: "Continuar vendendo com os jogos que restam", com "parar quando restarem menos de N jogos".
 - **PMV-27** Desconto: nenhum, % ou R$ por ingresso, sobre o lote vigente de cada ingresso no jogo de origem.
 - **PMV-28** Faixas de desconto: a primeira começa no mínimo. Quem leva mais precisa ter desconto maior.

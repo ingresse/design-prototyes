@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { AlertCircle, ArrowLeft, CheckCircle, InfoCircle, Ticket01 } from "@untitledui/icons";
-import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
+import { AlertCircle, CheckCircle, ChevronDown, ChevronRight, InfoCircle, Tag01 } from "@untitledui/icons";
+import { AnimatePresence, motion } from "motion/react";
+import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { RadioButton, RadioGroup } from "@/components/base/radio-buttons/radio-buttons";
@@ -32,12 +33,16 @@ import {
     type PublicoDoPacote,
 } from "@/plataforma";
 import { cx } from "@/utils/cx";
+import { BarraTotal, type LinhaDoTotal } from "../../components/barra-total";
+import { CheckoutIngresse } from "../../components/checkout-ingresse";
+import { CupomModal } from "../../components/cupom-modal";
 import { MapaDeCadeiras, estadoDaCadeira, todasAsCadeiras } from "../components/mapa-de-cadeiras";
 
 /*
- * Compra de pacotes pelo torcedor (PMC): a vitrine mostra só os pacotes à venda na abertura vigente
- * do público dele; ele escolhe os jogos, o setor e o ingresso (igual em todos ou jogo a jogo), a
- * cadeira (a mesma em todos os jogos do setor) e paga. Cada ingresso sai no jogo de origem.
+ * Compra de pacotes pelo torcedor (PMC), no desenho do link de compra real da Ingresse: mapa do
+ * estádio à esquerda e, à direita, o painel com cabeçalho, "Adicionar código ou cupom", a etapa da
+ * vez e o total. Etapas: pacote, jogos, setor e ingresso, cadeira, resumo e pronto. O pagamento é no
+ * gateway, fora desta tela; aqui ele é simulado.
  * Ferramentas de protótipo no topo: perfil do torcedor, simular esgotar e restaurar os dados.
  */
 
@@ -45,6 +50,13 @@ import { MapaDeCadeiras, estadoDaCadeira, todasAsCadeiras } from "../components/
 const brl = (v: number) => brlComCentavos(v).replace(/,00$/, "");
 
 type Etapa = "pacotes" | "jogos" | "ingressos" | "cadeiras" | "resumo" | "pronto";
+
+/** Dado de exemplo: os acessos de cada setor, como no link de compra real (letras do mapa). */
+const ACESSOS: Record<string, string> = { norte: "Q, S, U, W", leste: "L, P", gramado: "B, D, Y", gold: "A, N, T" };
+/** Onde cada setor fica na imagem do mapa (% da largura e da altura), para o "Ver no mapa". */
+const NO_MAPA: Record<string, [number, number]> = { norte: [55, 27], leste: [69, 51], gramado: [40, 45], gold: [34, 40] };
+const MAPA = "/novo-site/assets/futebol/mapa/estadio-mapa.png";
+const CAPA = "/novo-site/assets/futebol/estadios/arena-do-gremio-lg.jpg";
 
 const T = {
     prototipo: "Protótipo",
@@ -54,91 +66,71 @@ const T = {
     simularDica: "Na hora de pagar, um ingresso esgota",
     restaurar: "Restaurar dados",
     restaurado: "Dados restaurados ao exemplo inicial.",
-    marca: "ingresse",
-    clube: "Clube Azul",
-    ola: (p: string) => `Olá, torcedor · ${p}`,
-    comoFunciona: "Como funciona",
-    comoFuncionaDica: "Você escolhe o pacote, os jogos e o lugar. Cada ingresso sai no jogo dele e fica na sua carteira.",
-    limite: (n: number) => `Você chegou ao limite de ${n} pacotes`,
-    limiteDica: "Esse é o máximo por CPF neste evento.",
-    jaComprou: (n: number, resta: number) => `Você já comprou ${n} pacote. Pode comprar mais ${resta}.`,
-    jogosFixos: (n: number, reduzido: boolean) => `${n} jogos${reduzido ? " (os jogos que restam)" : ""}`,
-    jogosFaixa: (a: number, b: number) => `Você escolhe de ${a} a ${b} jogos`,
-    faixa: (fixo: boolean, a: number, rotulo: string) => `${fixo ? "" : `${a}+ jogos `}${rotulo}`,
-    aPartir: "A partir de",
-    escolher: "Escolher este pacote",
-    nenhum: (p: string) => `Nenhum pacote à venda para ${p} agora.`,
+    usuario: "Maria Souza",
+    cupom: "Adicionar código ou cupom",
+    cupomInvalido: "Cupom inválido ou não encontrado.",
+    verNoMapa: "Ver no mapa",
+    mapa: "Mapa do estádio",
+    acessos: (a: string) => `Acessos ${a}`,
+    // Pacotes
+    tituloPacotes: "Escolha seu pacote",
+    limite: (n: number) => `Você já comprou ${n} pacotes, o máximo por CPF neste evento.`,
+    jaComprou: (n: number, resta: number) => `Você já comprou ${n} ${n === 1 ? "pacote" : "pacotes"}. Pode comprar mais ${resta}.`,
+    jogosFixos: (n: number) => `${n} jogos`,
+    jogosFaixa: (a: number, b: number) => `De ${a} a ${b} jogos`,
+    descontoFixo: (r: string) => r,
+    descontoFaixa: (a: number, r: string) => `${r} com ${a} jogos ou mais`,
+    aPartir: "a partir de",
+    nenhum: "Nenhum pacote à venda para o seu perfil agora.",
     nenhumDica: "Volte na próxima abertura.",
-    passo: (n: number) => `Passo ${n} de 4`,
-    voltarPacotes: "Pacotes",
-    voltarJogos: "Jogos",
-    voltarIngresso: "Setor e ingresso",
-    voltar: "Voltar",
+    // Jogos
     tituloTodos: (n: number) => `Os ${n} jogos do pacote`,
     tituloExatos: (n: number) => `Escolha ${n} jogos`,
     tituloFaixa: (a: number, b: number) => `Escolha de ${a} a ${b} jogos`,
-    todosInclusos: "Este pacote inclui todos os jogos que ainda estão à venda.",
-    foraDeVenda: (n: number) => (n === 1 ? "1 jogo do pacote já está fora de venda e não aparece aqui." : `${n} jogos do pacote já estão fora de venda e não aparecem aqui.`),
-    jaTemSocio: "Você já tem ingresso de sócio para este jogo. O limite é 1 por jogo.",
-    limiteDeJogos: (n: number) => `Limite de ${n} jogos atingido`,
+    todosInclusos: "O pacote inclui todos os jogos que ainda estão à venda.",
+    foraDeVenda: (n: number) => (n === 1 ? "1 jogo do pacote já saiu de venda." : `${n} jogos do pacote já saíram de venda.`),
+    jaTemSocio: "Você já tem ingresso de sócio para este jogo.",
     jaEscolheu: (n: number) => `Você já escolheu ${n} jogos`,
     jaEscolheuDica: "Desmarque um jogo para trocar.",
-    contagem: (n: number, max: number, min: number) => `${n} de ${max} jogos${min !== max ? ` (mínimo ${min})` : ""}`,
-    faltam: (n: number) => `Escolha mais ${n} para continuar`,
-    desconto: (tipo: string, v: number) => (tipo === "valor" ? `−${brl(v)} por ingresso` : `${v}% de desconto`),
-    proxima: (faltam: number, rotulo: string) => ` · mais ${faltam} e ganha ${rotulo}`,
+    contagem: (n: number, max: number) => `${n} de ${max} jogos escolhidos`,
+    faltam: (n: number) => (n === 1 ? "Escolha mais 1 jogo para continuar." : `Escolha mais ${n} jogos para continuar.`),
+    proxima: (faltam: number, rotulo: string) => (faltam === 1 ? `Com mais 1 jogo, o desconto vai para ${rotulo}.` : `Com mais ${faltam} jogos, o desconto vai para ${rotulo}.`),
     continuar: "Continuar",
-    tituloIngresso: "Escolha o setor e o ingresso",
-    comoEscolher: "Como escolher",
-    igual: "Igual em todos os jogos",
-    jogoAJogo: "Escolher jogo a jogo",
-    igualDica: (n: number) => `Escolha uma vez e aplicamos em todos os ${n} jogos.`,
-    disponivelEmTodos: (n: number) => `Disponível nos ${n} jogos`,
-    disponivelEmAlguns: (a: number, b: number) => `Disponível em ${a} de ${b} jogos`,
-    comCadeira: " · cadeira marcada",
-    semCadeira: " · sem cadeira marcada",
-    seusJogos: "Seus jogos",
-    naoTem: "Este jogo não tem esse ingresso. Escolha outro só para ele:",
-    escolhaSetor: "Escolha o setor e o ingresso",
-    ingressoPara: (j: string) => `Ingresso para ${j}`,
-    falta: (n: number) => `Falta escolher em ${n} ${n === 1 ? "jogo" : "jogos"}`,
-    faltaDica: "Todos os jogos precisam de ingresso",
-    tudo: "Tudo escolhido",
+    // Setor e ingresso
     nJogos: (n: number) => `${n} jogos`,
+    tituloSetor: "Escolha o setor e o ingresso",
+    nosJogos: (n: number) => `nos ${n} jogos`,
+    emAlguns: (a: number, b: number) => `Em ${a} dos ${b} jogos`,
+    naoTem: (ing: string, adv: string) => `${ing} não está à venda no jogo contra ${adv}. Escolha outro ingresso para esse jogo.`,
+    escolhaIngresso: "Escolha o ingresso",
+    ingressoPara: (j: string) => `Ingresso para ${j}`,
+    jogoAJogo: "Escolher um ingresso diferente para cada jogo",
+    igual: "Usar o mesmo ingresso em todos os jogos",
+    falta: (n: number) => (n === 1 ? "Falta escolher o ingresso de 1 jogo." : `Falta escolher o ingresso de ${n} jogos.`),
     escolherCadeira: "Escolher cadeira",
-    revisar: "Revisar compra",
+    verResumo: "Ver resumo",
+    // Cadeiras
     tituloCadeira: "Escolha sua cadeira",
-    mesmaCadeira: "A mesma cadeira em todos os seus jogos",
-    mesmaCadeiraDica: "Só aparecem livres as cadeiras livres em todos os jogos que você escolheu.",
-    valePara: (n: number, adv: string, livres: number) => `Vale para ${n} ${n === 1 ? "jogo" : "jogos"}: ${adv} · ${livres} cadeiras livres em todos`,
-    reservada: (c: string, n: number) => `Cadeira ${c} reservada nos ${n} jogos`,
-    reservadaDica: "A reserva segura a cadeira enquanto você conclui a compra.",
-    escolhaCadeira: "Escolha sua cadeira",
-    cadeiraEscolhida: "Cadeira escolhida",
-    reserva: "Reserva:",
-    tituloResumo: "Confira e pague",
-    esgotou: (ing: string, adv: string) => `${ing} esgotou no jogo contra ${adv} enquanto você escolhia.`,
-    esgotouDica: "Os outros jogos continuam reservados. Troque só este para concluir.",
-    trocar: "Trocar ingresso deste jogo",
+    mesmaCadeira: "A cadeira vale para todos os seus jogos no setor. Só aparecem livres as que estão livres em todos eles.",
+    valePara: (n: number) => (n === 1 ? "1 jogo" : `${n} jogos`),
+    cadeira: (c: string) => `Cadeira ${c}`,
+    semCadeira: "Escolha no mapa",
+    livres: (n: number) => (n === 1 ? "1 cadeira livre" : `${n} cadeiras livres`),
+    tempo: "Tempo para concluir a compra:",
+    // Resumo
+    tituloResumo: "Resumo da compra",
+    esgotou: (adv: string) => `Troque o ingresso do jogo contra ${adv}`,
+    esgotouDica: (ing: string) => `${ing} esgotou enquanto você escolhia. Os outros jogos continuam reservados.`,
+    trocar: "Trocar ingresso",
     trocarToast: "Escolha outro ingresso para este jogo",
-    cadeira: (c: string) => ` · Cadeira ${c}`,
-    acesso: "Acesso",
-    acessoDica: "Você recebe um ingresso por jogo na carteira.",
-    pagamento: "Pagamento",
-    pix: "Pix",
-    pixDica: "À vista",
-    cartao: "Cartão de crédito",
-    parcelas: "Parcelas",
-    parcela: (n: number, v: string, juros: boolean) => `${n}x de ${v}${n > 1 ? (juros ? " com juros" : " sem juros") : ""}`,
-    linhaIngressos: (n: number, nome: string) => `${n} ingressos, ${nome}`,
-    descontoDoPacote: "Desconto do pacote",
-    economiza: (v: string) => ` · você economiza ${v}`,
-    total: "Total",
-    notaJuridica: "Protótipo: a exibição do valor por jogo depende de validação jurídica. Aqui mostramos só o total e o desconto.",
-    pagar: "Pagar",
+    acesso: "Você recebe um ingresso por jogo na sua carteira.",
     nIngressos: (n: number) => `${n} ingressos`,
-    pronto: (n: number) => `Pronto! ${n} ingressos na sua carteira`,
-    prontoDica: (nome: string, v: string) => `Pacote "${nome}": um ingresso em cada jogo. Pagamento: ${v}.`,
+    descontoDoPacote: "Desconto do pacote",
+    notaJuridica: "Protótipo: o valor por jogo não aparece até a validação jurídica.",
+    pagar: "Ir para o pagamento",
+    // Pronto
+    pronto: (n: number) => `Pronto! Seus ${n} ingressos estão na carteira`,
+    prontoDica: (nome: string, v: string) => `Pacote ${nome}, um ingresso para cada jogo. Você pagou ${v}.`,
     voltarAosPacotes: "Voltar aos pacotes",
     naoEncontrado: "Pacote multieventos não encontrado.",
 };
@@ -146,6 +138,7 @@ const T = {
 const PERFIS: PublicoDoPacote[] = ["geral", "ouro", "diamante"];
 const nomeDoSetor = (id: string) => setorDoEstadio(id)?.nome ?? id;
 const chave = (x: IngressoDoJogo) => `${x.setorId}|${x.tipo}`;
+const rotuloDoDesconto = (tipo: string, v: number) => (tipo === "valor" ? `−${brl(v)} por ingresso` : `${v}% de desconto`);
 
 export function CompraDePacotes() {
     const E = usePacotesMultieventos();
@@ -153,7 +146,7 @@ export function CompraDePacotes() {
     const [params, setParams] = useSearchParams();
     const perfil: PublicoDoPacote = PERFIS.includes(params.get("perfil") as PublicoDoPacote) ? (params.get("perfil") as PublicoDoPacote) : "geral";
     const m = E.multieventos.find((x) => x.id === multieventosId) ?? E.multieventos.find((x) => x.status === "publicado");
-    // Protótipo: o sócio Ouro já tem o avulso do jogo e3; o público geral já comprou 1 pacote (PMC-04, PMC-12).
+    // Protótipo: o sócio Ouro já tem o avulso do jogo e3; o público geral já comprou 1 pacote (PMC-04, PMC-11).
     const jaTemSocio = perfil === "ouro" ? ["e3"] : [];
     const comprados = perfil === "geral" ? 1 : 0;
 
@@ -162,13 +155,16 @@ export function CompraDePacotes() {
     const [sel, setSel] = useState<string[]>([]);
     const [escolha, setEscolha] = useState<Record<string, string>>({});
     const [modo, setModo] = useState<"igual" | "jogo">("igual");
+    const [setorAberto, setSetorAberto] = useState<string | null>(null);
+    const [foco, setFoco] = useState<string | null>(null);
+    const [setorDoMapa, setSetorDoMapa] = useState<string | null>(null);
     const [cadeira, setCadeira] = useState<Record<string, string>>({});
     const [fimDaReserva, setFimDaReserva] = useState<number | null>(null);
     const [agora, setAgora] = useState(Date.now());
-    const [erroJogo, setErroJogo] = useState<{ jogoId: string; msg: string } | null>(null);
+    const [erroJogo, setErroJogo] = useState<{ jogoId: string; ingresso: string } | null>(null);
     const [simular, setSimular] = useState(params.has("esgota"));
     const [pago, setPago] = useState<{ total: number; linhas: { jogoId: string; x: IngressoDoJogo; cadeira?: string }[] } | null>(null);
-    const [metodo, setMetodo] = useState<"pix" | "cartao">("pix");
+    const [cupomAberto, setCupomAberto] = useState(false);
 
     useEffect(() => setSimular(params.has("esgota")), [params]);
     useEffect(() => {
@@ -178,7 +174,14 @@ export function CompraDePacotes() {
     }, [fimDaReserva]);
     const ir = (e: Etapa) => {
         setEtapa(e);
-        window.scrollTo({ top: 0 });
+        if (e !== "ingressos" && e !== "cadeiras") setFoco(null);
+        document.getElementById("painel-da-compra")?.scrollTo({ top: 0 });
+        document.querySelector("main")?.scrollTo({ top: 0 });
+    };
+    /** "Ver no mapa": destaca o setor; no celular, sobe até o mapa. */
+    const verNoMapa = (setorId: string) => {
+        setFoco(setorId);
+        document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
     };
 
     const P = pacoteId ? E.pacotes.find((p) => p.id === pacoteId) : undefined;
@@ -195,7 +198,7 @@ export function CompraDePacotes() {
             .map(ingressoDoJogo)
             .filter((x): x is IngressoDoJogo => !!x && x.jogoId === jogoId && x.publico === perfil && situacaoDoIngresso(E, x).ok);
     const jogosElegiveis = (p: PacoteDoMultieventos) => jogosNoPacote(E, p).filter((x) => x.ok && itensDoPerfil(p, x.jogo.id).length);
-    /** Limite ajustado a este comprador: tira os jogos em que ele já tem ingresso de sócio (PMC-04). */
+    /** Limite ajustado a este comprador: tira os jogos em que ele já tem ingresso de sócio (PMC-11). */
     const limiteDoComprador = (p: PacoteDoMultieventos) => {
         const lim = limitesEfetivos(E, p);
         const disp = jogosElegiveis(p).filter((x) => !jaTemSocio.includes(x.jogo.id)).length;
@@ -223,62 +226,89 @@ export function CompraDePacotes() {
         setPacoteId(p.id);
         setEscolha({});
         setCadeira({});
+        setModo("igual");
+        setSetorAberto(null);
         setErroJogo(null);
         ir("jogos");
     };
 
-    /* ---------------- Barra fixa ---------------- */
-    let barra: { info: ReactNode; rotulo: string; ok: boolean; acao: () => void } | null = null;
+    /** Total com o desconto da faixa e o valor cheio, quando todos os jogos têm ingresso. */
+    const valores = (p: PacoteDoMultieventos) => {
+        if (!sel.length || sel.some((jid) => !escolha[jid])) return null;
+        const f = faixaPara(E, p, sel.length);
+        const cheio = sel.reduce((s, jid) => s + precoDe(ingressoDoJogo(escolha[jid])!), 0);
+        const total = sel.reduce((s, jid) => s + precoNoPacote(precoDe(ingressoDoJogo(escolha[jid])!), f, p.desconto.tipo), 0);
+        return { cheio, total };
+    };
+    const linhasDoTotal = (p: PacoteDoMultieventos): { linhas: LinhaDoTotal[]; total?: string } => {
+        const v = valores(p);
+        if (!v) return { linhas: [] };
+        const linhas: LinhaDoTotal[] = [{ rotulo: T.nIngressos(sel.length), valor: brl(v.cheio) }];
+        if (v.cheio > v.total) linhas.push({ rotulo: T.descontoDoPacote, valor: `−${brl(v.cheio - v.total)}`, destaque: true });
+        return { linhas, total: brl(v.total) };
+    };
+    /** Setores com cadeira marcada entre os ingressos escolhidos, com os jogos de cada um (PMC-30). */
+    const setoresComCadeira = () => {
+        const porSetor = new Map<string, string[]>();
+        sel.forEach((jid) => {
+            const x = escolha[jid] ? ingressoDoJogo(escolha[jid]) : undefined;
+            if (x && setorDoEstadio(x.setorId)?.comCadeira) porSetor.set(x.setorId, [...(porSetor.get(x.setorId) ?? []), jid]);
+        });
+        return porSetor;
+    };
+
+    /* ---------------- Painel da direita: cabeçalho, etapa e total ---------------- */
+    let contexto: ReactNode = null;
+    let titulo = "";
     let corpo: ReactNode = null;
+    let barra: { apoio?: ReactNode; linhas?: LinhaDoTotal[]; total?: string; rotulo: string; ok: boolean; acao: () => void } | null = null;
+    let esquerda: ReactNode = <MapaDoEstadio foco={foco} />;
 
     if (etapa === "pacotes") {
+        const local = localDoMultieventos(m);
+        contexto = PUBLICOS_DO_PACOTE[perfil];
+        titulo = T.tituloPacotes;
         corpo = (
             <>
-                <div className="flex h-40 flex-col justify-end rounded-2xl bg-linear-to-br from-brand-600 to-brand-900 p-5 text-white">
-                    <h1 className="text-display-xs font-bold">{m.nome}</h1>
-                    <p className="text-sm opacity-85">{[localDoMultieventos(m), PUBLICOS_DO_PACOTE[perfil]].filter(Boolean).join(", ")}</p>
-                </div>
-                <Caixa tom="info" titulo={T.comoFunciona}>
-                    {T.comoFuncionaDica}
-                </Caixa>
-                {limiteAtingido ? (
-                    <Caixa tom="alerta" titulo={T.limite(m.limitePorCpf)}>
-                        {T.limiteDica}
-                    </Caixa>
-                ) : comprados > 0 ? (
-                    <p className="text-sm text-tertiary">{T.jaComprou(comprados, m.limitePorCpf - comprados)}</p>
-                ) : null}
+                {local && <p className="-mt-3 text-sm text-tertiary">{local}</p>}
+                {limiteAtingido ? <Caixa tom="alerta" titulo={T.limite(m.limitePorCpf)} /> : comprados > 0 ? <p className="text-sm text-tertiary">{T.jaComprou(comprados, m.limitePorCpf - comprados)}</p> : null}
                 {visiveis.length ? (
-                    visiveis.map((p) => {
-                        const lim = limiteDoComprador(p);
-                        const fixo = lim.minimo === lim.maximo;
-                        return (
-                            <article key={p.id} className="flex flex-col gap-2 rounded-2xl bg-primary p-4 ring-1 ring-secondary">
-                                <h2 className="text-md font-semibold text-primary">{p.nome}</h2>
-                                <p className="text-sm text-tertiary">{fixo ? T.jogosFixos(lim.maximo, lim.reduzido) : T.jogosFaixa(lim.minimo, lim.maximo)}</p>
-                                {p.desconto.tipo !== "nenhum" && (
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {[...p.desconto.faixas]
-                                            .sort((a, b) => a.aPartirDe - b.aPartirDe)
-                                            .map((f) => (
-                                                <span key={f.aPartirDe} className="rounded-full px-2.5 py-0.5 text-xs font-semibold text-secondary ring-1 ring-primary">
-                                                    {T.faixa(fixo, f.aPartirDe, p.desconto.tipo === "valor" ? `−${brl(f.valor)}/ingresso` : `${f.valor}% de desconto`)}
-                                                </span>
-                                            ))}
-                                    </div>
-                                )}
-                                <p className="text-sm text-tertiary">
-                                    {T.aPartir} <span className="font-bold text-primary">{brl(aPartirDe(p))}</span>
-                                </p>
-                                <Button size="lg" className="w-full" isDisabled={limiteAtingido} onClick={() => escolherPacote(p)}>
-                                    {T.escolher}
-                                </Button>
-                            </article>
-                        );
-                    })
+                    <ul className="flex flex-col gap-4">
+                        {visiveis.map((p) => {
+                            const lim = limiteDoComprador(p);
+                            const fixo = lim.minimo === lim.maximo;
+                            const faixas = p.desconto.tipo !== "nenhum" ? [...p.desconto.faixas].sort((a, b) => a.aPartirDe - b.aPartirDe) : [];
+                            return (
+                                <li key={p.id}>
+                                    <button
+                                        type="button"
+                                        disabled={limiteAtingido}
+                                        onClick={() => escolherPacote(p)}
+                                        className="flex w-full items-start gap-4 rounded-2xl bg-primary p-5 text-left ring-1 ring-secondary transition duration-100 ease-linear outline-focus-ring hover:bg-primary_hover focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        <div className="flex min-w-0 flex-1 flex-col gap-3">
+                                            <span className="text-lg font-semibold text-primary">{p.nome}</span>
+                                            <div className="flex flex-wrap gap-2">
+                                                <Chip>{fixo ? T.jogosFixos(lim.maximo) : T.jogosFaixa(lim.minimo, lim.maximo)}</Chip>
+                                                {faixas.map((f) => (
+                                                    <Chip key={f.aPartirDe} tom="sucesso">
+                                                        {fixo ? T.descontoFixo(rotuloDoDesconto(p.desconto.tipo, f.valor)) : T.descontoFaixa(f.aPartirDe, rotuloDoDesconto(p.desconto.tipo, f.valor))}
+                                                    </Chip>
+                                                ))}
+                                            </div>
+                                            <span className="text-sm text-tertiary">
+                                                {T.aPartir} <span className="text-md font-bold text-primary">{brl(aPartirDe(p))}</span>
+                                            </span>
+                                        </div>
+                                        <ChevronRight className="mt-1 size-5 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
                 ) : (
-                    <div className="rounded-2xl bg-primary p-4 ring-1 ring-secondary">
-                        <p className="font-semibold text-primary">{T.nenhum(PUBLICOS_DO_PACOTE[perfil])}</p>
+                    <div className="rounded-2xl bg-primary p-5 ring-1 ring-secondary">
+                        <p className="font-semibold text-primary">{T.nenhum}</p>
                         <p className="text-sm text-tertiary">{T.nenhumDica}</p>
                     </div>
                 )}
@@ -292,19 +322,21 @@ export function CompraDePacotes() {
         const n = sel.length;
         const f = faixaPara(E, P, n);
         const proxima = P.desconto.tipo !== "nenhum" ? [...P.desconto.faixas].sort((a, b) => a.aPartirDe - b.aPartirDe).find((x) => x.aPartirDe > n && x.aPartirDe <= lim.maximo) : undefined;
+        contexto = P.nome;
+        titulo = todos ? T.tituloTodos(lim.maximo) : lim.minimo === lim.maximo ? T.tituloExatos(lim.maximo) : T.tituloFaixa(lim.minimo, lim.maximo);
         corpo = (
             <>
-                <Voltar rotulo={T.voltarPacotes} onClick={() => ir("pacotes")} />
-                <Titulo passo={1} titulo={todos ? T.tituloTodos(lim.maximo) : lim.minimo === lim.maximo ? T.tituloExatos(lim.maximo) : T.tituloFaixa(lim.minimo, lim.maximo)} />
-                {todos && <Caixa tom="info">{T.todosInclusos}</Caixa>}
-                {fora > 0 && <p className="text-sm text-tertiary">{T.foraDeVenda(fora)}</p>}
-                <ul className="flex flex-col gap-2">
+                {(todos || fora > 0) && (
+                    <p className="-mt-3 text-sm text-tertiary">
+                        {todos && T.todosInclusos} {fora > 0 && T.foraDeVenda(fora)}
+                    </p>
+                )}
+                <ul className="flex flex-col gap-4">
                     {elegiveis.map(({ jogo: j }) => {
                         const bloqueado = jaTemSocio.includes(j.id);
                         const marcado = sel.includes(j.id);
-                        const cheio = !marcado && n >= lim.maximo;
                         return (
-                            <li key={j.id} className={cx("rounded-xl p-4 ring-1", marcado ? "bg-secondary ring-2 ring-brand" : "bg-primary ring-secondary", (bloqueado || todos) && "opacity-70")}>
+                            <li key={j.id} className={cx("rounded-2xl bg-primary p-5 ring-1 transition duration-100 ease-linear", marcado ? "ring-2 ring-brand" : "ring-secondary", bloqueado && "opacity-60")}>
                                 <Checkbox
                                     size="md"
                                     isSelected={marcado}
@@ -316,13 +348,15 @@ export function CompraDePacotes() {
                                         }
                                         setSel(v ? [...sel, j.id] : sel.filter((x) => x !== j.id));
                                     }}
-                                    label={j.nome}
+                                    label={<span className="text-md font-semibold text-primary">{j.nome}</span>}
                                     hint={
-                                        <>
-                                            {`${diaDoJogo(j.data)} · ${horaDoJogo(j.data)} · ${j.local}`}
-                                            {bloqueado && <span className="block text-warning-primary">{T.jaTemSocio}</span>}
-                                            {cheio && !bloqueado && <span className="block">{T.limiteDeJogos(lim.maximo)}</span>}
-                                        </>
+                                        <span className="mt-2 flex flex-col gap-2">
+                                            <span className="flex flex-wrap gap-2">
+                                                <Chip>{diaDoJogo(j.data)}</Chip>
+                                                <Chip>{horaDoJogo(j.data)}</Chip>
+                                            </span>
+                                            {bloqueado && <span className="text-sm text-warning-primary">{T.jaTemSocio}</span>}
+                                        </span>
                                     }
                                 />
                             </li>
@@ -332,11 +366,11 @@ export function CompraDePacotes() {
             </>
         );
         barra = {
-            info: (
+            apoio: (
                 <>
-                    <b className="block text-md text-primary">{T.contagem(n, lim.maximo, lim.minimo)}</b>
-                    {n < lim.minimo ? T.faltam(lim.minimo - n) : f ? <span className="font-semibold text-success-primary">{T.desconto(P.desconto.tipo, f.valor)}</span> : null}
-                    {proxima && n >= lim.minimo && T.proxima(proxima.aPartirDe - n, P.desconto.tipo === "valor" ? `−${brl(proxima.valor)}` : `${proxima.valor}%`)}
+                    <b className="block text-md text-primary">{T.contagem(n, lim.maximo)}</b>
+                    {n < lim.minimo ? T.faltam(lim.minimo - n) : f ? <span className="font-semibold text-success-primary">{rotuloDoDesconto(P.desconto.tipo, f.valor)}</span> : null}
+                    {proxima && n >= lim.minimo && <span className="block">{T.proxima(proxima.aPartirDe - n, P.desconto.tipo === "valor" ? `−${brl(proxima.valor)}` : `${proxima.valor}%`)}</span>}
                 </>
             ),
             rotulo: T.continuar,
@@ -348,17 +382,20 @@ export function CompraDePacotes() {
         };
     } else if (P && etapa === "ingressos") {
         const opcoes = (jid: string) => itensDoPerfil(P, jid);
-        const todas = new Map<string, { x: IngressoDoJogo; jogos: number; min: number }>();
+        const f = faixaPara(E, P, sel.length);
+        // Ingressos possíveis, agrupados por setor (o card do setor, como no link de compra real).
+        const porSetor = new Map<string, Map<string, { x: IngressoDoJogo; jogos: string[] }>>();
         sel.forEach((jid) =>
             opcoes(jid).forEach((x) => {
-                const o = todas.get(chave(x)) ?? { x, jogos: 0, min: Infinity };
-                o.jogos += 1;
-                o.min = Math.min(o.min, precoDe(x));
-                todas.set(chave(x), o);
+                const tipos = porSetor.get(x.setorId) ?? new Map();
+                const o = tipos.get(chave(x)) ?? { x, jogos: [] };
+                o.jogos.push(jid);
+                tipos.set(chave(x), o);
+                porSetor.set(x.setorId, tipos);
             }),
         );
         const primeira = Object.values(escolha)[0];
-        const atual = primeira ? chave(ingressoDoJogo(primeira)!) : "";
+        const atual = modo === "igual" && primeira ? chave(ingressoDoJogo(primeira)!) : "";
         const aplicarIgual = (k: string) => {
             const nova: Record<string, string> = {};
             sel.forEach((jid) => {
@@ -368,219 +405,275 @@ export function CompraDePacotes() {
             setEscolha(nova);
             setCadeira({});
         };
+        /** Valor do ingresso no pacote, somado nos jogos escolhidos; só quando ele existe em todos. */
+        const valorNosJogos = (o: { x: IngressoDoJogo; jogos: string[] }) =>
+            o.jogos.length === sel.length
+                ? sel.reduce((s, jid) => s + precoNoPacote(precoDe(opcoes(jid).find((i) => chave(i) === chave(o.x))!), f, P.desconto.tipo), 0)
+                : undefined;
         const seletor = (jid: string, valor: string, onMudar: (v: string) => void) => (
             <NativeSelect
                 aria-label={T.ingressoPara(jogoDoPacote(jid)!.nome)}
                 value={valor}
                 onChange={(e) => onMudar(e.target.value)}
-                options={[{ label: T.escolhaSetor, value: "" }, ...opcoes(jid).map((o) => ({ label: `${nomeDoSetor(o.setorId)} · ${o.nome}`, value: o.id }))]}
+                options={[{ label: T.escolhaIngresso, value: "" }, ...opcoes(jid).map((o) => ({ label: `${o.nome}, ${nomeDoSetor(o.setorId)}`, value: o.id }))]}
             />
         );
-        corpo = (
-            <>
-                <Voltar rotulo={T.voltarJogos} onClick={() => ir("jogos")} />
-                <Titulo passo={2} titulo={T.tituloIngresso} />
-                <ButtonGroup
-                    aria-label={T.comoEscolher}
-                    selectedKeys={[modo]}
-                    disallowEmptySelection
-                    onSelectionChange={(keys) => {
-                        const [k] = [...keys];
-                        if (k) setModo(k as "igual" | "jogo");
-                    }}
-                    className="w-full"
-                >
-                    <ButtonGroupItem id="igual" className="flex-1 justify-center">
-                        {T.igual}
-                    </ButtonGroupItem>
-                    <ButtonGroupItem id="jogo" className="flex-1 justify-center">
-                        {T.jogoAJogo}
-                    </ButtonGroupItem>
-                </ButtonGroup>
-                {modo === "igual" ? (
-                    <>
-                        <p className="text-sm text-tertiary">{T.igualDica(sel.length)}</p>
-                        <RadioGroup aria-label={T.tituloIngresso} value={atual} onChange={aplicarIgual} className="gap-2">
-                            {[...todas.entries()]
-                                .sort((a, b) => a[1].min - b[1].min)
-                                .map(([k, o]) => (
-                                    <RadioButton
-                                        key={k}
-                                        value={k}
-                                        size="md"
-                                        className="rounded-xl bg-primary p-4 ring-1 ring-secondary data-[selected]:bg-secondary data-[selected]:ring-2 data-[selected]:ring-brand"
-                                        label={`${nomeDoSetor(o.x.setorId)} · ${o.x.nome}`}
-                                        hint={
-                                            <>
-                                                <span className={o.jogos === sel.length ? undefined : "text-warning-primary"}>{o.jogos === sel.length ? T.disponivelEmTodos(sel.length) : T.disponivelEmAlguns(o.jogos, sel.length)}</span>
-                                                {setorDoEstadio(o.x.setorId)?.comCadeira ? T.comCadeira : T.semCadeira}
-                                            </>
-                                        }
-                                    />
-                                ))}
-                        </RadioGroup>
-                        {Object.keys(escolha).length > 0 && (
-                            <section className="flex flex-col gap-2">
-                                <h3 className="text-md font-semibold text-primary">{T.seusJogos}</h3>
-                                <ul className="divide-y divide-secondary overflow-hidden rounded-xl ring-1 ring-secondary">
-                                    {sel.map((jid) => {
-                                        const j = jogoDoPacote(jid)!;
-                                        const x = escolha[jid] ? ingressoDoJogo(escolha[jid]) : undefined;
-                                        return (
-                                            <li key={jid} className={cx("flex gap-3 px-4 py-3", x ? "bg-primary" : "bg-error-primary")}>
-                                                {x ? <CheckCircle className="size-5 shrink-0 text-success-primary" aria-hidden="true" /> : <AlertCircle className="size-5 shrink-0 text-error-primary" aria-hidden="true" />}
-                                                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                                                    <span className="text-sm font-semibold text-primary">{j.adversario}</span>
-                                                    <span className="text-xs text-tertiary">{diaDoJogo(j.data)}</span>
-                                                    {x ? (
-                                                        <span className="text-xs text-tertiary">{`${nomeDoSetor(x.setorId)} · ${x.nome}`}</span>
-                                                    ) : (
-                                                        <>
-                                                            <span className="text-xs font-semibold text-error-primary">{T.naoTem}</span>
-                                                            {seletor(jid, "", (v) => setEscolha({ ...escolha, [jid]: v }))}
-                                                        </>
-                                                    )}
+        contexto = T.nJogos(sel.length);
+        titulo = T.tituloSetor;
+        corpo =
+            modo === "igual" ? (
+                <>
+                    <ul className="flex flex-col gap-4">
+                        {[...porSetor.entries()].map(([setorId, tipos]) => {
+                            const aberto = setorAberto === setorId;
+                            const escolhidoAqui = atual.startsWith(`${setorId}|`);
+                            const faltando = escolhidoAqui ? sel.filter((jid) => !escolha[jid]) : [];
+                            return (
+                                <li key={setorId} className={cx("rounded-2xl bg-primary ring-1 transition duration-100 ease-linear", escolhidoAqui ? "ring-2 ring-brand" : "ring-secondary")}>
+                                    <div className="flex items-start gap-3 p-5">
+                                        <button
+                                            type="button"
+                                            aria-expanded={aberto}
+                                            onClick={() => {
+                                                setSetorAberto(aberto ? null : setorId);
+                                                if (!aberto) setFoco(setorId);
+                                            }}
+                                            className="flex min-w-0 flex-1 flex-col items-start gap-3 rounded-md text-left outline-focus-ring focus-visible:outline-2"
+                                        >
+                                            <span className="flex items-center gap-2 text-lg font-semibold text-primary">
+                                                {nomeDoSetor(setorId)}
+                                                <ChevronDown className={cx("size-5 text-fg-quaternary transition-transform duration-200", aberto && "rotate-180")} aria-hidden="true" />
+                                            </span>
+                                            {ACESSOS[setorId] && <Chip aria-label={T.acessos(ACESSOS[setorId])}>{ACESSOS[setorId].replace(/ /g, "")}</Chip>}
+                                        </button>
+                                        <Button color="link-color" size="md" onClick={() => verNoMapa(setorId)}>
+                                            {T.verNoMapa}
+                                        </Button>
+                                    </div>
+                                    <AnimatePresence initial={false}>
+                                        {aberto && (
+                                            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2, ease: "easeOut" }} className="overflow-hidden">
+                                                <div className="flex flex-col gap-3 border-t border-secondary px-5 pt-4 pb-5">
+                                                    <RadioGroup aria-label={nomeDoSetor(setorId)} value={atual} onChange={aplicarIgual} className="gap-2">
+                                                        {[...tipos.entries()].map(([k, o]) => {
+                                                            const valor = valorNosJogos(o);
+                                                            return (
+                                                                <RadioButton
+                                                                    key={k}
+                                                                    value={k}
+                                                                    size="md"
+                                                                    className="rounded-xl p-4 ring-1 ring-secondary data-[selected]:ring-2 data-[selected]:ring-brand"
+                                                                    label={o.x.nome}
+                                                                    hint={
+                                                                        valor !== undefined ? (
+                                                                            <>
+                                                                                <span className="font-semibold text-primary tabular-nums">{brl(valor)}</span> {T.nosJogos(sel.length)}
+                                                                            </>
+                                                                        ) : (
+                                                                            <span className="text-warning-primary">{T.emAlguns(o.jogos.length, sel.length)}</span>
+                                                                        )
+                                                                    }
+                                                                />
+                                                            );
+                                                        })}
+                                                    </RadioGroup>
+                                                    {faltando.map((jid) => {
+                                                        const j = jogoDoPacote(jid)!;
+                                                        return (
+                                                            <div key={jid} className="flex flex-col gap-2 rounded-xl bg-warning-primary p-4">
+                                                                <span className="text-sm text-warning-primary">{T.naoTem(ingressoDoJogo(primeira!)!.nome, j.adversario)}</span>
+                                                                {seletor(jid, "", (v) => setEscolha({ ...escolha, [jid]: v }))}
+                                                            </div>
+                                                        );
+                                                    })}
                                                 </div>
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                            </section>
-                        )}
-                    </>
-                ) : (
-                    <ul className="divide-y divide-secondary overflow-hidden rounded-xl ring-1 ring-secondary">
+                                            </motion.div>
+                                        )}
+                                    </AnimatePresence>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                    <div>
+                        <Button
+                            color="link-color"
+                            size="md"
+                            onClick={() => {
+                                setModo("jogo");
+                                setFoco(null);
+                            }}
+                        >
+                            {T.jogoAJogo}
+                        </Button>
+                    </div>
+                </>
+            ) : (
+                <>
+                    <ul className="flex flex-col gap-4">
                         {sel.map((jid) => {
                             const j = jogoDoPacote(jid)!;
+                            const x = escolha[jid] ? ingressoDoJogo(escolha[jid]) : undefined;
                             return (
-                                <li key={jid} className="flex flex-col gap-1 bg-primary px-4 py-3">
-                                    <span className="text-sm font-semibold text-primary">{j.adversario}</span>
-                                    <span className="text-xs text-tertiary">{diaDoJogo(j.data)}</span>
+                                <li key={jid} className="flex flex-col gap-3 rounded-2xl bg-primary p-5 ring-1 ring-secondary">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="flex flex-col gap-2">
+                                            <span className="text-md font-semibold text-primary">{j.nome}</span>
+                                            <span className="flex flex-wrap gap-2">
+                                                <Chip>{diaDoJogo(j.data)}</Chip>
+                                                <Chip>{horaDoJogo(j.data)}</Chip>
+                                            </span>
+                                        </div>
+                                        {x && (
+                                            <Button color="link-color" size="md" onClick={() => verNoMapa(x.setorId)}>
+                                                {T.verNoMapa}
+                                            </Button>
+                                        )}
+                                    </div>
                                     {seletor(jid, escolha[jid] ?? "", (v) => {
                                         const nova = { ...escolha };
                                         if (v) nova[jid] = v;
                                         else delete nova[jid];
                                         setEscolha(nova);
+                                        setCadeira({});
                                     })}
                                 </li>
                             );
                         })}
                     </ul>
-                )}
-            </>
-        );
+                    <div>
+                        <Button
+                            color="link-color"
+                            size="md"
+                            onClick={() => {
+                                setModo("igual");
+                                setEscolha({});
+                                setCadeira({});
+                            }}
+                        >
+                            {T.igual}
+                        </Button>
+                    </div>
+                </>
+            );
         const falta = sel.filter((jid) => !escolha[jid]).length;
-        const precisaMapa = sel.some((jid) => escolha[jid] && setorDoEstadio(ingressoDoJogo(escolha[jid])!.setorId)?.comCadeira);
+        const precisaMapa = setoresComCadeira().size > 0;
         barra = {
-            info: falta ? (
-                <>
-                    <b className="block text-md text-primary">{T.falta(falta)}</b>
-                    {T.faltaDica}
-                </>
-            ) : (
-                <>
-                    <b className="block text-md text-primary">{T.tudo}</b>
-                    {T.nJogos(sel.length)}
-                </>
-            ),
-            rotulo: precisaMapa ? T.escolherCadeira : T.revisar,
+            apoio: falta ? T.falta(falta) : undefined,
+            ...linhasDoTotal(P),
+            rotulo: falta ? T.continuar : precisaMapa ? T.escolherCadeira : T.verResumo,
             ok: !falta,
             acao: () => {
                 if (precisaMapa) {
                     if (!fimDaReserva) setFimDaReserva(Date.now() + 10 * 60 * 1000);
+                    setSetorDoMapa([...setoresComCadeira().keys()][0]);
                     ir("cadeiras");
                 } else ir("resumo");
             },
         };
     } else if (P && etapa === "cadeiras") {
-        const porSetor = new Map<string, string[]>();
-        sel.forEach((jid) => {
-            const x = ingressoDoJogo(escolha[jid])!;
-            if (setorDoEstadio(x.setorId)?.comCadeira) porSetor.set(x.setorId, [...(porSetor.get(x.setorId) ?? []), jid]);
-        });
+        const porSetor = setoresComCadeira();
+        const ativo = setorDoMapa && porSetor.has(setorDoMapa) ? setorDoMapa : [...porSetor.keys()][0];
+        const jogosDoAtivo = porSetor.get(ativo) ?? [];
+        contexto = nomeDoSetor(ativo);
+        titulo = T.tituloCadeira;
+        esquerda = (
+            <div className="flex h-full flex-col gap-3 bg-primary p-4 lg:overflow-auto lg:rounded-2xl lg:p-6 lg:ring-1 lg:ring-secondary">
+                <h2 className="text-md font-semibold text-primary">{nomeDoSetor(ativo)}</h2>
+                <div className="flex flex-1 items-center justify-center">
+                    <MapaDeCadeiras E={E} jogos={jogosDoAtivo} setorId={ativo} escolhida={cadeira[ativo]} onEscolher={(c) => setCadeira({ ...cadeira, [ativo]: c })} />
+                </div>
+            </div>
+        );
         corpo = (
             <>
-                <Voltar rotulo={T.voltarIngresso} onClick={() => ir("ingressos")} />
-                <Titulo passo={3} titulo={T.tituloCadeira} />
-                <Caixa tom="info" titulo={T.mesmaCadeira}>
-                    {T.mesmaCadeiraDica}
-                </Caixa>
-                {[...porSetor.entries()].map(([setorId, jogos]) => {
-                    const livres = todasAsCadeiras().filter((c) => estadoDaCadeira(E, jogos, setorId, c) === "livre").length;
-                    return (
-                        <section key={setorId} className="flex flex-col gap-2 rounded-2xl bg-primary p-4 ring-1 ring-secondary">
-                            <h3 className="text-md font-semibold text-primary">{nomeDoSetor(setorId)}</h3>
-                            <p className="text-sm text-tertiary">{T.valePara(jogos.length, jogos.map((j) => jogoDoPacote(j)!.adversario).join(", "), livres)}</p>
-                            <MapaDeCadeiras E={E} jogos={jogos} setorId={setorId} escolhida={cadeira[setorId]} onEscolher={(c) => setCadeira({ ...cadeira, [setorId]: c })} />
-                            {cadeira[setorId] && (
-                                <Caixa tom="sucesso" titulo={T.reservada(cadeira[setorId], jogos.length)}>
-                                    {T.reservadaDica}
-                                </Caixa>
-                            )}
-                        </section>
-                    );
-                })}
+                <p className="-mt-3 text-sm text-tertiary">{T.mesmaCadeira}</p>
+                <ul className="flex flex-col gap-4">
+                    {[...porSetor.entries()].map(([setorId, jogos]) => {
+                        const livres = todasAsCadeiras().filter((c) => estadoDaCadeira(E, jogos, setorId, c) === "livre").length;
+                        return (
+                            <li key={setorId} className={cx("flex items-start gap-3 rounded-2xl bg-primary p-5 ring-1", setorId === ativo ? "ring-2 ring-brand" : "ring-secondary")}>
+                                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                                    <span className="text-lg font-semibold text-primary">{nomeDoSetor(setorId)}</span>
+                                    <span className="flex flex-wrap gap-2">
+                                        <Chip>{T.valePara(jogos.length)}</Chip>
+                                        {cadeira[setorId] ? <Chip tom="sucesso">{T.cadeira(cadeira[setorId])}</Chip> : <Chip>{T.livres(livres)}</Chip>}
+                                    </span>
+                                    {!cadeira[setorId] && <span className="text-sm text-tertiary">{T.semCadeira}</span>}
+                                </div>
+                                {porSetor.size > 1 && setorId !== ativo && (
+                                    <Button
+                                        color="link-color"
+                                        size="md"
+                                        onClick={() => {
+                                            setSetorDoMapa(setorId);
+                                            document.querySelector("main")?.scrollTo({ top: 0, behavior: "smooth" });
+                                        }}
+                                    >
+                                        {T.verNoMapa}
+                                    </Button>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
             </>
         );
         const falta = [...porSetor.keys()].filter((s) => !cadeira[s]).length;
         const s = Math.max(0, Math.round(((fimDaReserva ?? agora) - agora) / 1000));
         barra = {
-            info: (
+            apoio: (
                 <>
-                    <b className="block text-md text-primary">{falta ? T.escolhaCadeira : T.cadeiraEscolhida}</b>
-                    {T.reserva} <span className="font-bold tabular-nums">{`${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`}</span>
+                    {T.tempo} <span className="font-bold text-primary tabular-nums">{`${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`}</span>
                 </>
             ),
-            rotulo: T.revisar,
+            ...linhasDoTotal(P),
+            rotulo: T.verResumo,
             ok: !falta,
             acao: () => ir("resumo"),
         };
     } else if (P && etapa === "resumo") {
-        const f = faixaPara(E, P, sel.length);
-        const cheio = sel.reduce((s, jid) => s + precoDe(ingressoDoJogo(escolha[jid])!), 0);
-        const total = sel.reduce((s, jid) => s + precoNoPacote(precoDe(ingressoDoJogo(escolha[jid])!), f, P.desconto.tipo), 0);
-        const precisaMapa = sel.some((jid) => setorDoEstadio(ingressoDoJogo(escolha[jid])!.setorId)?.comCadeira);
-        const parcelas = m.pagamento.cartao ? Array.from({ length: m.pagamento.parcelas }, (_, i) => i + 1) : [];
+        const v = valores(P)!;
         const linhas = sel.map((jid) => {
             const x = ingressoDoJogo(escolha[jid])!;
             return { jogoId: jid, x, cadeira: setorDoEstadio(x.setorId)?.comCadeira ? cadeira[x.setorId] : undefined };
         });
         const pagar = () => {
-            // Protótipo: simula o ingresso esgotar no meio da compra; o torcedor troca só esse jogo (PMC-40).
+            // Protótipo: simula o ingresso esgotar no meio da compra; o torcedor troca só esse jogo (PMC-41).
             if (simular) {
                 setSimular(false);
                 const jid = sel[1] ?? sel[0];
-                const x = ingressoDoJogo(escolha[jid])!;
-                setErroJogo({ jogoId: jid, msg: T.esgotou(`${nomeDoSetor(x.setorId)} · ${x.nome}`, jogoDoPacote(jid)!.adversario) });
+                setErroJogo({ jogoId: jid, ingresso: ingressoDoJogo(escolha[jid])!.nome });
                 return;
             }
             registrarCompraDePacote(P.id, escolha, cadeira);
-            setPago({ total, linhas });
+            setPago({ total: v.total, linhas });
             setFimDaReserva(null);
             ir("pronto");
         };
+        contexto = P.nome;
+        titulo = T.tituloResumo;
         corpo = (
             <>
-                <Voltar rotulo={T.voltar} onClick={() => ir(precisaMapa ? "cadeiras" : "ingressos")} />
-                <Titulo passo={4} titulo={T.tituloResumo} />
-                {erroJogo && (
-                    <Caixa tom="erro" titulo={erroJogo.msg}>
-                        {T.esgotouDica}
-                    </Caixa>
-                )}
-                <ul className="divide-y divide-secondary overflow-hidden rounded-xl ring-1 ring-secondary">
+                {erroJogo && <Caixa tom="erro" titulo={T.esgotou(jogoDoPacote(erroJogo.jogoId)!.adversario)}>{T.esgotouDica(erroJogo.ingresso)}</Caixa>}
+                <ul className="flex flex-col gap-4">
                     {linhas.map(({ jogoId, x, cadeira: c }) => {
                         const j = jogoDoPacote(jogoId)!;
                         const ruim = erroJogo?.jogoId === jogoId;
                         return (
-                            <li key={jogoId} className={cx("flex flex-col gap-0.5 px-4 py-3", ruim ? "bg-error-primary" : "bg-primary")}>
-                                <span className="text-sm font-semibold text-primary">{j.nome}</span>
-                                <span className="text-xs text-tertiary">{`${diaDoJogo(j.data)} · ${nomeDoSetor(x.setorId)} · ${x.nome}${c ? T.cadeira(c) : ""}`}</span>
+                            <li key={jogoId} className={cx("flex flex-col gap-3 rounded-2xl bg-primary p-5 ring-1", ruim ? "ring-2 ring-error" : "ring-secondary")}>
+                                <span className="text-md font-semibold text-primary">{j.nome}</span>
+                                <span className="flex flex-wrap gap-2">
+                                    <Chip>{diaDoJogo(j.data)}</Chip>
+                                    <Chip>{horaDoJogo(j.data)}</Chip>
+                                    <Chip>{nomeDoSetor(x.setorId)}</Chip>
+                                    <Chip>{x.nome}</Chip>
+                                    {c && <Chip>{T.cadeira(c)}</Chip>}
+                                </span>
                                 {ruim && (
                                     <div>
                                         <Button
-                                            color="link-color"
-                                            size="sm"
+                                            color="secondary"
+                                            size="md"
                                             onClick={() => {
                                                 setErroJogo(null);
                                                 setModo("jogo");
@@ -599,73 +692,34 @@ export function CompraDePacotes() {
                         );
                     })}
                 </ul>
-                <section className="flex gap-3 rounded-2xl bg-primary p-4 ring-1 ring-secondary">
-                    <Ticket01 className="size-5 shrink-0 text-fg-quaternary" aria-hidden="true" />
-                    <div>
-                        <p className="text-sm font-semibold text-primary">{T.acesso}</p>
-                        <p className="text-sm text-tertiary">{T.acessoDica}</p>
-                    </div>
-                </section>
-                <section className="flex flex-col gap-3 rounded-2xl bg-primary p-4 ring-1 ring-secondary">
-                    <p className="text-sm font-semibold text-primary">{T.pagamento}</p>
-                    <RadioGroup aria-label={T.pagamento} value={metodo} onChange={(v) => setMetodo(v as "pix" | "cartao")} className="gap-2">
-                        {m.pagamento.pix && <RadioButton value="pix" label={T.pix} hint={T.pixDica} className="rounded-xl p-3 ring-1 ring-secondary data-[selected]:ring-2 data-[selected]:ring-brand" />}
-                        {m.pagamento.cartao && <RadioButton value="cartao" label={T.cartao} className="rounded-xl p-3 ring-1 ring-secondary data-[selected]:ring-2 data-[selected]:ring-brand" />}
-                    </RadioGroup>
-                    {metodo === "cartao" && (
-                        <NativeSelect aria-label={T.parcelas} options={parcelas.map((n) => ({ value: String(n), label: T.parcela(n, brl(total / n), m.pagamento.juros !== "organizador") }))} />
-                    )}
-                </section>
-                <section className="flex flex-col gap-1 rounded-2xl bg-primary p-4 text-sm ring-1 ring-secondary">
-                    <div className="flex justify-between text-tertiary">
-                        <span>{T.linhaIngressos(sel.length, P.nome)}</span>
-                    </div>
-                    {f && (
-                        <div className="flex justify-between gap-3 text-tertiary">
-                            <span>{T.descontoDoPacote}</span>
-                            <span className="text-right font-semibold text-success-primary">
-                                {P.desconto.tipo === "valor" ? `−${brl(f.valor)} por ingresso` : `${f.valor}%`}
-                                {T.economiza(brl(cheio - total))}
-                            </span>
-                        </div>
-                    )}
-                    <div className="mt-2 flex justify-between border-t border-secondary pt-3 text-lg font-bold text-primary">
-                        <span>{T.total}</span>
-                        <span className="tabular-nums">{brl(total)}</span>
-                    </div>
-                </section>
-                <p className="text-xs text-tertiary">{T.notaJuridica}</p>
+                <p className="flex items-center gap-2 text-sm text-tertiary">
+                    <InfoCircle className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                    {T.acesso}
+                </p>
+                <p className="text-xs text-quaternary">{T.notaJuridica}</p>
             </>
         );
-        barra = {
-            info: (
-                <>
-                    <b className="block text-md text-primary">{brl(total)}</b>
-                    {T.nIngressos(sel.length)}
-                </>
-            ),
-            rotulo: T.pagar,
-            ok: !erroJogo,
-            acao: pagar,
-        };
+        barra = { ...linhasDoTotal(P), rotulo: T.pagar, ok: !erroJogo, acao: pagar };
     } else if (P && etapa === "pronto" && pago) {
         corpo = (
             <>
                 <section className="flex flex-col items-center gap-2 rounded-2xl bg-primary p-7 text-center ring-1 ring-secondary">
                     <CheckCircle className="size-10 text-success-primary" aria-hidden="true" />
-                    <h1 className="text-xl font-semibold text-primary">{T.pronto(pago.linhas.length)}</h1>
+                    <h2 className="text-xl font-bold text-primary">{T.pronto(pago.linhas.length)}</h2>
                     <p className="text-sm text-tertiary">{T.prontoDica(P.nome, brl(pago.total))}</p>
                 </section>
-                <ul className="divide-y divide-secondary overflow-hidden rounded-xl ring-1 ring-secondary">
+                <ul className="flex flex-col gap-4">
                     {pago.linhas.map(({ jogoId, x, cadeira: c }) => {
                         const j = jogoDoPacote(jogoId)!;
                         return (
-                            <li key={jogoId} className="flex gap-3 bg-primary px-4 py-3">
-                                <CheckCircle className="size-5 shrink-0 text-success-primary" aria-hidden="true" />
-                                <div className="flex flex-col">
-                                    <span className="text-sm font-semibold text-primary">{j.nome}</span>
-                                    <span className="text-xs text-tertiary">{`${diaDoJogo(j.data)} · ${nomeDoSetor(x.setorId)} · ${x.nome}${c ? T.cadeira(c) : ""}`}</span>
-                                </div>
+                            <li key={jogoId} className="flex flex-col gap-3 rounded-2xl bg-primary p-5 ring-1 ring-secondary">
+                                <span className="text-md font-semibold text-primary">{j.nome}</span>
+                                <span className="flex flex-wrap gap-2">
+                                    <Chip>{diaDoJogo(j.data)}</Chip>
+                                    <Chip>{nomeDoSetor(x.setorId)}</Chip>
+                                    <Chip>{x.nome}</Chip>
+                                    {c && <Chip>{T.cadeira(c)}</Chip>}
+                                </span>
                             </li>
                         );
                     })}
@@ -683,108 +737,153 @@ export function CompraDePacotes() {
         return n;
     };
 
-    return (
-        <div className="min-h-screen bg-secondary_subtle pb-32">
-            {/* Ferramentas de protótipo (fora da interface do torcedor). */}
-            <div className="flex flex-wrap items-center gap-2 bg-gray-900 px-4 py-2 text-xs text-white">
-                <span className="font-semibold opacity-70">{T.prototipo}</span>
-                <a className="rounded-full px-2.5 py-1 font-semibold hover:bg-white/10" href={`/backstage/pacotes/${m.id}/pacotes`}>
-                    {T.backstage}
-                </a>
-                <span className="opacity-70">{T.perfil}</span>
-                {PERFIS.map((p) => (
-                    <button
-                        key={p}
-                        type="button"
-                        aria-pressed={p === perfil}
-                        onClick={() => {
-                            setParams(linkDoPerfil(p));
-                            setEtapa("pacotes");
-                        }}
-                        className={cx("rounded-full px-2.5 py-1 font-semibold", p === perfil ? "bg-white text-gray-900" : "hover:bg-white/10")}
-                    >
-                        {PUBLICOS_DO_PACOTE[p]}
-                    </button>
-                ))}
+    // Voltar, na seta da barra do evento (como no link de compra real).
+    const anterior: Partial<Record<Etapa, Etapa>> = {
+        jogos: "pacotes",
+        ingressos: "jogos",
+        cadeiras: "ingressos",
+        resumo: setoresComCadeira().size > 0 ? "cadeiras" : "ingressos",
+    };
+    const voltar = anterior[etapa];
+
+    const ferramentas = (
+        // Ferramentas de protótipo (fora da interface do torcedor).
+        <div className="flex shrink-0 flex-wrap items-center gap-2 bg-gray-900 px-4 py-2 text-xs text-white">
+            <span className="font-semibold opacity-70">{T.prototipo}</span>
+            <a className="rounded-full px-2.5 py-1 font-semibold hover:bg-white/10" href={`/backstage/pacotes/${m.id}/pacotes`}>
+                {T.backstage}
+            </a>
+            <span className="opacity-70">{T.perfil}</span>
+            {PERFIS.map((p) => (
                 <button
+                    key={p}
                     type="button"
-                    title={T.simularDica}
-                    aria-pressed={simular}
+                    aria-pressed={p === perfil}
                     onClick={() => {
-                        const n = linkDoPerfil(perfil);
-                        if (!simular) n.set("esgota", "1");
-                        setParams(n);
-                    }}
-                    className={cx("rounded-full px-2.5 py-1 font-semibold", simular ? "bg-white text-gray-900" : "hover:bg-white/10")}
-                >
-                    {T.simular}
-                </button>
-                <button
-                    type="button"
-                    onClick={() => {
-                        restaurarPacotesMultieventos();
+                        setParams(linkDoPerfil(p));
                         setEtapa("pacotes");
-                        toast.success(T.restaurado);
                     }}
-                    className="ml-auto rounded-full px-2.5 py-1 font-semibold hover:bg-white/10"
+                    className={cx("rounded-full px-2.5 py-1 font-semibold", p === perfil ? "bg-white text-gray-900" : "hover:bg-white/10")}
                 >
-                    {T.restaurar}
+                    {PUBLICOS_DO_PACOTE[p]}
                 </button>
-            </div>
-            <header className="border-b border-secondary bg-primary">
-                <div className="mx-auto flex max-w-160 items-center gap-2 px-4 py-3">
-                    <span className="text-lg font-bold text-primary">{T.marca}</span>
-                    <span className="text-xs text-tertiary">{T.clube}</span>
-                    <span className="ml-auto text-sm text-tertiary">{T.ola(PUBLICOS_DO_PACOTE[perfil])}</span>
-                </div>
-            </header>
-            <main className="mx-auto flex max-w-160 flex-col gap-4 px-4 py-5">{corpo}</main>
-            {barra && (
-                <div className="fixed inset-x-0 bottom-0 z-20 border-t border-secondary bg-primary pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-                    {/* Mesma coluna do conteúdo (max-w-160 com 16 px de cada lado): o total e o botão alinham com os cartões. */}
-                    <div className="mx-auto flex max-w-160 items-center gap-3 px-4">
-                        <div className="min-w-0 flex-1 text-sm text-tertiary" aria-live="polite">
-                            {barra.info}
-                        </div>
-                        <Button size="lg" isDisabled={!barra.ok} onClick={barra.acao}>
-                            {barra.rotulo}
-                        </Button>
+            ))}
+            <button
+                type="button"
+                title={T.simularDica}
+                aria-pressed={simular}
+                onClick={() => {
+                    const n = linkDoPerfil(perfil);
+                    if (!simular) n.set("esgota", "1");
+                    setParams(n);
+                }}
+                className={cx("rounded-full px-2.5 py-1 font-semibold", simular ? "bg-white text-gray-900" : "hover:bg-white/10")}
+            >
+                {T.simular}
+            </button>
+            <button
+                type="button"
+                onClick={() => {
+                    restaurarPacotesMultieventos();
+                    setEtapa("pacotes");
+                    toast.success(T.restaurado);
+                }}
+                className="ml-auto rounded-full px-2.5 py-1 font-semibold hover:bg-white/10"
+            >
+                {T.restaurar}
+            </button>
+        </div>
+    );
+
+    return (
+        <CheckoutIngresse titulo={m.nome} usuario={T.usuario} capa={CAPA} ferramentas={ferramentas} onVoltar={voltar ? () => ir(voltar) : undefined}>
+            <div className="grid w-full grid-cols-1 lg:h-full lg:grid-cols-[1fr_640px] lg:gap-6 lg:p-6">
+                <div className="min-h-0 lg:h-full">{esquerda}</div>
+                <section className="flex flex-col bg-primary lg:min-h-0 lg:overflow-hidden lg:rounded-2xl lg:ring-1 lg:ring-secondary">
+                    <div id="painel-da-compra" className="flex flex-col gap-6 px-4 pt-6 pb-6 md:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+                        {titulo && (
+                            <div className="flex flex-wrap items-start justify-between gap-4">
+                                <div className="flex min-w-0 flex-col gap-1">
+                                    {contexto && <span className="text-sm text-tertiary">{contexto}</span>}
+                                    <h2 className="text-xl font-bold text-primary md:text-display-xs">{titulo}</h2>
+                                </div>
+                                {etapa !== "resumo" && (
+                                    <Button color="secondary" size="md" iconLeading={Tag01} onClick={() => setCupomAberto(true)}>
+                                        {T.cupom}
+                                    </Button>
+                                )}
+                            </div>
+                        )}
+                        {corpo}
                     </div>
-                </div>
+                    {barra && (
+                        <div className="hidden lg:block">
+                            <BarraTotal variante="painel" apoio={barra.apoio} linhas={barra.linhas} total={barra.total} rotulo={barra.rotulo} ok={barra.ok} onAvancar={barra.acao} />
+                        </div>
+                    )}
+                </section>
+            </div>
+            {barra && (
+                <>
+                    <div className="h-48 lg:hidden" aria-hidden="true" />
+                    <div className="fixed inset-x-0 bottom-0 z-20 lg:hidden">
+                        <BarraTotal variante="rodape" apoio={barra.apoio} linhas={barra.linhas} total={barra.total} rotulo={barra.rotulo} ok={barra.ok} onAvancar={barra.acao} />
+                    </div>
+                </>
             )}
-        </div>
+            <CupomModal isOpen={cupomAberto} onClose={() => setCupomAberto(false)} onAplicar={() => T.cupomInvalido} />
+        </CheckoutIngresse>
     );
 }
 
-function Voltar({ rotulo, onClick }: { rotulo: string; onClick: () => void }) {
+/** Mapa do estádio; "Ver no mapa" destaca o setor com um anel e o nome dele. */
+function MapaDoEstadio({ foco }: { foco: string | null }) {
+    const pos = foco ? NO_MAPA[foco] : undefined;
     return (
-        <div>
-            <Button color="tertiary" size="md" iconLeading={ArrowLeft} onClick={onClick} className="-ml-3">
-                {rotulo}
-            </Button>
+        <div className="flex h-[280px] items-center justify-center overflow-hidden bg-secondary sm:h-[360px] lg:h-full">
+            <div className="relative aspect-[1698/1384] h-full max-w-full">
+                <img src={MAPA} alt={T.mapa} className="size-full object-contain" />
+                <AnimatePresence>
+                    {pos && foco && (
+                        <motion.div
+                            key={foco}
+                            initial={{ opacity: 0, scale: 0.6 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.6 }}
+                            transition={{ duration: 0.2, ease: "easeOut" }}
+                            className="pointer-events-none absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1"
+                            style={{ left: `${pos[0]}%`, top: `${pos[1]}%` }}
+                        >
+                            <span className="relative flex size-8">
+                                <span className="absolute inset-0 animate-ping rounded-full bg-brand-solid opacity-40 motion-reduce:animate-none" />
+                                <span className="relative m-auto size-4 rounded-full bg-brand-solid ring-4 ring-white" />
+                            </span>
+                            <span className="rounded-md bg-primary-solid px-2 py-1 text-xs font-semibold whitespace-nowrap text-white shadow-md">{nomeDoSetor(foco)}</span>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+            </div>
         </div>
     );
 }
 
-function Titulo({ passo, titulo }: { passo: number; titulo: string }) {
+function Chip({ children, tom = "neutro", ...rest }: { children: ReactNode; tom?: "neutro" | "sucesso"; "aria-label"?: string }) {
     return (
-        <div className="flex flex-col gap-1">
-            <span className="text-xs font-semibold tracking-wide text-tertiary uppercase">{T.passo(passo)}</span>
-            <h1 className="text-xl font-semibold text-primary">{titulo}</h1>
-        </div>
+        <Badge size="md" type="color" color={tom === "sucesso" ? "success" : "gray"} {...rest}>
+            {children}
+        </Badge>
     );
 }
 
-function Caixa({ tom, titulo, children }: { tom: "info" | "alerta" | "erro" | "sucesso"; titulo?: string; children?: ReactNode }) {
+function Caixa({ tom, titulo, children }: { tom: "info" | "alerta" | "erro"; titulo?: string; children?: ReactNode }) {
     const estilos = {
         info: ["bg-secondary ring-1 ring-secondary", "text-primary", InfoCircle],
         alerta: ["bg-warning-primary", "text-warning-primary", AlertCircle],
         erro: ["bg-error-primary", "text-error-primary", AlertCircle],
-        sucesso: ["bg-success-primary", "text-success-primary", CheckCircle],
     } as const;
     const [fundo, texto, Icone] = estilos[tom];
     return (
-        <div role={tom === "erro" || tom === "alerta" ? "alert" : "status"} className={cx("flex gap-3 rounded-xl px-4 py-3 text-sm", fundo)}>
+        <div role={tom === "info" ? "status" : "alert"} className={cx("flex gap-3 rounded-xl px-4 py-3 text-sm", fundo)}>
             <Icone className={cx("mt-0.5 size-5 shrink-0", texto)} aria-hidden="true" />
             <div className="flex flex-col gap-0.5">
                 {titulo && <p className={cx("font-semibold", texto)}>{titulo}</p>}
