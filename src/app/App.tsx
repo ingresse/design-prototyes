@@ -185,6 +185,10 @@ import { TransferirInscricao as CarteiraWebTransferir } from '../produtos/cartei
 import { TrocaOnboardingWeb as CarteiraWebTrocaOnboarding } from '../produtos/carteira-web/pages/TrocaOnboardingWeb';
 import { MeusDependentes as CarteiraWebDependentes } from '../produtos/carteira-web/pages/meus-dependentes';
 import { SelecionarPerfil as CarteiraWebSelecionarPerfil } from '../produtos/carteira-web/pages/selecionar-perfil';
+import { Inscricoes as CarteiraInscricoes } from '../produtos/carteira-web/troca-de-inscricao/pages/inscricoes';
+import { Trocar as CarteiraTrocar } from '../produtos/carteira-web/troca-de-inscricao/pages/trocar';
+import { Perguntas as CarteiraPerguntas } from '../produtos/carteira-web/troca-de-inscricao/pages/perguntas';
+import { Pagamento as CarteiraPagamento, TrocaConfirmada as CarteiraTrocaConfirmada } from '../produtos/carteira-web/troca-de-inscricao/pages/pagamento';
 import { Home as RevendaHome } from '../produtos/novos-negocios/home/pages/Home';
 import { Evento as RevendaEvento } from '../produtos/novos-negocios/evento/pages/Evento';
 import { Inicio as RevendaInicio } from '../produtos/novos-negocios/inicio/pages/inicio';
@@ -492,6 +496,12 @@ export default function App() {
         <Route path="/carteira-web/dependentes/onboarding" element={<CarteiraWeb />} />
         <Route path="/carteira-web/dependentes" element={<CarteiraWebDependentes />} />
         <Route path="/carteira-web/selecionar" element={<CarteiraWebSelecionarPerfil />} />
+        {/* Troca de inscrição pela carteira (TS-1819), ligada ao Backstage Sports: mesmo storage da troca em /backstage-sports/pedidos. */}
+        <Route path="/carteira-web/inscricoes" element={<CarteiraInscricoes />} />
+        <Route path="/carteira-web/inscricoes/:itemId/trocar" element={<CarteiraTrocar />} />
+        <Route path="/carteira-web/inscricoes/:itemId/trocar/perguntas" element={<CarteiraPerguntas />} />
+        <Route path="/carteira-web/troca/:solId/pagamento" element={<CarteiraPagamento />} />
+        <Route path="/carteira-web/troca/:solId/confirmada" element={<CarteiraTrocaConfirmada />} />
         <Route path="/novos-negocios" element={<RevendaInicio />} />
         <Route path="/novos-negocios/marketplace" element={<RevendaHome />} />
         <Route path="/novos-negocios/:slug" element={<RevendaEvento />} />
