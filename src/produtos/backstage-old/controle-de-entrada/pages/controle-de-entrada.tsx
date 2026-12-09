@@ -119,7 +119,7 @@ export function ControleDeEntrada({ versao = "v1" }: { versao?: "v1" | "v2" }) {
         falharValidacao: false,
         falharDesfazer: false,
         // V2: status e "Desfazer" sempre visíveis, sem depender do hover (toque no tablet).
-        desenho: v2 ? "colunas" : "hover",
+        desenho: "hover",
     });
     const simRef = useRef(simulacao);
     simRef.current = simulacao;

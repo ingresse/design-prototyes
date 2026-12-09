@@ -88,7 +88,7 @@ export function EntradaOrganizacao() {
     const [estados, setEstados] = useState<Record<string, EstadoLinha>>({});
     const [destaques, setDestaques] = useState<Set<string>>(new Set());
     const [pedido, setPedido] = useState<{ ingresso: IngressoEntrada; acao: AcaoEntrada; eventoId: string } | null>(null);
-    const [simulacao, setSimulacao] = useState<Simulacao>({ falharCarregamento: false, falharValidacao: false, falharDesfazer: false, desenho: "colunas" });
+    const [simulacao, setSimulacao] = useState<Simulacao>({ falharCarregamento: false, falharValidacao: false, falharDesfazer: false, desenho: "hover" });
     const simRef = useRef(simulacao);
     simRef.current = simulacao;
 
@@ -341,7 +341,7 @@ export function EntradaOrganizacao() {
                                     estado={estados[r.ingresso.id] ?? null}
                                     atualizadoPorOutroCanal={destaques.has(r.ingresso.id)}
                                     desenho={simulacao.desenho}
-                                    evento={{ nome: r.evento.nome, id: r.evento.id, sessao: rotuloSessaoV2(r.sessao), onAbrir: () => abrirNoEvento(r) }}
+                                    evento={{ nome: r.evento.nome, id: r.evento.id, sessao: rotuloSessaoV2(r.sessao), capa: r.evento.capa, onAbrir: () => abrirNoEvento(r) }}
                                     onAlternar={(v) =>
                                         estados[r.ingresso.id]?.startsWith("erro")
                                             ? alternar(r.ingresso, r.evento.id, v)
@@ -560,7 +560,7 @@ function ChipSessao({ ativo, onPress, children, "aria-label": ariaLabel }: { ati
             aria-pressed={ativo}
             aria-label={ariaLabel}
             onClick={onPress}
-            className={cx(chip, "cursor-pointer hover:bg-primary_hover", ativo && "bg-brand-solid text-white ring-transparent hover:bg-brand-solid_hover")}
+            className={cx(chip, "cursor-pointer hover:bg-secondary_hover hover:text-primary", ativo && "bg-brand-solid text-white ring-transparent hover:bg-brand-solid_hover")}
         >
             {children}
         </button>

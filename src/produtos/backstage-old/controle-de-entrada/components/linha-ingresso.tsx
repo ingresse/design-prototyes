@@ -24,6 +24,8 @@ export interface EventoDaLinha {
     id: string;
     /** "Sessão de hoje às 20h". */
     sessao: string;
+    /** Capa do evento (3x4), para reconhecer o evento de relance. */
+    capa?: string;
     onAbrir: () => void;
 }
 
@@ -99,14 +101,17 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                     <span className="truncate font-mono text-sm text-tertiary tabular-nums">{ingresso.codigo}</span>
                 </div>
                 {evento && (
-                    <div className="flex min-w-0 flex-col gap-1">
-                        <span className="truncate text-sm font-medium text-primary" title={evento.nome}>
-                            {evento.nome}
-                        </span>
-                        <span className="truncate text-sm text-tertiary tabular-nums">
-                            ID {evento.id} · {evento.sessao}
-                        </span>
-                        <LinkAbrir evento={evento} nomePessoa={ingresso.nome} />
+                    <div className="flex min-w-0 items-center gap-3">
+                        {evento.capa && <img src={evento.capa} alt="" className="aspect-[3/4] w-12 shrink-0 rounded-md object-cover" />}
+                        <div className="flex min-w-0 flex-col gap-1">
+                            <span className="truncate text-sm font-medium text-primary" title={evento.nome}>
+                                {evento.nome}
+                            </span>
+                            <span className="truncate text-sm text-tertiary tabular-nums">
+                                ID {evento.id} · {evento.sessao}
+                            </span>
+                            <LinkAbrir evento={evento} nomePessoa={ingresso.nome} />
+                        </div>
                     </div>
                 )}
             </div>
@@ -331,7 +336,11 @@ function LinkAbrir({ evento, nomePessoa }: { evento: EventoDaLinha; nomePessoa: 
 function EventoCompacto({ evento, nomePessoa }: { evento: EventoDaLinha; nomePessoa: string }) {
     return (
         <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-            <Calendar className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+            {evento.capa ? (
+                <img src={evento.capa} alt="" className="aspect-[3/4] w-6 shrink-0 rounded-sm object-cover" />
+            ) : (
+                <Calendar className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+            )}
             <span className="min-w-0 truncate font-medium text-primary">{evento.nome}</span>
             <span className="whitespace-nowrap text-tertiary tabular-nums">
                 ID {evento.id} · {evento.sessao}
