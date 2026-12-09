@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { AlertCircle, RefreshCw01, SearchLg, Ticket02 } from "@untitledui/icons";
+import { AlertCircle, CheckCircle, ChevronDown, ChevronUp, RefreshCw01, SearchLg, Ticket02 } from "@untitledui/icons";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
-import { Select } from "@/components/base/select/select";
+import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
 import { cx } from "@/utils/cx";
 import { BackstageLayout } from "../../components/Backstage";
 import { ROTA_ENTRADA_V2_EVENTO, ativarEntradaV2 } from "../../components/experimento-entrada-v2";
@@ -23,9 +23,11 @@ import {
     dataEvento,
     eventosEmOperacao,
     garantirEventosNoBackstage,
+    aberturaSessao,
     horaSessao,
     rotuloSessaoV2,
-    sessoesEmOperacao,
+    sessoesDoCard,
+    situacaoSessao,
     useVersaoIngressos,
     type EventoV2,
     type ResultadoBusca,
@@ -38,7 +40,6 @@ type Consulta = "ociosa" | "carregando" | "ok" | "erro";
 const ESPERA_DIGITACAO = 350;
 const ATRASO_BUSCA = 700;
 const ATRASO_ACAO = 1100;
-const TODOS = "todos";
 
 /** Atalhos do painel de simulação: cada um mostra um cenário da busca. */
 const CENARIOS: Array<{ rotulo: string; termo?: string; evento?: string; sessao?: string }> = [
@@ -62,8 +63,9 @@ export function EntradaEventoV2() {
 
 /**
  * Controle de entrada V2, nível da organização: sem escolher evento, a pessoa busca o ingresso em todos os
- * eventos em operação agora, identifica o evento (nome, ID e sessão) e valida ou desfaz a validação. Os filtros
- * Evento e Sessão restringem a busca; só com filtros, a tela lista o recorte (hipótese).
+ * eventos em operação agora, identifica o evento (nome, ID e sessão) e valida ou desfaz a validação. Os cards
+ * dos eventos são o filtro: tocar no card limita a busca ao evento e os chips de horário, à sessão. Só com o
+ * filtro, a tela lista o recorte (hipótese).
  */
 export function EntradaOrganizacao() {
     const navigate = useNavigate();
@@ -138,29 +140,15 @@ export function EntradaOrganizacao() {
         return e && s ? { evento: e, sessao: s } : undefined;
     }, [sessao, emOperacao]);
 
-    const opcoesEvento = [
-        { id: TODOS, label: "Todos os eventos" },
-        ...emOperacao.map((e) => ({ id: e.id, label: e.nome, supportingText: `ID ${e.id}` })),
-    ];
-    // Com um evento: só os horários dele. Com todos: cada sessão com o evento (o Select do DS não tem grupos).
-    const opcoesSessao = [
-        { id: TODOS, label: "Todas as sessões" },
-        ...(eventoSel ? [eventoSel] : emOperacao).flatMap((e) =>
-            sessoesEmOperacao(e).map((s) =>
-                eventoSel ? { id: chaveSessao(e.id, s.id), label: horaSessao(s) } : { id: chaveSessao(e.id, s.id), label: `${e.nome} · ${horaSessao(s)}`, supportingText: `ID ${e.id}` },
-            ),
-        ),
-    ];
-
     const escolherEvento = (id: string | null) => {
         setEventoId(id);
         // Trocar de evento limpa a sessão (ela é de outro evento).
         if (!id || !sessao?.startsWith(`${id}:`)) setSessao(null);
     };
-    const escolherSessao = (chave: string | null) => {
+    /** Chip de horário: escolhe a sessão e o evento dela; "Todas" (chave nula) mantém o evento e tira a sessão. */
+    const escolherSessao = (eventoDoChip: string, chave: string | null) => {
+        setEventoId(eventoDoChip);
         setSessao(chave);
-        // Escolher a sessão com "Todos os eventos" já leva o evento junto.
-        if (chave) setEventoId(chave.split(":")[0]);
     };
     const limparFiltros = () => {
         setEventoId(null);
@@ -228,80 +216,58 @@ export function EntradaOrganizacao() {
     return (
         <BackstageLayout activeProducer="entrada" showEventContext={false} compactoAteXl>
             <TemaEntrada>
-                <CabecalhoEntrada titulo="Controle de entrada" apoio="Busque e valide ingressos de todos os eventos em operação agora." />
+                <CabecalhoEntrada titulo="Controle de entrada" />
 
-                <main className="flex flex-1 flex-col gap-5 px-4 pt-2 pb-10 md:px-6">
-                    {emOperacao.length > 0 && <PreviaEventos eventos={emOperacao} selecionado={eventoId} onEscolher={(id) => escolherEvento(id === eventoId ? null : id)} />}
+                <main className="flex flex-1 flex-col gap-8 px-4 pt-2 pb-10 md:px-6">
+                    {emOperacao.length > 0 && (
+                        <PreviaEventos
+                            eventos={emOperacao}
+                            selecionado={eventoId}
+                            sessao={sessao}
+                            onEscolher={(id) => escolherEvento(id === eventoId ? null : id)}
+                            onEscolherSessao={escolherSessao}
+                        />
+                    )}
 
-                    {/* Busca em destaque e, ao lado (embaixo no tablet), Evento e Sessão. */}
-                    <div className="flex flex-col gap-2">
-                        <div className="flex flex-col gap-3 xl:flex-row xl:items-end">
-                            <div className="min-w-0 flex-1">
-                                <Input
-                                    size="md"
-                                    label="Busca"
-                                    icon={SearchLg}
-                                    aria-label="Buscar ingresso por nome, CPF, outro documento ou código"
-                                    placeholder="Busque por nome, CPF ou código"
-                                    value={termo}
-                                    onChange={setTermo}
-                                    autoFocus
-                                />
-                            </div>
-                            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-                                <div className="w-full sm:w-64">
-                                    <Select
-                                        size="md"
-                                        label="Evento"
-                                        popoverClassName="tema-entrada"
-                                        selectedKey={eventoId ?? TODOS}
-                                        onSelectionChange={(k) => k && escolherEvento(k === TODOS ? null : String(k))}
-                                        items={opcoesEvento}
-                                    >
-                                        {(item) => (
-                                            <Select.Item id={item.id} supportingText={item.supportingText} selectionIndicator="none">
-                                                {item.label}
-                                            </Select.Item>
-                                        )}
-                                    </Select>
-                                </div>
-                                <div className="w-full sm:w-64">
-                                    <Select
-                                        size="md"
-                                        label="Sessão"
-                                        popoverClassName="tema-entrada"
-                                        selectedKey={sessao ?? TODOS}
-                                        onSelectionChange={(k) => k && escolherSessao(k === TODOS ? null : String(k))}
-                                        items={opcoesSessao}
-                                    >
-                                        {(item) => (
-                                            <Select.Item id={item.id} supportingText={item.supportingText} selectionIndicator="none">
-                                                {item.label}
-                                            </Select.Item>
-                                        )}
-                                    </Select>
-                                </div>
-                                {(eventoId || sessao) && (
-                                    <Button size="md" color="tertiary" onClick={limparFiltros} className="shrink-0">
-                                        Limpar filtros
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
+                    {/* Busca separada da prévia só pelo espaço: em cima, onde procurar; embaixo, quem procurar. */}
+                    <section aria-labelledby="busca-pessoa" className="flex flex-col gap-3 pt-4">
+                        <h2 id="busca-pessoa" className="text-lg font-semibold text-primary">
+                            Busque por pessoa ou ingresso
+                        </h2>
+                        <Input
+                            size="lg"
+                            aria-labelledby="busca-pessoa"
+                            icon={SearchLg}
+                            placeholder="Nome, CPF ou código do ingresso"
+                            value={termo}
+                            onChange={setTermo}
+                            autoFocus
+                        />
                         {curto && (
                             <p className="text-sm text-tertiary" aria-live="polite">
-                                Digite pelo menos 3 caracteres para buscar.
+                                Digite ao menos 3 caracteres.
                             </p>
                         )}
-                    </div>
+                        {eventoSel && (
+                            <p className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-secondary" aria-live="polite">
+                                <span>
+                                    Buscando em <span className="font-medium text-primary">{eventoSel.nome}</span> (ID {eventoSel.id})
+                                    {sessaoSel && <>, sessão das {horaSessao(sessaoSel.sessao)}</>}
+                                </span>
+                                <span aria-hidden="true" className="text-quaternary">·</span>
+                                <Button size="sm" color="link-color" onClick={limparFiltros}>
+                                    Buscar em todos os eventos
+                                </Button>
+                            </p>
+                        )}
+                    </section>
 
                     {emOperacao.length === 0 ? (
                         <Vazio icone={SearchLg} titulo="Nenhum evento em operação agora" descricao="A busca fica disponível quando a entrada de um evento começar." />
                     ) : consulta === "ociosa" ? (
                         <Vazio
                             icone={SearchLg}
-                            titulo="Busque um ingresso"
-                            descricao="Digite o nome, o CPF ou o código para encontrar o ingresso em qualquer evento em operação. Ou escolha um evento ou sessão para listar os ingressos."
+                            titulo="Encontre a pessoa e confira se o ingresso já foi validado"
                         />
                     ) : consulta === "carregando" ? (
                         <div className="flex flex-col gap-3" role="status" aria-label="Buscando ingressos…">
@@ -346,13 +312,13 @@ export function EntradaOrganizacao() {
                                         ? `A sessão das ${horaSessao(sessaoSel.sessao)} ainda não tem ingressos emitidos. Escolha outra sessão ou busque pelo nome, CPF ou código.`
                                         : `${eventoSel?.nome} ainda não tem ingressos emitidos.`
                                 }
-                                acao={{ label: "Limpar filtros", onClick: limparFiltros }}
+                                acao={{ label: "Buscar em todos os eventos", onClick: limparFiltros }}
                             />
                         )
                     ) : (
                         <div className="flex flex-col gap-3">
                             <div className="flex flex-col gap-0.5">
-                                <p className="text-lg font-semibold text-primary" aria-live="polite">
+                                <p className="text-md font-semibold text-primary" aria-live="polite">
                                     {buscado
                                         ? recorte
                                             ? `${plural(resultados.length, "ingresso encontrado", "ingressos encontrados")} ${recorte}`
@@ -437,81 +403,166 @@ export function EntradaOrganizacao() {
 /* ------------------------- Prévia dos eventos em operação ------------------------- */
 
 /**
- * Cards compactos e horizontais com os eventos em que a busca procura (HIPÓTESE da V2: só os que estão com a
- * entrada aberta agora). Uma fileira visível (3 no desktop, 2 no tablet) e "Mostrar todos" para o resto.
- * Tocar num card filtra por aquele evento; tocar de novo tira o filtro.
+ * Cards dos eventos em que a busca procura (HIPÓTESE da V2: só os que estão com a entrada aberta agora). Uma
+ * fileira visível (3 no desktop, 2 no tablet) e "Mostrar todos" para o resto. O card é o filtro: tocar no card
+ * limita a busca ao evento; tocar de novo tira. Evento com várias sessões mostra os horários como chips.
  */
-function PreviaEventos({ eventos, selecionado, onEscolher }: { eventos: EventoV2[]; selecionado: string | null; onEscolher: (id: string) => void }) {
+function PreviaEventos({
+    eventos,
+    selecionado,
+    sessao,
+    onEscolher,
+    onEscolherSessao,
+}: {
+    eventos: EventoV2[];
+    selecionado: string | null;
+    sessao: string | null;
+    onEscolher: (id: string) => void;
+    onEscolherSessao: (eventoId: string, chave: string | null) => void;
+}) {
     const [aberto, setAberto] = useState(false);
+    // O evento escolhido nunca fica escondido atrás do "Mostrar todos".
+    const indiceSel = eventos.findIndex((e) => e.id === selecionado);
+    const expandido = aberto || indiceSel >= 3;
+    const terceiroVisivel = expandido || indiceSel === 2;
     return (
         <section aria-labelledby="previa-eventos" className="flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                    <h2 id="previa-eventos" className="text-sm font-semibold text-primary">
-                        Eventos em operação agora
-                    </h2>
-                    <Badge size="sm" type="modern" color="gray">
-                        {eventos.length}
-                    </Badge>
-                </div>
-                {eventos.length > 2 && (
-                    <Button size="sm" color="link-gray" onClick={() => setAberto((a) => !a)} aria-expanded={aberto} className={cx(eventos.length <= 3 && "xl:hidden")}>
-                        {aberto ? "Mostrar menos" : `Mostrar todos os ${eventos.length} eventos`}
-                    </Button>
-                )}
+            <div className="flex items-center gap-2">
+                <h2 id="previa-eventos" className="text-lg font-semibold text-primary">
+                    Eventos em operação agora
+                </h2>
+                <Badge size="sm" type="modern" color="gray">
+                    {eventos.length}
+                </Badge>
             </div>
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {eventos.map((e, i) => (
-                    <li key={e.id} className={cx(!aberto && (i >= 3 ? "hidden" : i === 2 ? "hidden xl:block" : undefined))}>
-                        <CardEvento evento={e} selecionado={selecionado === e.id} onClick={() => onEscolher(e.id)} />
+                    <li key={e.id} className={cx(!expandido && (i >= 3 ? "hidden" : i === 2 && !terceiroVisivel ? "hidden xl:block" : undefined))}>
+                        <CardEvento
+                            evento={e}
+                            selecionado={selecionado === e.id}
+                            sessao={selecionado === e.id ? sessao : null}
+                            onClick={() => onEscolher(e.id)}
+                            onEscolherSessao={(chave) => onEscolherSessao(e.id, chave)}
+                        />
                     </li>
                 ))}
             </ul>
+            {eventos.length > 2 && (
+                <Button
+                    size="sm"
+                    color="link-gray"
+                    iconTrailing={expandido ? ChevronUp : ChevronDown}
+                    onClick={() => setAberto((a) => !a)}
+                    aria-expanded={expandido}
+                    isDisabled={indiceSel >= 3}
+                    className={cx("self-end", eventos.length <= 3 && "xl:hidden")}
+                >
+                    {expandido ? "Mostrar menos" : `Mostrar todos os ${eventos.length} eventos`}
+                </Button>
+            )}
         </section>
     );
 }
 
-function CardEvento({ evento, selecionado, onClick }: { evento: EventoV2; selecionado: boolean; onClick: () => void }) {
-    const horas = sessoesEmOperacao(evento).map(horaSessao);
+const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const dataPorExtenso = (e: EventoV2) => {
+    const d = new Date(e.sessoes[0].inicio);
+    return `${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`;
+};
+
+function CardEvento({
+    evento,
+    selecionado,
+    sessao,
+    onClick,
+    onEscolherSessao,
+}: {
+    evento: EventoV2;
+    selecionado: boolean;
+    sessao: string | null;
+    onClick: () => void;
+    onEscolherSessao: (chave: string | null) => void;
+}) {
+    const doCard = sessoesDoCard(evento);
+    const varias = doCard.length > 1;
+    const base = `${evento.nome}, ID ${evento.id}, ${dataPorExtenso(evento)}.`;
     return (
-        <button
-            type="button"
-            onClick={onClick}
-            aria-pressed={selecionado}
-            aria-label={
-                selecionado
-                    ? `Remover filtro de ${evento.nome}, ID ${evento.id}`
-                    : `Filtrar por ${evento.nome}, ID ${evento.id}. ${horas.length === 1 ? `Sessão das ${horas[0]}` : `Sessões das ${horas.slice(0, -1).join(", ")} e ${horas.at(-1)}`}`
-            }
+        // O botão do evento cobre o card inteiro (::after); os chips ficam por cima dele, com z-index.
+        <div
             className={cx(
-                "flex w-full cursor-pointer items-center gap-3 rounded-xl bg-primary p-3 text-left ring-1 ring-border-secondary ring-inset outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2",
-                selecionado && "ring-2 ring-border-brand",
+                "relative flex h-full cursor-pointer items-center gap-3 rounded-xl bg-primary p-3 ring-1 ring-border-secondary ring-inset transition duration-100 ease-linear hover:bg-primary_hover has-[[data-card]:focus-visible]:outline-2 has-[[data-card]:focus-visible]:outline-offset-2 has-[[data-card]:focus-visible]:outline-focus-ring",
+                selecionado && "bg-secondary ring-2 ring-fg-brand-primary hover:bg-secondary",
             )}
         >
-            <img src={evento.capa} alt="" className="size-14 shrink-0 rounded-lg object-cover" />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-sm font-medium text-primary">{evento.nome}</span>
+            <img src={evento.capa} alt="" className="aspect-[3/4] w-12 shrink-0 rounded-md object-cover" />
+            {selecionado && <CheckCircle className="absolute top-3 right-3 size-5 text-fg-brand-primary" aria-hidden="true" />}
+            <div className={cx("flex min-w-0 flex-1 flex-col gap-0.5", selecionado && "pr-7")}>
+                <button
+                    type="button"
+                    data-card
+                    onClick={onClick}
+                    aria-pressed={selecionado}
+                    aria-label={selecionado ? `${base} Busca só neste evento. Toque para buscar em todos` : `${base} Buscar só neste evento`}
+                    className="cursor-pointer truncate text-left text-sm font-semibold text-primary outline-none after:absolute after:inset-0 after:rounded-xl"
+                >
+                    {evento.nome}
+                </button>
                 <span className="truncate text-sm text-tertiary tabular-nums">
                     ID {evento.id} · {dataEvento(evento)}
                 </span>
-                <span className="flex min-w-0 items-center gap-1.5 pt-0.5">
-                    <span className="size-2 shrink-0 rounded-full bg-fg-success-secondary" aria-hidden="true" title="Entrada aberta" />
-                    {horas.length === 1 ? (
-                        <span className="truncate text-sm text-secondary tabular-nums">Sessão das {horas[0]}</span>
-                    ) : (
-                        <>
-                            <span className="shrink-0 text-sm text-secondary">{horas.length} sessões</span>
-                            <span className="flex min-w-0 gap-1 overflow-hidden">
-                                {horas.map((h) => (
-                                    <Badge key={h} size="sm" type="modern" color="gray" className="tabular-nums">
-                                        {h}
-                                    </Badge>
-                                ))}
-                            </span>
-                        </>
-                    )}
-                </span>
-            </span>
+                {/* Evento de um dia só não mostra sessão: não há o que escolher. */}
+                {varias && (
+                    <div role="group" aria-label={`Sessões de ${evento.nome}`} className="pointer-events-none relative z-10 flex flex-wrap gap-2 pt-2 *:pointer-events-auto">
+                        {doCard.map((s) => {
+                            const chave = chaveSessao(evento.id, s.id);
+                            const h = horaSessao(s);
+                            if (situacaoSessao(s) !== "em-operacao") {
+                                return (
+                                    <Tooltip key={s.id} title={`Entrada abre às ${aberturaSessao(s)}`} placement="top">
+                                        <TooltipTrigger
+                                            aria-disabled="true"
+                                            aria-label={`Sessão das ${h}. Entrada abre às ${aberturaSessao(s)}`}
+                                            className={cx(chip, "cursor-not-allowed opacity-50")}
+                                        >
+                                            {h}
+                                        </TooltipTrigger>
+                                    </Tooltip>
+                                );
+                            }
+                            const ativo = sessao === chave;
+                            return (
+                                <ChipSessao key={s.id} ativo={ativo} aria-label={ativo ? `Sessão das ${h}, selecionada` : `Sessão das ${h}`} onPress={() => onEscolherSessao(ativo ? null : chave)}>
+                                    {h}
+                                </ChipSessao>
+                            );
+                        })}
+                        {selecionado && (
+                            <ChipSessao ativo={!sessao} aria-label={!sessao ? "Todas as sessões, selecionado" : "Todas as sessões"} onPress={() => onEscolherSessao(null)}>
+                                Todas
+                            </ChipSessao>
+                        )}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+const chip =
+    "inline-flex h-11 min-w-11 xl:h-8 items-center justify-center rounded-md px-2.5 text-sm font-medium tabular-nums ring-1 ring-inset outline-focus-ring transition duration-100 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 bg-primary text-secondary ring-border-primary";
+
+function ChipSessao({ ativo, onPress, children, "aria-label": ariaLabel }: { ativo: boolean; onPress: () => void; children: string; "aria-label": string }) {
+    return (
+        <button
+            type="button"
+            aria-pressed={ativo}
+            aria-label={ariaLabel}
+            onClick={onPress}
+            className={cx(chip, "cursor-pointer hover:bg-primary_hover", ativo && "bg-brand-solid text-white ring-transparent hover:bg-brand-solid_hover")}
+        >
+            {children}
         </button>
     );
 }

@@ -48,12 +48,14 @@ const CAPA_CLASSICA = "https://kraken.ingresse.com/event/posters/108445/large/17
 export const EVENTOS_V2: EventoV2[] = [
     // Três sessões no mesmo dia, todas com a entrada aberta.
     { id: "52110", nome: "Festival de Verão", local: "Parque Villa-Lobos, São Paulo", capa: CAPA_VERAO, sessoes: sessoes(-2, 0, 2) },
+    // Duas sessões: a segunda ainda não abriu a entrada (aparece no card, fora da busca).
+    { id: "52344", nome: "Rock na Praça", local: "Praça da Apoteose, Rio de Janeiro", capa: CAPA_ROCK, sessoes: sessoes(-1, 5) },
+    // Uma sessão só: sem escolha de sessão.
+    { id: "51027", nome: "Baile da Ilha", local: "Clube Atlético Paulistano, São Paulo", capa: CAPA_BAILE, sessoes: sessoes(1) },
+    // Um evento físico em três eventos: dois com o mesmo nome e um de promoters, com nome longo.
     { id: "48213", nome: "Sunset Festival", local: "Allianz Parque, São Paulo", capa: CAPA_SUNSET, sessoes: sessoes(-1) },
     { id: "48214", nome: "Sunset Festival", local: "Allianz Parque, São Paulo", capa: CAPA_SUNSET, sessoes: sessoes(-1) },
-    { id: "48215", nome: "Sunset Festival - Promoters", local: "Allianz Parque, São Paulo", capa: CAPA_SUNSET, sessoes: sessoes(-1) },
-    { id: "51027", nome: "Baile da Ilha", local: "Clube Atlético Paulistano, São Paulo", capa: CAPA_BAILE, sessoes: sessoes(1) },
-    // Duas sessões: a segunda ainda não abriu a entrada e fica fora da busca.
-    { id: "52344", nome: "Rock na Praça", local: "Praça da Apoteose, Rio de Janeiro", capa: CAPA_ROCK, sessoes: sessoes(-1, 5) },
+    { id: "48215", nome: "Sunset Festival - Lista de promoters e convidados", local: "Allianz Parque, São Paulo", capa: CAPA_SUNSET, sessoes: sessoes(-1) },
     // Fora da busca: encerrado ontem e outro que só começa amanhã (mesmo nome, ID diferente).
     { id: "47790", nome: "Noite Clássica", local: "Sala São Paulo, São Paulo", capa: CAPA_CLASSICA, sessoes: sessoes(-26) },
     { id: "48230", nome: "Sunset Festival", local: "Allianz Parque, São Paulo", capa: CAPA_SUNSET, sessoes: sessoes(23) },
@@ -79,6 +81,8 @@ export function situacao(e: EventoV2): SituacaoOperacao {
 }
 
 export const sessoesEmOperacao = (e: EventoV2) => e.sessoes.filter((s) => situacaoSessao(s) === "em-operacao");
+/** Sessões que o card mostra: as abertas e as que ainda vão abrir (as encerradas saem). */
+export const sessoesDoCard = (e: EventoV2) => e.sessoes.filter((s) => situacaoSessao(s) !== "encerrado");
 export const eventosEmOperacao = () => EVENTOS_V2.filter((e) => situacao(e) === "em-operacao");
 export const eventosForaDaBusca = () => EVENTOS_V2.filter((e) => situacao(e) !== "em-operacao");
 export const eventoV2 = (id: string) => EVENTOS_V2.find((e) => e.id === id);
@@ -294,3 +298,6 @@ export function dataEvento(e: EventoV2) {
     const dia = v("weekday");
     return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${v("day")} ${v("month")}`;
 }
+
+/** Hora em que a entrada da sessão abre, ex.: "19h". */
+export const aberturaSessao = (s: SessaoV2) => hora(janelaDe(s).abre);

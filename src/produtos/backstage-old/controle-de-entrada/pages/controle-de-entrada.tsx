@@ -569,7 +569,7 @@ export function Vazio({
     icone: typeof SearchLg;
     cor?: "gray" | "error";
     titulo: string;
-    descricao: string;
+    descricao?: string;
     acao?: { label: string; icone?: typeof SearchLg; onClick: () => void };
 }) {
     return (
@@ -582,8 +582,8 @@ export function Vazio({
                     <EmptyState.FeaturedIcon icon={icone} color={cor} theme={cor === "error" ? "light" : "modern"} />
                 </EmptyState.Header>
                 <EmptyState.Content className={acao ? undefined : "mb-0"}>
-                    <EmptyState.Title>{titulo}</EmptyState.Title>
-                    <EmptyState.Description>{descricao}</EmptyState.Description>
+                    <EmptyState.Title className="text-center text-balance">{titulo}</EmptyState.Title>
+                    {descricao && <EmptyState.Description>{descricao}</EmptyState.Description>}
                 </EmptyState.Content>
                 {acao && (
                     <EmptyState.Footer>
