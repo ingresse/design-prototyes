@@ -87,7 +87,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             </div>
 
             {/* A partir de 1280 px: pessoa e ingresso lado a lado, cada um em três linhas (nome, e-mail, CPF · ingresso, origem, código), 4 px entre as linhas e 60 px entre as colunas. */}
-            <div className={cx("relative hidden min-w-0 xl:grid", evento ? "grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.2fr)] gap-x-8" : "grid-cols-[260px_minmax(0,1fr)] gap-x-[60px]")}>
+            <div className={cx("relative hidden min-w-0 xl:grid", evento ? "grid-cols-[minmax(0,240px)_minmax(0,220px)_minmax(0,1fr)] gap-x-6" : "grid-cols-[260px_minmax(0,1fr)] gap-x-[60px]")}>
                 <div className="flex min-w-0 flex-col gap-1">
                     <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
                     <span className="truncate text-sm text-tertiary">{ingresso.email}</span>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { AlertCircle, CheckCircle, ChevronDown, ChevronUp, RefreshCw01, SearchLg, Ticket02 } from "@untitledui/icons";
+import { AlertCircle, ChevronDown, ChevronUp, RefreshCw01, SearchLg, Ticket02 } from "@untitledui/icons";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
@@ -267,7 +267,7 @@ export function EntradaOrganizacao() {
                     ) : consulta === "ociosa" ? (
                         <Vazio
                             icone={SearchLg}
-                            titulo="Encontre a pessoa e confira se o ingresso já foi validado"
+                            titulo="Encontre a pessoa e confira se ela já entrou"
                         />
                     ) : consulta === "carregando" ? (
                         <div className="flex flex-col gap-3" role="status" aria-label="Buscando ingressos…">
@@ -493,12 +493,11 @@ function CardEvento({
         <div
             className={cx(
                 "relative flex h-full cursor-pointer items-center gap-3 rounded-xl bg-primary p-3 ring-1 ring-border-secondary ring-inset transition duration-100 ease-linear hover:bg-primary_hover has-[[data-card]:focus-visible]:outline-2 has-[[data-card]:focus-visible]:outline-offset-2 has-[[data-card]:focus-visible]:outline-focus-ring",
-                selecionado && "bg-secondary ring-2 ring-fg-brand-primary hover:bg-secondary",
+                selecionado && "bg-secondary ring-2 ring-fg-primary hover:bg-secondary",
             )}
         >
             <img src={evento.capa} alt="" className="aspect-[3/4] w-12 shrink-0 rounded-md object-cover" />
-            {selecionado && <CheckCircle className="absolute top-3 right-3 size-5 text-fg-brand-primary" aria-hidden="true" />}
-            <div className={cx("flex min-w-0 flex-1 flex-col gap-0.5", selecionado && "pr-7")}>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <button
                     type="button"
                     data-card
@@ -560,7 +559,7 @@ function ChipSessao({ ativo, onPress, children, "aria-label": ariaLabel }: { ati
             aria-pressed={ativo}
             aria-label={ariaLabel}
             onClick={onPress}
-            className={cx(chip, "cursor-pointer hover:bg-secondary_hover hover:text-primary", ativo && "bg-brand-solid text-white ring-transparent hover:bg-brand-solid_hover")}
+            className={cx(chip, "cursor-pointer hover:bg-secondary_hover hover:text-primary", ativo && "bg-fg-primary text-bg-primary ring-transparent hover:bg-fg-secondary hover:text-bg-primary")}
         >
             {children}
         </button>
