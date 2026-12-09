@@ -213,6 +213,19 @@ export function EntradaOrganizacao() {
 
     const validados = resultados.filter((r) => r.ingresso.validacao).length;
 
+    /** Título da lista: "41 ingressos em Festival de Verão, sessão das 17h" / "4 resultados para "ana" em …". Com um
+     *  card escolhido, o ID fica no card; sem card e com resultados num evento só, o ID entra no título (nomes iguais). */
+    const onde = eventoSel
+        ? `em ${eventoSel.nome}${sessaoSel ? `, sessão das ${horaSessao(sessaoSel.sessao)}` : ""}`
+        : qtdEventos > 1
+          ? `em ${qtdEventos} eventos`
+          : resultados[0]
+            ? `em ${resultados[0].evento.nome} (ID ${resultados[0].evento.id})`
+            : "";
+    const tituloLista = buscado
+        ? `${plural(resultados.length, "resultado", "resultados")} para "${buscado}" ${onde}`
+        : `${plural(resultados.length, "ingresso", "ingressos")} ${onde}`;
+
     return (
         <BackstageLayout activeProducer="entrada" showEventContext={false} compactoAteXl>
             <TemaEntrada>
@@ -248,18 +261,6 @@ export function EntradaOrganizacao() {
                                 Digite ao menos 3 caracteres.
                             </p>
                         )}
-                        {eventoSel && (
-                            <p className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-secondary" aria-live="polite">
-                                <span>
-                                    Buscando em <span className="font-medium text-primary">{eventoSel.nome}</span> (ID {eventoSel.id})
-                                    {sessaoSel && <>, sessão das {horaSessao(sessaoSel.sessao)}</>}
-                                </span>
-                                <span aria-hidden="true" className="text-quaternary">·</span>
-                                <Button size="sm" color="link-color" onClick={limparFiltros}>
-                                    Buscar em todos os eventos
-                                </Button>
-                            </p>
-                        )}
                     </section>
 
                     {emOperacao.length === 0 ? (
@@ -271,7 +272,10 @@ export function EntradaOrganizacao() {
                         />
                     ) : consulta === "carregando" ? (
                         <div className="flex flex-col gap-3" role="status" aria-label="Buscando ingressos…">
-                            <span className="h-5 w-56 animate-pulse rounded bg-tertiary" />
+                            <span className="flex flex-col gap-1">
+                                <span className="h-5 w-56 animate-pulse rounded bg-tertiary" />
+                                {!buscado && <span className="h-4 w-32 animate-pulse rounded bg-tertiary" />}
+                            </span>
                             {Array.from({ length: 3 }, (_, i) => (
                                 <LinhaCarregando key={i} />
                             ))}
@@ -316,21 +320,22 @@ export function EntradaOrganizacao() {
                             />
                         )
                     ) : (
-                        <div className="flex flex-col gap-3">
-                            <div className="flex flex-col gap-0.5">
+                        <div className="-mt-2 flex flex-col gap-3">
+                            {/* Um título só diz quantos, o quê e onde (substitui a linha "Buscando em…" abaixo do campo). */}
+                            <div className="flex flex-col gap-1">
                                 <p className="text-md font-semibold text-primary" aria-live="polite">
-                                    {buscado
-                                        ? recorte
-                                            ? `${plural(resultados.length, "ingresso encontrado", "ingressos encontrados")} ${recorte}`
-                                            : qtdEventos > 1
-                                              ? `${plural(resultados.length, "ingresso", "ingressos")} em ${qtdEventos} eventos`
-                                              : plural(resultados.length, "ingresso encontrado", "ingressos encontrados")
-                                        : `${plural(resultados.length, "ingresso", "ingressos")} ${recorte}`}
+                                    {tituloLista}
                                 </p>
-                                {/* Só filtros (hipótese): a lista do recorte, com quantos já entraram. */}
+                                {/* Só o recorte, sem termo (hipótese): quantos já entraram. Com termo, o status está em cada linha. */}
                                 {!buscado && (
                                     <p className="text-sm text-tertiary tabular-nums">
-                                        {validados ? `${validados.toLocaleString("pt-BR")} de ${resultados.length.toLocaleString("pt-BR")} validados` : "Nenhum validado ainda"}
+                                        {resultados.length === 1
+                                            ? validados
+                                                ? "Já validado"
+                                                : "Ainda não validado"
+                                            : validados
+                                              ? `${validados.toLocaleString("pt-BR")} de ${resultados.length.toLocaleString("pt-BR")} validados`
+                                              : "Nenhum validado ainda"}
                                     </p>
                                 )}
                             </div>
