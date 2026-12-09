@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlertCircle, CheckCircle, FlipBackward } from "@untitledui/icons";
+import { AlertCircle, Calendar, CheckCircle, FlipBackward } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
 import { ROTULO_PLATAFORMA, quemValidou, rotuloValidacao, type IngressoEntrada } from "../data/ingressos-entrada";
@@ -15,6 +15,16 @@ interface Props {
     onAlternar: (validar: boolean) => void;
     /** "colunas": status e ação em colunas separadas. "hover": o status fica no lugar do botão e, ao passar o mouse, vira "Desfazer". */
     desenho?: DesenhoLinha;
+    /** V2 (busca da organização): o evento do ingresso, com o ID para separar eventos de mesmo nome. Sem isto, a linha é a da V1. */
+    evento?: EventoDaLinha;
+}
+
+export interface EventoDaLinha {
+    nome: string;
+    id: string;
+    /** "Sessão de hoje às 20h". */
+    sessao: string;
+    onAbrir: () => void;
 }
 
 export type DesenhoLinha = "colunas" | "hover";
@@ -37,7 +47,7 @@ const LARGURA_ACAO = "w-[156px] shrink-0";
  * título em 14 medium e linha de apoio em 14 tertiary. Três colunas: pessoa, ingresso e entrada.
  * A coluna da entrada tem largura fixa, para a linha não mudar de tamanho entre os estados.
  */
-export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlternar, desenho = "colunas" }: Props) {
+export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlternar, desenho = "colunas", evento }: Props) {
     const reduzir = useReducedMotion();
     const erro = estado === "erro-validar" || estado === "erro-desfazer";
 
@@ -71,10 +81,11 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                     <span className="whitespace-nowrap tabular-nums">CPF {ingresso.documento} •</span>
                     <span className="font-mono whitespace-nowrap tabular-nums">{ingresso.codigo}</span>
                 </span>
+                {evento && <EventoCompacto evento={evento} nomePessoa={ingresso.nome} />}
             </div>
 
             {/* A partir de 1280 px: pessoa e ingresso lado a lado, cada um em três linhas (nome, e-mail, CPF · ingresso, origem, código), 4 px entre as linhas e 60 px entre as colunas. */}
-            <div className="relative hidden min-w-0 grid-cols-[260px_minmax(0,1fr)] gap-x-[60px] xl:grid">
+            <div className={cx("relative hidden min-w-0 xl:grid", evento ? "grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.2fr)] gap-x-8" : "grid-cols-[260px_minmax(0,1fr)] gap-x-[60px]")}>
                 <div className="flex min-w-0 flex-col gap-1">
                     <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
                     <span className="truncate text-sm text-tertiary">{ingresso.email}</span>
@@ -87,6 +98,17 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                     <span className="truncate text-sm text-tertiary">{ROTULO_PLATAFORMA[ingresso.plataforma]}</span>
                     <span className="truncate font-mono text-sm text-tertiary tabular-nums">{ingresso.codigo}</span>
                 </div>
+                {evento && (
+                    <div className="flex min-w-0 flex-col gap-1">
+                        <span className="truncate text-sm font-medium text-primary" title={evento.nome}>
+                            {evento.nome}
+                        </span>
+                        <span className="truncate text-sm text-tertiary tabular-nums">
+                            ID {evento.id} · {evento.sessao}
+                        </span>
+                        <LinkAbrir evento={evento} nomePessoa={ingresso.nome} />
+                    </div>
+                )}
             </div>
 
             {desenho === "hover" ? (
@@ -288,5 +310,31 @@ export function LinhaCarregando() {
             <span className="h-4 w-28 animate-pulse rounded bg-secondary" />
             <span className="h-10 w-[156px] animate-pulse justify-self-end rounded-lg bg-secondary" />
         </div>
+    );
+}
+
+/** "Abrir no evento": leva o ingresso para a tela do evento (V2), com a busca preenchida. */
+function LinkAbrir({ evento, nomePessoa }: { evento: EventoDaLinha; nomePessoa: string }) {
+    return (
+        <button
+            type="button"
+            onClick={evento.onAbrir}
+            aria-label={`Abrir o ingresso de ${nomePessoa} em ${evento.nome}, ID ${evento.id}`}
+            className="w-fit cursor-pointer rounded-sm text-sm font-semibold text-brand-secondary underline underline-offset-2 outline-focus-ring transition duration-100 ease-linear hover:text-brand-secondary_hover hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+            Abrir no evento
+        </button>
+    );
+}
+
+/** Tablet: o evento numa linha própria, depois dos dados da pessoa e do ingresso. */
+function EventoCompacto({ evento, nomePessoa }: { evento: EventoDaLinha; nomePessoa: string }) {
+    return (
+        <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+            <Calendar className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+            <span className="min-w-0 truncate font-medium text-primary">{evento.nome}</span>
+            <span className="whitespace-nowrap text-tertiary tabular-nums">ID {evento.id}</span>
+            <LinkAbrir evento={evento} nomePessoa={nomePessoa} />
+        </span>
     );
 }

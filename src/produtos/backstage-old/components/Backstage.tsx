@@ -58,6 +58,7 @@ const BrandLogo = ({ className }: { className?: string }) => {
 };
 import { ThemeToggle } from "./ThemeToggle";
 import { RemixDock } from "./remix/RemixShell";
+import { ROTA_ENTRADA_V2, ROTA_ENTRADA_V2_EVENTO, useEntradaV2 } from "./experimento-entrada-v2";
 
 export type BackstageSection =
     | "equipe-e-permissoes"
@@ -511,6 +512,14 @@ const PRODUCER_NAV: Array<{
     },
 ];
 
+/** Experimento Controle de entrada V2: "Entrada" entra no menu da organização depois de Pedidos. */
+function comEntradaV2<T extends { id: string }>(lista: T[], ligado: boolean): Array<T | (T & { id: "entrada"; icon: typeof Scan; label: string; href: string })> {
+    if (!ligado) return lista;
+    const i = lista.findIndex((x) => x.id === "pedidos") + 1;
+    const item = { id: "entrada", icon: Scan, label: "Entrada", href: ROTA_ENTRADA_V2 } as unknown as T;
+    return [...lista.slice(0, i), item, ...lista.slice(i)];
+}
+
 /* ------------------------------------------------------------------ */
 /*  Menu de funcionalidades — versão MOBILE (accordion touch).         */
 /* ------------------------------------------------------------------ */
@@ -625,7 +634,7 @@ const MobileEventNav = ({ activeSection, activeItem, railVariant, onNavigate }: 
 
     const rowBase = "flex items-center gap-3 rounded-lg px-3 py-3 text-left transition duration-100 ease-linear";
     const nav = railVariant === "gestao-operacao" ? EVENT_NAV_GESTAO_OPERACAO : EVENT_NAV;
-    const hrefs = useContext(HrefsDoMenu);
+    const hrefs = useHrefsDoMenu();
 
     return (
         <div className="flex flex-col gap-0.5">
@@ -691,6 +700,7 @@ const MobileDrawer = ({ isOpen, onClose, showEventContext, activeSection, active
     const navigate = useNavigate();
     const [expanded, setExpanded] = useState<Set<string>>(new Set());
     const compacto = useContext(CompactoAteXl);
+    const entradaV2 = useEntradaV2();
     if (!isOpen) return null;
     const toggle = (id: string) =>
         setExpanded((prev) => {
@@ -731,7 +741,7 @@ const MobileDrawer = ({ isOpen, onClose, showEventContext, activeSection, active
                 )}
 
                 <nav className="flex flex-col gap-0.5">
-                    {PRODUCER_NAV.map((entry) => {
+                    {comEntradaV2(PRODUCER_NAV, entradaV2).map((entry) => {
                         const isActive = entry.id === (activeProducer ?? "eventos");
                         const isExpanded = expanded.has(entry.id);
                         const hasChildren = !!entry.children?.length;
@@ -863,7 +873,9 @@ const ProducerRailItem = ({ icon: Icon, label, isActive, href }: ProducerRailIte
     );
 };
 
-const ProducerRail = ({ activeProducer }: { activeProducer?: string }) => (
+const ProducerRail = ({ activeProducer }: { activeProducer?: string }) => {
+    const entradaV2 = useEntradaV2();
+    return (
     <aside
         className={cx(
             "sticky top-6 hidden h-[calc(100vh-3rem)] w-[72px] shrink-0 flex-col items-center justify-between rounded-2xl bg-primary py-4",
@@ -893,13 +905,16 @@ const ProducerRail = ({ activeProducer }: { activeProducer?: string }) => (
                     href="/backstage-old/pedidos"
                     isActive={activeProducer === "pedidos"}
                 />
+                {/* Experimento Controle de entrada V2: busca de ingressos no nível da organização. */}
+                {entradaV2 && <ProducerRailItem icon={Scan} label="Entrada" href={ROTA_ENTRADA_V2} isActive={activeProducer === "entrada"} />}
                 <ProducerRailItem icon={Users01} label="Público" href="/backstage-old/publico" isActive={activeProducer === "publico"} />
                 <ProducerRailItem icon={Settings01} label="Ajustes" />
             </nav>
         </div>
         <ThemeToggle />
     </aside>
-);
+    );
+};
 
 interface EventRailProps {
     activeSection?: BackstageSection;
@@ -940,13 +955,14 @@ const ORG_NAV: Array<{ id: string; icon: ComponentType<{ className?: string }>; 
 
 const OrgTopBar = ({ activeProducer }: { activeProducer?: string }) => {
     const navigate = useNavigate();
+    const entradaV2 = useEntradaV2();
     return (
         <header className="sticky top-0 z-30 hidden border-b border-secondary bg-primary md:block">
             <div className="flex h-16 items-center gap-3 px-4 md:px-6">
                 <BrandLogo className="h-6 shrink-0" />
                 <span className="h-6 w-px shrink-0 bg-border-secondary" aria-hidden="true" />
                 <nav className="flex items-center gap-0.5">
-                    {ORG_NAV.map((item) => {
+                    {comEntradaV2(ORG_NAV, entradaV2).map((item) => {
                         const current = activeProducer === item.id || (item.id === "eventos" && !activeProducer);
                         return (
                             <NavButton
@@ -1119,6 +1135,13 @@ interface EventFunctionalitiesListProps {
 const HrefsDoMenu = createContext<Partial<Record<BackstageItem, string>>>({});
 export const HrefsDoMenuProvider = HrefsDoMenu.Provider;
 
+/** Destinos do menu do evento. No experimento Controle de entrada V2, "Controle de entrada" abre a V2 do evento. */
+function useHrefsDoMenu(): Partial<Record<BackstageItem, string>> {
+    const hrefs = useContext(HrefsDoMenu);
+    const v2 = useEntradaV2();
+    return v2 ? { ...hrefs, "controle-de-entrada": ROTA_ENTRADA_V2_EVENTO } : hrefs;
+}
+
 const ACTIVE_CLASS = "bg-tertiary hover:bg-tertiary";
 
 const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: EventFunctionalitiesListProps) => {
@@ -1136,7 +1159,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
     }, [grupoAtivo]);
 
     const itemClass = (id: BackstageItem) => (activeItem === id ? ACTIVE_CLASS : undefined);
-    const hrefs = useContext(HrefsDoMenu);
+    const hrefs = useHrefsDoMenu();
 
     // Variante "gestao-operacao" — menu usado no contexto da Equipe de operação v3.
     if (railVariant === "gestao-operacao") {
@@ -1241,7 +1264,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
                     <TreeView.Item id="gerenciamento-cotas" textValue="Gerenciamento de cotas" href="/backstage-old/equipe-de-operacao/v3">
                         <TreeView.ItemContent className={activeSection === "gerenciamento-cotas" ? ACTIVE_CLASS : undefined}>Gerenciamento de cotas</TreeView.ItemContent>
                     </TreeView.Item>
-                    <TreeView.Item id="controle-de-entrada" textValue="Controle de entrada" href="/backstage-old/controle-de-entrada">
+                    <TreeView.Item id="controle-de-entrada" textValue="Controle de entrada" href={hrefs["controle-de-entrada"] ?? "/backstage-old/controle-de-entrada"}>
                         <TreeView.ItemContent className={activeSection === "controle-de-entrada" ? ACTIVE_CLASS : undefined}>Controle de entrada</TreeView.ItemContent>
                     </TreeView.Item>
                 </TreeView.Item>

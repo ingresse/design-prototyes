@@ -1,6 +1,6 @@
 # Controle de entrada: regras
 
-> **Rotas:** `/backstage-old/controle-de-entrada`
+> **Rotas:** `/backstage-old/controle-de-entrada` (V1) · `/backstage-old/controle-de-entrada/v2` (V2, organização) · `/backstage-old/controle-de-entrada/v2/evento` (V2, evento)
 > **No menu:** Backstage de 30/10 › menu do evento › Operação › Controle de entrada
 > **Versão em uso:** experimento v1 (nome provisório)
 > **Revisado em:** 2026-11-30
@@ -70,6 +70,33 @@ Tudo é fictício e gerado de forma determinística; recarregar a página volta 
 
 ### Simulação (fora do fluxo da operação)
 - **CEN-40** Shift+D (fora de campos de texto) mostra ou esconde o painel de simulação, no canto inferior esquerdo (os avisos ficam no direito): falhar ao carregar, falhar ao validar, falhar ao desfazer, validar ou desfazer um ingresso pelo app e recarregar a lista. _(components/painel-simulacao.tsx)_
+
+## V2: busca no nível da organização (09/12/2026)
+
+Experimento independente, a partir do critique: o suporte da operação procura um ingresso sem saber em qual
+dos eventos cadastrados ele está (um evento físico costuma ter eventos separados para online, PDV e promoters).
+Não é unificação técnica de eventos: é uma consulta que atravessa os eventos da organização. A V1 não muda.
+
+- **CEV2-01** Menu da organização ganha "Entrada" (ícone Scan, depois de Pedidos) na barra lateral, na barra do topo e na gaveta do tablet. Nome do agente de Writing (ux-copy): uma palavra, como os vizinhos; "Acesso" já é relatório do evento e "Entradas" lembra dinheiro. Título da tela: "Controle de entrada", para ligar ao item do menu do evento. A barra da organização não tem grupos, por isso não há seção Operações. _(../components/Backstage.tsx)_
+- **CEV2-02** O item só aparece no experimento: o link da V2 liga e o link da V1 desliga (sessionStorage da aba). Ligado, Operação › Controle de entrada do evento abre a V2 do evento. _(../components/experimento-entrada-v2.ts)_
+- **CEV2-03** Nível da organização, estado inicial: título, apoio "Busque e valide ingressos de todos os eventos em operação agora.", busca em destaque com foco ao abrir, "Busque um ingresso" e nenhuma lista nem evento selecionado. _(pages/entrada-organizacao.tsx)_
+- **CEV2-04** A busca procura em nome, CPF/documento e código (sem acento, ponto ou traço), a partir de 3 caracteres e 350 ms depois da digitação; abaixo de 3, "Digite pelo menos 3 caracteres para buscar.". O termo fica na URL (`?q=`).
+- **CEV2-05** Escopo visível: "Busca em N eventos em operação agora" e "Mostrar eventos" abre a lista (nome, ID e janela de entrada) e os eventos fora da busca (encerrado / ainda não começou).
+- **CEV2-06** Resultado: um por ingresso, mesmo da mesma pessoa em eventos diferentes. Contador "N ingressos encontrados" ou "N ingressos em M eventos". Linha da V1 com a coluna do evento: nome, "ID 48213 · Sessão de hoje às 20h" e "Abrir no evento". No tablet, o evento ganha uma linha própria com ícone, nome, ID e o link. O ID fica sempre visível: é o que separa eventos com o mesmo nome. _(components/linha-ingresso.tsx, prop `evento`)_
+- **CEV2-07** Validar e desfazer como na V1 (CEN-25: modal de confirmação; CEN-23: erro na linha e aviso com "Tentar de novo"). **Desfazer sem hover:** a V2 usa o desenho de duas colunas (CEN-24) nos dois níveis: status com data e hora e "Desfazer" sempre visível ao lado, na mesma largura de "Validar entrada". O desenho "hover" continua no painel de simulação para comparar.
+- **CEV2-08** Estados: carregando (3 linhas de esqueleto, "Buscando ingressos…"), erro ("Não foi possível buscar" / Tentar de novo), sem resultado ("Nenhum ingresso encontrado para "{termo}"", lembrando que só busca em eventos em operação / Limpar busca), nenhum evento em operação.
+- **CEV2-09** "Abrir no evento" deixa o evento em contexto e abre a V2 do evento com o código na busca; lá, "Voltar para a busca" (e o voltar do cabeçalho) volta com o termo. Sem vir da busca, o link é "Buscar em todos os eventos".
+- **CEV2-10** Nível do evento (V2): a tela da V1 inteira (sessão, busca, filtros, lista, paginação, exportar, imprimir) com Desfazer sempre visível. Os ingressos são os mesmos da busca da organização: validar num nível aparece no outro. _(pages/controle-de-entrada.tsx, `versao="v2"`; data/entrada-v2.ts)_
+- **CEV2-11** Simulação (Shift+D): falhar a busca, falhar ao validar ou ao desfazer, mudança vinda do app, desenho da linha e atalhos de cenário (mesma pessoa em 2 eventos, eventos com o mesmo nome, um resultado já validado, muitos resultados, só em evento fora da busca).
+
+Dados: 6 eventos fictícios com horários relativos à hora em que o protótipo abre. Em operação: Sunset Festival (48213, online), Sunset Festival (48214, PDV, mesmo nome), Sunset Festival - Promoters (48215) e Baile da Ilha (51027). Fora: Noite Clássica (47790, encerrado) e Sunset Festival (48230, amanhã). Os eventos da V2 entram na lista de eventos do Backstage ao abrir a V2.
+
+### Hipóteses da V2 (validar com produto e engenharia)
+- Só entram eventos em operação de entrada agora; a janela é de 2 h antes a 8 h depois do início da sessão.
+- Campos da busca: nome, CPF/documento e código (e-mail fica de fora); mínimo de 3 caracteres.
+- Quem tem acesso ao "Entrada" da organização pode validar e desfazer em qualquer evento em operação.
+- Nome "Entrada" no menu da organização.
+- Exportar e imprimir só no nível do evento.
 
 ## Hipóteses do experimento
 

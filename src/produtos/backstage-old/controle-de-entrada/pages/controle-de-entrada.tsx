@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AlertCircle, Download01, FilterLines, Printer, RefreshCw01, SearchLg, Ticket02 } from "@untitledui/icons";
+import { ROTA_ENTRADA_V2, ativarEntradaV2 } from "../../components/experimento-entrada-v2";
+import { atualizarIngressos, ingressosDoEvento, sessoesV2, useVersaoIngressos } from "../data/entrada-v2";
 import { EmptyState } from "@/components/application/empty-state/empty-state";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { Button } from "@/components/base/buttons/button";
@@ -66,21 +68,40 @@ const GRUPOS_E_INGRESSOS: Array<{
     ]),
 ];
 
-/** Controle de entrada: a equipe da portaria encontra o ingresso e valida (ou desfaz) a entrada. */
-export function ControleDeEntrada() {
+/**
+ * Controle de entrada: a equipe da portaria encontra o ingresso e valida (ou desfaz) a entrada.
+ * versao="v2" (experimento Controle de entrada V2, nível do evento): Desfazer sempre visível (sem hover),
+ * ingressos compartilhados com a busca da organização e caminho de volta para ela. Sem a prop, é a V1.
+ */
+export function ControleDeEntrada({ versao = "v1" }: { versao?: "v1" | "v2" }) {
+    const v2 = versao === "v2";
     const navigate = useNavigate();
+    const [params] = useSearchParams();
     const evento = useEventoAtual();
-    const sessoes = useMemo(() => sessoesDoEvento(evento.data), [evento.data]);
+    const sessoes = useMemo(() => (v2 ? sessoesV2(evento) : sessoesDoEvento(evento.data)), [v2, evento]);
 
-    const [ingressos, setIngressos] = useState<IngressoEntrada[]>(() => gerarIngressos(evento.id, sessoes));
-    useEffect(() => setIngressos(gerarIngressos(evento.id, sessoes)), [evento.id, sessoes]);
+    // A V1 liga o próprio menu; a V2 liga o item "Entrada" da organização (ver experimento-entrada-v2.ts).
+    useEffect(() => ativarEntradaV2(v2), [v2]);
+
+    const [locais, setLocais] = useState<IngressoEntrada[]>(() => (v2 ? [] : gerarIngressos(evento.id, sessoes)));
+    useEffect(() => {
+        if (!v2) setLocais(gerarIngressos(evento.id, sessoes));
+    }, [v2, evento.id, sessoes]);
+    // V2: os ingressos vêm do store compartilhado com a busca da organização.
+    const versaoStore = useVersaoIngressos();
+    const compartilhados = useMemo(() => (v2 ? ingressosDoEvento(evento) : []), [v2, evento, versaoStore]);
+    const ingressos = v2 ? compartilhados : locais;
+    const setIngressos = (fn: (lista: IngressoEntrada[]) => IngressoEntrada[]) => (v2 ? atualizarIngressos(evento.id, fn) : setLocais(fn));
+
+    /** V2: vindo de "Abrir no evento", a busca chega preenchida com o código do ingresso. */
+    const termoDaOrg = v2 ? params.get("q") : null;
 
     const [sessaoId, setSessaoId] = useState(sessoes[0].id);
     /** Validar ou desfazer à espera de confirmação no modal. */
     /** Celular: Plataforma, Grupos e Status ficam atrás do botão "Filtros". */
     const [filtrosAbertos, setFiltrosAbertos] = useState(false);
     const [pedido, setPedido] = useState<{ ingresso: IngressoEntrada; acao: AcaoEntrada } | null>(null);
-    const [busca, setBusca] = useState("");
+    const [busca, setBusca] = useState(() => (v2 ? (params.get("busca") ?? "") : ""));
     const [plataforma, setPlataforma] = useState<"todas" | Plataforma>("todas");
     const [grupo, setGrupo] = useState("todos");
     const [status, setStatus] = useState<FiltroStatus>("todos");
@@ -97,7 +118,8 @@ export function ControleDeEntrada() {
         falharCarregamento: false,
         falharValidacao: false,
         falharDesfazer: false,
-        desenho: "hover",
+        // V2: status e "Desfazer" sempre visíveis, sem depender do hover (toque no tablet).
+        desenho: v2 ? "colunas" : "hover",
     });
     const simRef = useRef(simulacao);
     simRef.current = simulacao;
@@ -292,9 +314,21 @@ export function ControleDeEntrada() {
             <TemaEntrada>
                 <CabecalhoEntrada
                     titulo="Controle de entrada"
-                    onVoltar={() => navigate("/backstage/")}
+                    onVoltar={() => navigate(v2 ? (termoDaOrg !== null ? `${ROTA_ENTRADA_V2}?q=${encodeURIComponent(termoDaOrg)}` : "/backstage-old/eventos") : "/backstage/")}
                     acoes={
                         <>
+                            {v2 && (
+                                <Button
+                                    size="md"
+                                    color="tertiary"
+                                    iconLeading={SearchLg}
+                                    onClick={() => navigate(termoDaOrg !== null ? `${ROTA_ENTRADA_V2}?q=${encodeURIComponent(termoDaOrg)}` : ROTA_ENTRADA_V2)}
+                                    aria-label={termoDaOrg !== null ? "Voltar para a busca" : "Buscar em todos os eventos"}
+                                    className="max-lg:size-10 max-lg:gap-0 max-lg:px-0"
+                                >
+                                    <span className="max-lg:sr-only">{termoDaOrg !== null ? "Voltar para a busca" : "Buscar em todos os eventos"}</span>
+                                </Button>
+                            )}
                             {/* No celular, só o ícone (o nome fica para leitor de tela). */}
                             <Button size="md" color="secondary" iconLeading={Printer} isDisabled={semDados} onClick={imprimir} aria-label="Imprimir" className="max-sm:size-10 max-sm:gap-0 max-sm:px-0">
                                 <span className="max-sm:sr-only">Imprimir</span>
@@ -525,7 +559,7 @@ export function ControleDeEntrada() {
 
 /* ------------------------------ Estados vazios ------------------------------ */
 
-function Vazio({
+export function Vazio({
     icone,
     cor = "gray",
     titulo,

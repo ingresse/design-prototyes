@@ -30,7 +30,8 @@ export const TemaEntrada = ({ children, className }: { children: ReactNode; clas
 };
 
 /** Cabeçalho fixo: voltar + título + ações à direita. Ao rolar ganha a linha de separação. */
-export function CabecalhoEntrada({ titulo, apoio, onVoltar, acoes }: { titulo: string; apoio?: ReactNode; onVoltar: () => void; acoes?: ReactNode }) {
+/** Sem onVoltar (V2, nível da organização: a tela é ponto de partida), o título fica sem o botão de voltar. */
+export function CabecalhoEntrada({ titulo, apoio, onVoltar, acoes }: { titulo: string; apoio?: ReactNode; onVoltar?: () => void; acoes?: ReactNode }) {
     const [rolou, setRolou] = useState(false);
     useEffect(() => {
         const onScroll = () => setRolou(window.scrollY > 8);
@@ -46,7 +47,7 @@ export function CabecalhoEntrada({ titulo, apoio, onVoltar, acoes }: { titulo: s
                 rolou ? "border-secondary" : "border-transparent",
             )}
         >
-            <ButtonUtility size="sm" color="secondary" icon={ChevronLeft} tooltip="Voltar" onClick={onVoltar} />
+            {onVoltar && <ButtonUtility size="sm" color="secondary" icon={ChevronLeft} tooltip="Voltar" onClick={onVoltar} />}
             <div className="flex min-w-0 flex-1 flex-col">
                 <h1 className="truncate text-lg font-bold text-primary md:text-display-xs">{titulo}</h1>
                 {apoio && <p className="text-sm text-tertiary">{apoio}</p>}
