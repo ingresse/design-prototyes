@@ -93,10 +93,10 @@ export function ControleDeEntrada({ versao = "v1" }: { versao?: "v1" | "v2" }) {
     const ingressos = v2 ? compartilhados : locais;
     const setIngressos = (fn: (lista: IngressoEntrada[]) => IngressoEntrada[]) => (v2 ? atualizarIngressos(evento.id, fn) : setLocais(fn));
 
-    /** V2: vindo de "Abrir no evento", a busca chega preenchida com o código do ingresso. */
-    const termoDaOrg = v2 ? params.get("q") : null;
+    /** V2: vindo de "Abrir no evento", a busca chega com o código do ingresso, na sessão dele, e guarda a busca da organização para voltar. */
+    const termoDaOrg = v2 ? params.get("volta") : null;
 
-    const [sessaoId, setSessaoId] = useState(sessoes[0].id);
+    const [sessaoId, setSessaoId] = useState(() => (v2 && sessoes.some((s) => s.id === params.get("sessao")) ? params.get("sessao")! : sessoes[0].id));
     /** Validar ou desfazer à espera de confirmação no modal. */
     /** Celular: Plataforma, Grupos e Status ficam atrás do botão "Filtros". */
     const [filtrosAbertos, setFiltrosAbertos] = useState(false);
@@ -314,7 +314,7 @@ export function ControleDeEntrada({ versao = "v1" }: { versao?: "v1" | "v2" }) {
             <TemaEntrada>
                 <CabecalhoEntrada
                     titulo="Controle de entrada"
-                    onVoltar={() => navigate(v2 ? (termoDaOrg !== null ? `${ROTA_ENTRADA_V2}?q=${encodeURIComponent(termoDaOrg)}` : "/backstage-old/eventos") : "/backstage/")}
+                    onVoltar={() => navigate(v2 ? (termoDaOrg !== null ? `${ROTA_ENTRADA_V2}?${termoDaOrg}` : "/backstage-old/eventos") : "/backstage/")}
                     acoes={
                         <>
                             {v2 && (
@@ -322,7 +322,7 @@ export function ControleDeEntrada({ versao = "v1" }: { versao?: "v1" | "v2" }) {
                                     size="md"
                                     color="tertiary"
                                     iconLeading={SearchLg}
-                                    onClick={() => navigate(termoDaOrg !== null ? `${ROTA_ENTRADA_V2}?q=${encodeURIComponent(termoDaOrg)}` : ROTA_ENTRADA_V2)}
+                                    onClick={() => navigate(termoDaOrg !== null ? `${ROTA_ENTRADA_V2}?${termoDaOrg}` : ROTA_ENTRADA_V2)}
                                     aria-label={termoDaOrg !== null ? "Voltar para a busca" : "Buscar em todos os eventos"}
                                     className="max-lg:size-10 max-lg:gap-0 max-lg:px-0"
                                 >

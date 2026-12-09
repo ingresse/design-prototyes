@@ -13,12 +13,19 @@ import { GRUPOS, gerarIngressos, normalizar, sessoesDoEvento, type IngressoEntra
 export const JANELA_ABRE_ANTES_H = 2;
 export const JANELA_FECHA_DEPOIS_H = 8;
 
+export interface SessaoV2 {
+    id: string;
+    /** Início da sessão, em ISO. */
+    inicio: string;
+}
+
 export interface EventoV2 {
     id: string;
     nome: string;
     local: string;
-    /** Início da sessão, em ISO. Cada evento da V2 tem uma sessão. */
-    inicio: string;
+    capa: string;
+    /** Sessões do dia (ou de outro dia, nos eventos fora da busca). Um evento pode ter várias. */
+    sessoes: SessaoV2[];
 }
 
 const HORA = 3600_000;
@@ -28,31 +35,50 @@ const agoraHora = (() => {
     return d.getTime();
 })();
 const emHoras = (h: number) => new Date(agoraHora + h * HORA).toISOString();
+const sessoes = (...horas: number[]): SessaoV2[] => horas.map((h, i) => ({ id: `s${i + 1}`, inicio: emHoras(h) }));
 
-/** Um evento físico (Sunset Festival) cadastrado em vários eventos; dois têm o mesmo nome. */
+// Capas: os mesmos pôsteres dos eventos fictícios do Backstage antigo; eventos do mesmo evento físico usam a mesma.
+const CAPA_SUNSET = "https://kraken.ingresse.com/event/posters/103691/large/1787000382.8580675.jpg";
+const CAPA_BAILE = "https://kraken.ingresse.com/event/posters/104600/large/1786025742.4637246.jpg";
+const CAPA_VERAO = "https://kraken.ingresse.com/event/posters/108467/large/1790120499.9730182.jpg";
+const CAPA_ROCK = "https://kraken.ingresse.com/event/posters/108847/large/1790802263.758427.jpg";
+const CAPA_CLASSICA = "https://kraken.ingresse.com/event/posters/108445/large/1790030930.3048496.jpg";
+
+/** Um evento físico (Sunset Festival) cadastrado em vários eventos (dois com o mesmo nome) e eventos com várias sessões. */
 export const EVENTOS_V2: EventoV2[] = [
-    { id: "48213", nome: "Sunset Festival", local: "Allianz Parque, São Paulo", inicio: emHoras(-1) },
-    { id: "48214", nome: "Sunset Festival", local: "Allianz Parque, São Paulo", inicio: emHoras(-1) },
-    { id: "48215", nome: "Sunset Festival - Promoters", local: "Allianz Parque, São Paulo", inicio: emHoras(-1) },
-    { id: "51027", nome: "Baile da Ilha", local: "Clube Atlético Paulistano, São Paulo", inicio: emHoras(1) },
+    // Três sessões no mesmo dia, todas com a entrada aberta.
+    { id: "52110", nome: "Festival de Verão", local: "Parque Villa-Lobos, São Paulo", capa: CAPA_VERAO, sessoes: sessoes(-2, 0, 2) },
+    { id: "48213", nome: "Sunset Festival", local: "Allianz Parque, São Paulo", capa: CAPA_SUNSET, sessoes: sessoes(-1) },
+    { id: "48214", nome: "Sunset Festival", local: "Allianz Parque, São Paulo", capa: CAPA_SUNSET, sessoes: sessoes(-1) },
+    { id: "48215", nome: "Sunset Festival - Promoters", local: "Allianz Parque, São Paulo", capa: CAPA_SUNSET, sessoes: sessoes(-1) },
+    { id: "51027", nome: "Baile da Ilha", local: "Clube Atlético Paulistano, São Paulo", capa: CAPA_BAILE, sessoes: sessoes(1) },
+    // Duas sessões: a segunda ainda não abriu a entrada e fica fora da busca.
+    { id: "52344", nome: "Rock na Praça", local: "Praça da Apoteose, Rio de Janeiro", capa: CAPA_ROCK, sessoes: sessoes(-1, 5) },
     // Fora da busca: encerrado ontem e outro que só começa amanhã (mesmo nome, ID diferente).
-    { id: "47790", nome: "Noite Clássica", local: "Sala São Paulo, São Paulo", inicio: emHoras(-26) },
-    { id: "48230", nome: "Sunset Festival", local: "Allianz Parque, São Paulo", inicio: emHoras(23) },
+    { id: "47790", nome: "Noite Clássica", local: "Sala São Paulo, São Paulo", capa: CAPA_CLASSICA, sessoes: sessoes(-26) },
+    { id: "48230", nome: "Sunset Festival", local: "Allianz Parque, São Paulo", capa: CAPA_SUNSET, sessoes: sessoes(23) },
 ];
 
-export const janelaDe = (e: EventoV2) => {
-    const ini = new Date(e.inicio).getTime();
+export const janelaDe = (s: SessaoV2) => {
+    const ini = new Date(s.inicio).getTime();
     return { abre: ini - JANELA_ABRE_ANTES_H * HORA, fecha: ini + JANELA_FECHA_DEPOIS_H * HORA };
 };
 
 export type SituacaoOperacao = "em-operacao" | "encerrado" | "nao-comecou";
-export function situacao(e: EventoV2, agora = Date.now()): SituacaoOperacao {
-    const { abre, fecha } = janelaDe(e);
+export function situacaoSessao(s: SessaoV2, agora = Date.now()): SituacaoOperacao {
+    const { abre, fecha } = janelaDe(s);
     if (agora < abre) return "nao-comecou";
     if (agora > fecha) return "encerrado";
     return "em-operacao";
 }
+/** Evento em operação = pelo menos uma sessão com a entrada aberta. */
+export function situacao(e: EventoV2): SituacaoOperacao {
+    const ss = e.sessoes.map((s) => situacaoSessao(s));
+    if (ss.includes("em-operacao")) return "em-operacao";
+    return ss.every((x) => x === "encerrado") ? "encerrado" : "nao-comecou";
+}
 
+export const sessoesEmOperacao = (e: EventoV2) => e.sessoes.filter((s) => situacaoSessao(s) === "em-operacao");
 export const eventosEmOperacao = () => EVENTOS_V2.filter((e) => situacao(e) === "em-operacao");
 export const eventosForaDaBusca = () => EVENTOS_V2.filter((e) => situacao(e) !== "em-operacao");
 export const eventoV2 = (id: string) => EVENTOS_V2.find((e) => e.id === id);
@@ -63,12 +89,14 @@ const PRE = ["Ana", "Bruno", "Camila", "Diego", "Eduarda", "Felipe", "Gabriela",
 const SOB = ["Souza", "Carvalho", "Rocha", "Martins", "Lima", "Andrade", "Nunes", "Costa", "Ferreira", "Alves", "Ribeiro", "Teixeira", "Barros", "Mendes", "Dias", "Moreira", "Pires", "Freitas", "Gomes", "Cardoso", "Campos", "Araújo", "Batista", "Correia", "Pinto", "Vieira", "Ramos", "Santana"];
 const OPERADORES = ["Carla (Portão 1)", "Rafael (Portão 2)", "Portão VIP"];
 
-/** Quantos ingressos e de onde vêm, por evento: online, PDV, promoters (cortesia)… */
+/** Quantos ingressos por sessão e de onde vêm, por evento: online, PDV, promoters (cortesia)… */
 const PERFIL: Record<string, { qtd: number; origens: Plataforma[] }> = {
     "48213": { qtd: 70, origens: ["site", "site", "app"] },
     "48214": { qtd: 40, origens: ["pdv", "pdv", "bilheteria"] },
     "48215": { qtd: 25, origens: ["cortesia"] },
     "51027": { qtd: 45, origens: ["site", "app", "bilheteria"] },
+    "52110": { qtd: 40, origens: ["site", "app", "pdv"] },
+    "52344": { qtd: 30, origens: ["site", "app", "bilheteria"] },
     "47790": { qtd: 30, origens: ["site", "app"] },
     "48230": { qtd: 30, origens: ["site", "app"] },
 };
@@ -91,8 +119,13 @@ const grupo = (id: string, tipoId: string) => {
     return { grupoId: g.id, grupo: g.nome, tipoId: t.id, tipo: t.nome };
 };
 
-/** Casos para testar a busca (nomes que o gerador não produz). */
-const CURADOS: Record<string, Array<Omit<IngressoEntrada, "id" | "sessaoId" | "codigo"> & { sufixo: string }>> = {
+/** Casos para testar a busca (nomes que o gerador não produz). Sem `sessao`, o ingresso é da sessão 1. */
+const CURADOS: Record<string, Array<Omit<IngressoEntrada, "id" | "sessaoId" | "codigo"> & { sufixo: string; sessao?: string }>> = {
+    // Mesma pessoa em duas sessões do mesmo evento (14h e 18h, por exemplo).
+    "52110": [
+        { nome: "Lucas Prado", email: "lucas.prado@email.com", documento: "614.205.873-18", plataforma: "site", ...grupo("pista", "pista-inteira"), validacao: null, sufixo: "908" },
+        { nome: "Lucas Prado", email: "lucas.prado@email.com", documento: "614.205.873-18", plataforma: "app", ...grupo("pista-premium", "premium-inteira"), validacao: null, sufixo: "909", sessao: "s3" },
+    ],
     // Mesma pessoa em dois eventos diferentes (online e promoters).
     "48213": [
         { nome: "Mariana Duarte", email: "mariana.duarte@email.com", documento: "318.402.557-21", plataforma: "site", ...grupo("pista", "pista-inteira"), validacao: null, sufixo: "901" },
@@ -111,11 +144,13 @@ const CURADOS: Record<string, Array<Omit<IngressoEntrada, "id" | "sessaoId" | "c
 function gerarV2(e: EventoV2): IngressoEntrada[] {
     const r = aleatorio(Number(e.id));
     const perfil = PERFIL[e.id];
-    const { abre } = janelaDe(e);
-    const ate = Math.min(Date.now(), janelaDe(e).fecha);
-    const operou = situacao(e) !== "nao-comecou";
     const lista: IngressoEntrada[] = [];
-    for (let i = 0; i < perfil.qtd; i++) {
+    for (const [si, sessao] of e.sessoes.entries()) {
+    const { abre } = janelaDe(sessao);
+    const ate = Math.min(Date.now(), janelaDe(sessao).fecha);
+    const operou = situacaoSessao(sessao) !== "nao-comecou";
+    for (let n = 0; n < perfil.qtd; n++) {
+        const i = si * 100 + n;
         const nome = `${PRE[Math.floor(r() * PRE.length)]} ${SOB[Math.floor(r() * SOB.length)]}`;
         const [primeiro, ...resto] = semAcento(nome).toLowerCase().split(" ");
         const plataforma = perfil.origens[Math.floor(r() * perfil.origens.length)];
@@ -125,7 +160,7 @@ function gerarV2(e: EventoV2): IngressoEntrada[] {
         const validado = operou && r() < 0.35;
         lista.push({
             id: `${e.id}-${i}`,
-            sessaoId: "s1",
+            sessaoId: sessao.id,
             nome,
             email: `${primeiro}.${resto.at(-1)}${Math.floor(r() * 90 + 10)}@email.com`,
             documento: cpf(r),
@@ -138,9 +173,10 @@ function gerarV2(e: EventoV2): IngressoEntrada[] {
             validacao: validado ? { em: new Date(abre + r() * (ate - abre)).toISOString(), canal: r() < 0.6 ? "app" : "backstage", por: OPERADORES[Math.floor(r() * 3)] } : null,
         });
     }
+    }
     for (const c of CURADOS[e.id] ?? []) {
-        const { sufixo, ...resto } = c;
-        lista.push({ ...resto, id: `${e.id}-c${sufixo}`, sessaoId: "s1", codigo: `05${e.id}482${sufixo}` });
+        const { sufixo, sessao, ...resto } = c;
+        lista.push({ ...resto, id: `${e.id}-c${sufixo}`, sessaoId: sessao ?? "s1", codigo: `05${e.id}482${sufixo}` });
     }
     return lista.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
@@ -154,7 +190,7 @@ const ouvintes = new Set<() => void>();
 /** Sessões do evento: a sessão única dos eventos da V2; nos outros eventos, as da V1. */
 export function sessoesV2(evento: Pick<Evento, "id" | "data">): Sessao[] {
     const e = eventoV2(evento.id);
-    return e ? [{ id: "s1", inicio: e.inicio }] : sessoesDoEvento(evento.data);
+    return e ? e.sessoes : sessoesDoEvento(evento.data);
 }
 
 export function ingressosDoEvento(evento: Pick<Evento, "id" | "data">): IngressoEntrada[] {
@@ -191,7 +227,7 @@ export function garantirEventosNoBackstage() {
     const base = eventos[0];
     for (const e of EVENTOS_V2) {
         if (eventos.some((x) => x.id === e.id)) continue;
-        eventos.push(comData({ id: e.id, nome: e.nome, produtor: base.produtor, cover: base.cover, status: "publicado" as const, data: e.inicio, local: e.local }));
+        eventos.push(comData({ id: e.id, nome: e.nome, produtor: base.produtor, cover: e.capa, status: "publicado" as const, data: e.sessoes[0].inicio, local: e.local }));
     }
 }
 
@@ -200,21 +236,36 @@ export function garantirEventosNoBackstage() {
 export interface ResultadoBusca {
     ingresso: IngressoEntrada;
     evento: EventoV2;
+    sessao: SessaoV2;
 }
 
 export const MIN_BUSCA = 3;
 
-/** Busca em nome, CPF/documento e código, só nos eventos em operação; um resultado por ingresso. */
-export function buscarNaOrganizacao(termo: string): ResultadoBusca[] {
+/** Filtro de sessão: "eventoId:sessaoId" (funciona com "Todos os eventos", em que a sessão identifica o evento). */
+export const chaveSessao = (eventoId: string, sessaoId: string) => `${eventoId}:${sessaoId}`;
+
+/**
+ * Busca em nome, CPF/documento e código, só nas sessões em operação; um resultado por ingresso.
+ * Com evento ou sessão escolhidos, o termo pode ficar vazio: devolve o recorte inteiro (hipótese da V2).
+ */
+export function buscarNaOrganizacao(termo: string, filtro: { eventoId?: string | null; sessao?: string | null } = {}): ResultadoBusca[] {
     const q = normalizar(termo.trim());
-    if (q.length < MIN_BUSCA) return [];
+    if (q.length < MIN_BUSCA && !filtro.eventoId && !filtro.sessao) return [];
     return eventosEmOperacao()
-        .flatMap((evento) =>
-            ingressosDoEvento({ id: evento.id, data: evento.inicio })
-                .filter((i) => [i.nome, i.documento, i.codigo].some((c) => normalizar(c).includes(q)))
-                .map((ingresso) => ({ ingresso, evento })),
-        )
-        .sort((a, b) => a.ingresso.nome.localeCompare(b.ingresso.nome, "pt-BR") || a.evento.id.localeCompare(b.evento.id));
+        .filter((e) => !filtro.eventoId || e.id === filtro.eventoId)
+        .flatMap((evento) => {
+            const abertas = sessoesEmOperacao(evento).filter((s) => !filtro.sessao || chaveSessao(evento.id, s.id) === filtro.sessao);
+            return ingressosDoEvento({ id: evento.id, data: evento.sessoes[0].inicio })
+                .filter((i) => abertas.some((s) => s.id === i.sessaoId))
+                .filter((i) => q.length < MIN_BUSCA || [i.nome, i.documento, i.codigo].some((c) => normalizar(c).includes(q)))
+                .map((ingresso) => ({ ingresso, evento, sessao: abertas.find((s) => s.id === ingresso.sessaoId)! }));
+        })
+        .sort(
+            (a, b) =>
+                a.ingresso.nome.localeCompare(b.ingresso.nome, "pt-BR") ||
+                a.evento.id.localeCompare(b.evento.id) ||
+                a.sessao.inicio.localeCompare(b.sessao.inicio),
+        );
 }
 
 /* ------------------------------ Formatação ------------------------------ */
@@ -230,10 +281,16 @@ const diaMes = (t: number | string) => {
 };
 
 /** "Sessão de hoje às 20h" ou "Sessão de 12/12 às 20h". */
-export const rotuloSessaoV2 = (e: EventoV2) => `Sessão de ${ehHoje(e.inicio) ? "hoje" : diaMes(e.inicio)} às ${hora(e.inicio)}`;
+export const rotuloSessaoV2 = (s: SessaoV2) => `Sessão de ${ehHoje(s.inicio) ? "hoje" : diaMes(s.inicio)} às ${hora(s.inicio)}`;
 
-/** "Hoje, das 18h às 2h" (janela de entrada). */
-export function rotuloJanela(e: EventoV2) {
-    const { abre, fecha } = janelaDe(e);
-    return `${ehHoje(abre) ? "Hoje" : diaMes(abre)}, das ${hora(abre)} às ${hora(fecha)}`;
+/** "20h". */
+export const horaSessao = (s: SessaoV2) => hora(s.inicio);
+
+/** "Qua, 09 dez". */
+export function dataEvento(e: EventoV2) {
+    const d = new Date(e.sessoes[0].inicio);
+    const p = new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "2-digit", month: "short" }).formatToParts(d);
+    const v = (t: string) => p.find((x) => x.type === t)?.value.replace(".", "") ?? "";
+    const dia = v("weekday");
+    return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${v("day")} ${v("month")}`;
 }

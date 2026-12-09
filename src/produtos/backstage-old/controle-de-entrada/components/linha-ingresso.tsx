@@ -333,7 +333,9 @@ function EventoCompacto({ evento, nomePessoa }: { evento: EventoDaLinha; nomePes
         <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
             <Calendar className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
             <span className="min-w-0 truncate font-medium text-primary">{evento.nome}</span>
-            <span className="whitespace-nowrap text-tertiary tabular-nums">ID {evento.id}</span>
+            <span className="whitespace-nowrap text-tertiary tabular-nums">
+                ID {evento.id} · {evento.sessao}
+            </span>
             <LinkAbrir evento={evento} nomePessoa={nomePessoa} />
         </span>
     );
