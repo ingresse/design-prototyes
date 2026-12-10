@@ -513,10 +513,10 @@ const PRODUCER_NAV: Array<{
     },
 ];
 
-/** Experimento Controle de entrada V2: "Entrada" entra no menu da organização depois de Pedidos. */
+/** Experimento Controle de entrada V2: "Entrada" entra no menu da organização depois de Público, antes de Ajustes. */
 function comEntradaV2<T extends { id: string }>(lista: T[], ligado: boolean): Array<T | (T & { id: "entrada"; icon: typeof Scan; label: string; href: string })> {
     if (!ligado) return lista;
-    const i = lista.findIndex((x) => x.id === "pedidos") + 1;
+    const i = lista.findIndex((x) => x.id === "publico") + 1;
     const item = { id: "entrada", icon: Scan, label: "Entrada", href: ROTA_ENTRADA_V2 } as unknown as T;
     return [...lista.slice(0, i), item, ...lista.slice(i)];
 }
@@ -901,8 +901,8 @@ const ProducerRail = ({ activeProducer }: { activeProducer?: string }) => {
                     isActive={activeProducer === "pedidos"}
                 />
                 {/* Experimento Controle de entrada V2: busca de ingressos no nível da organização. */}
-                {entradaV2 && <ProducerRailItem icon={Scan} label="Entrada" href={ROTA_ENTRADA_V2} isActive={activeProducer === "entrada"} />}
                 <ProducerRailItem icon={Users01} label="Público" href="/backstage-old/publico" isActive={activeProducer === "publico"} />
+                {entradaV2 && <ProducerRailItem icon={Scan} label="Entrada" href={ROTA_ENTRADA_V2} isActive={activeProducer === "entrada"} />}
                 <ProducerRailItem icon={Settings01} label="Ajustes" />
             </nav>
         </div>
