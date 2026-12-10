@@ -32,7 +32,7 @@ export type DesenhoLinha = "colunas" | "hover";
 
 /** Grade do desenho "hover": sem coluna de status; a coluna da ação (200 px) mostra o botão ou o validado. */
 export const GRADE_LINHA_HOVER =
-    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_200px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_200px]";
+    "grid grid-cols-1 items-center gap-y-3 md:grid-cols-[minmax(0,1fr)_200px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_200px]";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -115,11 +115,11 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             </div>
 
             {desenho === "hover" ? (
-                <div className="relative col-start-2 flex items-center justify-end md:col-start-auto">
+                <div className="relative flex items-center border-t border-secondary pt-3 md:justify-end md:border-0 md:pt-0">
                     <AnimatePresence mode="wait" initial={false}>
                         <motion.div
                             key={ingresso.validacao ? "validado" : "pendente"}
-                            className="flex w-full flex-col items-end gap-1"
+                            className="flex w-full flex-col items-stretch gap-1 md:items-end"
                             initial={reduzir ? false : { opacity: 0, scale: 0.97 }}
                             animate={{ opacity: 1, scale: 1 }}
                             exit={reduzir ? undefined : { opacity: 0, scale: 0.97 }}
@@ -137,7 +137,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                                 <Button
                                     size="md"
                                     color="secondary"
-                                    className="min-h-11 min-w-[112px] shrink-0 md:min-h-0 md:w-[200px]"
+                                    className="min-h-11 w-full shrink-0 md:min-h-0 md:w-[200px]"
                                     isLoading={estado === "validando"}
                                     showTextWhileLoading
                                     aria-label={estado === "erro-validar" ? `Tentar validar de novo a entrada de ${ingresso.nome}` : `Validar entrada de ${ingresso.nome}`}
@@ -148,15 +148,12 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                                     ) : estado === "erro-validar" ? (
                                         "Tentar de novo"
                                     ) : (
-                                        <>
-                                            <span className="md:hidden">Validar</span>
-                                            <span className="hidden md:inline">Validar entrada</span>
-                                        </>
+                                        "Validar entrada"
                                     )}
                                 </Button>
                             )}
                             {(estado === "erro-validar" || estado === "erro-desfazer") && (
-                                <span className="flex items-center justify-end md:w-[200px] md:justify-start gap-1 text-sm text-error-primary" role="alert">
+                                <span className="flex items-center gap-1 text-sm text-error-primary md:w-[200px]" role="alert">
                                     <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
                                     {estado === "erro-validar" ? "Erro ao validar" : "Erro ao desfazer"}
                                 </span>
@@ -216,29 +213,26 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
     );
 }
 
-/** "Validado · 08h04" (ou "· 09/12" em outro dia), com a origem no aria-label. */
-function horaCurta(iso: string) {
-    const r = rotuloValidacao(iso);
-    return r.startsWith("Hoje às ") ? r.slice(8) : r.split(" às ")[0];
-}
-
-/** Toque (até 1280 px): badge do validado e "Desfazer" sempre visível, com 44 px de altura. */
+/**
+ * Toque (até 1280 px): o validado igual ao do desktop (ícone, onde e quando) e, embaixo, "Desfazer validação"
+ * em formato de link, sempre à vista (sem hover). 44 px de área de toque.
+ */
 function ValidadoComDesfazer({ ingresso, estado, onDesfazer }: { ingresso: IngressoEntrada; estado: EstadoLinha; onDesfazer: () => void }) {
     const v = ingresso.validacao!;
     const desfazendo = estado === "desfazendo";
     const erro = estado === "erro-desfazer";
     return (
-        <div className="flex flex-col items-end gap-1 xl:hidden">
-            <span
-                className="inline-flex items-center gap-1 text-sm font-medium whitespace-nowrap text-success-primary tabular-nums"
-                aria-label={`${v.canal === "app" ? "Validado no app" : "Validado no Backstage"} ${rotuloValidacao(v.em).toLowerCase()}`}
-            >
-                <CheckCircle className="size-4 shrink-0" aria-hidden="true" />
-                Validado · {horaCurta(v.em)}
+        <div className="flex w-full flex-col items-start xl:hidden">
+            <span className="flex min-w-0 items-center gap-2" title={`Validado por ${quemValidou(v.por)}`}>
+                <CheckCircle className="size-5 shrink-0 text-fg-success-primary" aria-hidden="true" />
+                <span className="flex min-w-0 flex-col leading-tight">
+                    <span className="truncate text-sm font-medium text-primary">{v.canal === "app" ? "Validado no app" : "Validado no Backstage"}</span>
+                    <span className="truncate text-sm text-tertiary tabular-nums">{rotuloValidacao(v.em)}</span>
+                </span>
             </span>
             <Button
                 size="md"
-                color="tertiary"
+                color="link-gray"
                 iconLeading={desfazendo ? undefined : FlipBackward}
                 isLoading={desfazendo}
                 showTextWhileLoading
@@ -246,7 +240,7 @@ function ValidadoComDesfazer({ ingresso, estado, onDesfazer }: { ingresso: Ingre
                 aria-label={erro ? `Tentar desfazer de novo a validação de ${ingresso.nome}` : `Desfazer validação de ${ingresso.nome}`}
                 onClick={onDesfazer}
             >
-                {desfazendo ? "Desfazendo…" : erro ? "Tentar de novo" : "Desfazer"}
+                {desfazendo ? "Desfazendo…" : erro ? "Tentar de novo" : "Desfazer validação"}
             </Button>
         </div>
     );

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { motion } from "motion/react";
 import { toast } from "sonner";
-import { AlertCircle, Calendar, Check, ChevronDown, ChevronUp, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
+import { AlertCircle, ChevronDown, ChevronUp, Clock, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
-import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Input } from "@/components/base/input/input";
 import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
+import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { cx } from "@/utils/cx";
 import { BackstageLayout } from "../../components/Backstage";
 import { ativarEntradaV2 } from "../../components/experimento-entrada-v2";
@@ -31,6 +32,7 @@ import {
     situacaoSessao,
     useVersaoIngressos,
     type EventoV2,
+    type SessaoV2,
     type ResultadoBusca,
 } from "../data/entrada-v2";
 import { OPERADOR_APP_SIMULADO, normalizar, plural, type IngressoEntrada } from "../data/ingressos-entrada";
@@ -123,7 +125,6 @@ export function EntradaOrganizacao() {
 
     const versaoStore = useVersaoIngressos();
     const celular = useCelular();
-    const [folhaAberta, setFolhaAberta] = useState(false);
     const resultados = useMemo(() => buscarNaOrganizacao(buscado, { eventoId, sessao }), [buscado, eventoId, sessao, versaoStore]);
     const qtdEventos = new Set(resultados.map((r) => r.evento.id)).size;
     const curto = termo.trim() !== "" && normalizar(termo).length < MIN_BUSCA;
@@ -218,19 +219,6 @@ export function EntradaOrganizacao() {
           : resultados[0]
             ? `em ${resultados[0].evento.nome} (ID ${resultados[0].evento.id})`
             : "";
-    /** Celular: contagem curta na barra fixa, no lugar do título da lista. */
-    const contagemCurta =
-        consulta !== "ok" || curto
-            ? ""
-            : buscado
-              ? resultados.length === 0
-                  ? "Nenhum resultado"
-                  : plural(resultados.length, "resultado", "resultados")
-              : eventoSel
-                ? validados
-                    ? `${validados.toLocaleString("pt-BR")} de ${resultados.length.toLocaleString("pt-BR")} validados`
-                    : "Nenhum validado ainda"
-                : "";
     const tituloLista = buscado
         ? `${plural(resultados.length, "resultado", "resultados")} para "${buscado}" ${onde}`
         : `${plural(resultados.length, "ingresso", "ingressos")} ${onde}`;
@@ -240,7 +228,7 @@ export function EntradaOrganizacao() {
             <TemaEntrada temaLivre>
                 <CabecalhoEntrada titulo="Controle de entrada" />
 
-                <main className="flex flex-1 flex-col gap-6 px-4 pt-2 pb-10 md:px-6">
+                <main className="flex flex-1 flex-col gap-4 px-4 pt-2 pb-10 md:gap-6 md:px-6">
                     {emOperacao.length > 0 && !celular && (
                         <PreviaEventos
                             eventos={emOperacao}
@@ -251,16 +239,13 @@ export function EntradaOrganizacao() {
                         />
                     )}
 
-                    {/* Desktop e tablet: título e campo, sempre no mesmo lugar. Celular: barra fixa no topo com o campo, o
-                        botão de escopo (abre a folha com os eventos) e a contagem curta; os cards dos eventos saem. */}
-                    <section
-                        aria-labelledby="busca-pessoa"
-                        className="sticky top-[61px] z-20 -mx-4 flex flex-col gap-2 border-b border-secondary bg-[var(--entrada-fundo-pagina)] px-4 pt-2 pb-3 md:static md:mx-0 md:gap-3 md:border-0 md:bg-transparent md:p-0"
-                    >
-                        <h2 id="busca-pessoa" className="sr-only md:not-sr-only md:text-lg md:font-semibold md:text-primary">
+                    {/* Título e campo, sempre no mesmo lugar. Celular: a seção se desfaz (contents) para só o campo ficar
+                        preso no topo ao rolar; o filtro de eventos vira uma faixa de chips logo abaixo. */}
+                    <section aria-labelledby="busca-pessoa" className="flex flex-col gap-3 max-md:contents">
+                        <h2 id="busca-pessoa" className="text-lg font-semibold text-primary max-md:-mb-2">
                             Busque uma pessoa ou um ingresso
                         </h2>
-                        <div className="flex w-full max-w-2xl flex-col gap-2">
+                        <div className="flex w-full max-w-2xl flex-col gap-2 max-md:sticky max-md:top-[61px] max-md:z-20 max-md:-mx-4 max-md:w-auto max-md:bg-[var(--entrada-fundo-pagina)] max-md:px-4 max-md:py-2">
                             <Input
                                 size="lg"
                                 aria-labelledby="busca-pessoa"
@@ -277,37 +262,10 @@ export function EntradaOrganizacao() {
                                 </p>
                             )}
                         </div>
-                        {celular && emOperacao.length > 0 && (
-                            <div className="flex items-center gap-2">
-                                <Button
-                                    size="md"
-                                    color="secondary"
-                                    iconLeading={Calendar}
-                                    iconTrailing={ChevronDown}
-                                    onClick={() => setFolhaAberta(true)}
-                                    aria-label={`Escolher evento e sessão. Agora: ${eventoSel ? `${eventoSel.nome}${sessaoSel ? `, sessão das ${horaSessao(sessaoSel.sessao)}` : ""}` : "todos os eventos"}`}
-                                    className="min-h-11 min-w-0 flex-1 justify-start [&>span]:truncate"
-                                >
-                                    {eventoSel ? `${eventoSel.nome}${sessaoSel ? ` · ${horaSessao(sessaoSel.sessao)}` : ""}` : `Todos os eventos · ${emOperacao.length}`}
-                                </Button>
-                                {eventoSel && <ButtonUtility size="sm" color="tertiary" icon={XClose} aria-label="Voltar para todos os eventos" className="size-11 shrink-0 justify-center" onClick={limparFiltros} />}
-                                {contagemCurta && (
-                                    <span className="ml-auto shrink-0 text-sm text-tertiary tabular-nums" aria-live="polite">
-                                        {contagemCurta}
-                                    </span>
-                                )}
-                            </div>
-                        )}
                     </section>
 
-                    {/* Celular, estado zero: a lista leve dos eventos (tocar escolhe o evento). */}
-                    {celular && emOperacao.length > 0 && !eventoId && !buscado && !curto && (
-                        <section aria-labelledby="eventos-celular" className="flex flex-col gap-2">
-                            <h2 id="eventos-celular" className="text-md font-semibold text-primary">
-                                Eventos em operação agora
-                            </h2>
-                            <ListaEventosCelular eventos={emOperacao} selecionado={eventoId} sessao={sessao} onEscolher={escolherSessao} />
-                        </section>
+                    {celular && emOperacao.length > 0 && (
+                        <FiltroEventosCelular eventos={emOperacao} selecionado={eventoId} sessao={sessao} onEscolherEvento={escolherEvento} onEscolherSessao={escolherSessao} />
                     )}
 
                     {emOperacao.length === 0 ? (
@@ -364,8 +322,7 @@ export function EntradaOrganizacao() {
                     ) : (
                         <div className="flex flex-col gap-3">
                             {/* Um título só diz quantos, o quê e onde (substitui a linha "Buscando em…" abaixo do campo). */}
-                            {/* No celular, a contagem curta fica na barra fixa. */}
-                            <div className="hidden flex-col gap-1 md:flex">
+                            <div className="flex flex-col gap-1">
                                 <p className="text-md font-semibold text-primary" aria-live="polite">
                                     {tituloLista}
                                 </p>
@@ -416,18 +373,6 @@ export function EntradaOrganizacao() {
                     )}
                 </main>
 
-                <FolhaEventos
-                    aberta={folhaAberta && celular}
-                    onFechar={() => setFolhaAberta(false)}
-                    eventos={emOperacao}
-                    selecionado={eventoId}
-                    sessao={sessao}
-                    onEscolher={(eid, chave) => {
-                        if (eid) escolherSessao(eid, chave);
-                        else limparFiltros();
-                        setFolhaAberta(false);
-                    }}
-                />
                 <ModalEntrada
                     pedido={pedido}
                     onCancelar={() => setPedido(null)}
@@ -609,6 +554,8 @@ function CardEvento({
     );
 }
 
+const chipAtivo = "bg-fg-primary text-bg-primary ring-transparent hover:bg-fg-secondary hover:text-bg-primary";
+
 const chip =
     "inline-flex h-11 min-w-11 xl:h-8 items-center justify-center rounded-md px-2.5 text-sm font-medium tabular-nums ring-1 ring-inset outline-focus-ring transition duration-100 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 bg-primary text-secondary ring-border-primary";
 
@@ -619,7 +566,7 @@ function ChipSessao({ ativo, onPress, children, "aria-label": ariaLabel }: { ati
             aria-pressed={ativo}
             aria-label={ariaLabel}
             onClick={onPress}
-            className={cx(chip, "cursor-pointer hover:bg-secondary_hover hover:text-primary", ativo && "bg-fg-primary text-bg-primary ring-transparent hover:bg-fg-secondary hover:text-bg-primary")}
+            className={cx(chip, "cursor-pointer hover:bg-secondary_hover hover:text-primary", ativo && chipAtivo)}
         >
             {children}
         </button>
@@ -628,7 +575,7 @@ function ChipSessao({ ativo, onPress, children, "aria-label": ariaLabel }: { ati
 
 /* --------------------------------- Celular --------------------------------- */
 
-/** Abaixo de 768 px: a busca vira barra fixa e o filtro de evento vai para uma folha de baixo para cima. */
+/** Abaixo de 768 px: o campo fica preso no topo e o filtro de eventos vira uma faixa de chips. */
 function useCelular() {
     const consulta = "(max-width: 767px)";
     const [celular, setCelular] = useState(() => typeof window !== "undefined" && window.matchMedia(consulta).matches);
@@ -641,139 +588,145 @@ function useCelular() {
     return celular;
 }
 
-/** Folha de baixo para cima com "Todos os eventos" e os eventos em operação, cada um com os horários. */
-function FolhaEventos({
-    aberta,
-    onFechar,
+/**
+ * Celular: o filtro de eventos numa faixa horizontal de chips (todos os eventos e um chip por evento, com a capa).
+ * Evento com várias sessões abre uma segunda faixa com os horários. Sessão que ainda não abriu fica apagada; tocar
+ * explica num modal (no desktop é um tooltip).
+ */
+function FiltroEventosCelular({
     eventos,
     selecionado,
     sessao,
-    onEscolher,
+    onEscolherEvento,
+    onEscolherSessao,
 }: {
-    aberta: boolean;
-    onFechar: () => void;
     eventos: EventoV2[];
     selecionado: string | null;
     sessao: string | null;
-    onEscolher: (eventoId: string | null, chave: string | null) => void;
+    onEscolherEvento: (id: string | null) => void;
+    onEscolherSessao: (eventoId: string, chave: string | null) => void;
 }) {
+    const faixa = useRef<HTMLDivElement>(null);
+    const [fechada, setFechada] = useState<SessaoV2 | null>(null);
+    const eventoSel = eventos.find((e) => e.id === selecionado);
+    const doCard = eventoSel ? sessoesDoCard(eventoSel) : [];
+
+    // O chip escolhido sempre fica à vista na faixa (ex.: escolhido por um atalho ou vindo da URL).
+    useEffect(() => {
+        faixa.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }, [selecionado]);
+
+    const faixaCls = "-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 [scrollbar-width:none]";
     return (
-        <ModalOverlay isOpen={aberta} onOpenChange={(a) => !a && onFechar()} isDismissable className="items-end p-0 pb-0 sm:items-end sm:p-0">
-            <Modal
-                className={(s) =>
-                    cx(
-                        "fixed inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-2xl bg-primary pb-[env(safe-area-inset-bottom)] shadow-xl ring-1 ring-border-secondary max-sm:rounded-b-none",
-                        s.isEntering && "duration-250 ease-out animate-in slide-in-from-bottom motion-reduce:animate-none",
-                        s.isExiting && "duration-200 ease-in animate-out slide-out-to-bottom motion-reduce:animate-none",
-                    )
-                }
-            >
-                <Dialog aria-labelledby="folha-eventos" className="tema-entrada block">
-                    <div className="flex flex-col">
-                        <span className="mx-auto mt-2 h-1 w-10 rounded-full bg-quaternary" aria-hidden="true" />
-                        <div className="flex items-center justify-between px-4 pt-3 pb-2">
-                            <h2 id="folha-eventos" className="text-md font-semibold text-primary">
-                                Escolha o evento
-                            </h2>
-                            <ButtonUtility size="sm" color="tertiary" icon={XClose} aria-label="Fechar" className="size-11 justify-center" onClick={onFechar} />
-                        </div>
+        <div className="flex flex-col gap-2">
+            <div ref={faixa} role="group" aria-label="Filtrar por evento" className={faixaCls}>
+                <button
+                    type="button"
+                    aria-pressed={!selecionado}
+                    onClick={() => onEscolherEvento(null)}
+                    className={cx(chip, "shrink-0 cursor-pointer snap-start px-3 whitespace-nowrap", !selecionado ? chipAtivo : "hover:bg-secondary_hover hover:text-primary")}
+                >
+                    Todos os eventos ({eventos.length})
+                </button>
+                {eventos.map((e) => {
+                    const ativo = selecionado === e.id;
+                    return (
                         <button
+                            key={e.id}
                             type="button"
-                            aria-pressed={!selecionado}
-                            onClick={() => onEscolher(null, null)}
-                            className={cx("flex min-h-14 items-center gap-3 px-4 py-3 text-left transition duration-100 ease-linear hover:bg-primary_hover", !selecionado && "bg-secondary")}
+                            aria-pressed={ativo}
+                            aria-label={`${e.nome}, ID ${e.id}${ativo ? ", selecionado" : ""}`}
+                            onClick={() => onEscolherEvento(ativo ? null : e.id)}
+                            className={cx(chip, "max-w-[220px] shrink-0 cursor-pointer snap-start gap-2 pr-3 pl-1.5", ativo ? chipAtivo : "hover:bg-secondary_hover hover:text-primary")}
                         >
-                            <span className="flex min-w-0 flex-1 flex-col">
-                                <span className="text-sm font-semibold text-primary">Todos os eventos</span>
-                                <span className="text-sm text-tertiary">{eventos.length} em operação agora</span>
-                            </span>
-                            {!selecionado && <Check className="size-5 shrink-0 text-fg-primary" aria-hidden="true" />}
+                            <img src={e.capa} alt="" className="aspect-[3/4] h-8 shrink-0 rounded-sm object-cover" />
+                            <span className="truncate">{e.nome}</span>
                         </button>
-                        <div className="pb-4">
-                            <ListaEventosCelular eventos={eventos} selecionado={selecionado} sessao={sessao} onEscolher={onEscolher} naFolha />
-                        </div>
-                    </div>
-                </Dialog>
-            </Modal>
-        </ModalOverlay>
+                    );
+                })}
+            </div>
+
+            {eventoSel && doCard.length > 1 && (
+                <motion.div
+                    key={eventoSel.id}
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    role="group"
+                    aria-label={`Sessões de ${eventoSel.nome}`}
+                    className={faixaCls}
+                >
+                    {doCard.map((s) => {
+                        const h = horaSessao(s);
+                        if (situacaoSessao(s) !== "em-operacao") {
+                            return (
+                                <button
+                                    key={s.id}
+                                    type="button"
+                                    aria-disabled="true"
+                                    aria-label={`Sessão das ${h}. Entrada abre às ${aberturaSessao(s)}`}
+                                    onClick={() => setFechada(s)}
+                                    className={cx(chip, "shrink-0 snap-start opacity-50")}
+                                >
+                                    {h}
+                                </button>
+                            );
+                        }
+                        const chave = chaveSessao(eventoSel.id, s.id);
+                        const ativo = sessao === chave;
+                        return (
+                            <span key={s.id} className="shrink-0 snap-start">
+                                <ChipSessao ativo={ativo} aria-label={ativo ? `Sessão das ${h}, selecionada` : `Sessão das ${h}`} onPress={() => onEscolherSessao(eventoSel.id, ativo ? null : chave)}>
+                                    {h}
+                                </ChipSessao>
+                            </span>
+                        );
+                    })}
+                    <span className="shrink-0 snap-start">
+                        <ChipSessao ativo={!sessao} aria-label={!sessao ? "Todas as sessões, selecionado" : "Todas as sessões"} onPress={() => onEscolherSessao(eventoSel.id, null)}>
+                            Todas
+                        </ChipSessao>
+                    </span>
+                </motion.div>
+            )}
+
+            <ModalSessaoFechada sessao={fechada} onFechar={() => setFechada(null)} />
+        </div>
     );
 }
 
-/** Lista de eventos do celular (estado zero e folha): capa, nome, ID · data e, com várias sessões, os horários em faixa horizontal. */
-function ListaEventosCelular({
-    eventos,
-    selecionado,
-    sessao,
-    onEscolher,
-    naFolha = false,
-}: {
-    eventos: EventoV2[];
-    selecionado: string | null;
-    sessao: string | null;
-    onEscolher: (eventoId: string, chave: string | null) => void;
-    naFolha?: boolean;
-}) {
+/** Celular: tocar numa sessão que ainda não abriu explica por quê (no desktop, o tooltip faz isso). Copy do agente de writing. */
+function ModalSessaoFechada({ sessao, onFechar }: { sessao: SessaoV2 | null; onFechar: () => void }) {
     return (
-        <ul className={cx("flex flex-col", naFolha ? "divide-y divide-secondary border-t border-secondary" : "divide-y divide-secondary overflow-hidden rounded-xl bg-primary ring-1 ring-border-secondary ring-inset")}>
-            {eventos.map((e) => {
-                const escolhido = selecionado === e.id;
-                const doCard = sessoesDoCard(e);
-                const varias = doCard.length > 1;
-                return (
-                    <li key={e.id} className={cx("flex flex-col gap-2 py-3", escolhido && "bg-secondary")}>
-                        <button
-                            type="button"
-                            aria-pressed={escolhido}
-                            onClick={() => onEscolher(e.id, null)}
-                            className="flex min-h-12 items-center gap-3 px-4 text-left"
-                        >
-                            <img src={e.capa} alt="" className="aspect-[3/4] w-10 shrink-0 rounded-md object-cover" />
-                            <span className="flex min-w-0 flex-1 flex-col">
-                                <span className="line-clamp-2 text-sm font-semibold text-primary">{e.nome}</span>
-                                <span className="text-sm text-tertiary tabular-nums">
-                                    ID {e.id} · {dataEvento(e)}
-                                </span>
-                            </span>
-                            {escolhido && <Check className="size-5 shrink-0 text-fg-primary" aria-hidden="true" />}
-                        </button>
-                        {varias && (
-                            <div role="group" aria-label={`Sessões de ${e.nome}`} className="flex snap-x scroll-pl-[68px] gap-2 overflow-x-auto pr-4 pl-[68px] [scrollbar-width:none]">
-                                {doCard.map((s) => {
-                                    const h = horaSessao(s);
-                                    if (situacaoSessao(s) !== "em-operacao") {
-                                        return (
-                                            <span key={s.id} className="flex shrink-0 snap-start flex-col items-start gap-0.5" aria-label={`Sessão das ${h}. Entrada abre às ${aberturaSessao(s)}`}>
-                                                <span className={cx(chip, "h-11 cursor-not-allowed opacity-50")} aria-hidden="true">
-                                                    {h}
-                                                </span>
-                                                <span className="text-xs whitespace-nowrap text-tertiary" aria-hidden="true">
-                                                    Entrada abre às {aberturaSessao(s)}
-                                                </span>
-                                            </span>
-                                        );
-                                    }
-                                    const chave = chaveSessao(e.id, s.id);
-                                    const ativo = escolhido && sessao === chave;
-                                    return (
-                                        <span key={s.id} className="shrink-0 snap-start">
-                                            <ChipSessao ativo={ativo} aria-label={ativo ? `Sessão das ${h}, selecionada` : `Sessão das ${h}`} onPress={() => onEscolher(e.id, chave)}>
-                                                {h}
-                                            </ChipSessao>
-                                        </span>
-                                    );
-                                })}
-                                {escolhido && (
-                                    <span className="shrink-0 snap-start">
-                                        <ChipSessao ativo={!sessao} aria-label={!sessao ? "Todas as sessões, selecionado" : "Todas as sessões"} onPress={() => onEscolher(e.id, null)}>
-                                            Todas
-                                        </ChipSessao>
-                                    </span>
-                                )}
+        <ModalOverlay isOpen={!!sessao} onOpenChange={(a) => !a && onFechar()} isDismissable className="bg-black/40 backdrop-blur-[16px]">
+            <Modal className="max-w-[400px]">
+                <Dialog aria-labelledby="sessao-fechada">
+                    {sessao && (
+                        <div className="tema-entrada relative flex w-full flex-col gap-5 overflow-hidden rounded-2xl bg-primary p-6 shadow-xl ring-1 ring-border-secondary ring-inset">
+                            <button
+                                type="button"
+                                onClick={onFechar}
+                                aria-label="Fechar"
+                                className="absolute top-3 right-3 flex size-11 items-center justify-center rounded-lg text-fg-quaternary transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover"
+                            >
+                                <XClose className="size-5" aria-hidden="true" />
+                            </button>
+                            <FeaturedIcon icon={Clock} color="gray" theme="modern" size="lg" />
+                            <div className="flex flex-col gap-1">
+                                <h2 id="sessao-fechada" className="text-md font-semibold text-primary">
+                                    Entrada ainda fechada
+                                </h2>
+                                <p className="text-sm text-tertiary">
+                                    A entrada da sessão das {horaSessao(sessao)} abre às {aberturaSessao(sessao)}. A partir daí, você pode escolher essa sessão.
+                                </p>
                             </div>
-                        )}
-                    </li>
-                );
-            })}
-        </ul>
+                            <Button size="lg" color="secondary" onClick={onFechar} autoFocus>
+                                Entendi
+                            </Button>
+                        </div>
+                    )}
+                </Dialog>
+            </Modal>
+        </ModalOverlay>
     );
 }
