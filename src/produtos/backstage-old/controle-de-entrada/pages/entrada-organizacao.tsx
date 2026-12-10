@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { MotionConfig, motion } from "motion/react";
-import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { AlertCircle, ChevronDown, ChevronUp, RefreshCw01, SearchLg, Ticket02 } from "@untitledui/icons";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { Badge } from "@/components/base/badges/badges";
@@ -127,8 +125,6 @@ export function EntradaOrganizacao() {
     const resultados = useMemo(() => buscarNaOrganizacao(buscado, { eventoId, sessao }), [buscado, eventoId, sessao, versaoStore]);
     const qtdEventos = new Set(resultados.map((r) => r.evento.id)).size;
     const curto = termo.trim() !== "" && normalizar(termo).length < MIN_BUSCA;
-    /** Estado zero: nada digitado e nenhum evento escolhido. O bloco da busca ocupa o lugar do estado vazio. */
-    const zero = emOperacao.length > 0 && !eventoId && !sessao && termo.trim() === "";
 
     const totalPages = Math.max(1, Math.ceil(resultados.length / pageSize));
     const safePage = Math.min(page, totalPages - 1);
@@ -236,7 +232,7 @@ export function EntradaOrganizacao() {
             <TemaEntrada temaLivre>
                 <CabecalhoEntrada titulo="Controle de entrada" />
 
-                <main className="flex flex-1 flex-col gap-8 px-4 pt-2 pb-10 md:px-6">
+                <main className="flex flex-1 flex-col gap-6 px-4 pt-2 pb-10 md:px-6">
                     {emOperacao.length > 0 && (
                         <PreviaEventos
                             eventos={emOperacao}
@@ -248,44 +244,30 @@ export function EntradaOrganizacao() {
                     )}
 
                     {/* Busca separada da prévia só pelo espaço: em cima, onde procurar; embaixo, quem procurar. */}
-                    {/* Estado zero: título, campo e lupa num bloco só, no lugar do estado vazio. Ao digitar (ou ao escolher um
-                        evento), o mesmo bloco vira o cabeçalho da busca, com o campo em cima da lista. É o mesmo campo nos dois
-                        estados, então o foco e o texto não se perdem na transição. */}
-                    <MotionConfig reducedMotion="user" transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
-                        <motion.section
-                            layout
-                            aria-labelledby="busca-pessoa"
-                            className={cx(
-                                "flex flex-col",
-                                zero ? "items-center gap-5 rounded-xl bg-primary px-6 py-14 text-center ring-1 ring-border-secondary ring-inset" : "gap-3 pt-4",
+                    {/* A busca fica sempre no mesmo lugar e do mesmo tamanho, antes e depois de digitar: só a lista aparece
+                        embaixo. Sem card nem lupa grande (liam como "não tem nada aqui"); a lupa fica só no campo. */}
+                    <section aria-labelledby="busca-pessoa" className="flex flex-col gap-3">
+                        <h2 id="busca-pessoa" className="text-lg font-semibold text-primary">
+                            Busque uma pessoa ou um ingresso
+                        </h2>
+                        <div className="flex w-full max-w-2xl flex-col gap-2">
+                            <Input
+                                size="lg"
+                                aria-labelledby="busca-pessoa"
+                                icon={SearchLg}
+                                placeholder="Nome, CPF ou código do ingresso"
+                                value={termo}
+                                onChange={setTermo}
+                                wrapperClassName="dark:bg-secondary"
+                                autoFocus
+                            />
+                            {curto && (
+                                <p className="text-sm text-tertiary" aria-live="polite">
+                                    Digite ao menos 3 caracteres.
+                                </p>
                             )}
-                        >
-                            {zero && (
-                                <motion.div layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                                    <FeaturedIcon icon={SearchLg} color="gray" theme="modern" size="lg" />
-                                </motion.div>
-                            )}
-                            <motion.h2 layout="position" id="busca-pessoa" className="text-lg font-semibold text-primary">
-                                Busque uma pessoa ou um ingresso
-                            </motion.h2>
-                            <motion.div layout="position" className={cx("flex w-full flex-col gap-2 text-left", zero && "max-w-xl")}>
-                                <Input
-                                    size="lg"
-                                    aria-labelledby="busca-pessoa"
-                                    icon={SearchLg}
-                                    placeholder="Nome, CPF ou código do ingresso"
-                                    value={termo}
-                                    onChange={setTermo}
-                                    autoFocus
-                                />
-                                {curto && (
-                                    <p className="text-sm text-tertiary" aria-live="polite">
-                                        Digite ao menos 3 caracteres.
-                                    </p>
-                                )}
-                            </motion.div>
-                        </motion.section>
-                    </MotionConfig>
+                        </div>
+                    </section>
 
                     {emOperacao.length === 0 ? (
                         <Vazio icone={SearchLg} titulo="Nenhum evento em operação agora" descricao="A busca fica disponível quando a entrada de um evento começar." />
@@ -339,7 +321,7 @@ export function EntradaOrganizacao() {
                             />
                         )
                     ) : (
-                        <div className="-mt-2 flex flex-col gap-3">
+                        <div className="flex flex-col gap-3">
                             {/* Um título só diz quantos, o quê e onde (substitui a linha "Buscando em…" abaixo do campo). */}
                             <div className="flex flex-col gap-1">
                                 <p className="text-md font-semibold text-primary" aria-live="polite">
