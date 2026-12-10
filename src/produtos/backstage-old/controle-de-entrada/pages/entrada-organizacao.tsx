@@ -45,7 +45,8 @@ const ATRASO_ACAO = 1100;
 const CENARIOS: Array<{ rotulo: string; termo?: string; evento?: string; sessao?: string }> = [
     { termo: "Mariana Duarte", rotulo: "Mesma pessoa em 2 eventos" },
     { termo: "Lucas Prado", rotulo: "Mesma pessoa em 2 sessões" },
-    { termo: "Rafael Monteiro", rotulo: "Eventos com o mesmo nome" },
+    { termo: "Rafael Monteiro", rotulo: "Mesma pessoa: online e PDV" },
+    { evento: "52500", sessao: chaveSessao("52500", "s3"), rotulo: "Evento com 6 sessões" },
     { termo: "Otávio Lemos", rotulo: "Um resultado, já validado" },
     { termo: "Ana", rotulo: "Muitos resultados" },
     { termo: "Lucas", evento: "52110", rotulo: "Busca só no Festival de Verão" },
@@ -268,7 +269,7 @@ export function EntradaOrganizacao() {
                     ) : consulta === "ociosa" ? (
                         <Vazio
                             icone={SearchLg}
-                            titulo="Mostramos se a entrada já foi validada, quando e onde"
+                            titulo="Digite um nome, CPF ou código para encontrar o ingresso"
                         />
                     ) : consulta === "carregando" ? (
                         <div className="flex flex-col gap-3" role="status" aria-label="Buscando ingressos…">

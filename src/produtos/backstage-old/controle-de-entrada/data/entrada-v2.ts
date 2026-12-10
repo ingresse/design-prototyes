@@ -43,22 +43,26 @@ const CAPA_BAILE = "https://kraken.ingresse.com/event/posters/104600/large/17860
 const CAPA_VERAO = "https://kraken.ingresse.com/event/posters/108467/large/1790120499.9730182.jpg";
 const CAPA_ROCK = "https://kraken.ingresse.com/event/posters/108847/large/1790802263.758427.jpg";
 const CAPA_CLASSICA = "https://kraken.ingresse.com/event/posters/108445/large/1790030930.3048496.jpg";
+const CAPA_STANDUP = "https://kraken.ingresse.com/event/posters/94311/large/1779136499.7231941.jpg";
+const CAPA_JAZZ = "https://kraken.ingresse.com/event/posters/88741/large/1777059599.2681417.jpg";
+const CAPA_PLANETARIO = "https://kraken.ingresse.com/event/posters/97574/large/1780073864.711198.jpg";
 
-/** Um evento físico (Sunset Festival) cadastrado em vários eventos (dois com o mesmo nome) e eventos com várias sessões. */
+/** Cada evento é diferente (nome e capa); variam o número de sessões e a situação de cada uma. */
 export const EVENTOS_V2: EventoV2[] = [
-    // Três sessões no mesmo dia, todas com a entrada aberta.
-    { id: "52110", nome: "Festival de Verão", local: "Parque Villa-Lobos, São Paulo", capa: CAPA_VERAO, sessoes: sessoes(-2, 0, 2) },
+    // Seis sessões no dia: cinco com a entrada aberta e a última ainda por abrir.
+    { id: "52500", nome: "Planetário: Viagem ao Sistema Solar", local: "Planetário do Ibirapuera, São Paulo", capa: CAPA_PLANETARIO, sessoes: sessoes(-2, -1, 0, 1, 2, 4) },
     // Duas sessões: a segunda ainda não abriu a entrada (aparece no card, fora da busca).
     { id: "52344", nome: "Rock na Praça", local: "Praça da Apoteose, Rio de Janeiro", capa: CAPA_ROCK, sessoes: sessoes(-1, 5) },
     // Uma sessão só: sem escolha de sessão.
     { id: "51027", nome: "Baile da Ilha", local: "Clube Atlético Paulistano, São Paulo", capa: CAPA_BAILE, sessoes: sessoes(1) },
-    // Um evento físico em três eventos: dois com o mesmo nome e um de promoters, com nome longo.
+    // Três sessões no mesmo dia, todas com a entrada aberta.
+    { id: "52110", nome: "Festival de Verão", local: "Parque Villa-Lobos, São Paulo", capa: CAPA_VERAO, sessoes: sessoes(-2, 0, 2) },
     { id: "48213", nome: "Sunset Festival", local: "Allianz Parque, São Paulo", capa: CAPA_SUNSET, sessoes: sessoes(-1) },
-    { id: "48214", nome: "Sunset Festival", local: "Allianz Parque, São Paulo", capa: CAPA_SUNSET, sessoes: sessoes(-1) },
-    { id: "48215", nome: "Sunset Festival - Lista de promoters e convidados", local: "Allianz Parque, São Paulo", capa: CAPA_SUNSET, sessoes: sessoes(-1) },
-    // Fora da busca: encerrado ontem e outro que só começa amanhã (mesmo nome, ID diferente).
+    // Nome longo, para testar o corte no card e na linha.
+    { id: "48215", nome: "Noite de Stand-up: Lista de convidados e imprensa", local: "Teatro Gazeta, São Paulo", capa: CAPA_STANDUP, sessoes: sessoes(-1) },
+    // Fora da busca: encerrado ontem e outro que só começa amanhã.
     { id: "47790", nome: "Noite Clássica", local: "Sala São Paulo, São Paulo", capa: CAPA_CLASSICA, sessoes: sessoes(-26) },
-    { id: "48230", nome: "Sunset Festival", local: "Allianz Parque, São Paulo", capa: CAPA_SUNSET, sessoes: sessoes(23) },
+    { id: "48230", nome: "Jazz no Parque", local: "Parque Ibirapuera, São Paulo", capa: CAPA_JAZZ, sessoes: sessoes(23) },
 ];
 
 export const janelaDe = (s: SessaoV2) => {
@@ -96,9 +100,9 @@ const OPERADORES = ["Carla (Portão 1)", "Rafael (Portão 2)", "Portão VIP"];
 /** Quantos ingressos por sessão e de onde vêm, por evento: online, PDV, promoters (cortesia)… */
 const PERFIL: Record<string, { qtd: number; origens: Plataforma[] }> = {
     "48213": { qtd: 70, origens: ["site", "site", "app"] },
-    "48214": { qtd: 40, origens: ["pdv", "pdv", "bilheteria"] },
     "48215": { qtd: 25, origens: ["cortesia"] },
     "51027": { qtd: 45, origens: ["site", "app", "bilheteria"] },
+    "52500": { qtd: 20, origens: ["site", "app", "bilheteria"] },
     "52110": { qtd: 40, origens: ["site", "app", "pdv"] },
     "52344": { qtd: 30, origens: ["site", "app", "bilheteria"] },
     "47790": { qtd: 30, origens: ["site", "app"] },
@@ -133,13 +137,15 @@ const CURADOS: Record<string, Array<Omit<IngressoEntrada, "id" | "sessaoId" | "c
     // Mesma pessoa em dois eventos diferentes (online e promoters).
     "48213": [
         { nome: "Mariana Duarte", email: "mariana.duarte@email.com", documento: "318.402.557-21", plataforma: "site", ...grupo("pista", "pista-inteira"), validacao: null, sufixo: "901" },
-        // Mesma pessoa em dois eventos com o mesmo nome (48213 e 48214).
+        // Mesma pessoa em dois eventos (online num, PDV no outro).
         { nome: "Rafael Monteiro", email: "rafael.monteiro@email.com", documento: "227.915.648-03", plataforma: "app", ...grupo("pista-premium", "premium-inteira"), validacao: null, sufixo: "902" },
     ],
-    "48214": [{ nome: "Rafael Monteiro", email: "rafael.monteiro@email.com", documento: "227.915.648-03", plataforma: "pdv", ...grupo("pista", "pista-meia"), validacao: null, sufixo: "903" }],
     "48215": [{ nome: "Mariana Duarte", email: "mariana.duarte@email.com", documento: "318.402.557-21", plataforma: "cortesia", ...grupo("camarote", "camarote-open-bar"), validacao: null, sufixo: "904" }],
     // Um resultado só, já validado.
-    "51027": [{ nome: "Otávio Lemos", email: "otavio.lemos@email.com", documento: "406.118.392-70", plataforma: "bilheteria", ...grupo("pista", "pista-inteira"), validacao: { em: emHoras(-0.5), canal: "app", por: "Carla (Portão 1)" }, sufixo: "905" }],
+    "51027": [
+        { nome: "Rafael Monteiro", email: "rafael.monteiro@email.com", documento: "227.915.648-03", plataforma: "pdv", ...grupo("pista", "pista-meia"), validacao: null, sufixo: "903" },
+        { nome: "Otávio Lemos", email: "otavio.lemos@email.com", documento: "406.118.392-70", plataforma: "bilheteria", ...grupo("pista", "pista-inteira"), validacao: { em: emHoras(-0.5), canal: "app", por: "Carla (Portão 1)" }, sufixo: "905" },
+    ],
     // Só em eventos fora da busca: não aparece.
     "47790": [{ nome: "Beatriz Nogueira", email: "beatriz.nogueira@email.com", documento: "519.730.284-66", plataforma: "site", ...grupo("pista", "pista-inteira"), validacao: { em: emHoras(-25), canal: "app", por: "Portão VIP" }, sufixo: "906" }],
     "48230": [{ nome: "Beatriz Nogueira", email: "beatriz.nogueira@email.com", documento: "519.730.284-66", plataforma: "app", ...grupo("pista-premium", "premium-meia"), validacao: null, sufixo: "907" }],
