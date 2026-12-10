@@ -18,6 +18,7 @@ import {
     Menu02,
     Package,
     Settings01,
+    Settings03,
     Scan,
     ShoppingCart01,
     Ticket01,
@@ -58,7 +59,7 @@ const BrandLogo = ({ className }: { className?: string }) => {
 };
 import { ThemeToggle } from "./ThemeToggle";
 import { RemixDock } from "./remix/RemixShell";
-import { ROTA_ENTRADA_V2, ROTA_ENTRADA_V2_EVENTO, useEntradaV2 } from "./experimento-entrada-v2";
+import { ROTA_ENTRADA_V2, useEntradaV2 } from "./experimento-entrada-v2";
 
 export type BackstageSection =
     | "equipe-e-permissoes"
@@ -598,6 +599,7 @@ const EVENT_NAV_GESTAO_OPERACAO: EventNavSection[] = [
         ],
     },
     // Primeiro nível, logo abaixo de Cortesias e sem submenu — como no Figma.
+    { id: "gerenciamento-cotas", label: "Gerenciamento de cotas", icon: Settings03, items: [{ id: "gerenciamento-cotas", label: "Gerenciamento de cotas", href: "/backstage-old/equipe-de-operacao/v3" }] },
     {
         id: "relatorios", label: "Relatórios", icon: File03, items: [
             { id: "vendas-por-grupo", label: "Vendas", href: "/backstage-old/relatorios/vendas-por-grupo" },
@@ -611,13 +613,6 @@ const EVENT_NAV_GESTAO_OPERACAO: EventNavSection[] = [
         ],
     },
     { id: "marketing", label: "Marketing", icon: Announcement01, items: [{ id: "chave-de-acesso", label: "Chave de acesso", href: "/backstage-old/marketing/chave-de-acesso" }] },
-    // Operação (menu do celular), como no menu lateral: fim do menu, antes de Coleta de dados (ver controle-de-entrada/rules.md).
-    {
-        id: "operacao", label: "Operação", icon: Scan, items: [
-            { id: "gerenciamento-cotas", label: "Gerenciamento de cotas", href: "/backstage-old/equipe-de-operacao/v3" },
-            { id: "controle-de-entrada", label: "Controle de entrada", href: "/backstage-old/controle-de-entrada" },
-        ],
-    },
     { id: "coleta-dados", label: "Coleta de dados", icon: ClipboardCheck, items: [] },
 ];
 
@@ -1137,17 +1132,13 @@ export const HrefsDoMenuProvider = HrefsDoMenu.Provider;
 
 /** Destinos do menu do evento. No experimento Controle de entrada V2, "Controle de entrada" abre a V2 do evento. */
 function useHrefsDoMenu(): Partial<Record<BackstageItem, string>> {
-    const hrefs = useContext(HrefsDoMenu);
-    const v2 = useEntradaV2();
-    return v2 ? { ...hrefs, "controle-de-entrada": ROTA_ENTRADA_V2_EVENTO } : hrefs;
+    return useContext(HrefsDoMenu);
 }
 
 const ACTIVE_CLASS = "bg-tertiary hover:bg-tertiary";
 
 const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: EventFunctionalitiesListProps) => {
-    // Gerenciamento de cotas e Controle de entrada ficam dentro de "Operação": abrir uma delas abre o grupo.
-    const grupoAtivo: Key | undefined =
-        railVariant === "gestao-operacao" && (activeSection === "gerenciamento-cotas" || activeSection === "controle-de-entrada") ? "operacao" : activeSection;
+    const grupoAtivo: Key | undefined = activeSection;
     const [expandedKeys, setExpandedKeys] = useState<Set<Key>>(
         () => new Set(grupoAtivo ? [grupoAtivo] : []),
     );
@@ -1214,6 +1205,12 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
                     </TreeView.Item>
                 </TreeView.Item>
 
+                <TreeView.Item id="gerenciamento-cotas" textValue="Gerenciamento de cotas" href="/backstage-old/equipe-de-operacao/v3">
+                    <TreeView.ItemContent icon={Settings03} className={activeSection === "gerenciamento-cotas" ? ACTIVE_CLASS : undefined}>
+                        Gerenciamento de cotas
+                    </TreeView.ItemContent>
+                </TreeView.Item>
+
                 <TreeView.Item id="relatorios" textValue="Relatórios">
                     <TreeView.ItemContent icon={File03}>Relatórios</TreeView.ItemContent>
                     <TreeView.Item id="vendas-por-grupo" textValue="Vendas" href="/backstage-old/relatorios/vendas-por-grupo">
@@ -1255,17 +1252,6 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
                     <TreeView.ItemContent icon={Announcement01}>Marketing</TreeView.ItemContent>
                     <TreeView.Item id="chave-de-acesso" textValue="Chave de acesso" href="/backstage-old/marketing/chave-de-acesso">
                         <TreeView.ItemContent className={itemClass("chave-de-acesso")}>Chave de acesso</TreeView.ItemContent>
-                    </TreeView.Item>
-                </TreeView.Item>
-
-                {/* Operação: o que o time de operações usa, das cotas de venda (PDV, portaria, outras plataformas) à entrada no dia do evento. */}
-                <TreeView.Item id="operacao" textValue="Operação">
-                    <TreeView.ItemContent icon={Scan}>Operação</TreeView.ItemContent>
-                    <TreeView.Item id="gerenciamento-cotas" textValue="Gerenciamento de cotas" href="/backstage-old/equipe-de-operacao/v3">
-                        <TreeView.ItemContent className={activeSection === "gerenciamento-cotas" ? ACTIVE_CLASS : undefined}>Gerenciamento de cotas</TreeView.ItemContent>
-                    </TreeView.Item>
-                    <TreeView.Item id="controle-de-entrada" textValue="Controle de entrada" href={hrefs["controle-de-entrada"] ?? "/backstage-old/controle-de-entrada"}>
-                        <TreeView.ItemContent className={activeSection === "controle-de-entrada" ? ACTIVE_CLASS : undefined}>Controle de entrada</TreeView.ItemContent>
                     </TreeView.Item>
                 </TreeView.Item>
 

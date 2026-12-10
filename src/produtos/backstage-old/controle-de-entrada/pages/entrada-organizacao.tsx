@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AlertCircle, ChevronDown, ChevronUp, RefreshCw01, SearchLg, Ticket02 } from "@untitledui/icons";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
@@ -9,8 +9,7 @@ import { Input } from "@/components/base/input/input";
 import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
 import { cx } from "@/utils/cx";
 import { BackstageLayout } from "../../components/Backstage";
-import { ROTA_ENTRADA_V2_EVENTO, ativarEntradaV2 } from "../../components/experimento-entrada-v2";
-import { setEventoAtual } from "../../eventos/data/eventos";
+import { ativarEntradaV2 } from "../../components/experimento-entrada-v2";
 import { LinhaCarregando, LinhaIngresso, type EstadoLinha } from "../components/linha-ingresso";
 import { ModalEntrada, type AcaoEntrada } from "../components/modal-entrada";
 import { PainelSimulacao, type Simulacao } from "../components/painel-simulacao";
@@ -69,7 +68,6 @@ export function EntradaEventoV2() {
  * filtro, a tela lista o recorte (hipótese).
  */
 export function EntradaOrganizacao() {
-    const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
 
     garantirEventosNoBackstage();
@@ -196,13 +194,6 @@ export function EntradaOrganizacao() {
         setDestaques((s) => new Set(s).add(alvo.ingresso.id));
         window.setTimeout(() => setDestaques((s) => { const n = new Set(s); n.delete(alvo.ingresso.id); return n; }), 3600);
         toast.info(validar ? `Entrada de ${alvo.ingresso.nome} validada no app` : `Validação de ${alvo.ingresso.nome} desfeita no app`, { description: `Por ${OPERADOR_APP_SIMULADO}, agora` });
-    };
-
-    /** "Abrir no evento": o evento vira o evento em contexto e a tela do evento abre na sessão do ingresso, com o código na busca. */
-    const abrirNoEvento = ({ ingresso, evento, sessao: s }: ResultadoBusca) => {
-        setEventoAtual(evento.id);
-        const volta = new URLSearchParams(params).toString();
-        navigate(`${ROTA_ENTRADA_V2_EVENTO}?busca=${encodeURIComponent(ingresso.codigo)}&sessao=${s.id}&volta=${encodeURIComponent(volta)}`);
     };
 
     const aplicarCenario = (c: (typeof CENARIOS)[number]) => {
@@ -347,7 +338,7 @@ export function EntradaOrganizacao() {
                                     estado={estados[r.ingresso.id] ?? null}
                                     atualizadoPorOutroCanal={destaques.has(r.ingresso.id)}
                                     desenho={simulacao.desenho}
-                                    evento={{ nome: r.evento.nome, id: r.evento.id, sessao: rotuloSessaoV2(r.sessao), capa: r.evento.capa, onAbrir: () => abrirNoEvento(r) }}
+                                    evento={{ nome: r.evento.nome, id: r.evento.id, sessao: rotuloSessaoV2(r.sessao), capa: r.evento.capa }}
                                     onAlternar={(v) =>
                                         estados[r.ingresso.id]?.startsWith("erro")
                                             ? alternar(r.ingresso, r.evento.id, v)

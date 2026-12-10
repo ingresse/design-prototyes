@@ -26,7 +26,6 @@ export interface EventoDaLinha {
     sessao: string;
     /** Capa do evento (3x4), para reconhecer o evento de relance. */
     capa?: string;
-    onAbrir: () => void;
 }
 
 export type DesenhoLinha = "colunas" | "hover";
@@ -83,7 +82,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                     <span className="whitespace-nowrap tabular-nums">CPF {ingresso.documento} •</span>
                     <span className="font-mono whitespace-nowrap tabular-nums">{ingresso.codigo}</span>
                 </span>
-                {evento && <EventoCompacto evento={evento} nomePessoa={ingresso.nome} />}
+                {evento && <EventoCompacto evento={evento} />}
             </div>
 
             {/* A partir de 1280 px: pessoa e ingresso lado a lado, cada um em três linhas (nome, e-mail, CPF · ingresso, origem, código), 4 px entre as linhas e 60 px entre as colunas. */}
@@ -110,7 +109,6 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                             <span className="truncate text-sm text-tertiary tabular-nums">
                                 ID {evento.id} · {evento.sessao}
                             </span>
-                            <LinkAbrir evento={evento} nomePessoa={ingresso.nome} />
                         </div>
                     </div>
                 )}
@@ -319,21 +317,8 @@ export function LinhaCarregando() {
 }
 
 /** "Abrir no evento": leva o ingresso para a tela do evento (V2), com a busca preenchida. */
-function LinkAbrir({ evento, nomePessoa }: { evento: EventoDaLinha; nomePessoa: string }) {
-    return (
-        <button
-            type="button"
-            onClick={evento.onAbrir}
-            aria-label={`Abrir o ingresso de ${nomePessoa} em ${evento.nome}, ID ${evento.id}`}
-            className="w-fit cursor-pointer rounded-sm text-sm font-semibold text-brand-secondary underline underline-offset-2 outline-focus-ring transition duration-100 ease-linear hover:text-brand-secondary_hover hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-            Abrir no evento
-        </button>
-    );
-}
-
 /** Tablet: o evento numa linha própria, depois dos dados da pessoa e do ingresso. */
-function EventoCompacto({ evento, nomePessoa }: { evento: EventoDaLinha; nomePessoa: string }) {
+function EventoCompacto({ evento }: { evento: EventoDaLinha }) {
     return (
         <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
             {evento.capa ? (
@@ -345,7 +330,6 @@ function EventoCompacto({ evento, nomePessoa }: { evento: EventoDaLinha; nomePes
             <span className="whitespace-nowrap text-tertiary tabular-nums">
                 ID {evento.id} · {evento.sessao}
             </span>
-            <LinkAbrir evento={evento} nomePessoa={nomePessoa} />
         </span>
     );
 }
