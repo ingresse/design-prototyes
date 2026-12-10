@@ -73,7 +73,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             )}
 
             {/* Tablet e celular: só o que a portaria confere (nome, ingresso, CPF e código), em três linhas. */}
-            <div className="relative col-span-2 flex min-w-0 flex-col md:col-span-1 xl:hidden">
+            <div className="relative flex min-w-0 flex-col xl:hidden">
                 <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
                 <span className="truncate text-sm text-secondary">
                     {ingresso.grupo} · {ingresso.tipo}
@@ -126,22 +126,37 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                             transition={{ duration: 0.18, ease: EASE }}
                         >
                             {ingresso.validacao ? (
-                                <ValidadoQueDesfaz ingresso={ingresso} estado={estado} onDesfazer={() => onAlternar(false)} />
+                                <>
+                                    {/* Toque (até 1280 px): sem hover, o status e o "Desfazer" ficam sempre à vista. */}
+                                    <ValidadoComDesfazer ingresso={ingresso} estado={estado} onDesfazer={() => onAlternar(false)} />
+                                    <div className="hidden xl:block">
+                                        <ValidadoQueDesfaz ingresso={ingresso} estado={estado} onDesfazer={() => onAlternar(false)} />
+                                    </div>
+                                </>
                             ) : (
                                 <Button
                                     size="md"
                                     color="secondary"
-                                    className="w-[200px] shrink-0"
+                                    className="min-h-11 min-w-[112px] shrink-0 md:min-h-0 md:w-[200px]"
                                     isLoading={estado === "validando"}
                                     showTextWhileLoading
-                                    aria-label={estado === "erro-validar" ? `Tentar validar de novo a entrada de ${ingresso.nome}` : `Validar a entrada de ${ingresso.nome}`}
+                                    aria-label={estado === "erro-validar" ? `Tentar validar de novo a entrada de ${ingresso.nome}` : `Validar entrada de ${ingresso.nome}`}
                                     onClick={() => onAlternar(true)}
                                 >
-                                    {estado === "validando" ? "Validando…" : estado === "erro-validar" ? "Tentar de novo" : "Validar entrada"}
+                                    {estado === "validando" ? (
+                                        "Validando…"
+                                    ) : estado === "erro-validar" ? (
+                                        "Tentar de novo"
+                                    ) : (
+                                        <>
+                                            <span className="md:hidden">Validar</span>
+                                            <span className="hidden md:inline">Validar entrada</span>
+                                        </>
+                                    )}
                                 </Button>
                             )}
                             {(estado === "erro-validar" || estado === "erro-desfazer") && (
-                                <span className="flex w-[200px] items-center gap-1 text-sm text-error-primary" role="alert">
+                                <span className="flex items-center justify-end md:w-[200px] md:justify-start gap-1 text-sm text-error-primary" role="alert">
                                     <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
                                     {estado === "erro-validar" ? "Erro ao validar" : "Erro ao desfazer"}
                                 </span>
@@ -197,6 +212,42 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             </div>
             </>
             )}
+        </div>
+    );
+}
+
+/** "Validado · 08h04" (ou "· 09/12" em outro dia), com a origem no aria-label. */
+function horaCurta(iso: string) {
+    const r = rotuloValidacao(iso);
+    return r.startsWith("Hoje às ") ? r.slice(8) : r.split(" às ")[0];
+}
+
+/** Toque (até 1280 px): badge do validado e "Desfazer" sempre visível, com 44 px de altura. */
+function ValidadoComDesfazer({ ingresso, estado, onDesfazer }: { ingresso: IngressoEntrada; estado: EstadoLinha; onDesfazer: () => void }) {
+    const v = ingresso.validacao!;
+    const desfazendo = estado === "desfazendo";
+    const erro = estado === "erro-desfazer";
+    return (
+        <div className="flex flex-col items-end gap-1 xl:hidden">
+            <span
+                className="inline-flex items-center gap-1 text-sm font-medium whitespace-nowrap text-success-primary tabular-nums"
+                aria-label={`${v.canal === "app" ? "Validado no app" : "Validado no Backstage"} ${rotuloValidacao(v.em).toLowerCase()}`}
+            >
+                <CheckCircle className="size-4 shrink-0" aria-hidden="true" />
+                Validado · {horaCurta(v.em)}
+            </span>
+            <Button
+                size="md"
+                color="tertiary"
+                iconLeading={desfazendo ? undefined : FlipBackward}
+                isLoading={desfazendo}
+                showTextWhileLoading
+                className="min-h-11"
+                aria-label={erro ? `Tentar desfazer de novo a validação de ${ingresso.nome}` : `Desfazer validação de ${ingresso.nome}`}
+                onClick={onDesfazer}
+            >
+                {desfazendo ? "Desfazendo…" : erro ? "Tentar de novo" : "Desfazer"}
+            </Button>
         </div>
     );
 }
@@ -328,7 +379,8 @@ function EventoCompacto({ evento }: { evento: EventoDaLinha }) {
             )}
             <span className="min-w-0 truncate font-medium text-primary">{evento.nome}</span>
             <span className="whitespace-nowrap text-tertiary tabular-nums">
-                ID {evento.id} · {evento.sessao}
+                <span className="hidden md:inline">ID {evento.id} · </span>
+                {evento.sessao}
             </span>
         </span>
     );
