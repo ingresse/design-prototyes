@@ -30,6 +30,17 @@ export const HOJE_DOS_PACOTES = new Date("2027-03-20T12:00:00");
 
 export type PublicoDoPacote = "geral" | "ouro" | "diamante";
 export const PUBLICOS_DO_PACOTE: Record<PublicoDoPacote, string> = { geral: "Público geral", ouro: "Sócio Ouro", diamante: "Sócio Diamante" };
+/**
+ * Programas de membros da organização (PMV-12). Na criação, o produtor marca quais aparecem como
+ * opção nas aberturas de vendas; os sócios em si não se escolhem aqui. Ouro e Diamante são planos
+ * do Sócio Azul.
+ */
+export const PROGRAMAS_DE_MEMBROS = ["Sócio Azul", "Sócio Azul Kids", "Conselho Azul"] as const;
+export const PROGRAMA_DO_PUBLICO: Record<Exclude<PublicoDoPacote, "geral">, string> = { ouro: "Sócio Azul", diamante: "Sócio Azul" };
+/** Públicos que as aberturas podem usar: geral sempre; os de sócio, se o programa deles foi marcado. */
+export const publicosDoMultieventos = (m: Pick<PacoteMultieventos, "programasDeMembros">): PublicoDoPacote[] =>
+    (Object.keys(PUBLICOS_DO_PACOTE) as PublicoDoPacote[]).filter((p) => p === "geral" || m.programasDeMembros.includes(PROGRAMA_DO_PUBLICO[p]));
+
 /** Segmentação da organização que libera cada público (`TipoIngresso.segmentos`). */
 const SEGMENTO_DO_PUBLICO: Record<Exclude<PublicoDoPacote, "geral">, string> = { ouro: "socio-ouro", diamante: "socio-diamante" };
 
@@ -103,6 +114,15 @@ const JOGOS_BASE: [string, string, CategoriaDoJogo, string][] = [
     ["s3", "Serra Gaúcha", "B", "2027-02-21T16:00"],
     ["s4", "Litoral Norte", "C", "2027-03-07T16:00"],
 ];
+
+/** Período do pacote multieventos (PMV-14): do início do primeiro jogo ao início do último. */
+export function periodoDosJogos(ids: string[]): { inicio: string; fim: string } {
+    const datas = ids
+        .map((id) => JOGOS_BASE.find((j) => j[0] === id)?.[3])
+        .filter((d): d is string => !!d)
+        .sort();
+    return { inicio: datas[0] ?? "", fim: datas.at(-1) ?? "" };
+}
 
 const fimDoJogo = (inicio: string) => {
     const d = new Date(inicio);
@@ -248,22 +268,28 @@ export const pacotesDaAberturaPara = (a: Pick<AberturaDePacotes, "configuracoes"
     ...new Set(a.configuracoes.filter((c) => c.publicos.includes(publico)).flatMap((c) => c.pacotes)),
 ];
 
-export type StatusDoMultieventos = "rascunho" | "publicado" | "encerrado";
+/** Os mesmos status do evento no Backstage atual (Rascunho, Privado, Público, Suspenso); encerrado é automático. */
+export type StatusDoMultieventos = "rascunho" | "privado" | "publico" | "suspenso" | "encerrado";
+export const STATUS_DO_MULTIEVENTOS: Record<StatusDoMultieventos, string> = { rascunho: "Rascunho", privado: "Privado", publico: "Público", suspenso: "Suspenso", encerrado: "Encerrado" };
+/** Privado e Público vendem (privado: só quem tem o link). */
+export const multieventosVende = (m: Pick<PacoteMultieventos, "status">) => m.status === "privado" || m.status === "publico";
 
 export interface PacoteMultieventos {
     id: string;
     nome: string;
     /** Jogos do pacote multieventos, na ordem do calendário. Vigente até o último. */
     jogos: string[];
-    /** Programa de membros que libera as aberturas de sócios. Vazio: só público geral. */
-    programaDeMembros?: string;
+    /** Programas de membros que aparecem nas aberturas de vendas. Vazio: só público geral. */
+    programasDeMembros: string[];
+    /** Início do primeiro jogo. Calculado pelos jogos, não se digita (PMV-14). */
     inicio: string;
+    /** Início do último jogo. Calculado pelos jogos, não se digita (PMV-14). */
     fim: string;
     moeda: "BRL";
-    /** Compras por CPF, somando todos os pacotes (1 a 20). */
-    limitePorCpf: number;
+    /** Compras por usuário, somando todos os pacotes (1 a 20). */
+    limitePorUsuario: number;
     descricao: string;
-    /** Nome do arquivo do banner enviado. */
+    /** Nome do arquivo do banner enviado. Opcional. */
     banner?: string;
     pixel: string;
     status: StatusDoMultieventos;
@@ -284,8 +310,11 @@ export interface EstadoDosPacotes {
 
 /* ---------------- Seed ---------------- */
 
-/** 2: aberturas com configurações (públicos × pacotes); sem mapa e sem "exigir face" (07/12/2026). */
-const VERSAO = 2;
+/**
+ * 2: aberturas com configurações (públicos × pacotes); sem mapa e sem "exigir face" (07/12/2026).
+ * 3: período pelos jogos, vários programas de membros, limite por usuário, status do Backstage (09/12/2026).
+ */
+const VERSAO = 3;
 
 function semear(): EstadoDosPacotes {
     const vendidosPorLote: Record<string, number> = {};
@@ -343,15 +372,14 @@ function semear(): EstadoDosPacotes {
             id: "v1",
             nome: "Pacotes Brasileirão 2027",
             jogos: brasileirao,
-            programaDeMembros: "Sócio Azul",
-            inicio: "2027-02-15T10:00",
-            fim: "2027-06-27T12:00",
+            programasDeMembros: ["Sócio Azul"],
+            ...periodoDosJogos(brasileirao),
             moeda: "BRL",
-            limitePorCpf: 4,
+            limitePorUsuario: 4,
             descricao: "Garanta seus jogos do Brasileirão 2027 com desconto.",
             banner: "banner-brasileirao-2027.jpg",
             pixel: "",
-            status: "publicado",
+            status: "publico",
             pagamento,
             criadoEm: "2027-02-10T10:00",
             aberturas: [
@@ -364,11 +392,10 @@ function semear(): EstadoDosPacotes {
             id: "v2",
             nome: "Pacotes Estadual 2027",
             jogos: estadual,
-            programaDeMembros: "Sócio Azul",
-            inicio: "2027-01-05T10:00",
-            fim: "2027-03-07T12:00",
+            programasDeMembros: ["Sócio Azul"],
+            ...periodoDosJogos(estadual),
             moeda: "BRL",
-            limitePorCpf: 4,
+            limitePorUsuario: 4,
             descricao: "",
             banner: "banner-estadual-2027.jpg",
             pixel: "",
@@ -432,7 +459,7 @@ export function restaurarPacotesMultieventos() {
 export const dataLongaDoPacote = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
 export const dataCurtaDoPacote = (iso: string) => {
     const d = new Date(iso);
-    return `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} · ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+    return `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} às ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
 };
 export const diaDoJogo = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" });
 export const horaDoJogo = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -519,11 +546,15 @@ export const aberturasDoPacote = (E: EstadoDosPacotes, p: PacoteDoMultieventos) 
     return m ? m.aberturas.filter((a) => pacotesDaAbertura(a).includes(p.id)).map((abertura) => ({ multieventos: m, abertura })) : [];
 };
 
-export type SituacaoDoMultieventos = { id: "encerrado" | "rascunho" | "a-venda" | "sem-abertura-vigente"; rotulo: string; cor: "gray" | "warning" | "success" };
+export type SituacaoDoMultieventos = { id: "encerrado" | "rascunho" | "suspenso" | "a-venda" | "sem-abertura-vigente"; rotulo: string; cor: "gray" | "warning" | "success" | "error" };
 export function situacaoDoMultieventos(m: PacoteMultieventos): SituacaoDoMultieventos {
     if (multieventosEncerrado(m)) return { id: "encerrado", rotulo: "Encerrado", cor: "gray" };
-    if (m.status !== "publicado") return { id: "rascunho", rotulo: "Rascunho", cor: "warning" };
-    return m.aberturas.some(aberturaVigente) ? { id: "a-venda", rotulo: "À venda", cor: "success" } : { id: "sem-abertura-vigente", rotulo: "Publicado · sem abertura vigente", cor: "warning" };
+    if (m.status === "rascunho") return { id: "rascunho", rotulo: "Rascunho", cor: "warning" };
+    if (m.status === "suspenso") return { id: "suspenso", rotulo: "Suspenso", cor: "error" };
+    const privado = m.status === "privado" ? ", só pelo link" : "";
+    return m.aberturas.some(aberturaVigente)
+        ? { id: "a-venda", rotulo: `À venda${privado}`, cor: "success" }
+        : { id: "sem-abertura-vigente", rotulo: `${STATUS_DO_MULTIEVENTOS[m.status]}, sem abertura vigente`, cor: "warning" };
 }
 
 /** O que falta para publicar (PMV-50): pelo menos um pacote ligado e uma abertura de vendas. */
@@ -565,7 +596,7 @@ export function situacaoDoPacote(E: EstadoDosPacotes, p: PacoteDoMultieventos): 
         return { id: "parado", rotulo: "Parado", cor: "error", motivo: `Só ${lim.disponiveis} de ${p.jogos.length} jogos têm ingresso disponível, e o mínimo do pacote é ${p.minimo}.` };
     const abs = aberturasDoPacote(E, p);
     if (!abs.length) return { id: "sem-abertura", rotulo: "Sem abertura", cor: "warning", motivo: "Ligado, mas ainda não está em nenhuma abertura de vendas." };
-    if (!abs.some((x) => aberturaVigente(x.abertura) && x.multieventos.status === "publicado"))
+    if (!abs.some((x) => aberturaVigente(x.abertura) && multieventosVende(x.multieventos)))
         return { id: "agendado", rotulo: "Agendado", cor: "warning", motivo: "Está numa abertura de vendas que ainda não começou ou já terminou." };
     return { id: "a-venda", rotulo: "À venda", cor: "success", motivo: lim.reduzido ? `Vendendo com os ${lim.disponiveis} jogos restantes.` : "" };
 }
@@ -589,13 +620,15 @@ export function precoNoPacote(preco: number, faixa: Pick<FaixaDeDesconto, "valor
 
 export const rotuloDaFaixa = (tipo: TipoDeDesconto, f: Pick<FaixaDeDesconto, "valor">) => (tipo === "valor" ? `−${brl(f.valor)} por ingresso` : `−${f.valor}%`);
 
-export function resumoDoDesconto(p: Pick<PacoteDoMultieventos, "desconto" | "minimo" | "maximo">) {
-    if (p.desconto.tipo === "nenhum" || !p.desconto.faixas.length) return "Sem desconto";
+/** Uma linha por faixa ("2+ ingressos −10%"), para tabela e resumo em lista. */
+export function faixasDoDesconto(p: Pick<PacoteDoMultieventos, "desconto" | "minimo" | "maximo">): string[] {
+    if (p.desconto.tipo === "nenhum" || !p.desconto.faixas.length) return ["Sem desconto"];
     return [...p.desconto.faixas]
         .sort((a, b) => a.aPartirDe - b.aPartirDe)
-        .map((f) => (p.minimo === p.maximo ? "" : `${f.aPartirDe}+ ingressos `) + rotuloDaFaixa(p.desconto.tipo, f))
-        .join(" · ");
+        .map((f) => (p.minimo === p.maximo ? "" : `${f.aPartirDe}+ ingressos `) + rotuloDaFaixa(p.desconto.tipo, f));
 }
+
+export const resumoDoDesconto = (p: Pick<PacoteDoMultieventos, "desconto" | "minimo" | "maximo">) => faixasDoDesconto(p).join(", ");
 
 export const resumoDaQuantidade = (p: Pick<PacoteDoMultieventos, "minimo" | "maximo">) => (p.minimo === p.maximo ? `${p.minimo} jogos` : `de ${p.minimo} a ${p.maximo}`);
 export const ingressosEmitidos = (p: PacoteDoMultieventos) => p.vendidos * Math.round((p.minimo + p.maximo) / 2);
@@ -639,13 +672,14 @@ const QUEM = "Você";
 const idNovo = (prefixo: string) => `${prefixo}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const ordenarJogos = (ids: string[]) => JOGOS_DOS_PACOTES.map((j) => j.id).filter((id) => ids.includes(id));
 
-export type DadosDoMultieventos = Pick<PacoteMultieventos, "nome" | "jogos" | "programaDeMembros" | "inicio" | "fim" | "limitePorCpf" | "descricao" | "banner">;
+export type DadosDoMultieventos = Pick<PacoteMultieventos, "nome" | "jogos" | "programasDeMembros" | "limitePorUsuario" | "descricao" | "banner">;
 
 export function criarMultieventos(dados: DadosDoMultieventos): PacoteMultieventos {
     const m: PacoteMultieventos = {
         id: idNovo("v"),
         ...dados,
         jogos: ordenarJogos(dados.jogos),
+        ...periodoDosJogos(dados.jogos),
         moeda: "BRL",
         pixel: "",
         status: "rascunho",
@@ -658,15 +692,18 @@ export function criarMultieventos(dados: DadosDoMultieventos): PacoteMultievento
 }
 
 export function salvarInformacoesDoMultieventos(id: string, dados: DadosDoMultieventos) {
-    gravar({ ...estado, multieventos: estado.multieventos.map((m) => (m.id === id ? { ...m, ...dados, jogos: ordenarJogos(dados.jogos) } : m)) });
+    gravar({ ...estado, multieventos: estado.multieventos.map((m) => (m.id === id ? { ...m, ...dados, jogos: ordenarJogos(dados.jogos), ...periodoDosJogos(dados.jogos) } : m)) });
 }
 
-/** Publica se não faltar nada; devolve o que falta (PMV-50). */
-export function publicarMultieventos(id: string): string[] {
+/**
+ * Troca o status (PMV-55). Privado e Público ligam a venda e só valem sem faltas (PMV-50);
+ * devolve o que falta. Rascunho e Suspenso sempre podem.
+ */
+export function alterarStatusDoMultieventos(id: string, status: Exclude<StatusDoMultieventos, "encerrado">): string[] {
     const m = estado.multieventos.find((x) => x.id === id);
     if (!m) return ["Pacote multieventos não encontrado."];
-    const faltas = faltasParaPublicar(estado, m);
-    if (!faltas.length) gravar({ ...estado, multieventos: estado.multieventos.map((x) => (x.id === id ? { ...x, status: "publicado" } : x)) });
+    const faltas = status === "privado" || status === "publico" ? faltasParaPublicar(estado, m) : [];
+    if (!faltas.length) gravar({ ...estado, multieventos: estado.multieventos.map((x) => (x.id === id ? { ...x, status } : x)) });
     return faltas;
 }
 

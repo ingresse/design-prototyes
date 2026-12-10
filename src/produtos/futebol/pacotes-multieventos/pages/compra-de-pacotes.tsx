@@ -28,6 +28,7 @@ import {
     situacaoDoIngresso,
     situacaoDoPacote,
     usePacotesMultieventos,
+    multieventosVende,
     type IngressoDoJogo,
     type PacoteDoMultieventos,
     type PublicoDoPacote,
@@ -74,7 +75,7 @@ const T = {
     acessos: (a: string) => `Acessos ${a}`,
     // Pacotes
     tituloPacotes: "Escolha seu pacote",
-    limite: (n: number) => `Você já comprou ${n} pacotes, o máximo por CPF neste evento.`,
+    limite: (n: number) => `Você já comprou ${n} pacotes, o máximo por usuário neste evento.`,
     jaComprou: (n: number, resta: number) => `Você já comprou ${n} ${n === 1 ? "pacote" : "pacotes"}. Pode comprar mais ${resta}.`,
     jogosFixos: (n: number) => `${n} jogos`,
     jogosFaixa: (a: number, b: number) => `De ${a} a ${b} jogos`,
@@ -145,7 +146,7 @@ export function CompraDePacotes() {
     const { multieventosId } = useParams();
     const [params, setParams] = useSearchParams();
     const perfil: PublicoDoPacote = PERFIS.includes(params.get("perfil") as PublicoDoPacote) ? (params.get("perfil") as PublicoDoPacote) : "geral";
-    const m = E.multieventos.find((x) => x.id === multieventosId) ?? E.multieventos.find((x) => x.status === "publicado");
+    const m = E.multieventos.find((x) => x.id === multieventosId) ?? E.multieventos.find((x) => multieventosVende(x));
     // Protótipo: o sócio Ouro já tem o avulso do jogo e3; o público geral já comprou 1 pacote (PMC-04, PMC-11).
     const jaTemSocio = perfil === "ouro" ? ["e3"] : [];
     const comprados = perfil === "geral" ? 1 : 0;
@@ -216,7 +217,7 @@ export function CompraDePacotes() {
     };
 
     if (!m) return <p className="p-8 text-primary">{T.naoEncontrado}</p>;
-    const limiteAtingido = comprados >= m.limitePorCpf;
+    const limiteAtingido = comprados >= m.limitePorUsuario;
 
     const escolherPacote = (p: PacoteDoMultieventos) => {
         const lim = limitesEfetivos(E, p);
@@ -271,7 +272,7 @@ export function CompraDePacotes() {
         corpo = (
             <>
                 {local && <p className="-mt-3 text-sm text-tertiary">{local}</p>}
-                {limiteAtingido ? <Caixa tom="alerta" titulo={T.limite(m.limitePorCpf)} /> : comprados > 0 ? <p className="text-sm text-tertiary">{T.jaComprou(comprados, m.limitePorCpf - comprados)}</p> : null}
+                {limiteAtingido ? <Caixa tom="alerta" titulo={T.limite(m.limitePorUsuario)} /> : comprados > 0 ? <p className="text-sm text-tertiary">{T.jaComprou(comprados, m.limitePorUsuario - comprados)}</p> : null}
                 {visiveis.length ? (
                     <ul className="flex flex-col gap-4">
                         {visiveis.map((p) => {

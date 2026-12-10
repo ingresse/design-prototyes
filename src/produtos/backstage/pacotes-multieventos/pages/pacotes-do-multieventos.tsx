@@ -12,6 +12,7 @@ import {
     multieventosEncerrado,
     pacotesDoMultieventos,
     resumoDaQuantidade,
+    faixasDoDesconto,
     resumoDoDesconto,
     rotuloDoPublico,
     segueComRestantes,
@@ -192,7 +193,11 @@ export function PacotesDoMultieventos() {
                                         {segueComRestantes(p) && <span className="block text-xs text-tertiary">{T.restantes}</span>}
                                     </Celula>
                                     <Celula rotulo={T.colunas.desconto} className="w-full shrink-0 @min-[44rem]:w-36">
-                                        {resumoDoDesconto(p)}
+                                        {faixasDoDesconto(p).map((f) => (
+                                            <span key={f} className="block whitespace-nowrap">
+                                                {f}
+                                            </span>
+                                        ))}
                                     </Celula>
                                     <div className="w-full min-w-0 @min-[44rem]:w-auto @min-[44rem]:flex-[1.5]">
                                         <SeloDeSituacao situacao={s} />

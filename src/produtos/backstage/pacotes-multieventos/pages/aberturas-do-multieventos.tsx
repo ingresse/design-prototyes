@@ -18,7 +18,8 @@ import {
     pacotesDaAbertura,
     pacotesDoMultieventos,
     PUBLICOS_DO_PACOTE,
-    publicosDoPacote,
+    publicosDoMultieventos,
+    multieventosVende,
     salvarAberturaDePacotes,
     situacaoDoPacote,
     type AberturaDePacotes,
@@ -62,7 +63,6 @@ const T = {
     vazio: "Nenhuma abertura de vendas",
     vazioDica: "Sem abertura, os pacotes não aparecem no site. Crie uma e diga para quem vende cada pacote.",
     estados: { vigente: "Vigente", agendada: "Agendada", encerrada: "Encerrada" },
-    semVender: (n: number) => (n === 1 ? "1 pacote não está vendendo" : `${n} pacotes não estão vendendo`),
     periodo: (inicio: string, fim: string) => `${inicio} - ${fim}`,
     excluir: "Excluir abertura",
     editar: "Editar abertura",
@@ -78,9 +78,6 @@ const T = {
     salvar: "Salvar",
     naoSalvo: "Alterações não salvas",
     semConfig: "Adicione uma configuração: sem ela, esta abertura não vende nada.",
-    desligado: "Desligado. Ligue em Pacotes.",
-    semPublico: "Sem ingressos para os públicos escolhidos",
-    parado: "Parado: ",
     erros: {
         publico: (n: number) => `Linha ${n}: escolha para quem vender.`,
         pacotes: (n: number) => `Linha ${n}: escolha pelo menos um pacote.`,
@@ -91,7 +88,7 @@ const T = {
     salva: "Abertura salva",
     salvaParados: (nomes: string) => `Atenção: ${nomes} está parado e não aparece no site.`,
     salvaPublicado: "Os pacotes aparecem no site no período da abertura.",
-    salvaRascunho: "Publique o pacote multieventos para os pacotes aparecerem no site.",
+    salvaRascunho: "Mude o status para Privado ou Público para os pacotes aparecerem no site.",
     excluirTitulo: "Excluir abertura?",
     excluirDescricao: "Os pacotes dela deixam de vender neste período. Esta ação não pode ser desfeita.",
     excluida: (nome: string) => `${nome} excluída`,
@@ -144,7 +141,7 @@ export function AberturasDoMultieventos() {
     const pacotes = useMemo(() => (m ? pacotesDoMultieventos(E, m) : []), [E, m]);
     if (!m) return null;
     const encerrado = multieventosEncerrado(m);
-    const publicos = (Object.keys(PUBLICOS_DO_PACOTE) as PublicoDoPacote[]).filter((p) => p === "geral" || m.programaDeMembros);
+    const publicos = publicosDoMultieventos(m);
 
     const filtradas = [...m.aberturas]
         .sort((a, b) => +new Date(a.inicio) - +new Date(b.inicio))
@@ -310,9 +307,6 @@ function CartaoDaAbertura({
     const [tentou, setTentou] = useState(false);
     const estado = estadoDaAbertura(a);
     const pacotes = pacotesDoMultieventos(E, m);
-    const semVender = pacotesDaAbertura(a)
-        .map((id) => E.pacotes.find((p) => p.id === id))
-        .filter((p): p is NonNullable<typeof p> => !!p && situacaoDoPacote(E, p).id !== "a-venda").length;
     const alterado = !iguais(rascunho, a.configuracoes);
 
     const mudarLinha = (i: number, parcial: Partial<ConfiguracaoDaAbertura>) => onRascunho(rascunho.map((c, k) => (k === i ? { ...c, ...parcial } : c)));
@@ -353,7 +347,7 @@ function CartaoDaAbertura({
         const ids = [...new Set(rascunho.flatMap((c) => c.pacotes))];
         const parados = ids.map((id) => E2.pacotes.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p && situacaoDoPacote(E2, p).id === "parado");
         if (parados.length) toast.warning(T.salva, { description: T.salvaParados(parados.map((p) => p.nome).join(", ")) });
-        else toast.success(T.salva, { description: m.status === "publicado" ? T.salvaPublicado : T.salvaRascunho });
+        else toast.success(T.salva, { description: multieventosVende(m) ? T.salvaPublicado : T.salvaRascunho });
     };
 
     const COLUNAS = "md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_11rem_2.75rem]";
@@ -369,7 +363,6 @@ function CartaoDaAbertura({
                         </BadgeWithDot>
                     </span>
                     <span className="text-sm text-tertiary">{T.periodo(dataHora(a.inicio), dataHora(a.fim))}</span>
-                    {semVender > 0 && <span className="text-xs text-warning-primary">{T.semVender(semVender)}</span>}
                 </button>
                 <div className="flex shrink-0 items-center gap-1">
                     {!somenteLeitura && <ButtonUtility size="sm" color="tertiary" icon={Trash01} tooltip={T.excluir} onClick={onExcluir} />}
@@ -407,14 +400,8 @@ function CartaoDaAbertura({
                     {rascunho.length ? (
                         <ul className="flex flex-col divide-y divide-secondary md:divide-y-0">
                             {rascunho.map((c, i) => {
-                                // Pacote desligado ou sem ingresso para os públicos marcados não marca (PMV-53).
-                                const opcoes = pacotes.map((p) => {
-                                    const s = situacaoDoPacote(E, p);
-                                    const semPublico = c.publicos.length > 0 && !publicosDoPacote(p).some((x) => c.publicos.includes(x));
-                                    const motivo = !p.ativo ? T.desligado : semPublico ? T.semPublico : s.id === "parado" ? `${T.parado}${s.motivo}` : undefined;
-                                    return { id: p.id, label: p.nome, sub: motivo, bloqueado: !p.ativo || semPublico };
-                                });
-                                const bloqueados = opcoes.filter((o) => o.bloqueado).map((o) => o.id);
+                                // Autonomia total (PMV-53): qualquer pacote pode ser marcado para qualquer público.
+                                const opcoes = pacotes.map((p) => ({ id: p.id, label: p.nome }));
                                 return (
                                     <li key={c.id} className={cx("grid grid-cols-[minmax(0,1fr)_2.75rem] items-start gap-3 py-3 md:py-1.5", COLUNAS)}>
                                         <div className="flex flex-col gap-1.5">
@@ -434,9 +421,8 @@ function CartaoDaAbertura({
                                             <span className="text-xs font-semibold tracking-wide text-tertiary uppercase md:sr-only">{T.colunas.pacotes}</span>
                                             <CheckboxSelect
                                                 placeholder={T.selecionar}
-                                                options={opcoes.map(({ id, label, sub }) => ({ id, label, sub }))}
-                                                disabledKeys={bloqueados}
-                                                selected={new Set(c.pacotes.filter((id) => !bloqueados.includes(id)))}
+                                                options={opcoes}
+                                                selected={new Set(c.pacotes)}
                                                 onChange={(n) => mudarLinha(i, { pacotes: [...n] })}
                                                 resumoDeVarios={T.pacotesSelecionados}
                                                 showChips={false}

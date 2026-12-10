@@ -132,7 +132,7 @@ export function RelatoriosDoMultieventos() {
                                     <span className="truncate text-sm font-semibold text-primary">{j.adversario}</span>
                                     <span className="text-xs text-tertiary">
                                         {dataCurtaDoPacote(j.data)}
-                                        {jogoJaAconteceu(j) && ` · ${T.encerrado}`}
+                                        {jogoJaAconteceu(j) && `, ${T.encerrado}`}
                                     </span>
                                 </div>
                                 <div role="img" aria-label={T.capacidade(pct)} className="h-2 overflow-hidden rounded-full bg-quaternary">

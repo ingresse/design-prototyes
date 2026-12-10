@@ -62,7 +62,6 @@ const T = {
     disponiveis: (a: number, b: number) => `${a} de ${b} disponíveis`,
     disponivel: "Disponível",
     indisponivel: "Indisponível",
-    categoria: "Categoria {c}",
     previa: "Prévia de preços",
     aberturas: "Aberturas de vendas",
     foraDeAbertura: "Fora de qualquer abertura de vendas",
@@ -192,7 +191,7 @@ export function DetalheDoPacote() {
                     <ul className="divide-y divide-secondary">
                         {js.map((x, i) => (
                             <LinhaDaTabela key={x.jogo.id} className="flex-wrap @min-[44rem]:flex-nowrap">
-                                <TituloDaLinha className="flex-[2]" titulo={x.jogo.nome} apoio={T.categoria.replace("{c}", x.jogo.categoria)} />
+                                <TituloDaLinha className="flex-[2]" titulo={x.jogo.nome} />
                                 <Celula rotulo={T.colunas.data} className="w-full shrink-0 @min-[44rem]:w-32">
                                     {dataCurtaDoPacote(x.jogo.data)}
                                 </Celula>
