@@ -245,7 +245,7 @@ export function EntradaOrganizacao() {
                     {/* Busca separada da prévia só pelo espaço: em cima, onde procurar; embaixo, quem procurar. */}
                     <section aria-labelledby="busca-pessoa" className="flex flex-col gap-3 pt-4">
                         <h2 id="busca-pessoa" className="text-lg font-semibold text-primary">
-                            Busque por pessoa ou ingresso
+                            Busque uma pessoa ou um ingresso
                         </h2>
                         <Input
                             size="lg"
@@ -268,7 +268,7 @@ export function EntradaOrganizacao() {
                     ) : consulta === "ociosa" ? (
                         <Vazio
                             icone={SearchLg}
-                            titulo="Encontre a pessoa e confira se ela já entrou"
+                            titulo="Mostramos se a entrada já foi validada, quando e onde"
                         />
                     ) : consulta === "carregando" ? (
                         <div className="flex flex-col gap-3" role="status" aria-label="Buscando ingressos…">
