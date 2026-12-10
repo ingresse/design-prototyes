@@ -142,7 +142,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             </div>
 
             {desenho === "hover" ? (
-                <div className="relative flex items-center pt-1 md:justify-end md:pt-0">
+                <div className={cx("relative flex items-center md:justify-end md:border-0 md:pt-0", evento && ingresso.validacao ? "-mx-4 border-t border-secondary px-4 pt-3 md:mx-0 md:px-0" : "pt-1")}>
                     <AnimatePresence mode="wait" initial={false}>
                         <motion.div
                             key={ingresso.validacao ? "validado" : "pendente"}
@@ -250,7 +250,7 @@ function ValidadoComDesfazer({ ingresso, estado, onDesfazer }: { ingresso: Ingre
     const erro = estado === "erro-desfazer";
     return (
         <div className="flex w-full flex-col items-stretch gap-3 xl:hidden">
-            <span className="flex min-w-0 items-center gap-2" title={`Validado por ${quemValidou(v.por)}`}>
+            <span className="flex min-w-0 items-center gap-2 self-center md:self-start" title={`Validado por ${quemValidou(v.por)}`}>
                 <CheckCircle className="size-5 shrink-0 text-fg-success-primary" aria-hidden="true" />
                 <span className="flex min-w-0 flex-col leading-tight">
                     <span className="truncate text-sm font-medium text-primary">{v.canal === "app" ? "Validado no app" : "Validado no Backstage"}</span>
