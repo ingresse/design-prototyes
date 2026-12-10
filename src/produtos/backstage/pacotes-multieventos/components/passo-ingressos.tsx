@@ -1,10 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { ChevronRight, SearchLg, XClose } from "@untitledui/icons";
+import { ChevronRight, XClose } from "@untitledui/icons";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
-import { Input } from "@/components/base/input/input";
 import {
     brl as brlComCentavos,
     diaDoJogo,
@@ -19,43 +18,52 @@ import {
 } from "@/plataforma";
 import { Surgir } from "@/components/foundations/transicao";
 import { cx } from "@/utils/cx";
+import { CheckboxSelect } from "../../components/CheckboxSelect";
 import { Aviso } from "./aviso";
 
 /*
- * Passo Ingressos do assistente (PMV-21 a PMV-24): uma busca só, por ingresso, setor ou jogo; os
- * resultados aparecem já abertos, com o termo destacado; "Marcar os N resultados" marca tudo o que
- * a busca achou. Árvore jogo › setor › ingresso com marcação parcial. Ao lado, o resumo dos
+ * Passo Ingressos do assistente (PMV-21 a PMV-24): três filtros lado a lado, Setor, Ingresso e Jogo,
+ * que se combinam (ex.: Arquibancada Norte + Inteira traz esse ingresso em todos os jogos); os
+ * resultados aparecem já abertos; "Marcar os N resultados" marca tudo o que os filtros acharam. Árvore jogo › setor › ingresso com marcação parcial. Ao lado, o resumo dos
  * selecionados por setor e tipo ("em todos os N jogos"), com os avisos de jogo sem ingresso (que
- * busca o jogo ao clicar) e de mistura de públicos.
+ * filtra o jogo ao clicar) e de mistura de públicos.
  */
 
 const T = {
     titulo: "Quais ingressos entram?",
     subtitulo: "Marque o setor inteiro ou só alguns ingressos, em cada jogo.",
-    buscar: "Buscar",
-    buscarPlaceholder: "Ingresso, setor ou jogo. Ex.: Inteira, Gold, Sertão",
-    encontrados: (n: number, marcados: number) => `${n} ingressos encontrados, ${marcados} marcados`,
+    filtrar: "Filtrar ingressos",
+    filtrarDica: "Os filtros se combinam: Arquibancada Norte + Inteira traz esse ingresso em todos os jogos.",
+    setor: "Setor",
+    setorTodos: "Todos os setores",
+    setoresVarios: (n: number) => `${n} setores`,
+    ingresso: "Ingresso",
+    ingressoTodos: "Todos os ingressos",
+    ingressosVarios: (n: number) => `${n} ingressos`,
+    jogo: "Jogo",
+    jogoTodos: "Todos os jogos",
+    jogosVarios: (n: number) => `${n} jogos`,
+    encontrados: (n: number, jogos: number, marcados: number) => `${n} ingressos encontrados em ${jogos} ${jogos === 1 ? "jogo" : "jogos"}, ${marcados} marcados`,
     muitos: "Muitos resultados: abra um jogo para conferir.",
     marcarResultados: (n: number) => `Marcar os ${n} resultados`,
     desmarcarResultados: "Desmarcar resultados",
-    limparBusca: "Limpar busca",
-    semBusca: (n: number) => `${n} jogos. Abra um jogo ou busque para marcar.`,
-    nada: (q: string) => `Nada encontrado para "${q}". Busque pelo nome do ingresso (Inteira, Meia-entrada, Sócio Ouro), do setor ou do adversário.`,
-    marcadosNoJogo: (n: number) => (n ? `${n} marcados` : "nenhum marcado"),
+    limparFiltros: "Limpar filtros",
+    semFiltro: (n: number) => `${n} jogos`,
+    nada: "Nenhum ingresso com essa combinação. Tire um dos filtros ou escolha outro setor ou ingresso.",
+    marcadosNoJogo: (n: number) => (n ? `${n} marcados` : "Nenhum marcado"),
     abrirJogo: (nome: string) => `Abrir ${nome}`,
     fecharJogo: (nome: string) => `Fechar ${nome}`,
-    marcarJogo: (nome: string, busca: boolean) => `Marcar ${busca ? "resultados" : "todos"} de ${nome}`,
+    marcarJogo: (nome: string, filtrando: boolean) => `Marcar ${filtrando ? "resultados" : "todos"} de ${nome}`,
     marcarSetor: (setor: string, jogo: string) => `Marcar setor ${setor} em ${jogo}`,
     cadeira: "cadeira marcada",
-    categoria: "Categoria {c}",
     selecionados: "Selecionados",
     contagem: (ingressos: number, comIngresso: number, jogos: number) => `${ingressos} ingressos em ${comIngresso} de ${jogos} jogos`,
     emTodos: (n: number) => `em todos os ${n} jogos`,
     emAlguns: (n: number, total: number) => `em ${n} de ${total} jogos`,
     tirar: (nome: string) => `Tirar ${nome}`,
-    nadaMarcado: 'Nada marcado ainda. Busque "Inteira" e clique em "Marcar os resultados".',
+    nadaMarcado: "Nada marcado ainda. Use os filtros ou abra um jogo.",
     semIngresso: (n: number) => (n === 1 ? "1 jogo sem ingresso" : `${n} jogos sem ingresso`),
-    semIngressoDica: "Clique no jogo para buscar os ingressos dele.",
+    semIngressoDica: "Clique no jogo para ver os ingressos dele.",
     mistura: "Mistura de públicos",
     misturaDica: (publicos: string) => `${publicos}. Cada abertura de vendas mostra só os ingressos do seu público. O normal é um pacote por público.`,
 };
@@ -70,19 +78,6 @@ const ABRIR_ATE = 200;
 
 const nomeDoSetor = (id: string) => setorDoEstadio(id)?.nome ?? id;
 
-function Destaque({ texto, termo }: { texto: string; termo: string }): ReactNode {
-    const q = termo.trim();
-    const i = q ? texto.toLowerCase().indexOf(q.toLowerCase()) : -1;
-    if (i < 0) return texto;
-    return (
-        <>
-            {texto.slice(0, i)}
-            <mark className="rounded-sm bg-warning-secondary px-0.5 text-primary">{texto.slice(i, i + q.length)}</mark>
-            {texto.slice(i + q.length)}
-        </>
-    );
-}
-
 export function PassoIngressos({
     E,
     jogos,
@@ -96,16 +91,38 @@ export function PassoIngressos({
     onMarcar: (ids: string[], marcar: boolean) => void;
     erro?: ReactNode;
 }) {
-    const [busca, setBusca] = useState("");
+    // Filtros (PMV-21): dentro de um filtro vale qualquer um dos marcados; entre filtros, todos juntos.
+    const [setores, setSetores] = useState<Set<string>>(new Set());
+    const [tipos, setTipos] = useState<Set<string>>(new Set());
+    const [jogosFiltro, setJogosFiltro] = useState<Set<string>>(new Set());
     const [abertos, setAbertos] = useState<Set<string>>(new Set());
-    const q = busca.trim().toLowerCase();
+    const q = setores.size + tipos.size + jogosFiltro.size > 0;
     const sel = useMemo(() => new Set(marcados), [marcados]);
+    const limpar = () => {
+        setSetores(new Set());
+        setTipos(new Set());
+        setJogosFiltro(new Set());
+    };
 
-    const encontrados = useMemo(() => {
-        const todos = jogos.flatMap(ingressosDoJogo);
-        if (!q) return todos;
-        return todos.filter((x) => `${x.nome} ${nomeDoSetor(x.setorId)} ${jogoDoPacote(x.jogoId)?.nome}`.toLowerCase().includes(q));
-    }, [jogos, q]);
+    const todosDosJogos = useMemo(() => jogos.flatMap(ingressosDoJogo), [jogos]);
+    const opcoesDeSetor = useMemo(() => [...new Set(todosDosJogos.map((x) => x.setorId))].map((id) => ({ id, label: nomeDoSetor(id) })), [todosDosJogos]);
+    const opcoesDeIngresso = useMemo(() => [...new Set(todosDosJogos.map((x) => x.nome))].map((n) => ({ id: n, label: n })), [todosDosJogos]);
+    const opcoesDeJogo = useMemo(
+        () =>
+            jogos.map((id) => {
+                const j = jogoDoPacote(id)!;
+                return { id, label: j.nome, sub: diaDoJogo(j.data) };
+            }),
+        [jogos],
+    );
+
+    const encontrados = useMemo(
+        () =>
+            todosDosJogos.filter(
+                (x) => (!setores.size || setores.has(x.setorId)) && (!tipos.size || tipos.has(x.nome)) && (!jogosFiltro.size || jogosFiltro.has(x.jogoId)),
+            ),
+        [todosDosJogos, setores, tipos, jogosFiltro],
+    );
     const porJogo = useMemo(() => {
         const m = new Map<string, Map<string, IngressoDoJogo[]>>();
         encontrados.forEach((x) => {
@@ -120,7 +137,7 @@ export function PassoIngressos({
         return { isSelected: n > 0 && n === lista.length, isIndeterminate: n > 0 && n < lista.length };
     };
     const nMarcados = encontrados.filter((x) => sel.has(x.id)).length;
-    const muitos = !!q && encontrados.length > ABRIR_ATE;
+    const muitos = q && encontrados.length > ABRIR_ATE;
 
     // Resumo: por setor e tipo, em quantos jogos.
     const itens = marcados.map(ingressoDoJogo).filter((x): x is IngressoDoJogo => !!x);
@@ -143,12 +160,22 @@ export function PassoIngressos({
                     <p className="text-sm text-tertiary">{T.subtitulo}</p>
                 </div>
                 {erro}
-                <Input label={T.buscar} icon={SearchLg} placeholder={T.buscarPlaceholder} value={busca} onChange={setBusca} autoComplete="off" />
+                <div className="flex flex-col gap-3 border-t border-secondary pt-4">
+                    <div>
+                        <p className="text-sm font-semibold text-primary">{T.filtrar}</p>
+                        <p className="text-sm text-tertiary">{T.filtrarDica}</p>
+                    </div>
+                    <div className="grid gap-3 md:grid-cols-3">
+                        <CheckboxSelect label={T.setor} placeholder={T.setorTodos} options={opcoesDeSetor} selected={setores} onChange={setSetores} resumoDeVarios={T.setoresVarios} />
+                        <CheckboxSelect label={T.ingresso} placeholder={T.ingressoTodos} options={opcoesDeIngresso} selected={tipos} onChange={setTipos} resumoDeVarios={T.ingressosVarios} />
+                        <CheckboxSelect label={T.jogo} placeholder={T.jogoTodos} options={opcoesDeJogo} selected={jogosFiltro} onChange={setJogosFiltro} resumoDeVarios={T.jogosVarios} />
+                    </div>
+                </div>
                 <div className="flex flex-col gap-2 text-sm text-tertiary">
                     {q ? (
                         <>
                             <span role="status">
-                                {T.encontrados(encontrados.length, nMarcados)}
+                                {T.encontrados(encontrados.length, porJogo.size, nMarcados)}
                                 {muitos && ` ${T.muitos}`}
                             </span>
                             <div className="flex flex-wrap items-center gap-2">
@@ -162,39 +189,39 @@ export function PassoIngressos({
                                     </Button>
                                 </>
                             )}
-                            <Button size="sm" color="tertiary" onClick={() => setBusca("")}>
-                                {T.limparBusca}
+                            <Button size="sm" color="tertiary" onClick={limpar}>
+                                {T.limparFiltros}
                             </Button>
                             </div>
                         </>
                     ) : (
-                        <span>{T.semBusca(jogos.length)}</span>
+                        <span>{T.semFiltro(jogos.length)}</span>
                     )}
                 </div>
 
                 {q && !encontrados.length ? (
                     <p role="status" className="rounded-xl bg-secondary_subtle px-4 py-6 text-center text-sm text-tertiary">
-                        {T.nada(busca.trim())}
+                        {T.nada}
                     </p>
                 ) : (
-                    <ul className="flex flex-col gap-2">
+                    <ul className="flex flex-col divide-y divide-secondary overflow-hidden rounded-xl ring-1 ring-secondary">
                         {jogos
                             .filter((jid) => porJogo.has(jid))
                             .map((jid) => {
                                 const j = jogoDoPacote(jid)!;
                                 const setores = porJogo.get(jid)!;
                                 const todos = [...setores.values()].flat();
-                                const aberto = (!!q && !muitos) || abertos.has(jid);
+                                const aberto = (q && !muitos) || abertos.has(jid);
                                 const n = todos.filter((x) => sel.has(x.id)).length;
                                 return (
-                                    <li key={jid} className="overflow-hidden rounded-xl ring-1 ring-secondary">
-                                        <div className="flex items-center gap-3 bg-secondary_subtle px-3 py-2.5">
+                                    <li key={jid}>
+                                        <div className="flex items-center gap-3 px-3 py-2.5">
                                             <ButtonUtility
                                                 size="xs"
                                                 color="tertiary"
                                                 icon={ChevronRight}
                                                 tooltip={aberto ? T.fecharJogo(j.nome) : T.abrirJogo(j.nome)}
-                                                isDisabled={!!q && !muitos}
+                                                isDisabled={q && !muitos}
                                                 className={cx("transition-transform", aberto && "rotate-90")}
                                                 onClick={() =>
                                                     setAbertos((a) => {
@@ -205,19 +232,19 @@ export function PassoIngressos({
                                                     })
                                                 }
                                             />
-                                            <Checkbox aria-label={T.marcarJogo(j.nome, !!q)} {...estado(todos)} onChange={(v) => onMarcar(todos.map((x) => x.id), v)} />
+                                            <Checkbox aria-label={T.marcarJogo(j.nome, q)} {...estado(todos)} onChange={(v) => onMarcar(todos.map((x) => x.id), v)} />
                                             <div className="flex min-w-0 flex-1 flex-col">
                                                 <span className="truncate text-sm font-semibold text-primary">
-                                                    <Destaque texto={j.nome} termo={q} />
+                                                    {j.nome}
                                                 </span>
                                                 <span className="text-xs text-tertiary">
-                                                    {`${diaDoJogo(j.data)}, ${T.categoria.replace("{c}", j.categoria)}`}
+                                                    {diaDoJogo(j.data)}
                                                 </span>
                                             </div>
                                             <span className={cx("text-xs", n ? "font-semibold text-primary" : "text-tertiary")}>{T.marcadosNoJogo(n)}</span>
                                         </div>
                                         <Surgir visivel={aberto}>
-                                            <ul className="divide-y divide-secondary">
+                                            <ul className="divide-y divide-secondary border-t border-secondary bg-secondary_subtle">
                                                 {[...setores.entries()].map(([setorId, lista]) => (
                                                     <li key={setorId} className="flex flex-col gap-2 px-4 py-3 pl-12">
                                                         <div className="flex items-center gap-2">
@@ -225,7 +252,7 @@ export function PassoIngressos({
                                                                 aria-label={T.marcarSetor(nomeDoSetor(setorId), j.nome)}
                                                                 {...estado(lista)}
                                                                 onChange={(v) => onMarcar(lista.map((x) => x.id), v)}
-                                                                label={<Destaque texto={nomeDoSetor(setorId)} termo={q} />}
+                                                                label={nomeDoSetor(setorId)}
                                                             />
                                                             {setorDoEstadio(setorId)?.comCadeira && (
                                                                 <Badge size="sm" type="pill-color" color="gray">
@@ -238,7 +265,7 @@ export function PassoIngressos({
                                                                 const s = situacaoDoIngresso(E, x);
                                                                 return (
                                                                     <li key={x.id} className="flex items-center gap-3">
-                                                                        <Checkbox className="min-w-0 flex-1" isSelected={sel.has(x.id)} onChange={(v) => onMarcar([x.id], v)} label={<Destaque texto={x.nome} termo={q} />} />
+                                                                        <Checkbox className="min-w-0 flex-1" isSelected={sel.has(x.id)} onChange={(v) => onMarcar([x.id], v)} label={x.nome} />
                                                                         {s.ok ? <span className="text-sm tabular-nums text-tertiary">{brl(s.preco)}</span> : <span className="text-xs text-warning-primary">{s.motivo}</span>}
                                                                     </li>
                                                                 );
@@ -285,7 +312,10 @@ export function PassoIngressos({
                         <p className="mb-1">{T.semIngressoDica}</p>
                         <div className="flex flex-wrap gap-x-2">
                             {semIngresso.map((jid) => (
-                                <Button key={jid} color="link-color" size="sm" onClick={() => setBusca(jogoDoPacote(jid)!.adversario)}>
+                                <Button key={jid} color="link-color" size="sm" onClick={() => {
+                                        limpar();
+                                        setJogosFiltro(new Set([jid]));
+                                    }}>
                                     {jogoDoPacote(jid)!.adversario}
                                 </Button>
                             ))}

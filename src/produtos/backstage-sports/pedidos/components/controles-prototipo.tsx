@@ -66,7 +66,7 @@ export function ControlesPrototipo({ extras }: { extras?: React.ReactNode }) {
                                     ["Transações", "/backstage-sports/pedidos/relatorios/transacoes"],
                                     ["Borderô", "/backstage-sports/pedidos/relatorios/bordero"],
                                     ["E-mails", "/backstage-sports/pedidos/emails"],
-                                    ["Carteira", "/carteira-web"],
+                                    ["Carteira", "/carteira-web/inscricoes"],
                                 ] as const
                             ).map(([t, href]) => (
                                 <Button key={href} size="xs" color="secondary" onClick={() => navigate(href)}>

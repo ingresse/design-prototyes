@@ -44,6 +44,8 @@ interface CheckboxSelectProps {
     resumoDeVarios?: (n: number) => string;
     /** Campo só leitura. */
     isDisabled?: boolean;
+    /** Ícone de ajuda ao lado do rótulo, com este texto (o mesmo `tooltip` do Label do DS). */
+    tooltip?: string;
 }
 
 /**
@@ -52,7 +54,7 @@ interface CheckboxSelectProps {
  * semântica de listbox, setas e Enter marcam as opções, e Esc fecha só a lista (não o modal).
  * Os itens são o `SelectItem` do DS com checkbox à esquerda.
  */
-export function CheckboxSelect({ label, placeholder, options, selected, onChange, required, hint, erro, showChips = true, disabledKeys, resumoDeVarios, isDisabled }: CheckboxSelectProps) {
+export function CheckboxSelect({ label, placeholder, options, selected, onChange, required, hint, erro, showChips = true, disabledKeys, resumoDeVarios, isDisabled, tooltip }: CheckboxSelectProps) {
     const { contains } = useFilter({ sensitivity: "base" });
     const isInvalid = Boolean(erro);
 
@@ -87,7 +89,7 @@ export function CheckboxSelect({ label, placeholder, options, selected, onChange
                 className="flex flex-col gap-1.5"
             >
                 {label && (
-                    <Label isRequired={required} isInvalid={isInvalid}>
+                    <Label isRequired={required} isInvalid={isInvalid} tooltip={tooltip}>
                         {label}
                     </Label>
                 )}

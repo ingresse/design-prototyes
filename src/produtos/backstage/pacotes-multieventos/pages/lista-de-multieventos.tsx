@@ -36,7 +36,7 @@ const T = {
     nada: "Nenhum pacote multieventos encerrado com esse nome.",
     acoes: "Ações de {nome}",
     menu: { informacoes: "Informações", pacotes: "Pacotes", aberturas: "Aberturas de vendas", relatorios: "Relatórios" },
-    vendas: (inicio: string, fim: string) => `Vendas de ${inicio} a ${fim}`,
+    vendas: (inicio: string, fim: string) => `Jogos de ${inicio} a ${fim}`,
     pacotes: (n: number, vendidos: number) => `${n} ${n === 1 ? "pacote" : "pacotes"}, ${vendidos.toLocaleString("pt-BR")} vendidos`,
 };
 

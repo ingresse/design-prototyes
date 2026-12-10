@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { Plus, Trash01 } from "@untitledui/icons";
+import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
@@ -26,6 +27,7 @@ import {
     ultimoJogo,
     dataLongaDoPacote,
     type DescontoDoPacote,
+    type SituacaoDoIngresso,
     type IngressoDoJogo,
     type TipoDeDesconto,
 } from "@/plataforma";
@@ -105,8 +107,9 @@ const T = {
         nome: "Nome do pacote",
         nomeDica: "Aparece para o torcedor no site.",
         sugerido: "Sugerimos um nome. Você pode trocar.",
-        jogos: "Jogos",
-        ingressos: "Ingressos",
+        jogosEIngressos: (jogos: number, ingressos: number) => `Jogos e ingressos (${jogos} jogos, ${ingressos} ingressos)`,
+        alterarJogos: "Alterar jogos",
+        alterarIngressos: "Alterar ingressos",
         quantidade: "Quantidade",
         desconto: "Desconto",
         previa: "Prévia de preços",
@@ -159,6 +162,17 @@ interface Formulario {
 const brl = (v: number) => brlComCentavos(v).replace(/,00$/, "");
 
 const nomeDoIngresso = (x: IngressoDoJogo) => `${setorDoEstadio(x.setorId)?.nome} · ${x.nome}`;
+/** dd/mm do jogo, para a linha do Revisar ("Atlético Serrano · Arquibancada Norte · Inteira (18/04)"). */
+const diaEMesDoJogo = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+
+/** Etiqueta da situação do ingresso no jogo (PMV-24/PMV-32): a cor diz se vende ou por que não. */
+const ETIQUETA: Record<string, { rotulo: string; cor: "success" | "error" | "warning" | "gray" }> = {
+    Disponível: { rotulo: "Disponível", cor: "success" },
+    "Ingresso esgotado no jogo": { rotulo: "Esgotado", cor: "error" },
+    "Ingresso inativo no jogo": { rotulo: "Inativo", cor: "warning" },
+    "Venda do jogo encerrada": { rotulo: "Encerrado", cor: "gray" },
+};
+const etiquetaDe = (s: SituacaoDoIngresso) => ETIQUETA[s.motivo] ?? { rotulo: s.motivo, cor: "gray" as const };
 
 export function AssistenteDoPacote() {
     const { E, multieventos: m } = useMultieventosDaRota();
@@ -382,7 +396,7 @@ export function AssistenteDoPacote() {
                 passos={T.passos}
                 atual={passo}
                 lateral={lateral}
-                resumoNoCelular={<span className="text-sm text-tertiary">{`${n} jogos · ${itens.length} ingressos`}</span>}
+                resumoNoCelular={<span className="text-sm text-tertiary">{`${n} jogos, ${itens.length} ingressos`}</span>}
                 rodapeInicio={
                     <Button color="secondary" onClick={protecao.pedirParaFechar}>
                         {T.cancelar}
@@ -399,7 +413,7 @@ export function AssistenteDoPacote() {
                     </>
                 }
             >
-                <p className="text-sm text-tertiary">{ultimo && T.contexto(m.nome, m.jogos.length, dataLongaDoPacote(ultimo.data))}</p>
+                {passo === 0 && <p className="text-sm text-tertiary">{ultimo && T.contexto(m.nome, m.jogos.length, dataLongaDoPacote(ultimo.data))}</p>}
                 {editando && editando.vendidos > 0 && <Aviso tom="info">{T.comVenda}</Aviso>}
 
                 {passo === 0 && (
@@ -494,9 +508,44 @@ export function AssistenteDoPacote() {
                             {caixaDeErro}
                             <Input label={T.rev.nome} isRequired maxLength={60} value={nome} onChange={(v) => mudar({ nome: v, nomeManual: true })} hint={F.nomeManual ? T.rev.nomeDica : T.rev.sugerido} />
                             <dl className="divide-y divide-secondary rounded-xl ring-1 ring-secondary">
+                                {/* Jogos e ingressos juntos (PMV-32): uma linha por jogo e ingresso, com a data do jogo e a situação em etiqueta colorida. */}
+                                <div className="flex flex-col gap-2 px-4 py-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <dt className="text-sm text-tertiary">{T.rev.jogosEIngressos(n, itens.length)}</dt>
+                                        <div className="flex gap-3">
+                                            <Button color="link-color" size="sm" onClick={() => irPara(0)}>
+                                                {T.rev.alterarJogos}
+                                            </Button>
+                                            <Button color="link-color" size="sm" onClick={() => irPara(1)}>
+                                                {T.rev.alterarIngressos}
+                                            </Button>
+                                        </div>
+                                    </div>
+                                    <dd>
+                                        <ul className="flex flex-col gap-1.5">
+                                            {F.jogos.flatMap((jid) => {
+                                                const j = jogoDoPacote(jid)!;
+                                                return itens
+                                                    .filter((x) => x.jogoId === jid)
+                                                    .map((x) => {
+                                                        const e = etiquetaDe(situacaoDoIngresso(E, x));
+                                                        return (
+                                                            <li key={x.id} className="flex items-center justify-between gap-3 text-sm">
+                                                                <span className="min-w-0 text-primary">
+                                                                    {`${j.adversario} · ${nomeDoIngresso(x)} `}
+                                                                    <span className="text-tertiary">{`(${diaEMesDoJogo(j.data)})`}</span>
+                                                                </span>
+                                                                <Badge size="sm" type="pill-color" color={e.cor} className="shrink-0">
+                                                                    {e.rotulo}
+                                                                </Badge>
+                                                            </li>
+                                                        );
+                                                    });
+                                            })}
+                                        </ul>
+                                    </dd>
+                                </div>
                                 {[
-                                    [0, T.rev.jogos, `${n} jogos: ${F.jogos.map((id) => jogoDoPacote(id)!.adversario).join(", ")}`],
-                                    [1, T.rev.ingressos, `${itens.length} ingressos: ${[...new Set(itens.map(nomeDoIngresso))].join(", ")}`],
                                     [
                                         2,
                                         T.rev.quantidade,

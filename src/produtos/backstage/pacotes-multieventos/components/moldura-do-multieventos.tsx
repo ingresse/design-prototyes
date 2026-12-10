@@ -1,11 +1,23 @@
 import { type FC, type HTMLAttributes, type ReactNode, useEffect, useRef } from "react";
-import { Link } from "react-router";
 import { toast } from "sonner";
-import { Announcement02, BarChart07, CalendarCheck01, CheckCircle, Circle, Edit05, LinkExternal01, Package } from "@untitledui/icons";
+import { MenuItem as AriaMenuItem } from "react-aria-components";
+import { Announcement02, BarChart07, CalendarCheck01, ChevronDown, Copy01, Edit05, LinkExternal01, Package } from "@untitledui/icons";
 import { NavItemBase } from "@/components/application/app-navigation/base-components/nav-item";
 import { BadgeWithDot } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
-import { faltasParaPublicar, localDoMultieventos, pacotesDoMultieventos, publicarMultieventos, situacaoDoMultieventos, usePacotesMultieventos, type PacoteMultieventos } from "@/plataforma";
+import { ButtonUtility } from "@/components/base/buttons/button-utility";
+import { Dropdown } from "@/components/base/dropdown/dropdown";
+import { Dot } from "@/components/foundations/dot-icon";
+import {
+    alterarStatusDoMultieventos,
+    faltasParaPublicar,
+    localDoMultieventos,
+    situacaoDoMultieventos,
+    STATUS_DO_MULTIEVENTOS,
+    usePacotesMultieventos,
+    type PacoteMultieventos,
+    type StatusDoMultieventos,
+} from "@/plataforma";
 import { cx } from "@/utils/cx";
 import { BackstageLayout } from "../../components/Backstage";
 import { rotaDaCompra, rotaDoMultieventos } from "../data/plataforma";
@@ -13,7 +25,8 @@ import { PosterDoMultieventos } from "./poster-do-multieventos";
 
 /*
  * Moldura do pacote multieventos (PMV-03): ele é um evento por baixo, então tem a "cara de evento":
- * o cartão com capa, status, nome e local, o botão de publicar e o menu próprio, com cinco opções:
+ * o cartão com capa, ID (com copiar), nome e local, o seletor de status igual ao do evento no Backstage
+ * atual (Rascunho, Privado, Público, Suspenso; PMV-55) e o menu próprio, com cinco opções:
  * Informações do evento, Pacotes, Aberturas de vendas, Relatórios e Marketing. Sem Pagamento: a forma
  * de pagamento já é por evento e não muda. Fica dentro do Backstage, com "Pacotes" ativo no menu da
  * organização. Ainda sem salvar as informações, só Informações abre (PMV-04).
@@ -25,19 +38,33 @@ const T = {
     menu: "Menu do pacote multieventos",
     novo: "Novo pacote multieventos",
     tipo: "pacote multieventos",
-    publicar: "Publicar",
-    verNoSite: "Ver no site",
-    encerrado: "Encerrado",
     rascunho: "Rascunho",
-    publicado: "Pacote multieventos publicado",
-    publicadoDica: "Os pacotes das aberturas vigentes já aparecem no site.",
-    naoDa: "Ainda não dá para publicar",
+    id: (id: string) => `ID: ${id}`,
+    copiarId: "Copiar ID",
+    idCopiado: "ID copiado",
+    abrirNoSite: "Abrir página no site",
+    statusRotulo: "Status do evento",
+    statusAria: (s: string) => `Status do evento: ${s}. Alterar`,
+    statusAtual: "Status atual",
+    encerradoDica: "Pacote multieventos encerrado. O status não pode mais ser alterado.",
+    descricao: {
+        rascunho: "Vendas desligadas",
+        privado: "Ligadas, só com o link",
+        publico: "Ligadas, sem restrição",
+        suspenso: "Vendas pausadas",
+    } satisfies Record<Exclude<StatusDoMultieventos, "encerrado">, string>,
+    falta: "Falta um pacote ligado e uma abertura de vendas",
+    faltaPacote: "Falta um pacote ligado",
+    faltaAbertura: "Falta uma abertura de vendas",
+    alterado: (s: string) => `Status alterado para ${s}`,
+    alteradoDica: {
+        rascunho: "As vendas estão desligadas.",
+        privado: "Vende só para quem tem o link.",
+        publico: "Os pacotes das aberturas vigentes já aparecem no site.",
+        suspenso: "As vendas estão pausadas.",
+    } satisfies Record<Exclude<StatusDoMultieventos, "encerrado">, string>,
+    naoDa: "Ainda não dá para ligar as vendas",
     salveAntes: "Salve as informações primeiro. Depois você cria os pacotes e as aberturas de vendas.",
-    paraPublicar: "Para publicar",
-    passoPacote: "Um pacote ligado",
-    passoAbertura: "Uma abertura de vendas",
-    feito: "feito",
-    falta: "falta",
     local: (local: string) => `${local}, pacote multieventos`,
     secoes: {
         informacoes: "Informações do evento",
@@ -56,6 +83,83 @@ const ICONES: Record<SecaoDoMultieventos, FC<{ className?: string }>> = {
     marketing: Announcement02,
 };
 const SECOES = Object.keys(T.secoes) as SecaoDoMultieventos[];
+
+type StatusEscolhivel = Exclude<StatusDoMultieventos, "encerrado">;
+const ORDEM_STATUS: StatusEscolhivel[] = ["rascunho", "privado", "publico", "suspenso"];
+/** Mesmas cores do ponto de status do evento no Backstage. */
+const COR_DO_STATUS: Record<StatusDoMultieventos, string> = {
+    rascunho: "text-utility-yellow-500",
+    privado: "text-utility-blue-500",
+    publico: "text-utility-green-500",
+    suspenso: "text-utility-red-500",
+    encerrado: "text-utility-neutral-500",
+};
+
+/**
+ * Seletor de status, como o do evento no Backstage atual (PMV-55): lista com Rascunho, Privado,
+ * Público e Suspenso, cada um com uma legenda curta. Privado e Público ligam a venda e ficam
+ * desabilitados, com o que falta escrito, até haver um pacote ligado e uma abertura (PMV-50).
+ */
+function SeletorDeStatus({ multieventos: m }: { multieventos: PacoteMultieventos }) {
+    const E = usePacotesMultieventos();
+    const faltas = faltasParaPublicar(E, m);
+    const semPacote = faltas.some((f) => f.includes("pacote"));
+    const semAbertura = faltas.some((f) => f.includes("abertura"));
+    const motivo = semPacote && semAbertura ? T.falta : semPacote ? T.faltaPacote : semAbertura ? T.faltaAbertura : undefined;
+    const atual = m.status as StatusEscolhivel;
+
+    const escolher = (s: StatusEscolhivel) => {
+        const f = alterarStatusDoMultieventos(m.id, s);
+        if (f.length) toast.warning(T.naoDa, { description: f.join(" ") });
+        else toast.success(T.alterado(STATUS_DO_MULTIEVENTOS[s]), { description: T.alteradoDica[s] });
+    };
+
+    return (
+        <Dropdown.Root>
+            <Button size="sm" color="secondary" className="w-full justify-between" iconTrailing={ChevronDown} aria-label={T.statusAria(STATUS_DO_MULTIEVENTOS[atual])}>
+                <span className="flex min-w-0 items-center gap-1.5">
+                    <Dot size="sm" className={COR_DO_STATUS[atual]} aria-hidden="true" />
+                    <span className="truncate">{STATUS_DO_MULTIEVENTOS[atual]}</span>
+                </span>
+            </Button>
+            <Dropdown.Popover className="w-72" placement="bottom start">
+                <Dropdown.Menu>
+                    {ORDEM_STATUS.map((s) => {
+                        const isAtual = s === atual;
+                        const bloqueado = (s === "privado" || s === "publico") && !!motivo;
+                        return (
+                            <AriaMenuItem
+                                key={s}
+                                id={s}
+                                isDisabled={isAtual || bloqueado}
+                                textValue={STATUS_DO_MULTIEVENTOS[s]}
+                                onAction={() => escolher(s)}
+                                className={(state) => cx("group block cursor-pointer px-1.5 py-px outline-hidden", state.isDisabled && "cursor-not-allowed", state.isDisabled && !bloqueado && "opacity-50")}
+                            >
+                                {(state) => (
+                                    <div
+                                        className={cx(
+                                            "relative flex items-start gap-2 rounded-md px-2.5 py-2 outline-focus-ring transition duration-100 ease-linear",
+                                            !state.isDisabled && "group-hover:bg-primary_hover",
+                                            state.isFocused && "bg-primary_hover",
+                                            state.isFocusVisible && "outline-2 -outline-offset-2",
+                                        )}
+                                    >
+                                        <Dot size="sm" className={cx("mt-1 size-2 shrink-0", COR_DO_STATUS[s], bloqueado && "opacity-50")} aria-hidden="true" />
+                                        <span className="flex min-w-0 flex-col">
+                                            <span className={cx("text-sm font-semibold", bloqueado ? "text-disabled" : "text-secondary")}>{STATUS_DO_MULTIEVENTOS[s]}</span>
+                                            <span className={cx("text-sm", bloqueado ? "text-warning-primary" : "text-tertiary")}>{isAtual ? T.statusAtual : bloqueado ? motivo : T.descricao[s]}</span>
+                                        </span>
+                                    </div>
+                                )}
+                            </AriaMenuItem>
+                        );
+                    })}
+                </Dropdown.Menu>
+            </Dropdown.Popover>
+        </Dropdown.Root>
+    );
+}
 
 /** Ícone do item atual invertido, como o menu do evento (BKS-124, BKS-130). */
 const invertidos = new WeakMap<FC<{ className?: string }>, FC<HTMLAttributes<HTMLOrSVGElement>>>();
@@ -84,40 +188,12 @@ export function MolduraDoMultieventos({ multieventos, atual, children }: { multi
         if (!ul || !atualEl || ul.scrollWidth <= ul.clientWidth) return;
         ul.scrollLeft = atualEl.offsetLeft - (ul.clientWidth - atualEl.offsetWidth) / 2;
     }, [atual]);
-    // O que falta para publicar fica à vista, embaixo do botão, e não só num toast (PMV-03, PMV-50).
-    const rascunho = !!multieventos && multieventos.status !== "publicado" && situacao?.id !== "encerrado";
-    const passos = multieventos
-        ? [
-              { rotulo: T.passoPacote, ok: pacotesDoMultieventos(E, multieventos).some((p) => p.ativo), href: rotaDoMultieventos(multieventos.id, "pacotes") },
-              { rotulo: T.passoAbertura, ok: multieventos.aberturas.length > 0, href: rotaDoMultieventos(multieventos.id, "aberturas") },
-          ]
-        : [];
-    const podePublicar = !!multieventos && !faltasParaPublicar(E, multieventos).length;
-
-    const publicar = () => {
-        if (!multieventos) return toast.warning(T.salveAntes);
-        const faltas = publicarMultieventos(multieventos.id);
-        if (faltas.length) toast.warning(T.naoDa, { description: faltas.join(" ") });
-        else toast.success(T.publicado, { description: T.publicadoDica });
+    const encerrado = situacao?.id === "encerrado";
+    const copiarId = () => {
+        if (!multieventos) return;
+        void navigator.clipboard?.writeText(multieventos.id);
+        toast.success(T.idCopiado);
     };
-
-    const acao = !multieventos ? (
-        <Button size="sm" color="primary" isDisabled className="flex-1">
-            {T.publicar}
-        </Button>
-    ) : situacao?.id === "encerrado" ? (
-        <Button size="sm" color="secondary" isDisabled className="flex-1">
-            {T.encerrado}
-        </Button>
-    ) : multieventos.status === "publicado" ? (
-        <Button size="sm" color="secondary" href={rotaDaCompra(multieventos.id)} iconTrailing={LinkExternal01} className="flex-1">
-            {T.verNoSite}
-        </Button>
-    ) : (
-        <Button size="sm" color="primary" onClick={publicar} className="flex-1">
-            {T.publicar}
-        </Button>
-    );
 
     const menu = (
         <nav aria-label={T.menu}>
@@ -160,35 +236,34 @@ export function MolduraDoMultieventos({ multieventos, atual, children }: { multi
                             </div>
                         </div>
                         <div className="flex flex-col gap-3 p-4">
-                            <div className="flex flex-col gap-0.5">
-                                <span className="line-clamp-2 text-sm font-semibold text-primary" title={multieventos?.nome}>
-                                    {multieventos?.nome ?? T.novo}
-                                </span>
-                                <span className="text-xs text-tertiary">{multieventos && localDoMultieventos(multieventos) ? T.local(localDoMultieventos(multieventos)!) : T.tipo}</span>
+                            <div className="flex items-start gap-2">
+                                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                    {multieventos && (
+                                        <span className="flex items-center gap-1 text-sm text-tertiary">
+                                            <span className="truncate">{T.id(multieventos.id)}</span>
+                                            <ButtonUtility size="xs" color="tertiary" icon={Copy01} tooltip={T.copiarId} onClick={copiarId} />
+                                        </span>
+                                    )}
+                                    <span className="line-clamp-2 text-sm font-semibold text-primary" title={multieventos?.nome}>
+                                        {multieventos?.nome ?? T.novo}
+                                    </span>
+                                    <span className="text-xs text-tertiary">{multieventos && localDoMultieventos(multieventos) ? T.local(localDoMultieventos(multieventos)!) : T.tipo}</span>
+                                </div>
+                                {multieventos && <ButtonUtility size="sm" color="tertiary" icon={LinkExternal01} tooltip={T.abrirNoSite} href={rotaDaCompra(multieventos.id)} target="_blank" className="shrink-0" />}
                             </div>
-                            <div className="flex gap-2">{acao}</div>
-                            {rascunho && !podePublicar && (
+                            {multieventos && (
                                 <div className="flex flex-col gap-1.5">
-                                    <span className="text-xs font-semibold text-tertiary">{T.paraPublicar}</span>
-                                    <ul className="flex flex-col gap-1">
-                                        {passos.map((x) => (
-                                            <li key={x.rotulo} className="flex items-center gap-2 text-sm">
-                                                {x.ok ? (
-                                                    <CheckCircle className="size-4 shrink-0 text-fg-success-primary" aria-hidden="true" />
-                                                ) : (
-                                                    <Circle className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
-                                                )}
-                                                {x.ok ? (
-                                                    <span className="text-tertiary line-through">{x.rotulo}</span>
-                                                ) : (
-                                                    <Link to={x.href} className="rounded-sm text-secondary underline underline-offset-2 outline-focus-ring hover:text-primary focus-visible:outline-2">
-                                                        {x.rotulo}
-                                                    </Link>
-                                                )}
-                                                <span className="sr-only">{x.ok ? T.feito : T.falta}</span>
-                                            </li>
-                                        ))}
-                                    </ul>
+                                    <span className="text-sm text-quaternary">{T.statusRotulo}</span>
+                                    {encerrado ? (
+                                        <>
+                                            <BadgeWithDot size="sm" type="pill-color" color="gray" className="self-start">
+                                                {situacao!.rotulo}
+                                            </BadgeWithDot>
+                                            <p className="text-sm text-tertiary">{T.encerradoDica}</p>
+                                        </>
+                                    ) : (
+                                        <SeletorDeStatus multieventos={multieventos} />
+                                    )}
                                 </div>
                             )}
                             <div className="border-t border-secondary pt-2">{menu}</div>

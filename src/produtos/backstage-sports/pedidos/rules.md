@@ -50,7 +50,7 @@ A Pedidos e o link de pagamento leem a mesma chave: o link aberto em outra aba m
 ## Depende de / afeta
 
 - **Depende de:** layout do Backstage Sports (`../components/Backstage.tsx`).
-- **Afeta:** o atalho Carteira dos controles do protótipo leva à Carteira web atual (`/carteira-web`, BSP-09); a troca pela carteira do `dev` não veio para cá.
+- **Afeta:** a troca pela carteira (`../../carteira-web/troca-de-inscricao/`, TS-1819). As duas cópias do `troca-store.ts` usam a mesma chave de storage (`backstage-sports:troca-de-inscricao.v5`): o que muda no Backstage aparece na carteira e vice-versa. Ao mudar uma regra, mude nas duas. O atalho Carteira dos controles do protótipo leva a `/carteira-web/inscricoes`.
 
 ## Em aberto
 

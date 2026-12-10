@@ -16,7 +16,6 @@ const T = {
     marcarTodos: "Marcar todos",
     desmarcarTodos: "Desmarcar todos",
     jaAconteceu: "Já aconteceu",
-    categoria: "Categoria {c}",
 };
 
 export function ListaDeJogos({
@@ -48,14 +47,10 @@ export function ListaDeJogos({
                     <span className="font-semibold text-primary">{marcados.length}</span> {T.marcados(total)}
                     {resumo}
                 </span>
-                <div className="ml-auto flex gap-1">
-                    <Button size="sm" color="tertiary" onClick={() => onTodos(true)}>
-                        {T.marcarTodos}
-                    </Button>
-                    <Button size="sm" color="tertiary" onClick={() => onTodos(false)}>
-                        {T.desmarcarTodos}
-                    </Button>
-                </div>
+                {/* Uma ação por vez (UI-VIS-016): com tudo marcado, só "Desmarcar todos". */}
+                <Button size="sm" color="tertiary" className="ml-auto" onClick={() => onTodos(marcados.length < total)}>
+                    {marcados.length < total ? T.marcarTodos : T.desmarcarTodos}
+                </Button>
             </div>
             <ul className={cx("divide-y divide-secondary overflow-hidden rounded-xl ring-1", invalido ? "ring-error" : "ring-secondary")}>
                 {jogos.map((j) => {
@@ -70,7 +65,7 @@ export function ListaDeJogos({
                                 isDisabled={desabilitado}
                                 onChange={(v) => onMudar(j.id, v)}
                                 label={j.nome}
-                                hint={`${diaDoJogo(j.data)} · ${horaDoJogo(j.data)} · ${T.categoria.replace("{c}", j.categoria)}`}
+                                hint={`${diaDoJogo(j.data)} às ${horaDoJogo(j.data)}`}
                             />
                             {foi ? (
                                 <Badge size="sm" type="pill-color" color="gray">
