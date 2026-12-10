@@ -73,7 +73,7 @@ const GRUPOS_E_INGRESSOS: Array<{
  * versao="v2" (experimento Controle de entrada V2, nível do evento): Desfazer sempre visível (sem hover),
  * ingressos compartilhados com a busca da organização e caminho de volta para ela. Sem a prop, é a V1.
  */
-export function ControleDeEntrada({ versao = "v1" }: { versao?: "v1" | "v2" }) {
+export function ControleDeEntrada({ versao = "v2" }: { versao?: "v1" | "v2" }) {
     const v2 = versao === "v2";
     const navigate = useNavigate();
     const [params] = useSearchParams();

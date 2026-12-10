@@ -1,9 +1,9 @@
 # Controle de entrada: regras
 
-> **Rotas:** `/backstage-old/controle-de-entrada` (V1) · `/backstage-old/controle-de-entrada/v2` (V2, organização) · `/backstage-old/controle-de-entrada/v2/evento` (V2, evento)
-> **No menu:** Backstage de 30/10 › menu do evento › Operação › Controle de entrada
-> **Versão em uso:** experimento v1 (nome provisório)
-> **Revisado em:** 2026-11-30
+> **Rotas:** `/backstage-old/controle-de-entrada/v2` (organização) · `/backstage-old/controle-de-entrada/v2/evento` (evento) · `/backstage-old/controle-de-entrada` (evento, mesmo da anterior)
+> **No menu:** menu da organização › Entrada; menu do evento › Operação › Controle de entrada
+> **Versão em uso:** V2, a única desde 10/12/2026. A V1 foi descartada; as regras CEN abaixo seguem valendo para o nível do evento onde a V2 não as muda.
+> **Revisado em:** 2026-12-10
 
 ## O que é
 
@@ -78,7 +78,7 @@ dos eventos cadastrados ele está (um evento físico costuma ter eventos separad
 Não é unificação técnica de eventos: é uma consulta que atravessa os eventos da organização. A V1 não muda.
 
 - **CEV2-01** Menu da organização ganha "Entrada" (ícone Scan, depois de Pedidos) na barra lateral, na barra do topo e na gaveta do tablet. Nome do agente de Writing (ux-copy): uma palavra, como os vizinhos; "Acesso" já é relatório do evento e "Entradas" lembra dinheiro. Título da tela: "Controle de entrada", para ligar ao item do menu do evento. A barra da organização não tem grupos, por isso não há seção Operações. _(../components/Backstage.tsx)_
-- **CEV2-02** O item só aparece no experimento: o link da V2 liga e o link da V1 desliga (sessionStorage da aba). Ligado, Operação › Controle de entrada do evento abre a V2 do evento. _(../components/experimento-entrada-v2.ts)_
+- ~~**CEV2-02** O item só aparece no experimento.~~ Desde 10/12/2026 a V2 é a única: "Entrada" fica sempre no menu da organização e Operação › Controle de entrada do evento abre a V2 do evento. O link antigo da V1 abre a V2 do evento. _(../components/experimento-entrada-v2.ts)_
 - **CEV2-03** (10/12/2026, revisada) Nível da organização, estado zero: título "Controle de entrada" sem apoio, a prévia dos eventos e a busca "Busque uma pessoa ou um ingresso" com o campo (grande, foco ao abrir, "Nome, CPF ou código do ingresso", até 672 px, à esquerda; no escuro, fundo um tom acima da página). Sem estado vazio embaixo: o campo é o convite. O campo fica no mesmo lugar e tamanho antes e depois de digitar; só a lista aparece. Referências: check-in do Eventbrite e do Sched (busca primeiro, resultado acionável), guias de empty state (GitLab, Elastic: uma ação, sem ilustração quando a página já tem conteúdo) e NN/g (busca visível e simples). _(pages/entrada-organizacao.tsx)_
 - **CEV2-04** A busca procura em nome, CPF/documento e código (sem acento, ponto ou traço), a partir de 3 caracteres e 350 ms depois da digitação; abaixo de 3, "Digite ao menos 3 caracteres.". O termo fica na URL (`?q=`).
 - ~~**CEV2-05** Escopo visível: "Busca em N eventos em operação agora" e "Mostrar eventos" abre a lista.~~ substituída por CEV2-12 em 09/12/2026.

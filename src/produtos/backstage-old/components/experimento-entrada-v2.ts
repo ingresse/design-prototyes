@@ -1,7 +1,7 @@
 /**
- * Experimento Controle de entrada V2: liga o item "Entrada" no menu da organização e faz o
- * Operação › Controle de entrada do evento abrir a V2. Fica ligado na aba (sessionStorage) a partir
- * do link da V2 e desliga ao abrir a V1, para a V1 continuar exatamente como era.
+ * Controle de entrada: desde 10/12/2026 a V2 é a única versão (a V1 foi descartada). O item "Entrada" fica
+ * sempre no menu da organização e Operação › Controle de entrada do evento abre a V2 do evento. O
+ * interruptor continua aqui só para não espalhar a mudança pelo layout.
  */
 import { useSyncExternalStore } from "react";
 
@@ -12,13 +12,7 @@ export const ROTA_ENTRADA_V2_EVENTO = "/backstage-old/controle-de-entrada/v2/eve
 const CHAVE = "backstage-old:entrada-v2";
 const ouvintes = new Set<() => void>();
 
-let ativo = (() => {
-    try {
-        return window.sessionStorage.getItem(CHAVE) === "1";
-    } catch {
-        return false;
-    }
-})();
+let ativo = true;
 
 export function ativarEntradaV2(ligar: boolean) {
     if (ativo === ligar) return;
@@ -39,6 +33,6 @@ export function useEntradaV2(): boolean {
             return () => ouvintes.delete(fn);
         },
         () => ativo,
-        () => false,
+        () => true,
     );
 }
