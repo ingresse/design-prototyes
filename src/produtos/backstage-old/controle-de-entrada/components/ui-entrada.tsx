@@ -51,7 +51,7 @@ export function CabecalhoEntrada({ titulo, apoio, onVoltar, acoes }: { titulo: s
         >
             {onVoltar && <ButtonUtility size="sm" color="secondary" icon={ChevronLeft} tooltip="Voltar" onClick={onVoltar} />}
             <div className="flex min-w-0 flex-1 flex-col">
-                <h1 className="truncate text-lg font-bold text-primary md:text-display-xs">{titulo}</h1>
+                <h1 className="truncate text-xl font-bold text-primary md:text-display-xs">{titulo}</h1>
                 {apoio && <p className="text-sm text-tertiary">{apoio}</p>}
             </div>
             {acoes && <div className="flex items-center gap-2 sm:gap-3">{acoes}</div>}

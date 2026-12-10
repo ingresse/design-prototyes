@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { motion } from "motion/react";
 import { toast } from "sonner";
-import { AlertCircle, ChevronDown, ChevronUp, Clock, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
+import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { Badge } from "@/components/base/badges/badges";
@@ -125,6 +125,11 @@ export function EntradaOrganizacao() {
 
     const versaoStore = useVersaoIngressos();
     const celular = useCelular();
+    // Celular: entrar ou sair de um evento é como trocar de tela, então volta para o topo.
+    useEffect(() => {
+        if (celular) window.scrollTo({ top: 0 });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [eventoId]);
     const resultados = useMemo(() => buscarNaOrganizacao(buscado, { eventoId, sessao }), [buscado, eventoId, sessao, versaoStore]);
     const qtdEventos = new Set(resultados.map((r) => r.evento.id)).size;
     const curto = termo.trim() !== "" && normalizar(termo).length < MIN_BUSCA;
@@ -239,10 +244,15 @@ export function EntradaOrganizacao() {
                         />
                     )}
 
+                    {/* Celular, dentro de um evento: voltar, o evento e os horários; a busca vem logo abaixo, só nele. */}
+                    {celular && eventoSel && (
+                        <EventoEscolhidoCelular evento={eventoSel} sessao={sessao} onVoltar={limparFiltros} onEscolherSessao={(chave) => escolherSessao(eventoSel.id, chave)} />
+                    )}
+
                     {/* Título e campo, sempre no mesmo lugar. Celular: a seção se desfaz (contents) para só o campo ficar
                         preso no topo ao rolar; o filtro de eventos vira uma faixa de chips logo abaixo. */}
                     <section aria-labelledby="busca-pessoa" className="flex flex-col gap-3 max-md:contents">
-                        <h2 id="busca-pessoa" className="text-lg font-semibold text-primary max-md:-mb-2">
+                        <h2 id="busca-pessoa" className="text-md font-semibold text-primary max-md:-mb-2 md:text-lg">
                             Busque uma pessoa ou um ingresso
                         </h2>
                         <div className="flex w-full max-w-2xl flex-col gap-2 max-md:sticky max-md:top-[61px] max-md:z-20 max-md:-mx-4 max-md:w-auto max-md:bg-[var(--entrada-fundo-pagina)] max-md:px-4 max-md:py-2">
@@ -264,8 +274,19 @@ export function EntradaOrganizacao() {
                         </div>
                     </section>
 
-                    {celular && emOperacao.length > 0 && (
-                        <FiltroEventosCelular eventos={emOperacao} selecionado={eventoId} sessao={sessao} onEscolherEvento={escolherEvento} onEscolherSessao={escolherSessao} />
+                    {/* Celular, sem evento e sem busca: os eventos em operação, como no desktop. Tocar entra no evento. */}
+                    {celular && emOperacao.length > 0 && !eventoSel && !buscado && !curto && (
+                        <section aria-labelledby="eventos-celular" className="flex flex-col gap-3 pt-2">
+                            <div className="flex items-center gap-2">
+                                <h2 id="eventos-celular" className="text-md font-semibold text-primary">
+                                    Eventos em operação agora
+                                </h2>
+                                <Badge size="sm" type="modern" color="gray">
+                                    {emOperacao.length}
+                                </Badge>
+                            </div>
+                            <ListaEventosCelular eventos={emOperacao} onEscolher={(id) => escolherEvento(id)} />
+                        </section>
                     )}
 
                     {emOperacao.length === 0 ? (
@@ -575,7 +596,7 @@ function ChipSessao({ ativo, onPress, children, "aria-label": ariaLabel }: { ati
 
 /* --------------------------------- Celular --------------------------------- */
 
-/** Abaixo de 768 px: o campo fica preso no topo e o filtro de eventos vira uma faixa de chips. */
+/** Abaixo de 768 px: o campo fica preso no topo; os eventos viram uma lista e tocar entra no evento. */
 function useCelular() {
     const consulta = "(max-width: 767px)";
     const [celular, setCelular] = useState(() => typeof window !== "undefined" && window.matchMedia(consulta).matches);
@@ -588,110 +609,114 @@ function useCelular() {
     return celular;
 }
 
+/** Celular, estado inicial: os eventos em operação em cards (capa, nome, ID · data). Tocar entra no evento. */
+function ListaEventosCelular({ eventos, onEscolher }: { eventos: EventoV2[]; onEscolher: (id: string) => void }) {
+    return (
+        <ul className="flex flex-col gap-3">
+            {eventos.map((e) => (
+                <li key={e.id}>
+                    <button
+                        type="button"
+                        onClick={() => onEscolher(e.id)}
+                        aria-label={`${e.nome}, ID ${e.id}, ${dataPorExtenso(e)}. Buscar só neste evento`}
+                        className="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-xl bg-primary p-3 text-left ring-1 ring-border-secondary ring-inset transition duration-100 ease-linear outline-focus-ring hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                        <img src={e.capa} alt="" className="aspect-[3/4] w-12 shrink-0 rounded-md object-cover" />
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="line-clamp-2 text-sm font-semibold text-primary">{e.nome}</span>
+                            <span className="truncate text-sm text-tertiary tabular-nums">
+                                ID {e.id} · {dataEvento(e)}
+                            </span>
+                        </span>
+                        <ChevronRight className="size-5 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                    </button>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 /**
- * Celular: o filtro de eventos numa faixa horizontal de chips (todos os eventos e um chip por evento, com a capa).
- * Evento com várias sessões abre uma segunda faixa com os horários. Sessão que ainda não abriu fica apagada; tocar
- * explica num modal (no desktop é um tooltip).
+ * Celular, dentro de um evento: "Todos os eventos" para voltar, o card do evento escolhido e, com várias sessões,
+ * os horários numa faixa horizontal ("Todas" por último). Sessão que ainda não abriu fica apagada; tocar explica
+ * num modal (no desktop é um tooltip).
  */
-function FiltroEventosCelular({
-    eventos,
-    selecionado,
+function EventoEscolhidoCelular({
+    evento,
     sessao,
-    onEscolherEvento,
+    onVoltar,
     onEscolherSessao,
 }: {
-    eventos: EventoV2[];
-    selecionado: string | null;
+    evento: EventoV2;
     sessao: string | null;
-    onEscolherEvento: (id: string | null) => void;
-    onEscolherSessao: (eventoId: string, chave: string | null) => void;
+    onVoltar: () => void;
+    onEscolherSessao: (chave: string | null) => void;
 }) {
-    const faixa = useRef<HTMLDivElement>(null);
     const [fechada, setFechada] = useState<SessaoV2 | null>(null);
-    const eventoSel = eventos.find((e) => e.id === selecionado);
-    const doCard = eventoSel ? sessoesDoCard(eventoSel) : [];
-
-    // O chip escolhido sempre fica à vista na faixa (ex.: escolhido por um atalho ou vindo da URL).
-    useEffect(() => {
-        faixa.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }, [selecionado]);
-
-    const faixaCls = "-mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 [scrollbar-width:none]";
+    const doCard = sessoesDoCard(evento);
     return (
-        <div className="flex flex-col gap-2">
-            <div ref={faixa} role="group" aria-label="Filtrar por evento" className={faixaCls}>
-                <button
-                    type="button"
-                    aria-pressed={!selecionado}
-                    onClick={() => onEscolherEvento(null)}
-                    className={cx(chip, "shrink-0 cursor-pointer snap-start px-3 whitespace-nowrap", !selecionado ? chipAtivo : "hover:bg-secondary_hover hover:text-primary")}
-                >
-                    Todos os eventos ({eventos.length})
-                </button>
-                {eventos.map((e) => {
-                    const ativo = selecionado === e.id;
-                    return (
-                        <button
-                            key={e.id}
-                            type="button"
-                            aria-pressed={ativo}
-                            aria-label={`${e.nome}, ID ${e.id}${ativo ? ", selecionado" : ""}`}
-                            onClick={() => onEscolherEvento(ativo ? null : e.id)}
-                            className={cx(chip, "max-w-[220px] shrink-0 cursor-pointer snap-start gap-2 pr-3 pl-1.5", ativo ? chipAtivo : "hover:bg-secondary_hover hover:text-primary")}
-                        >
-                            <img src={e.capa} alt="" className="aspect-[3/4] h-8 shrink-0 rounded-sm object-cover" />
-                            <span className="truncate">{e.nome}</span>
-                        </button>
-                    );
-                })}
-            </div>
-
-            {eventoSel && doCard.length > 1 && (
-                <motion.div
-                    key={eventoSel.id}
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                    role="group"
-                    aria-label={`Sessões de ${eventoSel.nome}`}
-                    className={faixaCls}
-                >
-                    {doCard.map((s) => {
-                        const h = horaSessao(s);
-                        if (situacaoSessao(s) !== "em-operacao") {
+        <motion.section
+            key={evento.id}
+            aria-labelledby="evento-celular"
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col gap-3"
+        >
+            <Button size="md" color="link-gray" iconLeading={ChevronLeft} onClick={onVoltar} className="min-h-11 self-start">
+                Todos os eventos
+            </Button>
+            <div className="flex flex-col gap-3 rounded-xl bg-primary p-3 ring-1 ring-border-secondary ring-inset">
+                <div className="flex items-center gap-3">
+                    <img src={evento.capa} alt="" className="aspect-[3/4] w-12 shrink-0 rounded-md object-cover" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <h2 id="evento-celular" className="line-clamp-2 text-sm font-semibold text-primary">
+                            {evento.nome}
+                        </h2>
+                        <span className="truncate text-sm text-tertiary tabular-nums">
+                            ID {evento.id} · {dataEvento(evento)}
+                        </span>
+                    </div>
+                </div>
+                {/* Evento de um dia só não mostra sessão: não há o que escolher. */}
+                {doCard.length > 1 && (
+                    <div role="group" aria-label={`Sessões de ${evento.nome}`} className="-mx-3 flex snap-x scroll-px-3 gap-2 overflow-x-auto px-3 [scrollbar-width:none]">
+                        {doCard.map((s) => {
+                            const h = horaSessao(s);
+                            if (situacaoSessao(s) !== "em-operacao") {
+                                return (
+                                    <button
+                                        key={s.id}
+                                        type="button"
+                                        aria-disabled="true"
+                                        aria-label={`Sessão das ${h}. Entrada abre às ${aberturaSessao(s)}`}
+                                        onClick={() => setFechada(s)}
+                                        className={cx(chip, "shrink-0 snap-start opacity-50")}
+                                    >
+                                        {h}
+                                    </button>
+                                );
+                            }
+                            const chave = chaveSessao(evento.id, s.id);
+                            const ativo = sessao === chave;
                             return (
-                                <button
-                                    key={s.id}
-                                    type="button"
-                                    aria-disabled="true"
-                                    aria-label={`Sessão das ${h}. Entrada abre às ${aberturaSessao(s)}`}
-                                    onClick={() => setFechada(s)}
-                                    className={cx(chip, "shrink-0 snap-start opacity-50")}
-                                >
-                                    {h}
-                                </button>
+                                <span key={s.id} className="shrink-0 snap-start">
+                                    <ChipSessao ativo={ativo} aria-label={ativo ? `Sessão das ${h}, selecionada` : `Sessão das ${h}`} onPress={() => onEscolherSessao(ativo ? null : chave)}>
+                                        {h}
+                                    </ChipSessao>
+                                </span>
                             );
-                        }
-                        const chave = chaveSessao(eventoSel.id, s.id);
-                        const ativo = sessao === chave;
-                        return (
-                            <span key={s.id} className="shrink-0 snap-start">
-                                <ChipSessao ativo={ativo} aria-label={ativo ? `Sessão das ${h}, selecionada` : `Sessão das ${h}`} onPress={() => onEscolherSessao(eventoSel.id, ativo ? null : chave)}>
-                                    {h}
-                                </ChipSessao>
-                            </span>
-                        );
-                    })}
-                    <span className="shrink-0 snap-start">
-                        <ChipSessao ativo={!sessao} aria-label={!sessao ? "Todas as sessões, selecionado" : "Todas as sessões"} onPress={() => onEscolherSessao(eventoSel.id, null)}>
-                            Todas
-                        </ChipSessao>
-                    </span>
-                </motion.div>
-            )}
-
+                        })}
+                        <span className="shrink-0 snap-start">
+                            <ChipSessao ativo={!sessao} aria-label={!sessao ? "Todas as sessões, selecionado" : "Todas as sessões"} onPress={() => onEscolherSessao(null)}>
+                                Todas
+                            </ChipSessao>
+                        </span>
+                    </div>
+                )}
+            </div>
             <ModalSessaoFechada sessao={fechada} onFechar={() => setFechada(null)} />
-        </div>
+        </motion.section>
     );
 }
 
