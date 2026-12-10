@@ -11,7 +11,8 @@ import { useTheme } from "@/providers/theme-provider";
 import { cx } from "@/utils/cx";
 import "../tema-entrada.css";
 
-export const TemaEntrada = ({ children, className }: { children: ReactNode; className?: string }) => {
+/** `temaLivre` (V2): a tela segue o tema claro ou escuro escolhido no Backstage. Sem ele (V1), o fluxo fica escuro, como no Figma. */
+export const TemaEntrada = ({ children, className, temaLivre = false }: { children: ReactNode; className?: string; temaLivre?: boolean }) => {
     useEffect(() => {
         document.body.classList.add("entrada-aberto");
         return () => document.body.classList.remove("entrada-aberto");
@@ -20,6 +21,7 @@ export const TemaEntrada = ({ children, className }: { children: ReactNode; clas
     // Como as telas de cotas: o Backstage dessa data é escuro.
     const { theme, setTheme } = useTheme();
     useEffect(() => {
+        if (temaLivre) return;
         const anterior = theme;
         setTheme("dark");
         return () => setTheme(anterior);

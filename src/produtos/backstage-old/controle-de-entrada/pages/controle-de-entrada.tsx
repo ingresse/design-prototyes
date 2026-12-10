@@ -311,7 +311,7 @@ export function ControleDeEntrada({ versao = "v1" }: { versao?: "v1" | "v2" }) {
 
     return (
         <BackstageLayout activeSection="controle-de-entrada" railVariant="gestao-operacao" compactoAteXl>
-            <TemaEntrada>
+            <TemaEntrada temaLivre={v2}>
                 <CabecalhoEntrada
                     titulo="Controle de entrada"
                     onVoltar={() => navigate(v2 ? (termoDaOrg !== null ? `${ROTA_ENTRADA_V2}?${termoDaOrg}` : "/backstage-old/eventos") : "/backstage/")}

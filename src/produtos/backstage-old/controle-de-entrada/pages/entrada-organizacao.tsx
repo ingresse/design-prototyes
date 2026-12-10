@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
+import { MotionConfig, motion } from "motion/react";
+import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { AlertCircle, ChevronDown, ChevronUp, RefreshCw01, SearchLg, Ticket02 } from "@untitledui/icons";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { Badge } from "@/components/base/badges/badges";
@@ -125,6 +127,8 @@ export function EntradaOrganizacao() {
     const resultados = useMemo(() => buscarNaOrganizacao(buscado, { eventoId, sessao }), [buscado, eventoId, sessao, versaoStore]);
     const qtdEventos = new Set(resultados.map((r) => r.evento.id)).size;
     const curto = termo.trim() !== "" && normalizar(termo).length < MIN_BUSCA;
+    /** Estado zero: nada digitado e nenhum evento escolhido. O bloco da busca ocupa o lugar do estado vazio. */
+    const zero = emOperacao.length > 0 && !eventoId && !sessao && termo.trim() === "";
 
     const totalPages = Math.max(1, Math.ceil(resultados.length / pageSize));
     const safePage = Math.min(page, totalPages - 1);
@@ -229,7 +233,7 @@ export function EntradaOrganizacao() {
 
     return (
         <BackstageLayout activeProducer="entrada" showEventContext={false} compactoAteXl>
-            <TemaEntrada>
+            <TemaEntrada temaLivre>
                 <CabecalhoEntrada titulo="Controle de entrada" />
 
                 <main className="flex flex-1 flex-col gap-8 px-4 pt-2 pb-10 md:px-6">
@@ -244,34 +248,48 @@ export function EntradaOrganizacao() {
                     )}
 
                     {/* Busca separada da prévia só pelo espaço: em cima, onde procurar; embaixo, quem procurar. */}
-                    <section aria-labelledby="busca-pessoa" className="flex flex-col gap-3 pt-4">
-                        <h2 id="busca-pessoa" className="text-lg font-semibold text-primary">
-                            Busque uma pessoa ou um ingresso
-                        </h2>
-                        <Input
-                            size="lg"
+                    {/* Estado zero: título, campo e lupa num bloco só, no lugar do estado vazio. Ao digitar (ou ao escolher um
+                        evento), o mesmo bloco vira o cabeçalho da busca, com o campo em cima da lista. É o mesmo campo nos dois
+                        estados, então o foco e o texto não se perdem na transição. */}
+                    <MotionConfig reducedMotion="user" transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}>
+                        <motion.section
+                            layout
                             aria-labelledby="busca-pessoa"
-                            icon={SearchLg}
-                            placeholder="Nome, CPF ou código do ingresso"
-                            value={termo}
-                            onChange={setTermo}
-                            autoFocus
-                        />
-                        {curto && (
-                            <p className="text-sm text-tertiary" aria-live="polite">
-                                Digite ao menos 3 caracteres.
-                            </p>
-                        )}
-                    </section>
+                            className={cx(
+                                "flex flex-col",
+                                zero ? "items-center gap-5 rounded-xl bg-primary px-6 py-14 text-center ring-1 ring-border-secondary ring-inset" : "gap-3 pt-4",
+                            )}
+                        >
+                            {zero && (
+                                <motion.div layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                                    <FeaturedIcon icon={SearchLg} color="gray" theme="modern" size="lg" />
+                                </motion.div>
+                            )}
+                            <motion.h2 layout="position" id="busca-pessoa" className="text-lg font-semibold text-primary">
+                                Busque uma pessoa ou um ingresso
+                            </motion.h2>
+                            <motion.div layout="position" className={cx("flex w-full flex-col gap-2 text-left", zero && "max-w-xl")}>
+                                <Input
+                                    size="lg"
+                                    aria-labelledby="busca-pessoa"
+                                    icon={SearchLg}
+                                    placeholder="Nome, CPF ou código do ingresso"
+                                    value={termo}
+                                    onChange={setTermo}
+                                    autoFocus
+                                />
+                                {curto && (
+                                    <p className="text-sm text-tertiary" aria-live="polite">
+                                        Digite ao menos 3 caracteres.
+                                    </p>
+                                )}
+                            </motion.div>
+                        </motion.section>
+                    </MotionConfig>
 
                     {emOperacao.length === 0 ? (
                         <Vazio icone={SearchLg} titulo="Nenhum evento em operação agora" descricao="A busca fica disponível quando a entrada de um evento começar." />
-                    ) : consulta === "ociosa" ? (
-                        <Vazio
-                            icone={SearchLg}
-                            titulo="Digite um nome, CPF ou código para encontrar o ingresso"
-                        />
-                    ) : consulta === "carregando" ? (
+                    ) : consulta === "ociosa" ? null : consulta === "carregando" ? (
                         <div className="flex flex-col gap-3" role="status" aria-label="Buscando ingressos…">
                             <span className="flex flex-col gap-1">
                                 <span className="h-5 w-56 animate-pulse rounded bg-tertiary" />

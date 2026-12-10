@@ -63,9 +63,14 @@ body.entrada-aberto [role="listbox"] {
  * estiver na tela, o fundo do layout vira preto; o resto do Backstage não muda.
  */
 .tema-entrada {
+    /* Claro (V2): o fundo do cabeçalho fixo acompanha o fundo do layout. */
+    --entrada-fundo-pagina: var(--color-bg-primary_alt);
+}
+.dark-mode .tema-entrada {
     --entrada-fundo-pagina: #000000;
 }
-.min-h-screen.bg-primary_alt:has(.tema-entrada) {
+/* Só no escuro: no claro (V2), a página segue o fundo do tema. */
+.dark-mode .min-h-screen.bg-primary_alt:has(.tema-entrada) {
     background-color: #000000;
 }
 
