@@ -72,8 +72,35 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                 />
             )}
 
-            {/* Tablet e celular: só o que a portaria confere (nome, ingresso, CPF e código), em três linhas. */}
-            <div className="relative flex min-w-0 flex-col xl:hidden">
+            {/* Celular: as três colunas do desktop viram três blocos (pessoa, ingresso, evento), separados por linhas de ponta a ponta. */}
+            {evento && (
+                <div className="relative -mx-4 flex min-w-0 flex-col divide-y divide-secondary md:hidden">
+                    <div className="flex min-w-0 flex-col gap-1 px-4 pb-3">
+                        <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
+                        <span className="truncate text-sm text-tertiary">{ingresso.email}</span>
+                        <span className="truncate text-sm text-tertiary tabular-nums">CPF {ingresso.documento}</span>
+                    </div>
+                    <div className="flex min-w-0 flex-col gap-1 px-4 py-3">
+                        <span className="truncate text-sm font-medium text-primary">
+                            {ingresso.grupo} · {ingresso.tipo}
+                        </span>
+                        <span className="truncate text-sm text-tertiary">{ROTULO_PLATAFORMA[ingresso.plataforma]}</span>
+                        <span className="truncate font-mono text-sm text-tertiary tabular-nums">{ingresso.codigo}</span>
+                    </div>
+                    <div className="flex min-w-0 items-center gap-3 px-4 pt-3">
+                        {evento.capa && <img src={evento.capa} alt="" className="aspect-[3/4] w-10 shrink-0 rounded-md object-cover" />}
+                        <div className="flex min-w-0 flex-col gap-1">
+                            <span className="line-clamp-2 text-sm font-medium text-primary">{evento.nome}</span>
+                            <span className="truncate text-sm text-tertiary tabular-nums">
+                                ID {evento.id} · {evento.sessao}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Tablet (e celular da V1): só o que a portaria confere (nome, ingresso, CPF e código), em três linhas. */}
+            <div className={cx("relative min-w-0 flex-col xl:hidden", evento ? "hidden md:flex" : "flex")}>
                 <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
                 <span className="truncate text-sm text-secondary">
                     {ingresso.grupo} · {ingresso.tipo}
@@ -115,7 +142,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             </div>
 
             {desenho === "hover" ? (
-                <div className="relative flex items-center border-t border-secondary pt-3 md:justify-end md:border-0 md:pt-0">
+                <div className="relative flex items-center pt-1 md:justify-end md:pt-0">
                     <AnimatePresence mode="wait" initial={false}>
                         <motion.div
                             key={ingresso.validacao ? "validado" : "pendente"}
@@ -214,15 +241,15 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
 }
 
 /**
- * Toque (até 1280 px): o validado igual ao do desktop (ícone, onde e quando) e, embaixo, "Desfazer validação"
- * em formato de link, sempre à vista (sem hover). 44 px de área de toque.
+ * Toque (até 1280 px): o validado igual ao do desktop (ícone, onde e quando) e, embaixo, o botão "Desfazer
+ * validação" de largura total, como o "Validar entrada", sempre à vista (sem hover). 44 px de área de toque.
  */
 function ValidadoComDesfazer({ ingresso, estado, onDesfazer }: { ingresso: IngressoEntrada; estado: EstadoLinha; onDesfazer: () => void }) {
     const v = ingresso.validacao!;
     const desfazendo = estado === "desfazendo";
     const erro = estado === "erro-desfazer";
     return (
-        <div className="flex w-full flex-col items-start xl:hidden">
+        <div className="flex w-full flex-col items-stretch gap-3 xl:hidden">
             <span className="flex min-w-0 items-center gap-2" title={`Validado por ${quemValidou(v.por)}`}>
                 <CheckCircle className="size-5 shrink-0 text-fg-success-primary" aria-hidden="true" />
                 <span className="flex min-w-0 flex-col leading-tight">
@@ -232,11 +259,11 @@ function ValidadoComDesfazer({ ingresso, estado, onDesfazer }: { ingresso: Ingre
             </span>
             <Button
                 size="md"
-                color="link-gray"
+                color="secondary"
                 iconLeading={desfazendo ? undefined : FlipBackward}
                 isLoading={desfazendo}
                 showTextWhileLoading
-                className="min-h-11"
+                className="min-h-11 w-full md:min-h-0"
                 aria-label={erro ? `Tentar desfazer de novo a validação de ${ingresso.nome}` : `Desfazer validação de ${ingresso.nome}`}
                 onClick={onDesfazer}
             >
