@@ -119,3 +119,31 @@ html.tema-backstage .tema-entrada .group\/button-group[data-selected][data-hover
     background-color: var(--color-fg-secondary);
     --tw-ring-color: var(--color-fg-secondary);
 }
+
+/*
+ * Rolagem da lista de eventos: barra fina sempre visível (no macOS a barra do sistema some e, ao passar o mouse,
+ * aparece com trilho claro). Trilho discreto e alça no cinza do tema, nos dois modos.
+ */
+.rolagem-entrada {
+    scrollbar-gutter: stable;
+}
+.rolagem-entrada::-webkit-scrollbar {
+    width: 8px;
+}
+.rolagem-entrada::-webkit-scrollbar-track {
+    background: var(--color-bg-secondary);
+    border-radius: 9999px;
+}
+.rolagem-entrada::-webkit-scrollbar-thumb {
+    background: var(--color-fg-quaternary);
+    border-radius: 9999px;
+}
+.rolagem-entrada::-webkit-scrollbar-thumb:hover {
+    background: var(--color-fg-tertiary);
+}
+@supports not selector(::-webkit-scrollbar) {
+    .rolagem-entrada {
+        scrollbar-width: thin;
+        scrollbar-color: var(--color-fg-quaternary) var(--color-bg-secondary);
+    }
+}

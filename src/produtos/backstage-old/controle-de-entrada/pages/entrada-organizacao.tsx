@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { AlertCircle, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
+import { AlertCircle, ArrowDown, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { Badge } from "@/components/base/badges/badges";
@@ -89,6 +89,12 @@ const TXT_BUSCA_EVENTO = {
     limpar: "Limpar busca de eventos",
     abrir: "Buscar evento por nome ou ID",
     fechar: "Fechar busca de eventos",
+};
+
+/** Dica de rolagem da lista de eventos. Copy do agente de writing. */
+const TXT_MAIS = {
+    rotulo: (n: number) => (n === 1 ? "Mais 1 evento" : `Mais ${n} eventos`),
+    aria: (n: number) => (n === 1 ? "Rolar a lista para mais 1 evento" : `Rolar a lista para mais ${n} eventos`),
 };
 
 /** Lista vazia só por causa do filtro de status. Copy do agente de writing. */
@@ -573,13 +579,17 @@ function PreviaEventos({
     onEscolher: (id: string) => void;
     onEscolherSessao: (eventoId: string, chave: string | null) => void;
 }) {
-    // A lista tem altura máxima (duas fileiras) e rola por dentro: com 25 eventos, a busca de pessoa continua à vista.
+    // A lista tem altura máxima (três fileiras) e rola por dentro: com 25 eventos, a busca de pessoa continua à vista.
     const caixa = useRef<HTMLDivElement>(null);
-    const [temMais, setTemMais] = useState(false);
+    const [abaixo, setAbaixo] = useState(0);
+    /** Quantos eventos ainda estão abaixo da área visível (para a dica de rolagem). */
     const medir = () => {
         const c = caixa.current;
-        if (c) setTemMais(c.scrollHeight - c.scrollTop - c.clientHeight > 4);
+        if (!c) return;
+        const fim = c.scrollTop + c.clientHeight;
+        setAbaixo([...c.querySelectorAll("li")].filter((li) => li.offsetTop + li.offsetHeight / 2 > fim).length);
     };
+    const temMais = abaixo > 0;
     useEffect(() => {
         medir();
         if (caixa.current) caixa.current.scrollTop = 0;
@@ -597,7 +607,7 @@ function PreviaEventos({
                 buscaEvento.trim() ? <VazioBuscaEvento termo={buscaEvento} onLimpar={() => onBuscaEvento("")} /> : <VazioPeriodo periodo={periodo} onPeriodo={onPeriodo} />
             ) : (
                 <div className="relative">
-                    <div ref={caixa} onScroll={medir} className="relative max-h-[244px] overflow-y-auto overscroll-contain rounded-xl p-0.5 [scrollbar-width:thin]">
+                    <div ref={caixa} onScroll={medir} className="rolagem-entrada relative max-h-[364px] overflow-y-auto overscroll-contain rounded-xl p-0.5 pr-2">
                         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                             {eventos.map((e) => (
                                 <li key={e.id}>
@@ -612,14 +622,37 @@ function PreviaEventos({
                             ))}
                         </ul>
                     </div>
-                    {/* Dica de que há mais eventos abaixo (some no fim da lista). */}
+                    {/* Dica de que há mais eventos abaixo: degradê e um botão que rola a lista (somem no fim). */}
                     <span
                         aria-hidden="true"
                         className={cx(
-                            "pointer-events-none absolute inset-x-0 bottom-0 h-12 rounded-b-xl bg-gradient-to-t from-[var(--entrada-fundo-pagina)] to-transparent transition-opacity duration-150",
+                            "pointer-events-none absolute inset-x-0 bottom-0 h-16 rounded-b-xl bg-gradient-to-t from-[var(--entrada-fundo-pagina)] to-transparent transition-opacity duration-150",
                             temMais ? "opacity-100" : "opacity-0",
                         )}
                     />
+                    <AnimatePresence>
+                        {temMais && (
+                            <motion.div
+                                key="mais"
+                                initial={{ opacity: 0, y: 4 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: 4 }}
+                                transition={{ duration: 0.15 }}
+                                className="absolute bottom-2 left-1/2 -translate-x-1/2"
+                            >
+                                <Button
+                                    size="sm"
+                                    color="secondary"
+                                    iconLeading={ArrowDown}
+                                    aria-label={TXT_MAIS.aria(abaixo)}
+                                    onClick={() => caixa.current?.scrollBy({ top: caixa.current.clientHeight - 48, behavior: "smooth" })}
+                                    className="rounded-full shadow-lg"
+                                >
+                                    {TXT_MAIS.rotulo(abaixo)}
+                                </Button>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
                 </div>
             )}
         </section>
