@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlertCircle, Calendar, CheckCircle, FlipBackward } from "@untitledui/icons";
+import { AlertCircle, Calendar, CheckCircle, Clock, FlipBackward } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
 import { ROTULO_PLATAFORMA, quemValidou, rotuloValidacao, type IngressoEntrada } from "../data/ingressos-entrada";
@@ -17,6 +17,8 @@ interface Props {
     desenho?: DesenhoLinha;
     /** V2 (busca da organização): o evento do ingresso, com o ID para separar eventos de mesmo nome. Sem isto, a linha é a da V1. */
     evento?: EventoDaLinha;
+    /** Ingresso de sessão cuja entrada ainda não abriu (PROPOSTA): no lugar de validar, quando abre; tocar explica. */
+    entradaFechada?: { rotulo: string; onInfo: () => void };
 }
 
 export interface EventoDaLinha {
@@ -48,7 +50,7 @@ const LARGURA_ACAO = "w-[156px] shrink-0";
  * título em 14 medium e linha de apoio em 14 tertiary. Três colunas: pessoa, ingresso e entrada.
  * A coluna da entrada tem largura fixa, para a linha não mudar de tamanho entre os estados.
  */
-export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlternar, desenho = "colunas", evento }: Props) {
+export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlternar, desenho = "colunas", evento, entradaFechada }: Props) {
     const reduzir = useReducedMotion();
     const erro = estado === "erro-validar" || estado === "erro-desfazer";
 
@@ -152,7 +154,18 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                             exit={reduzir ? undefined : { opacity: 0, scale: 0.97 }}
                             transition={{ duration: 0.18, ease: EASE }}
                         >
-                            {ingresso.validacao ? (
+                            {entradaFechada && !ingresso.validacao ? (
+                                <button
+                                    type="button"
+                                    aria-disabled="true"
+                                    onClick={entradaFechada.onInfo}
+                                    aria-label={`${entradaFechada.rotulo.replace("Abre", "Entrada abre")}. Ingresso de ${ingresso.nome}`}
+                                    className="inline-flex min-h-11 w-full shrink-0 cursor-not-allowed items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold whitespace-nowrap text-tertiary ring-1 ring-border-secondary ring-inset outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2 md:min-h-10 md:w-[200px]"
+                                >
+                                    <Clock className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                                    {entradaFechada.rotulo}
+                                </button>
+                            ) : ingresso.validacao ? (
                                 <>
                                     {/* Toque (até 1280 px): sem hover, o status e o "Desfazer" ficam sempre à vista. */}
                                     <ValidadoComDesfazer ingresso={ingresso} estado={estado} onDesfazer={() => onAlternar(false)} />

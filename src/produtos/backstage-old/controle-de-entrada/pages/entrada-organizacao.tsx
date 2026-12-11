@@ -9,6 +9,7 @@ import { Badge } from "@/components/base/badges/badges";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
+import { Select } from "@/components/base/select/select";
 import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { cx } from "@/utils/cx";
@@ -24,7 +25,14 @@ import {
     buscarNaOrganizacao,
     chaveSessao,
     dataEvento,
-    eventosEmOperacao,
+    aberturaComDia,
+    aberturaNaFrase,
+    entradaAberta,
+    eventosAtivos,
+    eventosDoPeriodo,
+    rotuloChipSessao,
+    sessaoDeHoje,
+    type Periodo,
     garantirEventosNoBackstage,
     aberturaSessao,
     horaSessao,
@@ -53,6 +61,24 @@ const ESPERA_DIGITACAO = 350;
 const ATRASO_BUSCA = 700;
 const ATRASO_ACAO = 1100;
 
+/** PROPOSTA (feedback da operação, 11/12/2026): período dos eventos. Copy do agente de writing. */
+const PERIODOS: Array<{ id: Periodo; label: string; titulo: string }> = [
+    { id: "agora", label: "Entrada aberta agora", titulo: "Eventos em operação agora" },
+    { id: "hoje", label: "Hoje (até a madrugada)", titulo: "Eventos de hoje" },
+    { id: "semana", label: "Próximos 7 dias", titulo: "Eventos dos próximos 7 dias" },
+    { id: "todos", label: "Atuais e futuros", titulo: "Eventos atuais e futuros" },
+];
+const VAZIO_PERIODO: Record<Periodo, { titulo: string; descricao: string; acao?: { label: string; para: Periodo } }> = {
+    agora: {
+        titulo: "Nenhuma entrada aberta agora",
+        descricao: "A entrada abre 2 h antes de cada sessão. A busca continua achando ingressos dos próximos eventos.",
+        acao: { label: "Mostrar próximos eventos", para: "todos" },
+    },
+    hoje: { titulo: "Nenhum evento hoje", descricao: "A busca continua achando ingressos dos próximos eventos.", acao: { label: "Mostrar próximos eventos", para: "todos" } },
+    semana: { titulo: "Nenhum evento nos próximos 7 dias", descricao: "A busca continua achando ingressos dos próximos eventos.", acao: { label: "Mostrar todos os eventos", para: "todos" } },
+    todos: { titulo: "Nenhum evento por aqui", descricao: "Quando houver eventos atuais ou futuros, eles aparecem aqui." },
+};
+
 /** Lista vazia só por causa do filtro de status. Copy do agente de writing. */
 const TXT_VAZIO = {
     validados: { titulo: "Nenhuma entrada validada ainda", descricao: "Quando alguém desta lista entrar, o ingresso aparece aqui." },
@@ -71,7 +97,8 @@ const CENARIOS: Array<{ rotulo: string; termo?: string; evento?: string; sessao?
     { termo: "Lucas", evento: "52110", rotulo: "Busca só no Festival de Verão" },
     { termo: "Lucas Prado", evento: "52110", sessao: chaveSessao("52110", "s3"), rotulo: "Busca no Festival de Verão, 3ª sessão" },
     { evento: "52110", sessao: chaveSessao("52110", "s2"), rotulo: "Só filtros: uma sessão" },
-    { termo: "Beatriz Nogueira", rotulo: "Só em evento fora da busca" },
+    { termo: "Beatriz Nogueira", rotulo: "Ingresso de amanhã (ainda fechado)" },
+    { termo: "Marcelo Tavares", rotulo: "Réveillon: 31 e 01" },
 ];
 
 /** V2 no nível do evento: a tela da V1 com versao="v2". Os eventos fictícios da V2 precisam existir antes do
@@ -93,7 +120,6 @@ export function EntradaOrganizacao() {
     garantirEventosNoBackstage();
     useEffect(() => ativarEntradaV2(true), []);
 
-    const emOperacao = eventosEmOperacao();
     const [termo, setTermo] = useState(() => params.get("q") ?? "");
     /** Termo que de fato foi buscado (depois da pausa na digitação). */
     const [buscado, setBuscado] = useState(() => (normalizar(params.get("q") ?? "").length >= MIN_BUSCA ? (params.get("q") ?? "") : ""));
@@ -102,6 +128,16 @@ export function EntradaOrganizacao() {
     const [status, setStatus] = useState<FiltroStatus>(() => (STATUS.some((x) => x.id === params.get("st")) ? (params.get("st") as FiltroStatus) : "todos"));
     /** Ingressos que mudaram de status com o filtro ativo: ficam na lista até o recorte mudar, para nada sumir debaixo do dedo. */
     const [retidos, setRetidos] = useState<Set<string>>(new Set());
+    const [periodo, setPeriodo] = useState<Periodo>(() => (PERIODOS.some((x) => x.id === params.get("p")) ? (params.get("p") as Periodo) : "agora"));
+    /** Onde a busca procura: eventos atuais e futuros. */
+    const ativos = eventosAtivos();
+    /** O que a lista de eventos mostra: o período escolhido (o evento escolhido sempre aparece). */
+    const doPeriodo = (() => {
+        const lista = eventosDoPeriodo(periodo);
+        const sel = eventoId ? ativos.find((e) => e.id === eventoId) : undefined;
+        return sel && !lista.some((e) => e.id === sel.id) ? [sel, ...lista] : lista;
+    })();
+    const [infoFechada, setInfoFechada] = useState<SessaoV2 | null>(null);
     const [consulta, setConsulta] = useState<Consulta>("ociosa");
     const [rodada, setRodada] = useState(0);
     const [page, setPage] = useState(0);
@@ -129,9 +165,10 @@ export function EntradaOrganizacao() {
         if (eventoId) p.e = eventoId;
         if (sessao) p.s = sessao;
         if (status !== "todos") p.st = status;
+        if (periodo !== "agora") p.p = periodo;
         setParams(p, { replace: true });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [buscado, eventoId, sessao, status]);
+    }, [buscado, eventoId, sessao, status, periodo]);
 
     // Recorte, filtro ou página mudou: o que estava retido volta a seguir o filtro.
     useEffect(() => setRetidos(new Set()), [buscado, eventoId, sessao, status, page, pageSize]);
@@ -169,14 +206,14 @@ export function EntradaOrganizacao() {
 
     /* --------------------------------- Filtros --------------------------------- */
 
-    const eventoSel = eventoId ? emOperacao.find((e) => e.id === eventoId) : undefined;
+    const eventoSel = eventoId ? ativos.find((e) => e.id === eventoId) : undefined;
     const sessaoSel = useMemo(() => {
         if (!sessao) return undefined;
         const [eid, sid] = sessao.split(":");
-        const e = emOperacao.find((x) => x.id === eid);
+        const e = ativos.find((x) => x.id === eid);
         const s = e?.sessoes.find((x) => x.id === sid);
         return e && s ? { evento: e, sessao: s } : undefined;
-    }, [sessao, emOperacao]);
+    }, [sessao, ativos]);
 
     const escolherEvento = (id: string | null) => {
         setEventoId(id);
@@ -265,9 +302,11 @@ export function EntradaOrganizacao() {
                 <CabecalhoEntrada titulo="Controle de entrada" />
 
                 <main className="flex flex-1 flex-col gap-4 px-4 pt-2 pb-10 md:gap-6 md:px-6">
-                    {emOperacao.length > 0 && !celular && (
+                    {ativos.length > 0 && !celular && (
                         <PreviaEventos
-                            eventos={emOperacao}
+                            periodo={periodo}
+                            onPeriodo={setPeriodo}
+                            eventos={doPeriodo}
                             selecionado={eventoId}
                             sessao={sessao}
                             onEscolher={(id) => escolherEvento(id === eventoId ? null : id)}
@@ -306,22 +345,19 @@ export function EntradaOrganizacao() {
                     </section>
 
                     {/* Celular, sem evento e sem busca: os eventos em operação, como no desktop. Tocar entra no evento. */}
-                    {celular && emOperacao.length > 0 && !eventoSel && !buscado && !curto && (
+                    {celular && ativos.length > 0 && !eventoSel && !buscado && !curto && (
                         <section aria-labelledby="eventos-celular" className="flex flex-col gap-3 pt-2">
-                            <div className="flex items-center gap-2">
-                                <h2 id="eventos-celular" className="text-md font-semibold text-primary">
-                                    Eventos em operação agora
-                                </h2>
-                                <Badge size="sm" type="modern" color="gray">
-                                    {emOperacao.length}
-                                </Badge>
-                            </div>
-                            <ListaEventosCelular eventos={emOperacao} onEscolher={(id) => escolherEvento(id)} />
+                            <CabecalhoEventos id="eventos-celular" periodo={periodo} onPeriodo={setPeriodo} total={doPeriodo.length} celular />
+                            {doPeriodo.length === 0 ? (
+                                <VazioPeriodo periodo={periodo} onPeriodo={setPeriodo} />
+                            ) : (
+                                <ListaEventosCelular eventos={doPeriodo} onEscolher={(id) => escolherEvento(id)} />
+                            )}
                         </section>
                     )}
 
-                    {emOperacao.length === 0 ? (
-                        <Vazio icone={SearchLg} titulo="Nenhum evento em operação agora" descricao="A busca fica disponível quando a entrada de um evento começar." />
+                    {ativos.length === 0 ? (
+                        <Vazio icone={SearchLg} titulo={VAZIO_PERIODO.todos.titulo} descricao={VAZIO_PERIODO.todos.descricao} />
                     ) : consulta === "ociosa" ? null : consulta === "carregando" ? (
                         <div className="flex flex-col gap-3" role="status" aria-label="Buscando ingressos…">
                             <span className="flex flex-col gap-1">
@@ -428,6 +464,7 @@ export function EntradaOrganizacao() {
                                     atualizadoPorOutroCanal={destaques.has(r.ingresso.id)}
                                     desenho={simulacao.desenho}
                                     evento={{ nome: r.evento.nome, id: r.evento.id, sessao: rotuloSessaoV2(r.sessao), capa: r.evento.capa }}
+                                    entradaFechada={entradaAberta(r.sessao) ? undefined : { rotulo: `Abre ${aberturaComDia(r.sessao)}`, onInfo: () => setInfoFechada(r.sessao) }}
                                     onAlternar={(v) =>
                                         estados[r.ingresso.id]?.startsWith("erro")
                                             ? alternar(r.ingresso, r.evento.id, v)
@@ -454,6 +491,7 @@ export function EntradaOrganizacao() {
                     )}
                 </main>
 
+                <ModalSessaoFechada sessao={infoFechada} paraValidar onFechar={() => setInfoFechada(null)} />
                 <ModalEntrada
                     pedido={pedido}
                     onCancelar={() => setPedido(null)}
@@ -494,12 +532,16 @@ export function EntradaOrganizacao() {
  * limita a busca ao evento; tocar de novo tira. Evento com várias sessões mostra os horários como chips.
  */
 function PreviaEventos({
+    periodo,
+    onPeriodo,
     eventos,
     selecionado,
     sessao,
     onEscolher,
     onEscolherSessao,
 }: {
+    periodo: Periodo;
+    onPeriodo: (p: Periodo) => void;
     eventos: EventoV2[];
     selecionado: string | null;
     sessao: string | null;
@@ -507,20 +549,15 @@ function PreviaEventos({
     onEscolherSessao: (eventoId: string, chave: string | null) => void;
 }) {
     const [aberto, setAberto] = useState(false);
+    useEffect(() => setAberto(false), [periodo]);
     // O evento escolhido nunca fica escondido atrás do "Mostrar todos".
     const indiceSel = eventos.findIndex((e) => e.id === selecionado);
     const expandido = aberto || indiceSel >= 3;
     const terceiroVisivel = expandido || indiceSel === 2;
     return (
         <section aria-labelledby="previa-eventos" className="flex flex-col gap-3">
-            <div className="flex items-center gap-2">
-                <h2 id="previa-eventos" className="text-lg font-semibold text-primary">
-                    Eventos em operação agora
-                </h2>
-                <Badge size="sm" type="modern" color="gray">
-                    {eventos.length}
-                </Badge>
-            </div>
+            <CabecalhoEventos id="previa-eventos" periodo={periodo} onPeriodo={onPeriodo} total={eventos.length} />
+            {eventos.length === 0 && <VazioPeriodo periodo={periodo} onPeriodo={onPeriodo} />}
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {eventos.map((e, i) => (
                     <li key={e.id} className={cx(!expandido && (i >= 3 ? "hidden" : i === 2 && !terceiroVisivel ? "hidden xl:block" : undefined))}>
@@ -602,13 +639,13 @@ function CardEvento({
                     <div role="group" aria-label={`Sessões de ${evento.nome}`} className="pointer-events-none relative z-10 flex flex-wrap gap-2 pt-2 *:pointer-events-auto">
                         {doCard.map((s) => {
                             const chave = chaveSessao(evento.id, s.id);
-                            const h = horaSessao(s);
+                            const h = rotuloChipSessao(s);
                             if (situacaoSessao(s) !== "em-operacao") {
                                 return (
-                                    <Tooltip key={s.id} title={`Entrada abre às ${aberturaSessao(s)}`} placement="top">
+                                    <Tooltip key={s.id} title={`Entrada abre ${sessaoDeHoje(s) ? `às ${aberturaSessao(s)}` : aberturaComDia(s)}`} placement="top">
                                         <TooltipTrigger
                                             aria-disabled="true"
-                                            aria-label={`Sessão das ${h}. Entrada abre às ${aberturaSessao(s)}`}
+                                            aria-label={`Sessão ${sessaoDeHoje(s) ? `das ${h}` : `de ${h}`}. Entrada abre ${aberturaNaFrase(s)}`}
                                             className={cx(chip, "cursor-not-allowed opacity-50")}
                                         >
                                             {h}
@@ -737,14 +774,14 @@ function EventoEscolhidoCelular({
                 {doCard.length > 1 && (
                     <div role="group" aria-label={`Sessões de ${evento.nome}`} className="-mx-3 flex snap-x scroll-px-3 gap-2 overflow-x-auto px-3 [scrollbar-width:none]">
                         {doCard.map((s) => {
-                            const h = horaSessao(s);
+                            const h = rotuloChipSessao(s);
                             if (situacaoSessao(s) !== "em-operacao") {
                                 return (
                                     <button
                                         key={s.id}
                                         type="button"
                                         aria-disabled="true"
-                                        aria-label={`Sessão das ${h}. Entrada abre às ${aberturaSessao(s)}`}
+                                        aria-label={`Sessão ${sessaoDeHoje(s) ? `das ${h}` : `de ${h}`}. Entrada abre ${aberturaNaFrase(s)}`}
                                         onClick={() => setFechada(s)}
                                         className={cx(chip, "shrink-0 snap-start opacity-50")}
                                     >
@@ -771,7 +808,7 @@ function EventoEscolhidoCelular({
 }
 
 /** Celular: tocar numa sessão que ainda não abriu explica por quê (no desktop, o tooltip faz isso). Copy do agente de writing. */
-function ModalSessaoFechada({ sessao, onFechar }: { sessao: SessaoV2 | null; onFechar: () => void }) {
+function ModalSessaoFechada({ sessao, onFechar, paraValidar = false }: { sessao: SessaoV2 | null; onFechar: () => void; paraValidar?: boolean }) {
     return (
         <ModalOverlay isOpen={!!sessao} onOpenChange={(a) => !a && onFechar()} isDismissable className="bg-black/40 backdrop-blur-[16px]">
             <Modal className="max-w-[400px]">
@@ -792,7 +829,10 @@ function ModalSessaoFechada({ sessao, onFechar }: { sessao: SessaoV2 | null; onF
                                     Entrada ainda fechada
                                 </h2>
                                 <p className="text-sm text-tertiary">
-                                    A entrada da sessão das {horaSessao(sessao)} abre às {aberturaSessao(sessao)}. A partir daí, você pode escolher essa sessão.
+                                    {sessaoDeHoje(sessao) && !paraValidar
+                                        ? `A entrada da sessão das ${horaSessao(sessao)} abre às ${aberturaSessao(sessao)}.`
+                                        : `A entrada da sessão de ${rotuloSessaoV2(sessao).replace("Sessão de ", "")} abre ${aberturaNaFrase(sessao)}.`}{" "}
+                                    {paraValidar ? "A partir daí, você pode validar este ingresso." : "A partir daí, você pode escolher essa sessão."}
                                 </p>
                             </div>
                             <Button size="lg" color="secondary" onClick={onFechar} autoFocus>
@@ -803,5 +843,54 @@ function ModalSessaoFechada({ sessao, onFechar }: { sessao: SessaoV2 | null; onF
                 </Dialog>
             </Modal>
         </ModalOverlay>
+    );
+}
+
+/** Título da lista de eventos (muda com o período), contagem e o seletor de período (PROPOSTA). */
+function CabecalhoEventos({ id, periodo, onPeriodo, total, celular = false }: { id: string; periodo: Periodo; onPeriodo: (p: Periodo) => void; total: number; celular?: boolean }) {
+    const titulo = PERIODOS.find((x) => x.id === periodo)!.titulo;
+    return (
+        <div className={cx("flex gap-3", celular ? "flex-col" : "items-center justify-between")}>
+            <div className="flex items-center gap-2">
+                <h2 id={id} className={cx("font-semibold text-primary", celular ? "text-md" : "text-lg")}>
+                    {titulo}
+                </h2>
+                <Badge size="sm" type="modern" color="gray">
+                    {total}
+                </Badge>
+            </div>
+            <div className={cx(celular ? "w-full" : "w-56 shrink-0")}>
+                <Select
+                    size="sm"
+                    aria-label="Período dos eventos"
+                    popoverClassName="tema-entrada"
+                    selectedKey={periodo}
+                    onSelectionChange={(k) => k && onPeriodo(k as Periodo)}
+                    items={PERIODOS}
+                >
+                    {(item) => (
+                        <Select.Item id={item.id} selectionIndicator="none">
+                            {item.label}
+                        </Select.Item>
+                    )}
+                </Select>
+            </div>
+        </div>
+    );
+}
+
+/** Período sem eventos: explica e oferece trocar de período. */
+function VazioPeriodo({ periodo, onPeriodo }: { periodo: Periodo; onPeriodo: (p: Periodo) => void }) {
+    const v = VAZIO_PERIODO[periodo];
+    return (
+        <div className="flex flex-col items-start gap-1 rounded-xl bg-primary p-4 ring-1 ring-border-secondary ring-inset">
+            <p className="text-sm font-semibold text-primary">{v.titulo}</p>
+            <p className="text-sm text-tertiary">{v.descricao}</p>
+            {v.acao && (
+                <Button size="sm" color="link-gray" className="mt-2 min-h-11 md:min-h-0" onClick={() => onPeriodo(v.acao!.para)}>
+                    {v.acao.label}
+                </Button>
+            )}
+        </div>
     );
 }

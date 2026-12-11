@@ -36,6 +36,15 @@ const agoraHora = (() => {
 })();
 const emHoras = (h: number) => new Date(agoraHora + h * HORA).toISOString();
 const sessoes = (...horas: number[]): SessaoV2[] => horas.map((h, i) => ({ id: `s${i + 1}`, inicio: emHoras(h) }));
+/** Réveillon: datas fixas (31/12 e 01/01 do ano corrente), para testar a virada do ano. */
+const anoReveillon = new Date().getMonth() === 0 && new Date().getDate() <= 2 ? new Date().getFullYear() - 1 : new Date().getFullYear();
+const dataFixa = (ano: number, mes: number, dia: number, h: number) => new Date(ano, mes, dia, h).toISOString();
+
+/** Capa simples (SVG) para os eventos sem pôster no protótipo. */
+const capaSvg = (titulo: string, de: string, ate: string) =>
+    `data:image/svg+xml;utf8,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${de}"/><stop offset="1" stop-color="${ate}"/></linearGradient></defs><rect width="300" height="400" fill="url(#g)"/><circle cx="220" cy="90" r="46" fill="#fff" opacity=".18"/><circle cx="70" cy="150" r="22" fill="#fff" opacity=".12"/><text x="24" y="330" fill="#fff" font-family="Arial, sans-serif" font-weight="700" font-size="40">${titulo}</text></svg>`,
+    )}`;
 
 // Capas: os mesmos pôsteres dos eventos fictícios do Backstage antigo; eventos do mesmo evento físico usam a mesma.
 const CAPA_SUNSET = "https://kraken.ingresse.com/event/posters/103691/large/1787000382.8580675.jpg";
@@ -46,6 +55,8 @@ const CAPA_CLASSICA = "https://kraken.ingresse.com/event/posters/108445/large/17
 const CAPA_STANDUP = "https://kraken.ingresse.com/event/posters/94311/large/1779136499.7231941.jpg";
 const CAPA_JAZZ = "https://kraken.ingresse.com/event/posters/88741/large/1777059599.2681417.jpg";
 const CAPA_PLANETARIO = "https://kraken.ingresse.com/event/posters/97574/large/1780073864.711198.jpg";
+const CAPA_REVEILLON = capaSvg("Réveillon", "#0b1d4d", "#c7922b");
+const CAPA_CANTATA = capaSvg("Cantata", "#0f3d2e", "#b3261e");
 
 /** Cada evento é diferente (nome e capa); variam o número de sessões e a situação de cada uma. */
 export const EVENTOS_V2: EventoV2[] = [
@@ -63,6 +74,18 @@ export const EVENTOS_V2: EventoV2[] = [
     // Fora da busca: encerrado ontem e outro que só começa amanhã.
     { id: "47790", nome: "Noite Clássica", local: "Sala São Paulo, São Paulo", capa: CAPA_CLASSICA, sessoes: sessoes(-26) },
     { id: "48230", nome: "Jazz no Parque", local: "Parque Ibirapuera, São Paulo", capa: CAPA_JAZZ, sessoes: sessoes(23) },
+    // Futuros (feedback da operação): dentro da semana e o Réveillon, com uma sessão no dia 31 e outra no dia 01.
+    { id: "53020", nome: "Cantata de Natal", local: "Catedral da Sé, São Paulo", capa: CAPA_CANTATA, sessoes: sessoes(98, 101) },
+    {
+        id: "53100",
+        nome: "Réveillon na Orla",
+        local: "Praia de Copacabana, Rio de Janeiro",
+        capa: CAPA_REVEILLON,
+        sessoes: [
+            { id: "s1", inicio: dataFixa(anoReveillon, 11, 31, 22) },
+            { id: "s2", inicio: dataFixa(anoReveillon + 1, 0, 1, 16) },
+        ],
+    },
 ];
 
 export const janelaDe = (s: SessaoV2) => {
@@ -88,6 +111,34 @@ export const sessoesEmOperacao = (e: EventoV2) => e.sessoes.filter((s) => situac
 /** Sessões que o card mostra: as abertas e as que ainda vão abrir (as encerradas saem). */
 export const sessoesDoCard = (e: EventoV2) => e.sessoes.filter((s) => situacaoSessao(s) !== "encerrado");
 export const eventosEmOperacao = () => EVENTOS_V2.filter((e) => situacao(e) === "em-operacao");
+
+/* ------------------------------ Período (proposta) ------------------------------ */
+
+/**
+ * PROPOSTA (feedback da operação, 11/12/2026): além de "agora", mostrar eventos atuais e futuros. Passados ficam de
+ * fora. "Hoje" é o dia de operação: vai até as 6h do dia seguinte, para a madrugada contar como a mesma noite.
+ */
+export type Periodo = "agora" | "hoje" | "semana" | "todos";
+export const FIM_DIA_OPERACAO_H = 6;
+const fimDoDiaDeOperacao = (agora = new Date()) => {
+    const d = new Date(agora);
+    if (d.getHours() >= FIM_DIA_OPERACAO_H) d.setDate(d.getDate() + 1);
+    d.setHours(FIM_DIA_OPERACAO_H, 0, 0, 0);
+    return d.getTime();
+};
+/** Próxima sessão que ainda não acabou (aberta ou por abrir). */
+export const proximaSessao = (e: EventoV2) => sessoesDoCard(e).sort((a, b) => a.inicio.localeCompare(b.inicio))[0];
+/** Eventos atuais e futuros: pelo menos uma sessão que ainda não encerrou. É onde a busca procura. */
+export const eventosAtivos = () =>
+    EVENTOS_V2.filter((e) => sessoesDoCard(e).length > 0).sort(
+        (a, b) => Number(situacao(b) === "em-operacao") - Number(situacao(a) === "em-operacao") || proximaSessao(a).inicio.localeCompare(proximaSessao(b).inicio),
+    );
+export function eventosDoPeriodo(p: Periodo): EventoV2[] {
+    const limite = p === "hoje" ? fimDoDiaDeOperacao() : p === "semana" ? Date.now() + 7 * 24 * HORA : Infinity;
+    return eventosAtivos().filter((e) =>
+        p === "agora" ? situacao(e) === "em-operacao" : sessoesDoCard(e).some((s) => situacaoSessao(s) === "em-operacao" || new Date(s.inicio).getTime() < limite),
+    );
+}
 export const eventosForaDaBusca = () => EVENTOS_V2.filter((e) => situacao(e) !== "em-operacao");
 export const eventoV2 = (id: string) => EVENTOS_V2.find((e) => e.id === id);
 
@@ -107,6 +158,8 @@ const PERFIL: Record<string, { qtd: number; origens: Plataforma[] }> = {
     "52344": { qtd: 30, origens: ["site", "app", "bilheteria"] },
     "47790": { qtd: 30, origens: ["site", "app"] },
     "48230": { qtd: 30, origens: ["site", "app"] },
+    "53020": { qtd: 15, origens: ["site", "bilheteria"] },
+    "53100": { qtd: 25, origens: ["site", "app", "pdv"] },
 };
 
 function aleatorio(semente: number) {
@@ -148,6 +201,11 @@ const CURADOS: Record<string, Array<Omit<IngressoEntrada, "id" | "sessaoId" | "c
     ],
     // Só em eventos fora da busca: não aparece.
     "47790": [{ nome: "Beatriz Nogueira", email: "beatriz.nogueira@email.com", documento: "519.730.284-66", plataforma: "site", ...grupo("pista", "pista-inteira"), validacao: { em: emHoras(-25), canal: "app", por: "Portão VIP" }, sufixo: "906" }],
+    // Réveillon: a mesma pessoa no dia 31 e no dia 01.
+    "53100": [
+        { nome: "Marcelo Tavares", email: "marcelo.tavares@email.com", documento: "702.448.193-55", plataforma: "site", ...grupo("camarote", "camarote-open-bar"), validacao: null, sufixo: "910" },
+        { nome: "Marcelo Tavares", email: "marcelo.tavares@email.com", documento: "702.448.193-55", plataforma: "site", ...grupo("pista", "pista-inteira"), validacao: null, sufixo: "911", sessao: "s2" },
+    ],
     "48230": [{ nome: "Beatriz Nogueira", email: "beatriz.nogueira@email.com", documento: "519.730.284-66", plataforma: "app", ...grupo("pista-premium", "premium-meia"), validacao: null, sufixo: "907" }],
 };
 
@@ -255,16 +313,18 @@ export const MIN_BUSCA = 3;
 export const chaveSessao = (eventoId: string, sessaoId: string) => `${eventoId}:${sessaoId}`;
 
 /**
- * Busca em nome, CPF/documento e código, só nas sessões em operação; um resultado por ingresso.
+ * Busca em nome, CPF/documento e código, nos eventos atuais e futuros (sessões que ainda não encerraram; PROPOSTA de
+ * 11/12/2026, antes só as em operação); um resultado por ingresso. Ingresso de sessão por abrir aparece, mas só valida
+ * quando a entrada abrir.
  * Com evento ou sessão escolhidos, o termo pode ficar vazio: devolve o recorte inteiro (hipótese da V2).
  */
 export function buscarNaOrganizacao(termo: string, filtro: { eventoId?: string | null; sessao?: string | null } = {}): ResultadoBusca[] {
     const q = normalizar(termo.trim());
     if (q.length < MIN_BUSCA && !filtro.eventoId && !filtro.sessao) return [];
-    return eventosEmOperacao()
+    return eventosAtivos()
         .filter((e) => !filtro.eventoId || e.id === filtro.eventoId)
         .flatMap((evento) => {
-            const abertas = sessoesEmOperacao(evento).filter((s) => !filtro.sessao || chaveSessao(evento.id, s.id) === filtro.sessao);
+            const abertas = sessoesDoCard(evento).filter((s) => !filtro.sessao || chaveSessao(evento.id, s.id) === filtro.sessao);
             return ingressosDoEvento({ id: evento.id, data: evento.sessoes[0].inicio })
                 .filter((i) => abertas.some((s) => s.id === i.sessaoId))
                 .filter((i) => q.length < MIN_BUSCA || [i.nome, i.documento, i.codigo].some((c) => normalizar(c).includes(q)))
@@ -291,7 +351,7 @@ const diaMes = (t: number | string) => {
 };
 
 /** "Sessão de hoje às 20h" ou "Sessão de 12/12 às 20h". */
-export const rotuloSessaoV2 = (s: SessaoV2) => `Sessão de ${ehHoje(s.inicio) ? "hoje" : diaMes(s.inicio)} às ${hora(s.inicio)}`;
+export const rotuloSessaoV2 = (s: SessaoV2) => `Sessão de ${diaRelativo(s.inicio)} às ${hora(s.inicio)}`;
 
 /** "20h". */
 export const horaSessao = (s: SessaoV2) => hora(s.inicio);
@@ -307,3 +367,27 @@ export function dataEvento(e: EventoV2) {
 
 /** Hora em que a entrada da sessão abre, ex.: "19h". */
 export const aberturaSessao = (s: SessaoV2) => hora(janelaDe(s).abre);
+
+const ehAmanha = (t: number | string) => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return new Date(t).toDateString() === d.toDateString();
+};
+/** Dia relativo: "hoje", "amanhã" ou "31/12". */
+export const diaRelativo = (t: number | string) => (ehHoje(t) ? "hoje" : ehAmanha(t) ? "amanhã" : diaMes(t));
+/** Abertura da entrada com o dia: "hoje às 20h" / "amanhã às 20h" / "31/12 às 20h". */
+export const aberturaComDia = (s: SessaoV2) => {
+    const abre = janelaDe(s).abre;
+    return `${diaRelativo(abre)} às ${hora(abre)}`;
+};
+/** Para frases: "hoje às 20h" / "amanhã às 20h" / "em 31/12 às 20h". */
+export const aberturaNaFrase = (s: SessaoV2) => {
+    const abre = janelaDe(s).abre;
+    return ehHoje(abre) || ehAmanha(abre) ? aberturaComDia(s) : `em ${aberturaComDia(s)}`;
+};
+/** A sessão é de hoje. */
+export const sessaoDeHoje = (s: SessaoV2) => ehHoje(s.inicio);
+/** Rótulo do chip de sessão: "22h" hoje; "31/12 · 22h" em outro dia. */
+export const rotuloChipSessao = (s: SessaoV2) => (ehHoje(s.inicio) ? hora(s.inicio) : `${diaMes(s.inicio)} · ${hora(s.inicio)}`);
+/** A entrada da sessão já abriu (dá para validar). */
+export const entradaAberta = (s: SessaoV2) => situacaoSessao(s) === "em-operacao";
