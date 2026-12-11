@@ -964,7 +964,7 @@ function CabecalhoEventos({
                     onKeyDown={(e) => e.key === "Escape" && fechar()}
                 >
                     <Input
-                        size="sm"
+                        size={celular ? "lg" : "sm"}
                         aria-label={TXT_BUSCA_EVENTO.rotulo}
                         icon={SearchLg}
                         placeholder={TXT_BUSCA_EVENTO.placeholder}
@@ -977,7 +977,10 @@ function CabecalhoEventos({
                         type="button"
                         aria-label={TXT_BUSCA_EVENTO.fechar}
                         onClick={fechar}
-                        className="absolute top-1/2 right-1 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-fg-quaternary transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover"
+                        className={cx(
+                            "absolute top-1/2 right-1 flex -translate-y-1/2 items-center justify-center rounded-md text-fg-quaternary transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover",
+                            celular ? "size-10" : "size-7",
+                        )}
                     >
                         <XClose className="size-4" aria-hidden="true" />
                     </button>
@@ -1002,11 +1005,10 @@ function CabecalhoEventos({
                         {campoBusca}
                     </>
                 )}
-                {celular && aberta && campoBusca}
                 <div className={cx(celular ? "flex w-full items-center gap-2" : "w-56 shrink-0")}>
                     <div className="min-w-0 flex-1">
                         <Select
-                            size="sm"
+                            size={celular ? "lg" : "sm"}
                             aria-label="Período dos eventos"
                             popoverClassName="tema-entrada"
                             selectedKey={periodo}
@@ -1022,6 +1024,8 @@ function CabecalhoEventos({
                     </div>
                     {celular && lupa}
                 </div>
+                {/* Celular: o campo abre abaixo do seletor, na largura toda. */}
+                {celular && aberta && campoBusca}
             </div>
         </div>
     );
