@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { motion } from "motion/react";
 import { toast } from "sonner";
-import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
+import { AlertCircle, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { Badge } from "@/components/base/badges/badges";
+import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
@@ -39,10 +40,25 @@ import { OPERADOR_APP_SIMULADO, normalizar, plural, type IngressoEntrada } from 
 import { ControleDeEntrada, Vazio } from "./controle-de-entrada";
 
 type Consulta = "ociosa" | "carregando" | "ok" | "erro";
+type FiltroStatus = "todos" | "nao-validados" | "validados";
+
+/** Filtro de status da lista, no padrão de grupo de botões do Backstage (rótulos da V1). */
+const STATUS: Array<{ id: FiltroStatus; label: string }> = [
+    { id: "todos", label: "Todos" },
+    { id: "nao-validados", label: "Não validados" },
+    { id: "validados", label: "Validados" },
+];
 
 const ESPERA_DIGITACAO = 350;
 const ATRASO_BUSCA = 700;
 const ATRASO_ACAO = 1100;
+
+/** Lista vazia só por causa do filtro de status. Copy do agente de writing. */
+const TXT_VAZIO = {
+    validados: { titulo: "Nenhuma entrada validada ainda", descricao: "Quando alguém desta lista entrar, o ingresso aparece aqui." },
+    naoValidados: { titulo: "Todo mundo já entrou", descricao: "Todos os ingressos desta lista já foram validados." },
+    acao: "Mostrar todos",
+};
 
 /** Atalhos do painel de simulação: cada um mostra um cenário da busca. */
 const CENARIOS: Array<{ rotulo: string; termo?: string; evento?: string; sessao?: string }> = [
@@ -83,6 +99,9 @@ export function EntradaOrganizacao() {
     const [buscado, setBuscado] = useState(() => (normalizar(params.get("q") ?? "").length >= MIN_BUSCA ? (params.get("q") ?? "") : ""));
     const [eventoId, setEventoId] = useState<string | null>(() => params.get("e"));
     const [sessao, setSessao] = useState<string | null>(() => params.get("s"));
+    const [status, setStatus] = useState<FiltroStatus>(() => (STATUS.some((x) => x.id === params.get("st")) ? (params.get("st") as FiltroStatus) : "todos"));
+    /** Ingressos que mudaram de status com o filtro ativo: ficam na lista até o recorte mudar, para nada sumir debaixo do dedo. */
+    const [retidos, setRetidos] = useState<Set<string>>(new Set());
     const [consulta, setConsulta] = useState<Consulta>("ociosa");
     const [rodada, setRodada] = useState(0);
     const [page, setPage] = useState(0);
@@ -93,6 +112,8 @@ export function EntradaOrganizacao() {
     const [pedido, setPedido] = useState<{ ingresso: IngressoEntrada; acao: AcaoEntrada; eventoId: string } | null>(null);
     const [simulacao, setSimulacao] = useState<Simulacao>({ falharCarregamento: false, falharValidacao: false, falharDesfazer: false, desenho: "hover" });
     const simRef = useRef(simulacao);
+    const statusRef = useRef(status);
+    statusRef.current = status;
     simRef.current = simulacao;
 
     // Busca quando a pessoa para de digitar, a partir de 3 caracteres (sem contar ponto, traço e espaço).
@@ -107,9 +128,13 @@ export function EntradaOrganizacao() {
         if (termo.trim()) p.q = termo.trim();
         if (eventoId) p.e = eventoId;
         if (sessao) p.s = sessao;
+        if (status !== "todos") p.st = status;
         setParams(p, { replace: true });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [buscado, eventoId, sessao]);
+    }, [buscado, eventoId, sessao, status]);
+
+    // Recorte, filtro ou página mudou: o que estava retido volta a seguir o filtro.
+    useEffect(() => setRetidos(new Set()), [buscado, eventoId, sessao, status, page, pageSize]);
 
     const ativa = Boolean(buscado || eventoId || sessao);
     useEffect(() => {
@@ -134,9 +159,13 @@ export function EntradaOrganizacao() {
     const qtdEventos = new Set(resultados.map((r) => r.evento.id)).size;
     const curto = termo.trim() !== "" && normalizar(termo).length < MIN_BUSCA;
 
-    const totalPages = Math.max(1, Math.ceil(resultados.length / pageSize));
+    const filtrados = useMemo(
+        () => (status === "todos" ? resultados : resultados.filter((r) => retidos.has(r.ingresso.id) || (status === "validados") === Boolean(r.ingresso.validacao))),
+        [resultados, status, retidos],
+    );
+    const totalPages = Math.max(1, Math.ceil(filtrados.length / pageSize));
     const safePage = Math.min(page, totalPages - 1);
-    const visiveis = resultados.slice(safePage * pageSize, safePage * pageSize + pageSize);
+    const visiveis = filtrados.slice(safePage * pageSize, safePage * pageSize + pageSize);
 
     /* --------------------------------- Filtros --------------------------------- */
 
@@ -189,6 +218,7 @@ export function EntradaOrganizacao() {
                 });
                 return;
             }
+            if (statusRef.current !== "todos") setRetidos((s) => new Set(s).add(ingresso.id));
             atualizar(eventoId, ingresso.id, { validacao: validar ? { em: new Date().toISOString(), canal: "backstage", por: "Você" } : null });
             setEstado(ingresso.id, null);
         }, ATRASO_ACAO);
@@ -200,6 +230,7 @@ export function EntradaOrganizacao() {
             toast(validar ? "Não há ingresso para validar nesta busca" : "Não há validação para desfazer nesta busca");
             return;
         }
+        if (status !== "todos") setRetidos((s) => new Set(s).add(alvo.ingresso.id));
         atualizar(alvo.evento.id, alvo.ingresso.id, { validacao: validar ? { em: new Date().toISOString(), canal: "app", por: OPERADOR_APP_SIMULADO } : null });
         setDestaques((s) => new Set(s).add(alvo.ingresso.id));
         window.setTimeout(() => setDestaques((s) => { const n = new Set(s); n.delete(alvo.ingresso.id); return n; }), 3600);
@@ -343,7 +374,8 @@ export function EntradaOrganizacao() {
                     ) : (
                         <div className="flex flex-col gap-3">
                             {/* Um título só diz quantos, o quê e onde (substitui a linha "Buscando em…" abaixo do campo). */}
-                            <div className="flex flex-col gap-1">
+                            <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
+                            <div className="flex min-w-0 flex-col gap-1">
                                 <p className="text-md font-semibold text-primary" aria-live="polite">
                                     {tituloLista}
                                 </p>
@@ -360,6 +392,34 @@ export function EntradaOrganizacao() {
                                     </p>
                                 )}
                             </div>
+                                <ButtonGroup
+                                    aria-label="Filtrar por status"
+                                    selectedKeys={[status]}
+                                    disallowEmptySelection
+                                    onSelectionChange={(keys) => {
+                                        const v = [...keys][0] as FiltroStatus | undefined;
+                                        if (v) {
+                                            setStatus(v);
+                                            setPage(0);
+                                        }
+                                    }}
+                                    className="w-full shrink-0 md:w-max"
+                                >
+                                    {STATUS.map((x) => (
+                                        <ButtonGroupItem key={x.id} id={x.id} className="flex-1 justify-center md:flex-none">
+                                            {x.label}
+                                        </ButtonGroupItem>
+                                    ))}
+                                </ButtonGroup>
+                            </div>
+                            {filtrados.length === 0 && (
+                                <Vazio
+                                    icone={status === "validados" ? Ticket02 : CheckCircle}
+                                    titulo={status === "validados" ? TXT_VAZIO.validados.titulo : TXT_VAZIO.naoValidados.titulo}
+                                    descricao={status === "validados" ? TXT_VAZIO.validados.descricao : TXT_VAZIO.naoValidados.descricao}
+                                    acao={{ label: TXT_VAZIO.acao, onClick: () => setStatus("todos") }}
+                                />
+                            )}
                             {visiveis.map((r) => (
                                 <LinhaIngresso
                                     key={r.ingresso.id}
@@ -375,7 +435,7 @@ export function EntradaOrganizacao() {
                                     }
                                 />
                             ))}
-                            {resultados.length > pageSize && (
+                            {filtrados.length > pageSize && (
                                 <div className="overflow-hidden rounded-xl bg-primary ring-1 ring-border-secondary ring-inset">
                                     <PaginationCardAdvanced
                                         className="border-t-0"
