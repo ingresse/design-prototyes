@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import { AlertCircle, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { Badge } from "@/components/base/badges/badges";
+import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
@@ -86,6 +87,8 @@ const TXT_BUSCA_EVENTO = {
     vazioTitulo: "Nenhum evento encontrado",
     vazioDescricao: (t: string) => `Nenhum evento com "${t}" neste período. Confira o nome ou o ID, ou mude o período.`,
     limpar: "Limpar busca de eventos",
+    abrir: "Buscar evento por nome ou ID",
+    fechar: "Fechar busca de eventos",
 };
 
 /** Lista vazia só por causa do filtro de status. Copy do agente de writing. */
@@ -900,6 +903,55 @@ function CabecalhoEventos({
     celular?: boolean;
 }) {
     const titulo = PERIODOS.find((x) => x.id === periodo)!.titulo;
+    // Busca de eventos discreta: só a lupa; tocar abre o campo. Com termo, o campo fica aberto.
+    const [aberta, setAberta] = useState(() => buscaEvento.trim() !== "");
+    const campo = useRef<HTMLDivElement>(null);
+    const fechar = () => {
+        onBuscaEvento("");
+        setAberta(false);
+    };
+    const lupa = !aberta && (
+        <ButtonUtility size="sm" color="secondary" icon={SearchLg} tooltip={TXT_BUSCA_EVENTO.abrir} aria-label={TXT_BUSCA_EVENTO.abrir} className={cx(celular && "size-11 justify-center")} onClick={() => setAberta(true)} />
+    );
+    const campoBusca = (
+        <AnimatePresence initial={false}>
+            {aberta && (
+                <motion.div
+                    ref={campo}
+                    key="busca-evento"
+                    initial={{ opacity: 0, width: celular ? "100%" : 0 }}
+                    animate={{ opacity: 1, width: celular ? "100%" : 256 }}
+                    exit={{ opacity: 0, width: celular ? "100%" : 0 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    className="relative overflow-hidden"
+                    onBlur={(e) => {
+                        // Saiu do campo sem termo: volta a ser só a lupa.
+                        if (!buscaEvento.trim() && !campo.current?.contains(e.relatedTarget as Node)) setAberta(false);
+                    }}
+                    onKeyDown={(e) => e.key === "Escape" && fechar()}
+                >
+                    <Input
+                        size="sm"
+                        aria-label={TXT_BUSCA_EVENTO.rotulo}
+                        icon={SearchLg}
+                        placeholder={TXT_BUSCA_EVENTO.placeholder}
+                        value={buscaEvento}
+                        onChange={onBuscaEvento}
+                        autoFocus
+                        wrapperClassName="dark:bg-secondary pr-8"
+                    />
+                    <button
+                        type="button"
+                        aria-label={TXT_BUSCA_EVENTO.fechar}
+                        onClick={fechar}
+                        className="absolute top-1/2 right-1 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-fg-quaternary transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover"
+                    >
+                        <XClose className="size-4" aria-hidden="true" />
+                    </button>
+                </motion.div>
+            )}
+        </AnimatePresence>
+    );
     return (
         <div className={cx("flex gap-3", celular ? "flex-col" : "flex-wrap items-center justify-between")}>
             <div className="flex items-center gap-2">
@@ -910,33 +962,32 @@ function CabecalhoEventos({
                     {total}
                 </Badge>
             </div>
-            <div className={cx("flex gap-3", celular ? "flex-col" : "items-center")}>
-                <div className={cx(celular ? "w-full" : "w-64")}>
-                    <Input
-                        size="sm"
-                        aria-label={TXT_BUSCA_EVENTO.rotulo}
-                        icon={SearchLg}
-                        placeholder={TXT_BUSCA_EVENTO.placeholder}
-                        value={buscaEvento}
-                        onChange={onBuscaEvento}
-                        wrapperClassName="dark:bg-secondary"
-                    />
-                </div>
-                <div className={cx(celular ? "w-full" : "w-56 shrink-0")}>
-                    <Select
-                        size="sm"
-                        aria-label="Período dos eventos"
-                        popoverClassName="tema-entrada"
-                        selectedKey={periodo}
-                        onSelectionChange={(k) => k && onPeriodo(k as Periodo)}
-                        items={PERIODOS}
-                    >
-                        {(item) => (
-                            <Select.Item id={item.id} selectionIndicator="none">
-                                {item.label}
-                            </Select.Item>
-                        )}
-                    </Select>
+            <div className={cx("flex gap-2", celular ? "flex-col" : "items-center")}>
+                {!celular && (
+                    <>
+                        {lupa}
+                        {campoBusca}
+                    </>
+                )}
+                {celular && aberta && campoBusca}
+                <div className={cx(celular ? "flex w-full items-center gap-2" : "w-56 shrink-0")}>
+                    <div className="min-w-0 flex-1">
+                        <Select
+                            size="sm"
+                            aria-label="Período dos eventos"
+                            popoverClassName="tema-entrada"
+                            selectedKey={periodo}
+                            onSelectionChange={(k) => k && onPeriodo(k as Periodo)}
+                            items={PERIODOS}
+                        >
+                            {(item) => (
+                                <Select.Item id={item.id} selectionIndicator="none">
+                                    {item.label}
+                                </Select.Item>
+                            )}
+                        </Select>
+                    </div>
+                    {celular && lupa}
                 </div>
             </div>
         </div>
