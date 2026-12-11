@@ -183,7 +183,7 @@ export function EntradaOrganizacao() {
         // Trocar de evento limpa a sessão (ela é de outro evento).
         if (!id || !sessao?.startsWith(`${id}:`)) setSessao(null);
     };
-    /** Chip de horário: escolhe a sessão e o evento dela; "Todas" (chave nula) mantém o evento e tira a sessão. */
+    /** Chip de horário: escolhe a sessão e o evento dela; tocar de novo (chave nula) mantém o evento e tira a sessão. */
     const escolherSessao = (eventoDoChip: string, chave: string | null) => {
         setEventoId(eventoDoChip);
         setSessao(chave);
@@ -623,11 +623,6 @@ function CardEvento({
                                 </ChipSessao>
                             );
                         })}
-                        {selecionado && (
-                            <ChipSessao ativo={!sessao} aria-label={!sessao ? "Todas as sessões, selecionado" : "Todas as sessões"} onPress={() => onEscolherSessao(null)}>
-                                Todas
-                            </ChipSessao>
-                        )}
                     </div>
                 )}
             </div>
@@ -698,7 +693,7 @@ function ListaEventosCelular({ eventos, onEscolher }: { eventos: EventoV2[]; onE
 
 /**
  * Celular, dentro de um evento: "Todos os eventos" para voltar, o card do evento escolhido e, com várias sessões,
- * os horários numa faixa horizontal ("Todas" por último). Sessão que ainda não abriu fica apagada; tocar explica
+ * os horários numa faixa horizontal (tocar de novo na sessão escolhida tira o filtro). Sessão que ainda não abriu fica apagada; tocar explica
  * num modal (no desktop é um tooltip).
  */
 function EventoEscolhidoCelular({
@@ -767,11 +762,6 @@ function EventoEscolhidoCelular({
                                 </span>
                             );
                         })}
-                        <span className="shrink-0 snap-start">
-                            <ChipSessao ativo={!sessao} aria-label={!sessao ? "Todas as sessões, selecionado" : "Todas as sessões"} onPress={() => onEscolherSessao(null)}>
-                                Todas
-                            </ChipSessao>
-                        </span>
                     </div>
                 )}
             </div>
