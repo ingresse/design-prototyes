@@ -944,7 +944,7 @@ function CabecalhoEventos({
         setAberta(false);
     };
     const lupa = !aberta && (
-        <ButtonUtility size="sm" color="secondary" icon={SearchLg} tooltip={TXT_BUSCA_EVENTO.abrir} aria-label={TXT_BUSCA_EVENTO.abrir} className={cx(celular && "size-11 justify-center")} onClick={() => setAberta(true)} />
+        <ButtonUtility size="sm" color="secondary" icon={SearchLg} tooltip={TXT_BUSCA_EVENTO.abrir} aria-label={TXT_BUSCA_EVENTO.abrir} className="size-11 justify-center" onClick={() => setAberta(true)} />
     );
     const campoBusca = (
         <AnimatePresence initial={false}>
@@ -953,7 +953,7 @@ function CabecalhoEventos({
                     ref={campo}
                     key="busca-evento"
                     initial={{ opacity: 0, width: celular ? "100%" : 0 }}
-                    animate={{ opacity: 1, width: celular ? "100%" : 256 }}
+                    animate={{ opacity: 1, width: celular ? "100%" : 280 }}
                     exit={{ opacity: 0, width: celular ? "100%" : 0 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                     className="relative overflow-hidden"
@@ -964,7 +964,7 @@ function CabecalhoEventos({
                     onKeyDown={(e) => e.key === "Escape" && fechar()}
                 >
                     <Input
-                        size={celular ? "lg" : "sm"}
+                        size="lg"
                         aria-label={TXT_BUSCA_EVENTO.rotulo}
                         icon={SearchLg}
                         placeholder={TXT_BUSCA_EVENTO.placeholder}
@@ -979,7 +979,7 @@ function CabecalhoEventos({
                         onClick={fechar}
                         className={cx(
                             "absolute top-1/2 right-1 flex -translate-y-1/2 items-center justify-center rounded-md text-fg-quaternary transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover",
-                            celular ? "size-10" : "size-7",
+                            "size-10",
                         )}
                     >
                         <XClose className="size-4" aria-hidden="true" />
@@ -1005,10 +1005,10 @@ function CabecalhoEventos({
                         {campoBusca}
                     </>
                 )}
-                <div className={cx(celular ? "flex w-full items-center gap-2" : "w-56 shrink-0")}>
+                <div className={cx(celular ? "flex w-full items-center gap-2" : "w-60 shrink-0")}>
                     <div className="min-w-0 flex-1">
                         <Select
-                            size={celular ? "lg" : "sm"}
+                            size="lg"
                             aria-label="Período dos eventos"
                             popoverClassName="tema-entrada"
                             selectedKey={periodo}
