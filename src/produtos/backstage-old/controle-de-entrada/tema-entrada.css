@@ -105,3 +105,17 @@ body.entrada-aberto [role="tooltip"] > div,
 html:has(body.entrada-aberto) {
     overflow-y: scroll !important;
 }
+
+/*
+ * Filtro de status (ButtonGroup) no Controle de entrada: o selecionado segue os chips de sessão, em vez do
+ * vermelho de marca do fluxo. No escuro, branco com texto escuro; no claro, quase preto com texto branco.
+ */
+html.tema-backstage .tema-entrada .group\/button-group[data-selected] {
+    background-color: var(--color-fg-primary);
+    color: var(--color-bg-primary);
+    --tw-ring-color: var(--color-fg-primary);
+}
+html.tema-backstage .tema-entrada .group\/button-group[data-selected][data-hovered] {
+    background-color: var(--color-fg-secondary);
+    --tw-ring-color: var(--color-fg-secondary);
+}
