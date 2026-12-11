@@ -58,6 +58,29 @@ const CAPA_PLANETARIO = "https://kraken.ingresse.com/event/posters/97574/large/1
 const CAPA_REVEILLON = capaSvg("Réveillon", "#0b1d4d", "#c7922b");
 const CAPA_CANTATA = capaSvg("Cantata", "#0f3d2e", "#b3261e");
 
+/** Eventos futuros a mais (nomes fictícios), espalhados pelas próximas semanas. */
+function EXTRAS(): EventoV2[] {
+    const lista: Array<[string, string, string, string, number[]]> = [
+        ["Samba de Domingo", "Casa de Bamba, São Paulo", "#7a1f2b", "#f2a93b", [44]],
+        ["Feira de Vinhos", "Jockey Club, São Paulo", "#3b0d2e", "#9b2d5a", [52, 56]],
+        ["Corrida Noturna 10K", "Marginal Pinheiros, São Paulo", "#0b2a3a", "#1f9bb5", [70]],
+        ["Orquestra de Câmara", "Theatro Municipal, Rio de Janeiro", "#1b1b2f", "#6b5b95", [78]],
+        ["Festa Junina Fora de Época", "Arena Anhembi, São Paulo", "#5a2d0c", "#e3a018", [122]],
+        ["Stand-up: Segunda Rodada", "Teatro Gazeta, São Paulo", "#202020", "#d6452a", [140, 143]],
+        ["Encontro de Food Trucks", "Parque da Juventude, São Paulo", "#164a2b", "#8bc34a", [150]],
+        ["Show Acústico ao Pôr do Sol", "Mirante 9 de Julho, São Paulo", "#4a1942", "#ff8a5b", [166]],
+        ["Balé: O Quebra-Nozes", "Teatro Alfa, São Paulo", "#0d1b4c", "#c9a227", [190, 194, 214]],
+        ["Festival Eletrônico", "Autódromo de Interlagos, São Paulo", "#0a0a23", "#7b2ff7", [212]],
+        ["Natal Iluminado", "Parque Ibirapuera, São Paulo", "#0f3d2e", "#d4af37", [260]],
+        ["Pagode na Laje", "Clube Homs, São Paulo", "#3a1c0f", "#e86f2c", [284]],
+        ["Cinema ao Ar Livre", "Praça Roosevelt, São Paulo", "#101820", "#f2aa4c", [300]],
+        ["Show de Mágica Infantil", "Teatro Folha, São Paulo", "#26115a", "#ff5fa2", [330, 334]],
+        ["Pré-Réveillon na Praia", "Praia do Forte, Bahia", "#002b49", "#25a7a1", [430]],
+        ["Ressaca de Ano-Novo", "Clube Atlético Paulistano, São Paulo", "#2e2e2e", "#f05454", [520]],
+    ];
+    return lista.map(([nome, local, de, ate, horas], i) => ({ id: String(53200 + i * 7), nome, local, capa: capaSvg(nome.split(" ")[0], de, ate), sessoes: sessoes(...horas) }));
+}
+
 /** Cada evento é diferente (nome e capa); variam o número de sessões e a situação de cada uma. */
 export const EVENTOS_V2: EventoV2[] = [
     // Seis sessões no dia: cinco com a entrada aberta e a última ainda por abrir.
@@ -86,6 +109,8 @@ export const EVENTOS_V2: EventoV2[] = [
             { id: "s2", inicio: dataFixa(anoReveillon + 1, 0, 1, 16) },
         ],
     },
+    // Volume (PROPOSTA de período): mais eventos futuros, para testar a lista com 25 eventos.
+    ...EXTRAS(),
 ];
 
 export const janelaDe = (s: SessaoV2) => {
@@ -211,7 +236,7 @@ const CURADOS: Record<string, Array<Omit<IngressoEntrada, "id" | "sessaoId" | "c
 
 function gerarV2(e: EventoV2): IngressoEntrada[] {
     const r = aleatorio(Number(e.id));
-    const perfil = PERFIL[e.id];
+    const perfil = PERFIL[e.id] ?? { qtd: 12, origens: ["site", "app"] as Plataforma[] };
     const lista: IngressoEntrada[] = [];
     for (const [si, sessao] of e.sessoes.entries()) {
     const { abre } = janelaDe(sessao);

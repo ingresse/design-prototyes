@@ -79,6 +79,15 @@ const VAZIO_PERIODO: Record<Periodo, { titulo: string; descricao: string; acao?:
     todos: { titulo: "Nenhum evento por aqui", descricao: "Quando houver eventos atuais ou futuros, eles aparecem aqui." },
 };
 
+/** Busca de eventos (nome ou ID). Copy do agente de writing. */
+const TXT_BUSCA_EVENTO = {
+    rotulo: "Filtrar lista de eventos por nome ou ID",
+    placeholder: "Nome ou ID do evento",
+    vazioTitulo: "Nenhum evento encontrado",
+    vazioDescricao: (t: string) => `Nenhum evento com "${t}" neste período. Confira o nome ou o ID, ou mude o período.`,
+    limpar: "Limpar busca de eventos",
+};
+
 /** Lista vazia só por causa do filtro de status. Copy do agente de writing. */
 const TXT_VAZIO = {
     validados: { titulo: "Nenhuma entrada validada ainda", descricao: "Quando alguém desta lista entrar, o ingresso aparece aqui." },
@@ -132,8 +141,11 @@ export function EntradaOrganizacao() {
     /** Onde a busca procura: eventos atuais e futuros. */
     const ativos = eventosAtivos();
     /** O que a lista de eventos mostra: o período escolhido (o evento escolhido sempre aparece). */
+    /** Busca de eventos (nome ou ID), ao lado do seletor de período. */
+    const [buscaEvento, setBuscaEvento] = useState("");
     const doPeriodo = (() => {
-        const lista = eventosDoPeriodo(periodo);
+        const q = normalizar(buscaEvento.trim());
+        const lista = eventosDoPeriodo(periodo).filter((e) => !q || normalizar(e.nome).includes(q) || e.id.includes(q));
         const sel = eventoId ? ativos.find((e) => e.id === eventoId) : undefined;
         return sel && !lista.some((e) => e.id === sel.id) ? [sel, ...lista] : lista;
     })();
@@ -306,6 +318,8 @@ export function EntradaOrganizacao() {
                         <PreviaEventos
                             periodo={periodo}
                             onPeriodo={setPeriodo}
+                            buscaEvento={buscaEvento}
+                            onBuscaEvento={setBuscaEvento}
                             eventos={doPeriodo}
                             selecionado={eventoId}
                             sessao={sessao}
@@ -321,7 +335,11 @@ export function EntradaOrganizacao() {
 
                     {/* Título e campo, sempre no mesmo lugar. Celular: a seção se desfaz (contents) para só o campo ficar
                         preso no topo ao rolar; o filtro de eventos vira uma faixa de chips logo abaixo. */}
-                    <section aria-labelledby="busca-pessoa" className="flex flex-col gap-3 max-md:contents">
+                    {/* A busca de pessoa nunca sai da tela: fica presa no topo ao rolar (abaixo do cabeçalho), em todos os tamanhos. */}
+                    <section
+                        aria-labelledby="busca-pessoa"
+                        className="flex flex-col gap-3 max-md:contents md:sticky md:top-[61px] md:z-20 md:-mx-6 md:-my-3 md:bg-[var(--entrada-fundo-pagina)] md:px-6 md:py-3 xl:top-[73px]"
+                    >
                         <h2 id="busca-pessoa" className="text-md font-semibold text-primary max-md:-mb-2 md:text-lg">
                             Busque uma pessoa ou um ingresso
                         </h2>
@@ -347,9 +365,9 @@ export function EntradaOrganizacao() {
                     {/* Celular, sem evento e sem busca: os eventos em operação, como no desktop. Tocar entra no evento. */}
                     {celular && ativos.length > 0 && !eventoSel && !buscado && !curto && (
                         <section aria-labelledby="eventos-celular" className="flex flex-col gap-3 pt-2">
-                            <CabecalhoEventos id="eventos-celular" periodo={periodo} onPeriodo={setPeriodo} total={doPeriodo.length} celular />
+                            <CabecalhoEventos id="eventos-celular" periodo={periodo} onPeriodo={setPeriodo} buscaEvento={buscaEvento} onBuscaEvento={setBuscaEvento} total={doPeriodo.length} celular />
                             {doPeriodo.length === 0 ? (
-                                <VazioPeriodo periodo={periodo} onPeriodo={setPeriodo} />
+                                buscaEvento.trim() ? <VazioBuscaEvento termo={buscaEvento} onLimpar={() => setBuscaEvento("")} /> : <VazioPeriodo periodo={periodo} onPeriodo={setPeriodo} />
                             ) : (
                                 <ListaEventosCelular eventos={doPeriodo} onEscolher={(id) => escolherEvento(id)} />
                             )}
@@ -534,6 +552,8 @@ export function EntradaOrganizacao() {
 function PreviaEventos({
     periodo,
     onPeriodo,
+    buscaEvento,
+    onBuscaEvento,
     eventos,
     selecionado,
     sessao,
@@ -542,47 +562,62 @@ function PreviaEventos({
 }: {
     periodo: Periodo;
     onPeriodo: (p: Periodo) => void;
+    buscaEvento: string;
+    onBuscaEvento: (t: string) => void;
     eventos: EventoV2[];
     selecionado: string | null;
     sessao: string | null;
     onEscolher: (id: string) => void;
     onEscolherSessao: (eventoId: string, chave: string | null) => void;
 }) {
-    const [aberto, setAberto] = useState(false);
-    useEffect(() => setAberto(false), [periodo]);
-    // O evento escolhido nunca fica escondido atrás do "Mostrar todos".
-    const indiceSel = eventos.findIndex((e) => e.id === selecionado);
-    const expandido = aberto || indiceSel >= 3;
-    const terceiroVisivel = expandido || indiceSel === 2;
+    // A lista tem altura máxima (duas fileiras) e rola por dentro: com 25 eventos, a busca de pessoa continua à vista.
+    const caixa = useRef<HTMLDivElement>(null);
+    const [temMais, setTemMais] = useState(false);
+    const medir = () => {
+        const c = caixa.current;
+        if (c) setTemMais(c.scrollHeight - c.scrollTop - c.clientHeight > 4);
+    };
+    useEffect(() => {
+        medir();
+        if (caixa.current) caixa.current.scrollTop = 0;
+    }, [periodo, buscaEvento, eventos.length]);
+    // O evento escolhido sempre fica à vista dentro da lista.
+    useEffect(() => {
+        const c = caixa.current;
+        const el = c?.querySelector<HTMLElement>("[data-card][aria-pressed=true]")?.closest("li");
+        if (c && el && (el.offsetTop < c.scrollTop || el.offsetTop + el.offsetHeight > c.scrollTop + c.clientHeight)) c.scrollTo({ top: el.offsetTop - 4 });
+    }, [selecionado]);
     return (
         <section aria-labelledby="previa-eventos" className="flex flex-col gap-3">
-            <CabecalhoEventos id="previa-eventos" periodo={periodo} onPeriodo={onPeriodo} total={eventos.length} />
-            {eventos.length === 0 && <VazioPeriodo periodo={periodo} onPeriodo={onPeriodo} />}
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {eventos.map((e, i) => (
-                    <li key={e.id} className={cx(!expandido && (i >= 3 ? "hidden" : i === 2 && !terceiroVisivel ? "hidden xl:block" : undefined))}>
-                        <CardEvento
-                            evento={e}
-                            selecionado={selecionado === e.id}
-                            sessao={selecionado === e.id ? sessao : null}
-                            onClick={() => onEscolher(e.id)}
-                            onEscolherSessao={(chave) => onEscolherSessao(e.id, chave)}
-                        />
-                    </li>
-                ))}
-            </ul>
-            {eventos.length > 2 && (
-                <Button
-                    size="sm"
-                    color="link-gray"
-                    iconTrailing={expandido ? ChevronUp : ChevronDown}
-                    onClick={() => setAberto((a) => !a)}
-                    aria-expanded={expandido}
-                    isDisabled={indiceSel >= 3}
-                    className={cx("self-end", eventos.length <= 3 && "xl:hidden")}
-                >
-                    {expandido ? "Mostrar menos" : `Mostrar todos os ${eventos.length} eventos`}
-                </Button>
+            <CabecalhoEventos id="previa-eventos" periodo={periodo} onPeriodo={onPeriodo} buscaEvento={buscaEvento} onBuscaEvento={onBuscaEvento} total={eventos.length} />
+            {eventos.length === 0 ? (
+                buscaEvento.trim() ? <VazioBuscaEvento termo={buscaEvento} onLimpar={() => onBuscaEvento("")} /> : <VazioPeriodo periodo={periodo} onPeriodo={onPeriodo} />
+            ) : (
+                <div className="relative">
+                    <div ref={caixa} onScroll={medir} className="relative max-h-[244px] overflow-y-auto overscroll-contain rounded-xl p-0.5 [scrollbar-width:thin]">
+                        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                            {eventos.map((e) => (
+                                <li key={e.id}>
+                                    <CardEvento
+                                        evento={e}
+                                        selecionado={selecionado === e.id}
+                                        sessao={selecionado === e.id ? sessao : null}
+                                        onClick={() => onEscolher(e.id)}
+                                        onEscolherSessao={(chave) => onEscolherSessao(e.id, chave)}
+                                    />
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                    {/* Dica de que há mais eventos abaixo (some no fim da lista). */}
+                    <span
+                        aria-hidden="true"
+                        className={cx(
+                            "pointer-events-none absolute inset-x-0 bottom-0 h-12 rounded-b-xl bg-gradient-to-t from-[var(--entrada-fundo-pagina)] to-transparent transition-opacity duration-150",
+                            temMais ? "opacity-100" : "opacity-0",
+                        )}
+                    />
+                </div>
             )}
         </section>
     );
@@ -846,11 +881,27 @@ function ModalSessaoFechada({ sessao, onFechar, paraValidar = false }: { sessao:
     );
 }
 
-/** Título da lista de eventos (muda com o período), contagem e o seletor de período (PROPOSTA). */
-function CabecalhoEventos({ id, periodo, onPeriodo, total, celular = false }: { id: string; periodo: Periodo; onPeriodo: (p: Periodo) => void; total: number; celular?: boolean }) {
+/** Título da lista de eventos (muda com o período), contagem, busca de eventos e o seletor de período (PROPOSTA). */
+function CabecalhoEventos({
+    id,
+    periodo,
+    onPeriodo,
+    buscaEvento,
+    onBuscaEvento,
+    total,
+    celular = false,
+}: {
+    id: string;
+    periodo: Periodo;
+    onPeriodo: (p: Periodo) => void;
+    buscaEvento: string;
+    onBuscaEvento: (t: string) => void;
+    total: number;
+    celular?: boolean;
+}) {
     const titulo = PERIODOS.find((x) => x.id === periodo)!.titulo;
     return (
-        <div className={cx("flex gap-3", celular ? "flex-col" : "items-center justify-between")}>
+        <div className={cx("flex gap-3", celular ? "flex-col" : "flex-wrap items-center justify-between")}>
             <div className="flex items-center gap-2">
                 <h2 id={id} className={cx("font-semibold text-primary", celular ? "text-md" : "text-lg")}>
                     {titulo}
@@ -859,22 +910,48 @@ function CabecalhoEventos({ id, periodo, onPeriodo, total, celular = false }: { 
                     {total}
                 </Badge>
             </div>
-            <div className={cx(celular ? "w-full" : "w-56 shrink-0")}>
-                <Select
-                    size="sm"
-                    aria-label="Período dos eventos"
-                    popoverClassName="tema-entrada"
-                    selectedKey={periodo}
-                    onSelectionChange={(k) => k && onPeriodo(k as Periodo)}
-                    items={PERIODOS}
-                >
-                    {(item) => (
-                        <Select.Item id={item.id} selectionIndicator="none">
-                            {item.label}
-                        </Select.Item>
-                    )}
-                </Select>
+            <div className={cx("flex gap-3", celular ? "flex-col" : "items-center")}>
+                <div className={cx(celular ? "w-full" : "w-64")}>
+                    <Input
+                        size="sm"
+                        aria-label={TXT_BUSCA_EVENTO.rotulo}
+                        icon={SearchLg}
+                        placeholder={TXT_BUSCA_EVENTO.placeholder}
+                        value={buscaEvento}
+                        onChange={onBuscaEvento}
+                        wrapperClassName="dark:bg-secondary"
+                    />
+                </div>
+                <div className={cx(celular ? "w-full" : "w-56 shrink-0")}>
+                    <Select
+                        size="sm"
+                        aria-label="Período dos eventos"
+                        popoverClassName="tema-entrada"
+                        selectedKey={periodo}
+                        onSelectionChange={(k) => k && onPeriodo(k as Periodo)}
+                        items={PERIODOS}
+                    >
+                        {(item) => (
+                            <Select.Item id={item.id} selectionIndicator="none">
+                                {item.label}
+                            </Select.Item>
+                        )}
+                    </Select>
+                </div>
             </div>
+        </div>
+    );
+}
+
+/** Nenhum evento bate com a busca de eventos. */
+function VazioBuscaEvento({ termo, onLimpar }: { termo: string; onLimpar: () => void }) {
+    return (
+        <div className="flex flex-col items-start gap-1 rounded-xl bg-primary p-4 ring-1 ring-border-secondary ring-inset">
+            <p className="text-sm font-semibold text-primary">{TXT_BUSCA_EVENTO.vazioTitulo}</p>
+            <p className="text-sm text-tertiary">{TXT_BUSCA_EVENTO.vazioDescricao(termo.trim())}</p>
+            <Button size="sm" color="link-gray" className="mt-2 min-h-11 md:min-h-0" onClick={onLimpar}>
+                {TXT_BUSCA_EVENTO.limpar}
+            </Button>
         </div>
     );
 }
