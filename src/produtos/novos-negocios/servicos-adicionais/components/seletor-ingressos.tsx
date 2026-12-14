@@ -1,7 +1,7 @@
 import { Checkbox as AriaCheckbox, CheckboxGroup as AriaCheckboxGroup, Label as AriaLabel } from "react-aria-components";
 import { CheckboxBase } from "@/components/base/checkbox/checkbox";
 import { cx } from "@/utils/cx";
-import { brl, type Servico } from "../data/servicos";
+import { brl, precoIngresso, type Servico } from "../data/servicos";
 
 /**
  * Proteção de compra: no lugar dos valores, a lista dos ingressos da pessoa, com caixa de seleção.
@@ -10,7 +10,6 @@ import { brl, type Servico } from "../data/servicos";
  * Selecionado, o card ganha a borda vermelha da marca.
  */
 export function SeletorIngressos({ servico, selecionados, onChange }: { servico: Servico; selecionados: string[]; onChange: (ids: string[]) => void }) {
-    const percentual = servico.percentual ?? 0;
     return (
         <AriaCheckboxGroup value={selecionados} onChange={onChange} className="flex flex-col gap-4">
             <AriaLabel className="text-lg font-semibold text-primary">{servico.pergunta}</AriaLabel>
@@ -37,7 +36,7 @@ export function SeletorIngressos({ servico, selecionados, onChange }: { servico:
                                 {/* Só o nome do ingresso, como na lista de ingressos do desktop (FESTIVAL AURORA | PISTA | (28/11)):
                                     os ingressos que a pessoa já tem na Carteira */}
                                 <span className="min-w-0 flex-1 text-md text-primary uppercase">{ingresso.nome}</span>
-                                <span className="text-md text-primary tabular-nums">{brl(ingresso.valor * percentual)}</span>
+                                <span className="text-md text-primary tabular-nums">{brl(precoIngresso(servico, ingresso))}</span>
                             </>
                         )}
                     </AriaCheckbox>

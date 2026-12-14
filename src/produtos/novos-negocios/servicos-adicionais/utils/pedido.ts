@@ -1,4 +1,4 @@
-import { EVENTO, HUBS, HUB_PADRAO, SERVICOS, servicoNoEvento, valorFinal, type Evento, type Servico, type ServicoId } from "../data/servicos";
+import { EVENTO, HUBS, HUB_PADRAO, SERVICOS, precoIngresso, servicoNoEvento, valorFinal, type Evento, type Servico, type ServicoId } from "../data/servicos";
 import { escolherHub } from "./contratados";
 
 /**
@@ -37,7 +37,7 @@ export interface ItemPedido {
 /** Pacote precisa ser um dos oferecidos; crédito/recarga respeita mínimo e máximo. */
 export const valorValido = (servico: Servico, valor: number) =>
     servico.ingressos?.length
-        ? valor > 0 && valor <= servico.ingressos.reduce((t, i) => t + i.valor * (servico.percentual ?? 0), 0) + 0.001
+        ? valor > 0 && valor <= servico.ingressos.reduce((t, i) => t + precoIngresso(servico, i), 0) + 0.001
         : servico.pacotes
           ? servico.valores.includes(valor)
           : valor >= servico.minimo && valor <= servico.maximo;
@@ -49,11 +49,11 @@ export function lerPedido(id: string | undefined, params: URLSearchParams): Item
     if (!servico.ingressos?.length) return { servico, valor };
     // Proteção: os ingressos escolhidos vêm na URL; sem eles (link antigo), conta pelo valor
     const ids = (params.get("ingressos") ?? "").split(",").filter((id) => servico.ingressos?.some((i) => i.id === id));
-    return { servico, valor, ingressos: ids.length || Math.max(1, Math.round(valor / ((servico.ingressos[0].valor || 1) * (servico.percentual ?? 1)))) };
+    return { servico, valor, ingressos: ids.length || Math.max(1, Math.round(valor / (precoIngresso(servico, servico.ingressos[0]) || 1))) };
 }
 
 export const totalPedido = ({ servico, valor }: ItemPedido) => valorFinal(servico, valor);
 
 /** Nome do item no resumo: "Crédito Uber" ou "Fotos do rolê · 15 fotos". */
 export const nomeItem = ({ servico, valor, ingressos }: ItemPedido) =>
-    ingressos ? `${servico.item} · ${ingressos} ${ingressos === 1 ? "ingresso" : "ingressos"}` : servico.pacotes?.[valor] ? `${servico.item} · ${servico.pacotes[valor]}` : servico.item;
+    ingressos ? `${servico.item} · ${ingressos} ${ingressos === 1 ? (servico.unidade?.um ?? "ingresso") : (servico.unidade?.varios ?? "ingressos")}` : servico.pacotes?.[valor] ? `${servico.item} · ${servico.pacotes[valor]}` : servico.item;

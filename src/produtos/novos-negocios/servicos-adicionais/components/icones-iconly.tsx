@@ -186,3 +186,13 @@ export function IconlyCadeado({ className }: IconeProps) {
         </svg>
     );
 }
+
+/** Celular, no traço do Iconly Light (o pacote não tem um celular simples): selo do Bolso Protegido. */
+export function IconlyCelular({ className }: IconeProps) {
+    return (
+        <svg {...base} className={className}>
+            <rect x="6.25" y="2.75" width="11.5" height="18.5" rx="3" />
+            <path d="M10.5 18.25h3" />
+        </svg>
+    );
+}
