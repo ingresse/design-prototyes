@@ -212,16 +212,16 @@ const CURADOS: Record<string, Array<Omit<IngressoEntrada, "id" | "sessaoId" | "c
         { nome: "Lucas Prado", email: "lucas.prado@email.com", documento: "614.205.873-18", plataforma: "site", ...grupo("pista", "pista-inteira"), validacao: null, sufixo: "908" },
         { nome: "Lucas Prado", email: "lucas.prado@email.com", documento: "614.205.873-18", plataforma: "app", ...grupo("pista-premium", "premium-inteira"), validacao: null, sufixo: "909", sessao: "s3" },
     ],
-    // Mesma pessoa em dois eventos diferentes (online e promoters).
+    // Mesma pessoa em dois eventos diferentes, em dias diferentes (online hoje; lista de promoter no dia 20).
     "48213": [
         { nome: "Mariana Duarte", email: "mariana.duarte@email.com", documento: "318.402.557-21", plataforma: "site", ...grupo("pista", "pista-inteira"), validacao: null, sufixo: "901" },
-        // Mesma pessoa em dois eventos (online num, PDV no outro).
+        // Mesma pessoa em dois eventos, em dias diferentes (online hoje; PDV no dia 16).
         { nome: "Rafael Monteiro", email: "rafael.monteiro@email.com", documento: "227.915.648-03", plataforma: "app", ...grupo("pista-premium", "premium-inteira"), validacao: null, sufixo: "902" },
     ],
-    "48215": [{ nome: "Mariana Duarte", email: "mariana.duarte@email.com", documento: "318.402.557-21", plataforma: "cortesia", ...grupo("camarote", "camarote-open-bar"), validacao: null, sufixo: "904" }],
+    "53235": [{ nome: "Mariana Duarte", email: "mariana.duarte@email.com", documento: "318.402.557-21", plataforma: "cortesia", ...grupo("camarote", "camarote-open-bar"), validacao: null, sufixo: "904" }],
+    "53200": [{ nome: "Rafael Monteiro", email: "rafael.monteiro@email.com", documento: "227.915.648-03", plataforma: "pdv", ...grupo("pista", "pista-meia"), validacao: null, sufixo: "903" }],
     // Um resultado só, já validado.
     "51027": [
-        { nome: "Rafael Monteiro", email: "rafael.monteiro@email.com", documento: "227.915.648-03", plataforma: "pdv", ...grupo("pista", "pista-meia"), validacao: null, sufixo: "903" },
         { nome: "Otávio Lemos", email: "otavio.lemos@email.com", documento: "406.118.392-70", plataforma: "bilheteria", ...grupo("pista", "pista-inteira"), validacao: { em: emHoras(-0.5), canal: "app", por: "Carla (Portão 1)" }, sufixo: "905" },
     ],
     // Só em eventos fora da busca: não aparece.
@@ -234,17 +234,45 @@ const CURADOS: Record<string, Array<Omit<IngressoEntrada, "id" | "sessaoId" | "c
     "48230": [{ nome: "Beatriz Nogueira", email: "beatriz.nogueira@email.com", documento: "519.730.284-66", plataforma: "app", ...grupo("pista-premium", "premium-meia"), validacao: null, sufixo: "907" }],
 };
 
+/**
+ * Nomes sem repetição na organização inteira: uma pessoa não pode estar em dois eventos ao mesmo tempo, e homônimos
+ * com CPFs diferentes confundem quem testa. Todas as combinações nome + sobrenome são embaralhadas uma vez (semente
+ * fixa) e cada evento recebe uma fatia própria, na ordem de EVENTOS_V2, independente da ordem em que é aberto.
+ * A mesma pessoa em mais de um ingresso só existe nos casos curados (CURADOS), conferidos à mão.
+ */
+const qtdPorSessao = (id: string) => (PERFIL[id] ?? { qtd: 12 }).qtd;
+const NOMES_UNICOS = (() => {
+    const todos = PRE.flatMap((p) => SOB.map((s) => `${p} ${s}`));
+    const r = aleatorio(20261214);
+    for (let i = todos.length - 1; i > 0; i--) {
+        const j = Math.floor(r() * (i + 1));
+        [todos[i], todos[j]] = [todos[j], todos[i]];
+    }
+    return todos;
+})();
+const INICIO_DOS_NOMES: Record<string, number> = (() => {
+    const inicio: Record<string, number> = {};
+    let n = 0;
+    for (const e of EVENTOS_V2) {
+        inicio[e.id] = n;
+        n += qtdPorSessao(e.id) * e.sessoes.length;
+    }
+    if (n > NOMES_UNICOS.length) throw new Error(`Faltam nomes: ${n} ingressos para ${NOMES_UNICOS.length} nomes`);
+    return inicio;
+})();
+
 function gerarV2(e: EventoV2): IngressoEntrada[] {
     const r = aleatorio(Number(e.id));
     const perfil = PERFIL[e.id] ?? { qtd: 12, origens: ["site", "app"] as Plataforma[] };
     const lista: IngressoEntrada[] = [];
+    let proximoNome = INICIO_DOS_NOMES[e.id];
     for (const [si, sessao] of e.sessoes.entries()) {
     const { abre } = janelaDe(sessao);
     const ate = Math.min(Date.now(), janelaDe(sessao).fecha);
     const operou = situacaoSessao(sessao) !== "nao-comecou";
     for (let n = 0; n < perfil.qtd; n++) {
         const i = si * 100 + n;
-        const nome = `${PRE[Math.floor(r() * PRE.length)]} ${SOB[Math.floor(r() * SOB.length)]}`;
+        const nome = NOMES_UNICOS[proximoNome++];
         const [primeiro, ...resto] = semAcento(nome).toLowerCase().split(" ");
         const plataforma = perfil.origens[Math.floor(r() * perfil.origens.length)];
         const sorteio = r();
