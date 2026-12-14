@@ -617,6 +617,7 @@ function AreaEventos({
                                 sessao={sessao}
                                 onEscolher={onEscolher}
                                 onEscolherSessao={onEscolherSessao}
+                                dicaSobreFundo
                             />
                         </div>
                     </motion.div>

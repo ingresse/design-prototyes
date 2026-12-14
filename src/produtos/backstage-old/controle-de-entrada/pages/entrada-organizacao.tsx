@@ -568,6 +568,7 @@ export function PreviaEventos({
     sessao,
     onEscolher,
     onEscolherSessao,
+    dicaSobreFundo = false,
 }: {
     periodo: Periodo;
     onPeriodo: (p: Periodo) => void;
@@ -578,6 +579,8 @@ export function PreviaEventos({
     sessao: string | null;
     onEscolher: (id: string) => void;
     onEscolherSessao: (eventoId: string, chave: string | null) => void;
+    /** V3: a parte de baixo do degradê é sólida, para "Mais N eventos" nunca ficar por cima de um card. */
+    dicaSobreFundo?: boolean;
 }) {
     // A lista tem altura máxima (três fileiras) e rola por dentro: com 25 eventos, a busca de pessoa continua à vista.
     const caixa = useRef<HTMLDivElement>(null);
@@ -626,7 +629,8 @@ export function PreviaEventos({
                     <span
                         aria-hidden="true"
                         className={cx(
-                            "pointer-events-none absolute inset-x-0 bottom-0 h-16 rounded-b-xl bg-gradient-to-t from-[var(--entrada-fundo-pagina)] to-transparent transition-opacity duration-150",
+                            "pointer-events-none absolute inset-x-0 bottom-0 rounded-b-xl bg-gradient-to-t from-[var(--entrada-fundo-pagina)] to-transparent transition-opacity duration-150",
+                            dicaSobreFundo ? "z-20 h-28 from-50%" : "h-16",
                             temMais ? "opacity-100" : "opacity-0",
                         )}
                     />
@@ -638,7 +642,7 @@ export function PreviaEventos({
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={{ opacity: 0, y: 4 }}
                                 transition={{ duration: 0.15 }}
-                                className="absolute bottom-2 left-1/2 -translate-x-1/2"
+                                className={cx("absolute left-1/2 -translate-x-1/2", dicaSobreFundo ? "z-30 bottom-1.5" : "bottom-2")}
                             >
                                 <Button
                                     size="sm"
