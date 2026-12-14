@@ -304,6 +304,13 @@ export function atualizarIngressos(eventoId: string, fn: (lista: IngressoEntrada
     ouvintes.forEach((o) => o());
 }
 
+/** Reinicia a experiência: descarta validações e desfazimentos feitos e volta aos ingressos iniciais. */
+export function reiniciarIngressos() {
+    store.clear();
+    versao++;
+    ouvintes.forEach((o) => o());
+}
+
 export function useVersaoIngressos(): number {
     return useSyncExternalStore(
         (fn) => {

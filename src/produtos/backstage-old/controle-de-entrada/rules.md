@@ -1,9 +1,8 @@
 # Controle de entrada: regras
 
-> **Rota:** `/backstage-old/controle-de-entrada/v2` (organização). Os links antigos (`/backstage-old/controle-de-entrada` e `…/v2/evento`) levam para ela.
+> **Rota:** `/backstage-old/controle-de-entrada`. Os links antigos (`…/v2`, `…/v2/evento`, `…/v3`) levam para ela.
 > **No menu:** menu da organização › Entrada. O menu do evento voltou a ter só "Gerenciamento de cotas" (sem o grupo Operação).
-> **Versão em uso:** V2 só no nível da organização, desde 10/12/2026. A V1 e o nível do evento foram descartados; as regras CEN abaixo ficam como histórico e valem para a linha e o modal onde a V2 não as muda.
-> **V3 (experimento):** `/backstage-old/controle-de-entrada/v3`, a V2 com os eventos recolhendo (CEV3). Fica fora do menu; a V2 não muda.
+> **Versão em uso:** uma só, desde 14/12/2026: a antiga V3 (CEV3), que segue para validação e teste. A V1 e a V2 foram apagadas do código; as regras CEN e CEV2 abaixo ficam porque a tela atual herda delas tudo o que a V3 não muda.
 > **Revisado em:** 2026-12-14
 
 ## O que é
@@ -111,10 +110,13 @@ Dados: 8 eventos fictícios, cada um com nome e capa próprios, com horários re
 - Nome "Entrada" no menu da organização.
 - Exportar e imprimir só no nível do evento.
 
-## V3: eventos com recolhimento progressivo (14/12/2026, EXPERIMENTO)
+## V3: eventos com recolhimento progressivo (14/12/2026, versão em uso)
 
 Feedback do critique: os eventos ocupam espaço demais e a busca e os resultados precisam de destaque. A V3 é a V2
-(`pages/entrada-organizacao.tsx`, que só passou a exportar as peças reaproveitadas) com a área de eventos recolhendo. _(pages/entrada-organizacao-v3.tsx)_
+com a área de eventos recolhendo. Desde 14/12/2026 é a única versão: a página é `pages/controle-de-entrada.tsx` e as
+peças que vinham da V2 ficaram em `components/eventos-entrada.tsx`.
+
+- **CEV3-09** (14/12/2026) Entrar pelo menu da organização › Entrada reinicia a experiência: as validações e os desfazimentos feitos voltam ao estado inicial, a busca e o recorte saem da URL e a tela volta aberta, como na primeira vez. A tela só troca a URL com "replace", então buscar e filtrar não reiniciam nada; o reinício vem da navegação "push" do menu. _(pages/controle-de-entrada.tsx, data/entrada-v2.ts `reiniciarIngressos`)_
 
 - **CEV3-01** Ao entrar, tudo como na V2: cards abertos, período, busca de eventos e o campo de pessoa, sem resultados. O campo não ganha foco sozinho, senão os cards recolheriam antes de a pessoa ver os eventos. Abrindo com busca ou recorte na URL (q, e, s), a tela já entra recolhida.
 - **CEV3-02** (revisada em 14/12/2026) Focar o campo de pessoa recolhe os cards antes de a pessoa digitar. No lugar deles fica uma faixa compacta, e a faixa inteira é um botão que reabre os cards. A faixa mostra:
