@@ -720,7 +720,8 @@ function FaixaEventos({
                 <div className="flex min-w-0 flex-col gap-0.5">
                     <p id="faixa-contexto" className="flex min-w-0 text-sm font-semibold text-primary">
                         <span className="truncate">{evento.nome}</span>
-                        <span className={cx("shrink-0 whitespace-pre", !sessaoSel && "font-normal text-tertiary")}> · {sessaoSel ? sessaoCurta(sessaoSel) : "Todas as sessões"}</span>
+                        {/* Sem sessão escolhida, nada ao lado do nome: os horários estão à vista e, sem nenhum marcado, a busca é em todos. */}
+                        {sessaoSel && <span className="shrink-0 whitespace-pre"> · {sessaoCurta(sessaoSel)}</span>}
                     </p>
                     <span className="truncate text-sm text-tertiary tabular-nums">
                         ID {evento.id} · {dataEvento(evento)}
@@ -753,7 +754,7 @@ function FaixaEventos({
             )}
             {/* Divisória e "Trocar evento" secundário, sem seta: não parece um dropdown. */}
             <div className="flex shrink-0 items-center gap-3">
-                <span aria-hidden="true" className="h-6 w-px bg-border-secondary" />
+                {doCard.length > 1 && <span aria-hidden="true" className="h-6 w-px bg-border-secondary" />}
                 <Button size="md" color="secondary" aria-expanded={false} aria-controls="area-eventos" aria-describedby="faixa-contexto" onClick={onExpandir} className="min-h-11 md:min-h-0">
                     Trocar evento
                 </Button>
