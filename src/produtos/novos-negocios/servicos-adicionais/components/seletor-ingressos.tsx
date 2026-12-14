@@ -12,7 +12,10 @@ import { brl, precoIngresso, type Servico } from "../data/servicos";
 export function SeletorIngressos({ servico, selecionados, onChange }: { servico: Servico; selecionados: string[]; onChange: (ids: string[]) => void }) {
     return (
         <AriaCheckboxGroup value={selecionados} onChange={onChange} className="flex flex-col gap-4">
-            <AriaLabel className="text-lg font-semibold text-primary">{servico.pergunta}</AriaLabel>
+            <div className="flex flex-col gap-1">
+                <AriaLabel className="text-lg font-semibold text-primary">{servico.pergunta}</AriaLabel>
+                {servico.perguntaApoio && <p className="text-md text-tertiary">{servico.perguntaApoio}</p>}
+            </div>
             <div className="flex flex-col gap-2">
                 {servico.ingressos?.map((ingresso) => (
                     <AriaCheckbox
@@ -35,7 +38,7 @@ export function SeletorIngressos({ servico, selecionados, onChange }: { servico:
                                 </span>
                                 {/* Só o nome do ingresso, como na lista de ingressos do desktop (FESTIVAL AURORA | PISTA | (28/11)):
                                     os ingressos que a pessoa já tem na Carteira */}
-                                <span className="min-w-0 flex-1 text-md text-primary uppercase">{ingresso.nome}</span>
+                                <span className={cx("min-w-0 flex-1 text-md text-primary", !ingresso.rotulo && "uppercase")}>{ingresso.rotulo ?? ingresso.nome}</span>
                                 <span className="text-md text-primary tabular-nums">{brl(precoIngresso(servico, ingresso))}</span>
                             </>
                         )}

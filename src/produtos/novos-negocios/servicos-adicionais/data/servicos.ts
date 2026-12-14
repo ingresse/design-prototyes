@@ -33,6 +33,8 @@ export interface IngressoProtegivel {
     nome: string;
     /** Pessoa a quem o ingresso está atribuído. */
     titular: string;
+    /** Rótulo da linha no lugar do nome (ex.: "Pista Premium · seu ingresso"), sem caixa alta. */
+    rotulo?: string;
     valor: number;
 }
 
@@ -72,6 +74,8 @@ export interface Servico {
     /** Destaca o primeiro benefício (o desconto) acima dos outros. */
     beneficioPrincipal?: boolean;
     pergunta: string;
+    /** Texto de apoio logo abaixo da pergunta (ex.: a regra de 1 celular por ingresso). */
+    perguntaApoio?: string;
     /** Nome do que se compra, usado no resumo ("Crédito Uber", "Saldo Meep"). */
     item: string;
     valores: number[];
@@ -441,13 +445,14 @@ export const SERVICOS: Record<ServicoId, Servico> = {
             { icone: IconlyCalendario, texto: "Vale da saída de casa até a volta" },
             { icone: IconlyRaio, texto: "Sem franquia e sem carência.", link: "Ver\u00a0condições" },
         ],
-        pergunta: "Quais celulares você quer proteger?",
+        pergunta: "Quais ingressos vão com proteção?",
+        perguntaApoio: "Cada ingresso protege 1 celular, o de quem usar o ingresso no dia.",
         item: "Bolso Protegido",
         valores: [],
         // Um celular por ingresso da pessoa no evento; a proteção fica ligada ao ingresso
         ingressos: [
-            { id: "pista-1", nome: "{nomeCurto} | Pista | ({dataCurta})", titular: "Camila Ferreira Rocha", valor: 240 },
-            { id: "pista-2", nome: "{nomeCurto} | Pista Premium | ({dataCurta})", titular: "Mariana Costa", valor: 240 },
+            { id: "pista-2", nome: "{nomeCurto} | Pista Premium | ({dataCurta})", rotulo: "Pista Premium · seu ingresso", titular: "Mariana Costa", valor: 240 },
+            { id: "pista-1", nome: "{nomeCurto} | Pista | ({dataCurta})", rotulo: "Pista · ingresso sem nome", titular: "", valor: 240 },
         ],
         precoPorIngresso: 9.9,
         unidade: { um: "celular", varios: "celulares" },
