@@ -370,7 +370,7 @@ const hora = (iso: number | string) => {
     return d.getMinutes() ? `${d.getHours()}h${String(d.getMinutes()).padStart(2, "0")}` : `${d.getHours()}h`;
 };
 const ehHoje = (t: number | string) => new Date(t).toDateString() === new Date().toDateString();
-const diaMes = (t: number | string) => {
+export const diaMes = (t: number | string) => {
     const d = new Date(t);
     return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
 };

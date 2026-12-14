@@ -64,6 +64,7 @@ import { Transacoes3 } from "../relatorios/pages/Transacoes3";
 import { Transferencias } from "../relatorios/pages/Transferencias";
 import { VendasPorGrupo } from "../relatorios/pages/VendasPorGrupo";
 import { EntradaOrganizacao } from "../controle-de-entrada/pages/entrada-organizacao";
+import { EntradaOrganizacaoV3 } from "../controle-de-entrada/pages/entrada-organizacao-v3";
 import { ExperimentoImportacao } from "../importacao-em-lote/components/ui-importacao";
 import { ImportarPlanilha } from "../importacao-em-lote/pages/importar-planilha";
 import { IngressosImportacao } from "../importacao-em-lote/pages/ingressos";
@@ -114,6 +115,8 @@ export function BackstageOldRotas() {
                                         {/* Experimento: Controle de entrada V2. Busca no nível da organização e a tela do evento com Desfazer sempre visível. */}
                                         <Route path="controle-de-entrada/v2" element={<EntradaOrganizacao />} />
                                         <Route path="controle-de-entrada/v2/evento" element={<Navigate to="/backstage-old/controle-de-entrada/v2" replace />} />
+                                        {/* Experimento: Controle de entrada V3. A V2 com os eventos recolhendo ao buscar ou escolher evento/sessão. */}
+                                        <Route path="controle-de-entrada/v3" element={<EntradaOrganizacaoV3 />} />
                                         {/* Experimento: criar ingressos automaticamente por planilha, na tela de Ingressos do evento "Seleção Feminina em Campo". */}
                                         <Route path="importacao-em-lote" element={<ExperimentoImportacao />}>
                                             <Route index element={<IngressosImportacao />} />

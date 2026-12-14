@@ -48,11 +48,11 @@ import {
 import { OPERADOR_APP_SIMULADO, normalizar, plural, type IngressoEntrada } from "../data/ingressos-entrada";
 import { ControleDeEntrada, Vazio } from "./controle-de-entrada";
 
-type Consulta = "ociosa" | "carregando" | "ok" | "erro";
-type FiltroStatus = "todos" | "nao-validados" | "validados";
+export type Consulta = "ociosa" | "carregando" | "ok" | "erro";
+export type FiltroStatus = "todos" | "nao-validados" | "validados";
 
 /** Filtro de status da lista, no padrão de grupo de botões do Backstage (rótulos da V1). */
-const STATUS: Array<{ id: FiltroStatus; label: string }> = [
+export const STATUS: Array<{ id: FiltroStatus; label: string }> = [
     { id: "todos", label: "Todos" },
     { id: "nao-validados", label: "Não validados" },
     { id: "validados", label: "Validados" },
@@ -63,13 +63,13 @@ const ATRASO_BUSCA = 700;
 const ATRASO_ACAO = 1100;
 
 /** PROPOSTA (feedback da operação, 11/12/2026): período dos eventos. Copy do agente de writing. */
-const PERIODOS: Array<{ id: Periodo; label: string; titulo: string }> = [
+export const PERIODOS: Array<{ id: Periodo; label: string; titulo: string }> = [
     { id: "agora", label: "Entrada aberta agora", titulo: "Eventos em operação agora" },
     { id: "hoje", label: "Hoje (até a madrugada)", titulo: "Eventos de hoje" },
     { id: "semana", label: "Próximos 7 dias", titulo: "Eventos dos próximos 7 dias" },
     { id: "todos", label: "Atuais e futuros", titulo: "Eventos atuais e futuros" },
 ];
-const VAZIO_PERIODO: Record<Periodo, { titulo: string; descricao: string; acao?: { label: string; para: Periodo } }> = {
+export const VAZIO_PERIODO: Record<Periodo, { titulo: string; descricao: string; acao?: { label: string; para: Periodo } }> = {
     agora: {
         titulo: "Nenhuma entrada aberta agora",
         descricao: "A entrada abre 2 h antes de cada sessão. A busca continua achando ingressos dos próximos eventos.",
@@ -92,20 +92,20 @@ const TXT_BUSCA_EVENTO = {
 };
 
 /** Dica de rolagem da lista de eventos. Copy do agente de writing. */
-const TXT_MAIS = {
+export const TXT_MAIS = {
     rotulo: (n: number) => (n === 1 ? "Mais 1 evento" : `Mais ${n} eventos`),
     aria: (n: number) => (n === 1 ? "Rolar a lista para mais 1 evento" : `Rolar a lista para mais ${n} eventos`),
 };
 
 /** Lista vazia só por causa do filtro de status. Copy do agente de writing. */
-const TXT_VAZIO = {
+export const TXT_VAZIO = {
     validados: { titulo: "Nenhuma entrada validada ainda", descricao: "Quando alguém desta lista entrar, o ingresso aparece aqui." },
     naoValidados: { titulo: "Todo mundo já entrou", descricao: "Todos os ingressos desta lista já foram validados." },
     acao: "Mostrar todos",
 };
 
 /** Atalhos do painel de simulação: cada um mostra um cenário da busca. */
-const CENARIOS: Array<{ rotulo: string; termo?: string; evento?: string; sessao?: string }> = [
+export const CENARIOS: Array<{ rotulo: string; termo?: string; evento?: string; sessao?: string }> = [
     { termo: "Mariana Duarte", rotulo: "Mesma pessoa em 2 eventos" },
     { termo: "Lucas Prado", rotulo: "Mesma pessoa em 2 sessões" },
     { termo: "Rafael Monteiro", rotulo: "Mesma pessoa: online e PDV" },
@@ -558,7 +558,7 @@ export function EntradaOrganizacao() {
  * fileira visível (3 no desktop, 2 no tablet) e "Mostrar todos" para o resto. O card é o filtro: tocar no card
  * limita a busca ao evento; tocar de novo tira. Evento com várias sessões mostra os horários como chips.
  */
-function PreviaEventos({
+export function PreviaEventos({
     periodo,
     onPeriodo,
     buscaEvento,
@@ -661,12 +661,12 @@ function PreviaEventos({
 
 const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-const dataPorExtenso = (e: EventoV2) => {
+export const dataPorExtenso = (e: EventoV2) => {
     const d = new Date(e.sessoes[0].inicio);
     return `${DIAS[d.getDay()]}, ${d.getDate()} de ${MESES[d.getMonth()]}`;
 };
 
-function CardEvento({
+export function CardEvento({
     evento,
     selecionado,
     sessao,
@@ -738,12 +738,12 @@ function CardEvento({
     );
 }
 
-const chipAtivo = "bg-fg-primary text-bg-primary ring-transparent hover:bg-fg-secondary hover:text-bg-primary";
+export const chipAtivo = "bg-fg-primary text-bg-primary ring-transparent hover:bg-fg-secondary hover:text-bg-primary";
 
-const chip =
+export const chip =
     "inline-flex h-11 min-w-11 xl:h-8 items-center justify-center rounded-md px-2.5 text-sm font-medium tabular-nums ring-1 ring-inset outline-focus-ring transition duration-100 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 bg-primary text-secondary ring-border-primary";
 
-function ChipSessao({ ativo, onPress, children, "aria-label": ariaLabel }: { ativo: boolean; onPress: () => void; children: string; "aria-label": string }) {
+export function ChipSessao({ ativo, onPress, children, "aria-label": ariaLabel }: { ativo: boolean; onPress: () => void; children: string; "aria-label": string }) {
     return (
         <button
             type="button"
@@ -760,7 +760,7 @@ function ChipSessao({ ativo, onPress, children, "aria-label": ariaLabel }: { ati
 /* --------------------------------- Celular --------------------------------- */
 
 /** Abaixo de 768 px: o campo fica preso no topo; os eventos viram uma lista e tocar entra no evento. */
-function useCelular() {
+export function useCelular() {
     const consulta = "(max-width: 767px)";
     const [celular, setCelular] = useState(() => typeof window !== "undefined" && window.matchMedia(consulta).matches);
     useEffect(() => {
@@ -773,7 +773,7 @@ function useCelular() {
 }
 
 /** Celular, estado inicial: os eventos em operação em cards (capa, nome, ID · data). Tocar entra no evento. */
-function ListaEventosCelular({ eventos, onEscolher }: { eventos: EventoV2[]; onEscolher: (id: string) => void }) {
+export function ListaEventosCelular({ eventos, onEscolher }: { eventos: EventoV2[]; onEscolher: (id: string) => void }) {
     return (
         <ul className="flex flex-col gap-3">
             {eventos.map((e) => (
@@ -804,7 +804,7 @@ function ListaEventosCelular({ eventos, onEscolher }: { eventos: EventoV2[]; onE
  * os horários numa faixa horizontal (tocar de novo na sessão escolhida tira o filtro). Sessão que ainda não abriu fica apagada; tocar explica
  * num modal (no desktop é um tooltip).
  */
-function EventoEscolhidoCelular({
+export function EventoEscolhidoCelular({
     evento,
     sessao,
     onVoltar,
@@ -879,7 +879,7 @@ function EventoEscolhidoCelular({
 }
 
 /** Celular: tocar numa sessão que ainda não abriu explica por quê (no desktop, o tooltip faz isso). Copy do agente de writing. */
-function ModalSessaoFechada({ sessao, onFechar, paraValidar = false }: { sessao: SessaoV2 | null; onFechar: () => void; paraValidar?: boolean }) {
+export function ModalSessaoFechada({ sessao, onFechar, paraValidar = false }: { sessao: SessaoV2 | null; onFechar: () => void; paraValidar?: boolean }) {
     return (
         <ModalOverlay isOpen={!!sessao} onOpenChange={(a) => !a && onFechar()} isDismissable className="bg-black/40 backdrop-blur-[16px]">
             <Modal className="max-w-[400px]">
@@ -918,7 +918,7 @@ function ModalSessaoFechada({ sessao, onFechar, paraValidar = false }: { sessao:
 }
 
 /** Título da lista de eventos (muda com o período), contagem, busca de eventos e o seletor de período (PROPOSTA). */
-function CabecalhoEventos({
+export function CabecalhoEventos({
     id,
     periodo,
     onPeriodo,
@@ -1032,7 +1032,7 @@ function CabecalhoEventos({
 }
 
 /** Nenhum evento bate com a busca de eventos. */
-function VazioBuscaEvento({ termo, onLimpar }: { termo: string; onLimpar: () => void }) {
+export function VazioBuscaEvento({ termo, onLimpar }: { termo: string; onLimpar: () => void }) {
     return (
         <div className="flex flex-col items-start gap-1 rounded-xl bg-primary p-4 ring-1 ring-border-secondary ring-inset">
             <p className="text-sm font-semibold text-primary">{TXT_BUSCA_EVENTO.vazioTitulo}</p>
@@ -1045,7 +1045,7 @@ function VazioBuscaEvento({ termo, onLimpar }: { termo: string; onLimpar: () => 
 }
 
 /** Período sem eventos: explica e oferece trocar de período. */
-function VazioPeriodo({ periodo, onPeriodo }: { periodo: Periodo; onPeriodo: (p: Periodo) => void }) {
+export function VazioPeriodo({ periodo, onPeriodo }: { periodo: Periodo; onPeriodo: (p: Periodo) => void }) {
     const v = VAZIO_PERIODO[periodo];
     return (
         <div className="flex flex-col items-start gap-1 rounded-xl bg-primary p-4 ring-1 ring-border-secondary ring-inset">

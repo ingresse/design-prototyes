@@ -3,7 +3,8 @@
 > **Rota:** `/backstage-old/controle-de-entrada/v2` (organização). Os links antigos (`/backstage-old/controle-de-entrada` e `…/v2/evento`) levam para ela.
 > **No menu:** menu da organização › Entrada. O menu do evento voltou a ter só "Gerenciamento de cotas" (sem o grupo Operação).
 > **Versão em uso:** V2 só no nível da organização, desde 10/12/2026. A V1 e o nível do evento foram descartados; as regras CEN abaixo ficam como histórico e valem para a linha e o modal onde a V2 não as muda.
-> **Revisado em:** 2026-12-10
+> **V3 (experimento):** `/backstage-old/controle-de-entrada/v3`, a V2 com os eventos recolhendo (CEV3). Fica fora do menu; a V2 não muda.
+> **Revisado em:** 2026-12-14
 
 ## O que é
 
@@ -109,6 +110,20 @@ Dados: 8 eventos fictícios, cada um com nome e capa próprios, com horários re
 - Quem tem acesso ao "Entrada" da organização pode validar e desfazer em qualquer evento em operação.
 - Nome "Entrada" no menu da organização.
 - Exportar e imprimir só no nível do evento.
+
+## V3: eventos com recolhimento progressivo (14/12/2026, EXPERIMENTO)
+
+Feedback do critique: os eventos ocupam espaço demais e a busca e os resultados precisam de destaque. A V3 é a V2
+(`pages/entrada-organizacao.tsx`, que só passou a exportar as peças reaproveitadas) com a área de eventos recolhendo. _(pages/entrada-organizacao-v3.tsx)_
+
+- **CEV3-01** Ao entrar, tudo como na V2: cards abertos, período, busca de eventos e o campo de pessoa, sem resultados. O campo não ganha foco sozinho, senão os cards recolheriam antes de a pessoa ver os eventos. Abrindo com busca ou recorte na URL (q, e, s), a tela já entra recolhida.
+- **CEV3-02** Focar o campo de pessoa recolhe os cards, antes de digitar. No lugar deles fica uma faixa compacta de uma linha, "6 eventos em operação · Todas as sessões" (o texto muda com o período: "4 eventos hoje", "9 eventos nos próximos 7 dias", "25 eventos atuais e futuros"), com "Mostrar eventos". Na primeira vez, o leitor de tela ouve "Eventos recolhidos. Para trocar, use Mostrar eventos.".
+- **CEV3-03** Escolher um card recolhe os demais. A faixa mostra a capa, "Festival de Verão · Todas as sessões", "ID 52110 · Seg, 14 dez", os horários (se houver mais de um), "Buscar em todos os eventos" e "Trocar evento". Com mouse, o foco vai para o campo de pessoa; no toque, não vai, para o teclado não abrir.
+- **CEV3-04** Escolher um horário, no card ou na faixa, recolhe os outros horários e eventos. A faixa mostra "Festival de Verão · 14/12 às 16h" (formato pedido; o agente de writing sugeriu "Seg, 14 dez às 16h", em aberto), "Mostrar todas as sessões" (tira só a sessão), "Buscar em todos os eventos" e "Trocar sessão ou evento".
+- **CEV3-05** "Mostrar eventos", "Trocar evento" e "Trocar sessão ou evento" reabrem os cards com a seleção marcada, como na V2. "Recolher eventos" fica abaixo dos cards. Tocar de novo no card escolhido tira o filtro e mantém os cards abertos. Trocar de evento tira a sessão do evento anterior (como na V2). Busca, resultados, filtro de status e página continuam iguais ao abrir ou fechar: só mudam quando muda o evento ou a sessão.
+- **CEV3-06** Transição de altura e opacidade de 220 ms (os cards recolhem enquanto a faixa abre, sem salto). Com "reduzir movimento" ligado, a troca é instantânea. Botões com `aria-expanded` e `aria-controls`; a faixa é a região "Filtro de eventos da busca".
+- **CEV3-07** Tablet: sem espaço, as ações da faixa descem para uma segunda linha; o nome do evento pode cortar, a sessão escolhida nunca. Celular (< 768 px) segue a V2 (CEV2-18).
+- Textos do agente de writing, menos os dois formatos que vieram do pedido: "6 eventos em operação · Todas as sessões" e "14/12 às 16h".
 
 ## Hipóteses do experimento
 
