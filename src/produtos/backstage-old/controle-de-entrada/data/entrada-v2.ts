@@ -207,9 +207,8 @@ const grupo = (id: string, tipoId: string) => {
 
 /** Casos para testar a busca (nomes que o gerador não produz). Sem `sessao`, o ingresso é da sessão 1. */
 const CURADOS: Record<string, Array<Omit<IngressoEntrada, "id" | "sessaoId" | "codigo"> & { sufixo: string; sessao?: string }>> = {
-    // Mesma pessoa em duas sessões do mesmo evento (14h e 18h, por exemplo).
+    // Um ingresso só, na última sessão do Festival de Verão (ninguém tem dois ingressos no mesmo dia).
     "52110": [
-        { nome: "Lucas Prado", email: "lucas.prado@email.com", documento: "614.205.873-18", plataforma: "site", ...grupo("pista", "pista-inteira"), validacao: null, sufixo: "908" },
         { nome: "Lucas Prado", email: "lucas.prado@email.com", documento: "614.205.873-18", plataforma: "app", ...grupo("pista-premium", "premium-inteira"), validacao: null, sufixo: "909", sessao: "s3" },
     ],
     // Mesma pessoa em dois eventos diferentes, em dias diferentes (online hoje; lista de promoter no dia 20).

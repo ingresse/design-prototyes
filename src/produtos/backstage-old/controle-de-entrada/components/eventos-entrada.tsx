@@ -107,7 +107,7 @@ export const TXT_VAZIO = {
 /** Atalhos do painel de simulação: cada um mostra um cenário da busca. */
 export const CENARIOS: Array<{ rotulo: string; termo?: string; evento?: string; sessao?: string }> = [
     { termo: "Mariana Duarte", rotulo: "Mesma pessoa em 2 eventos (dias diferentes)" },
-    { termo: "Lucas Prado", rotulo: "Mesma pessoa em 2 sessões" },
+    { termo: "Lucas Prado", rotulo: "Ingresso só na última sessão" },
     { termo: "Rafael Monteiro", rotulo: "Mesma pessoa: online e PDV (dias diferentes)" },
     { evento: "52500", sessao: chaveSessao("52500", "s3"), rotulo: "Evento com 6 sessões" },
     { termo: "Otávio Lemos", rotulo: "Um resultado, já validado" },
