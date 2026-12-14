@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { FundoDoBody } from './components/fundo-do-body';
 import { Toaster } from 'sonner';
 import { useTheme } from '../providers/theme-provider';
+import { lerRun, rotaNoEscuro, testeNoEscuro } from '../lib/usability';
 import { ScenarioControls } from '../app/components/ui/ScenarioControls';
 import { TicketPurchaseScreen } from '../app/components/TicketPurchaseScreen';
 import { ProductSelection } from '../app/components/ProductSelection';
@@ -262,10 +263,12 @@ export default function App() {
   // Backstage e Freepass usam a marca neutra; os outros produtos seguem o vermelho do tema (BKS-70).
   const { pathname } = useLocation();
   useLayoutEffect(() => {
-    const backstage = pathname.startsWith('/backstage') || pathname.startsWith('/freepass');
+    const backstage = rotaNoEscuro(pathname);
     document.documentElement.classList.toggle('tema-backstage', backstage);
     // Backstage e Freepass começam no escuro; quem escolheu um tema em Ajustes continua com ele (BKS-73).
-    setPadrao(backstage ? 'dark' : 'system');
+    // Teste de usabilidade em andamento segue o tema do protótipo testado, também nas telas do próprio teste.
+    const run = lerRun();
+    setPadrao(backstage || (run && testeNoEscuro(run.teste)) ? 'dark' : 'system');
   }, [pathname, setPadrao]);
   return (
     <RemixProvider>

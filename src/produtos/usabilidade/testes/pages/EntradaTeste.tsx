@@ -3,7 +3,8 @@ import { ArrowRight, CheckCircle, Eye, Star06, XCircle } from "@untitledui/icons
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { Button } from "@/components/base/buttons/button";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
-import { gerarId, getDeviceId, gravarRun, gravarSessao, jaFez, usabilityStore } from "@/lib/usability";
+import { gerarId, getDeviceId, gravarRun, gravarSessao, jaFez, testeNoEscuro, usabilityStore } from "@/lib/usability";
+import { useTheme } from "@/providers/theme-provider";
 import { LogoTopo, RichTextView } from "@/lib/usability/branding";
 import type { SessaoTeste, Teste } from "@/lib/usability";
 
@@ -15,6 +16,7 @@ export function EntradaTeste() {
     const [searchParams] = useSearchParams();
     const preview = searchParams.get("preview") === "1";
     const [estado, setEstado] = useState<Estado>({ tela: "carregando" });
+    const { setPadrao } = useTheme();
 
     useEffect(() => {
         if (!id) return;
@@ -26,9 +28,11 @@ export function EntradaTeste() {
                 if (teste.status === "rascunho") return setEstado({ tela: "indisponivel", motivo: "Este teste ainda não foi publicado." });
                 if (teste.umaVezPorDispositivo && jaFez(teste.id)) return setEstado({ tela: "ja-fez" });
             }
+            // A entrada e as telas do teste seguem o tema do protótipo testado (Backstage: escuro).
+            setPadrao(testeNoEscuro(teste) ? "dark" : "system");
             setEstado({ tela: "intro", teste });
         });
-    }, [id, preview]);
+    }, [id, preview, setPadrao]);
 
     // Estar na intro = teste não está rodando. Limpa qualquer run ativo (ex.: ao usar o
     // "voltar" do navegador), senão o briefing/overlay do runner fica sobrepondo a entrada.
