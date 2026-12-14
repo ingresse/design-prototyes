@@ -460,9 +460,9 @@ export const SERVICOS: Record<ServicoId, Servico> = {
         ctaQuantidade: "Proteger {n} {unidade}",
         compartilhar: {
             rotulo: "Compartilhar com a galera",
-            titulo: "Bolso protegido é melhor em grupo",
-            legenda: "Manda pra quem vai {proEvento}: cada pessoa protege o próprio celular por R$ 9,90 e ninguém precisa ficar conferindo o bolso.",
-            mensagem: "Vou {proEvento} de bolso protegido: seguro de celular contra roubo e furto, por R$ 9,90. Protege o seu também:",
+            titulo: "Cada um protege o seu por R$\u00a09,90",
+            legenda: "Mande o link pra quem vai com você. Cada pessoa protege o próprio celular.",
+            mensagem: "Protegi meu celular {proEvento} por R$ 9,90. Se quiser proteger o seu também:",
         },
         coberturas: {
             titulo: "Condições do Bolso Protegido",
