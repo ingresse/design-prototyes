@@ -546,9 +546,9 @@ const contagemPeriodo = (p: Periodo, n: number) => {
 /** "14/12 às 16h". */
 const sessaoCurta = (s: SessaoV2) => `${diaMes(s.inicio)} às ${horaSessao(s)}`;
 
-/** CTA principal da faixa: preenchido de branco no escuro (quase preto no claro), como o "Todos" do filtro e o horário escolhido. */
-const ctaBranco =
-    "inline-flex min-h-11 items-center justify-center rounded-lg bg-fg-primary px-3.5 text-sm font-semibold text-bg-primary shadow-xs transition duration-100 ease-linear xl:min-h-9";
+/** Rótulo "Mostrar eventos" com a cara do botão secundário (como "Validar entrada"): a faixa inteira é o botão. */
+const rotuloSecundario =
+    "inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-3.5 py-2.5 text-sm font-semibold text-secondary shadow-xs-skeuomorphic ring-1 ring-primary ring-inset transition duration-100 ease-linear md:min-h-0";
 
 const TRANSICAO = { duration: 0.22, ease: [0.22, 1, 0.36, 1] as const };
 
@@ -702,8 +702,8 @@ function FaixaEventos({
                         </span>
                         <span className="truncate text-sm text-tertiary">{listaNomes}</span>
                     </span>
-                    {/* Rótulo visível do alvo (a faixa inteira); preenchido e sem seta, para não parecer um dropdown. */}
-                    <span aria-hidden="true" className={cx(ctaBranco, "shrink-0 group-hover:bg-fg-secondary")}>
+                    {/* Rótulo visível do alvo (a faixa inteira); secundário e sem seta, para não parecer um dropdown. */}
+                    <span aria-hidden="true" className={cx(rotuloSecundario, "shrink-0 group-hover:bg-secondary_hover group-hover:text-secondary_hover")}>
                         Mostrar eventos
                     </span>
                 </button>
@@ -751,12 +751,12 @@ function FaixaEventos({
                     })}
                 </div>
             )}
-            {/* Divisória e "Trocar evento" preenchido, sem seta: não parece um dropdown. */}
+            {/* Divisória e "Trocar evento" secundário, sem seta: não parece um dropdown. */}
             <div className="flex shrink-0 items-center gap-3">
                 <span aria-hidden="true" className="h-6 w-px bg-border-secondary" />
-                <button type="button" aria-expanded={false} aria-controls="area-eventos" aria-describedby="faixa-contexto" onClick={onExpandir} className={cx(ctaBranco, "cursor-pointer outline-focus-ring hover:bg-fg-secondary focus-visible:outline-2 focus-visible:outline-offset-2")}>
+                <Button size="md" color="secondary" aria-expanded={false} aria-controls="area-eventos" aria-describedby="faixa-contexto" onClick={onExpandir} className="min-h-11 md:min-h-0">
                     Trocar evento
-                </button>
+                </Button>
             </div>
         </section>
     );
