@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
-import { AlertCircle, CheckCircle, ChevronDown, ChevronUp, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
+import { AlertCircle, CheckCircle, RefreshCw01, SearchLg, Ticket02 } from "@untitledui/icons";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
@@ -285,7 +285,6 @@ export function EntradaOrganizacaoV3() {
                         <AreaEventos
                             recolhido={recolhido}
                             onExpandir={() => setRecolhido(false)}
-                            onRecolher={() => setRecolhido(true)}
                             periodo={periodo}
                             onPeriodo={setPeriodo}
                             buscaEvento={buscaEvento}
@@ -311,8 +310,6 @@ export function EntradaOrganizacaoV3() {
                                     focarBusca();
                                 }
                             }}
-                            onTodasSessoes={() => setSessao(null)}
-                            onTodosEventos={limparFiltros}
                         />
                     )}
                     <span className="sr-only" aria-live="polite">
@@ -549,6 +546,10 @@ const contagemPeriodo = (p: Periodo, n: number) => {
 /** "14/12 às 16h". */
 const sessaoCurta = (s: SessaoV2) => `${diaMes(s.inicio)} às ${horaSessao(s)}`;
 
+/** CTA principal da faixa: preenchido de branco no escuro (quase preto no claro), como o "Todos" do filtro e o horário escolhido. */
+const ctaBranco =
+    "inline-flex min-h-11 items-center justify-center rounded-lg bg-fg-primary px-3.5 text-sm font-semibold text-bg-primary shadow-xs transition duration-100 ease-linear xl:min-h-9";
+
 const TRANSICAO = { duration: 0.22, ease: [0.22, 1, 0.36, 1] as const };
 
 /**
@@ -558,7 +559,6 @@ const TRANSICAO = { duration: 0.22, ease: [0.22, 1, 0.36, 1] as const };
 function AreaEventos({
     recolhido,
     onExpandir,
-    onRecolher,
     periodo,
     onPeriodo,
     buscaEvento,
@@ -569,12 +569,9 @@ function AreaEventos({
     sessaoSel,
     onEscolher,
     onEscolherSessao,
-    onTodasSessoes,
-    onTodosEventos,
 }: {
     recolhido: boolean;
     onExpandir: () => void;
-    onRecolher: () => void;
     periodo: Periodo;
     onPeriodo: (p: Periodo) => void;
     buscaEvento: string;
@@ -585,8 +582,6 @@ function AreaEventos({
     sessaoSel?: SessaoV2;
     onEscolher: (id: string) => void;
     onEscolherSessao: (eventoId: string, chave: string | null) => void;
-    onTodasSessoes: () => void;
-    onTodosEventos: () => void;
 }) {
     const reduzir = useReducedMotion();
     const transicao = reduzir ? { duration: 0 } : TRANSICAO;
@@ -600,20 +595,18 @@ function AreaEventos({
                         <div className="p-1">
                             <FaixaEventos
                                 periodo={periodo}
-                                total={eventos.length}
+                                eventos={eventos}
                                 evento={evento}
                                 sessao={sessao}
                                 sessaoSel={sessaoSel}
                                 onExpandir={onExpandir}
                                 onEscolherSessao={(chave) => evento && onEscolherSessao(evento.id, chave)}
-                                onTodasSessoes={onTodasSessoes}
-                                onTodosEventos={onTodosEventos}
                             />
                         </div>
                     </motion.div>
                 ) : (
                     <motion.div key="cards" id="area-eventos" {...anim} className="overflow-hidden">
-                        <div className="flex flex-col gap-2 p-1">
+                        <div className="p-1">
                             <PreviaEventos
                                 periodo={periodo}
                                 onPeriodo={onPeriodo}
@@ -625,9 +618,6 @@ function AreaEventos({
                                 onEscolher={onEscolher}
                                 onEscolherSessao={onEscolherSessao}
                             />
-                            <Button size="sm" color="link-gray" iconTrailing={ChevronUp} aria-expanded aria-controls="area-eventos" onClick={onRecolher} className="min-h-11 self-end xl:min-h-8">
-                                Recolher eventos
-                            </Button>
                         </div>
                     </motion.div>
                 )}
@@ -644,39 +634,79 @@ function AreaEventos({
  */
 function FaixaEventos({
     periodo,
-    total,
+    eventos,
     evento,
     sessao,
     sessaoSel,
     onExpandir,
     onEscolherSessao,
-    onTodasSessoes,
-    onTodosEventos,
 }: {
     periodo: Periodo;
-    total: number;
+    eventos: EventoV2[];
     evento?: EventoV2;
     sessao: string | null;
     sessaoSel?: SessaoV2;
     onExpandir: () => void;
     onEscolherSessao: (chave: string | null) => void;
-    onTodasSessoes: () => void;
-    onTodosEventos: () => void;
 }) {
     const caixa = "flex min-h-[72px] flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-primary p-3 ring-1 ring-border-secondary ring-inset";
-    const expandir = (rotulo: string) => (
-        <Button size="sm" color="secondary" iconTrailing={ChevronDown} aria-expanded={false} aria-controls="area-eventos" aria-describedby="faixa-contexto" onClick={onExpandir} className="min-h-11 xl:min-h-9">
-            {rotulo}
-        </Button>
-    );
+    const total = eventos.length;
 
     if (!evento) {
+        // A faixa inteira é o botão que reabre os cards: capas empilhadas e os nomes, só para reconhecer os eventos.
+        const nomes = eventos.slice(0, 3).map((e) => e.nome);
+        const resto = total - nomes.length;
+        const listaNomes = resto > 0 ? `${nomes.join(", ")} e mais ${resto}` : nomes.length > 1 ? `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}` : (nomes[0] ?? "");
+        // Desktop: até 6 capas (5 + "+N" com mais). Tablet: até 4 (3 + "+N").
+        const noDesktop = total > 6 ? 5 : total;
+        const noTablet = total > 4 ? 3 : total;
         return (
-            <section aria-label="Filtro de eventos da busca" className={cx(caixa, "justify-between pl-4")}>
-                <p id="faixa-contexto" className="text-sm text-tertiary">
-                    <span className="font-semibold text-primary">{contagemPeriodo(periodo, total)}</span> · Todas as sessões
-                </p>
-                {expandir("Mostrar eventos")}
+            <section aria-label="Filtro de eventos da busca">
+                <button
+                    type="button"
+                    id="faixa-contexto"
+                    aria-expanded={false}
+                    aria-controls="area-eventos"
+                    aria-label={`Mostrar eventos. ${PERIODOS.find((x) => x.id === periodo)!.titulo}: ${listaNomes}`}
+                    onClick={onExpandir}
+                    className={cx(caixa, "group w-full cursor-pointer flex-nowrap text-left outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2")}
+                >
+                    <span aria-hidden="true" className="flex shrink-0 -space-x-2">
+                        {eventos.slice(0, noDesktop).map((e, i) => (
+                            <img
+                                key={e.id}
+                                src={e.capa}
+                                alt=""
+                                style={{ zIndex: noDesktop - i }}
+                                className={cx(
+                                    "relative aspect-[3/4] w-9 rounded-md object-cover ring-2 ring-bg-primary outline-1 -outline-offset-1 outline-black/10 transition duration-100 ease-linear group-hover:ring-bg-primary_hover",
+                                    i >= noTablet && "max-xl:hidden",
+                                )}
+                            />
+                        ))}
+                        {[
+                            { n: total - noTablet, cls: "xl:hidden" },
+                            { n: total - noDesktop, cls: "max-xl:hidden" },
+                        ].map(
+                            ({ n, cls }) =>
+                                n > 0 && (
+                                    <span key={cls} className={cx("relative z-20 flex aspect-[3/4] w-9 items-center justify-center rounded-md bg-secondary text-xs font-semibold text-tertiary ring-2 ring-bg-primary", cls)}>
+                                        +{n}
+                                    </span>
+                                ),
+                        )}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="truncate text-sm text-tertiary">
+                            <span className="font-semibold text-primary">{contagemPeriodo(periodo, total)}</span> · Todas as sessões
+                        </span>
+                        <span className="truncate text-sm text-tertiary">{listaNomes}</span>
+                    </span>
+                    {/* Rótulo visível do alvo (a faixa inteira); preenchido e sem seta, para não parecer um dropdown. */}
+                    <span aria-hidden="true" className={cx(ctaBranco, "shrink-0 group-hover:bg-fg-secondary")}>
+                        Mostrar eventos
+                    </span>
+                </button>
             </section>
         );
     }
@@ -686,7 +716,7 @@ function FaixaEventos({
         <section aria-label="Filtro de eventos da busca" className={caixa}>
             {/* Mínimo de 18rem: sem espaço, as ações descem para a linha de baixo e o recorte nunca é cortado. */}
             <div className="flex min-w-[18rem] flex-1 basis-0 items-center gap-3">
-                <img src={evento.capa} alt="" className="aspect-[3/4] w-10 shrink-0 rounded-md object-cover" />
+                <img src={evento.capa} alt="" className="aspect-[3/4] w-9 shrink-0 rounded-md object-cover outline-1 -outline-offset-1 outline-black/10" />
                 <div className="flex min-w-0 flex-col gap-0.5">
                     <p id="faixa-contexto" className="flex min-w-0 text-sm font-semibold text-primary">
                         <span className="truncate">{evento.nome}</span>
@@ -697,8 +727,8 @@ function FaixaEventos({
                     </span>
                 </div>
             </div>
-            {/* Só o evento: os horários continuam à mão. Com a sessão escolhida, os outros horários recolhem. */}
-            {!sessaoSel && doCard.length > 1 && (
+            {/* Os horários ficam sempre à mão: o escolhido marcado, os outros sem seleção. Tocar de novo no escolhido tira a sessão. */}
+            {doCard.length > 1 && (
                 <div role="group" aria-label={`Sessões de ${evento.nome}`} className="flex flex-wrap gap-2">
                     {doCard.map((s) => {
                         const h = rotuloChipSessao(s);
@@ -712,24 +742,21 @@ function FaixaEventos({
                             );
                         }
                         const chave = chaveSessao(evento.id, s.id);
+                        const ativo = sessao === chave;
                         return (
-                            <ChipSessao key={s.id} ativo={sessao === chave} aria-label={`Sessão das ${h}`} onPress={() => onEscolherSessao(chave)}>
+                            <ChipSessao key={s.id} ativo={ativo} aria-label={ativo ? `Sessão das ${h}, selecionada` : `Sessão das ${h}`} onPress={() => onEscolherSessao(ativo ? null : chave)}>
                                 {h}
                             </ChipSessao>
                         );
                     })}
                 </div>
             )}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                {sessaoSel && (
-                    <Button size="sm" color="link-gray" aria-label={`Mostrar todas as sessões de ${evento.nome}`} onClick={onTodasSessoes} className="min-h-11 xl:min-h-9">
-                        Mostrar todas as sessões
-                    </Button>
-                )}
-                <Button size="sm" color="link-gray" iconLeading={XClose} onClick={onTodosEventos} className="min-h-11 xl:min-h-9">
-                    Buscar em todos os eventos
-                </Button>
-                {expandir(sessaoSel ? "Trocar sessão ou evento" : "Trocar evento")}
+            {/* Divisória e "Trocar evento" preenchido, sem seta: não parece um dropdown. */}
+            <div className="flex shrink-0 items-center gap-3">
+                <span aria-hidden="true" className="h-6 w-px bg-border-secondary" />
+                <button type="button" aria-expanded={false} aria-controls="area-eventos" aria-describedby="faixa-contexto" onClick={onExpandir} className={cx(ctaBranco, "cursor-pointer outline-focus-ring hover:bg-fg-secondary focus-visible:outline-2 focus-visible:outline-offset-2")}>
+                    Trocar evento
+                </button>
             </div>
         </section>
     );
