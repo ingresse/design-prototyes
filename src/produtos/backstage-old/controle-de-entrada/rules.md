@@ -118,7 +118,7 @@ Feedback do critique: os eventos ocupam espaço demais e a busca e os resultados
 
 - **CEV3-01** Ao entrar, tudo como na V2: cards abertos, período, busca de eventos e o campo de pessoa, sem resultados. O campo não ganha foco sozinho, senão os cards recolheriam antes de a pessoa ver os eventos. Abrindo com busca ou recorte na URL (q, e, s), a tela já entra recolhida.
 - **CEV3-02** (revisada em 14/12/2026) Focar o campo de pessoa recolhe os cards antes de a pessoa digitar. No lugar deles fica uma faixa compacta, e a faixa inteira é um botão que reabre os cards. A faixa mostra:
-  - uma prévia dos eventos: capas 36 × 48 empilhadas, até 6 no desktop (5 + "+N" quando há mais) e até 4 no tablet (3 + "+N");
+  - uma prévia dos eventos: capas 36 × 48 empilhadas, a 24 px do texto, até 6 no desktop (5 + "+N" quando há mais) e até 4 no tablet (3 + "+N");
   - "6 eventos em operação · Todas as sessões" (o texto muda com o período: "4 eventos hoje", "9 eventos nos próximos 7 dias", "25 eventos atuais e futuros");
   - os nomes dos três primeiros eventos, com "e mais N";
   - à direita, o rótulo "Mostrar eventos".

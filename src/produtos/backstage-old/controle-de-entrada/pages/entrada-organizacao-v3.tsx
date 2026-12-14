@@ -671,7 +671,7 @@ function FaixaEventos({
                     onClick={onExpandir}
                     className={cx(caixa, "group w-full cursor-pointer flex-nowrap text-left outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2")}
                 >
-                    <span aria-hidden="true" className="flex shrink-0 -space-x-2">
+                    <span aria-hidden="true" className="mr-2 flex shrink-0 -space-x-2">
                         {eventos.slice(0, noDesktop).map((e, i) => (
                             <img
                                 key={e.id}
