@@ -435,7 +435,6 @@ export const SERVICOS: Record<ServicoId, Servico> = {
         categoria: "Seguro de celular",
         evento: true,
         titulo: "Seu celular protegido {noEvento}",
-        legenda: "Seu celular fica coberto contra roubo e furto no dia {doEvento}.",
         descricao: "Seguro de celular contra roubo e furto, da ida até a volta {doEvento}.",
         beneficios: [
             { icone: IconlyEscudo, texto: "Roubo e furto cobertos, até R$ 2.000" },
@@ -466,15 +465,14 @@ export const SERVICOS: Record<ServicoId, Servico> = {
             mensagem: "Vou {proEvento} de bolso protegido: seguro de celular contra roubo e furto, por R$ 9,90. Protege o seu também:",
         },
         coberturas: {
-            titulo: "Condições da cobertura",
-            descricao: "Seguro da Zurich, oferecido pela Ingresse com a discovermarket. A Zurich analisa cada pedido conforme as condições do seguro.",
+            titulo: "Condições do Bolso Protegido",
+            descricao: "Um resumo pra você saber como a proteção funciona no dia do evento. A seguradora analisa cada pedido conforme as condições gerais.",
             grupos: [
-                { titulo: "O que cobre", itens: ["Roubo e furto do celular, até R$ 2.000 por celular, limitado ao valor da nota fiscal", "Sem franquia e sem carência", "Não entram perda, quebra (como tela trincada) e outros objetos"] },
-                { titulo: "Quando vale", itens: ["No dia {doEvento}, da ida até a volta pra casa", "Se o evento passar da meia-noite, vale também no dia seguinte", "A proteção fica ligada ao ingresso: se você transferir o ingresso, ela passa pra quem receber"] },
-                { titulo: "Se acontecer um imprevisto", itens: ["Faça o boletim de ocorrência", "Em até 48 horas, abra a Carteira e toque em \u201cAcionar seguro\u201d", "Envie o boletim, a nota fiscal do celular e a comprovação de uso do ingresso"] },
+                { titulo: "O que cobre", itens: ["Roubo e furto do celular, sem franquia e sem carência", "Até R$ 2.000, limitado ao valor da nota fiscal", "Um celular por ingresso, pagamento único de R$\u00a09,90"] },
+                { titulo: "Quando vale", itens: ["No dia do evento, da saída de casa até a volta", "Se o evento passar da meia-noite, vale no dia seguinte", "Vai junto com o ingresso se ele for transferido"] },
+                { titulo: "Se acontecer um imprevisto", itens: ["Faça um boletim de ocorrência", "Em até 48 horas, toque em \u201cAcionar seguro\u201d na Carteira", "Envie boletim, nota fiscal e comprovação de uso do ingresso"] },
             ],
         },
-        aviso: "A cobertura é de até R$ 2.000 por celular, limitada ao valor da nota fiscal.",
         condicoes: [
             "Cobre roubo e furto do celular, até R$ 2.000, limitado ao valor da nota fiscal.",
             "Vale no dia {doEvento}, da ida até a volta. Se o evento passar da meia-noite, vale também no dia seguinte.",
