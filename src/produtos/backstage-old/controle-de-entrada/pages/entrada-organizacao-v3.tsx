@@ -533,11 +533,11 @@ export function EntradaOrganizacaoV3() {
 
 /* ------------------------ V3: eventos com recolhimento progressivo ------------------------ */
 
-/** "6 eventos em operação" / "4 eventos hoje" / "1 evento atual ou futuro". Copy do agente de writing. */
+/** "6 eventos com entrada aberta" / "4 eventos hoje" / "1 evento atual ou futuro". Copy do agente de writing. */
 const contagemPeriodo = (p: Periodo, n: number) => {
     const um = n === 1;
     const qtd = `${n} ${um ? "evento" : "eventos"}`;
-    if (p === "agora") return `${qtd} em operação`;
+    if (p === "agora") return `${qtd} com entrada aberta`;
     if (p === "hoje") return `${qtd} hoje`;
     if (p === "semana") return `${qtd} nos próximos 7 dias`;
     return `${qtd} ${um ? "atual ou futuro" : "atuais e futuros"}`;
@@ -698,7 +698,7 @@ function FaixaEventos({
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="truncate text-sm text-tertiary">
-                            <span className="font-semibold text-primary">{contagemPeriodo(periodo, total)}</span> · Todas as sessões
+                            <span className="font-semibold text-primary">{contagemPeriodo(periodo, total)}</span>
                         </span>
                         <span className="truncate text-sm text-tertiary">{listaNomes}</span>
                     </span>
