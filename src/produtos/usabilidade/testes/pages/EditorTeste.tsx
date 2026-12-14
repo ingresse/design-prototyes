@@ -539,6 +539,29 @@ function ConfigAtividade({
                 <RichText value={bloco.descricao ?? ""} onChange={(v) => patch({ descricao: v })} placeholder="Dê detalhes para o participante completar a missão" />
             </div>
 
+            {/* Dado para copiar: aparece nas instruções e na barra do topo, com botão Copiar. */}
+            <div className="flex flex-col gap-1.5">
+                <Label>Dado para copiar (opcional)</Label>
+                <div className="flex gap-2">
+                    <Input
+                        size="sm"
+                        aria-label="Nome do dado"
+                        placeholder="CPF"
+                        value={bloco.dadoParaCopiar?.rotulo ?? ""}
+                        onChange={(v) => patch({ dadoParaCopiar: v || bloco.dadoParaCopiar?.valor ? { rotulo: v, valor: bloco.dadoParaCopiar?.valor ?? "" } : undefined })}
+                        className="w-28"
+                    />
+                    <Input
+                        size="sm"
+                        aria-label="Valor do dado"
+                        placeholder="318.402.557-21"
+                        value={bloco.dadoParaCopiar?.valor ?? ""}
+                        onChange={(v) => patch({ dadoParaCopiar: v || bloco.dadoParaCopiar?.rotulo ? { rotulo: bloco.dadoParaCopiar?.rotulo ?? "", valor: v } : undefined })}
+                        className="flex-1"
+                    />
+                </div>
+            </div>
+
             {/* Link de início */}
             <div className="flex flex-col gap-2">
                 <Label>Link de início</Label>

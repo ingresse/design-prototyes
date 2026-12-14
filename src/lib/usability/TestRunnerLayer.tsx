@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { CheckCircle, ChevronDown, ChevronUp } from "@untitledui/icons";
+import { Check, CheckCircle, ChevronDown, ChevronUp, Copy01 } from "@untitledui/icons";
 import { useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/base/buttons/button";
 import { ProgressBarBase } from "@/components/base/progress-indicators/progress-indicators";
@@ -416,7 +416,7 @@ function CamadaDoTeste() {
 
             {/* Barra única no topo: tarefa à esquerda, "Concluir tarefa" à direita */}
             {!briefingAberto && declaracaoVisivel && !mostrandoSucesso && !sucessoPendente && bloco.criterios.some((c) => c.tipo === "auto") && (
-                <BarraTarefa enunciado={bloco.enunciado} onConcluir={() => concluirAtividade("sucesso", "auto")} />
+                <BarraTarefa enunciado={bloco.enunciado} dado={bloco.dadoParaCopiar} onConcluir={() => concluirAtividade("sucesso", "auto")} />
             )}
         </TopLayer>
     );
@@ -428,7 +428,60 @@ function CamadaDoTeste() {
 
 const BARRA_H = 52;
 
-function BarraTarefa({ enunciado, onConcluir }: { enunciado: string; onConcluir: () => void }) {
+/** Dado da tarefa (ex.: CPF) com botão de copiar: nas instruções (`briefing`) e na barra azul do topo (`barra`). */
+function DadoCopiavel({ dado, variante }: { dado: { rotulo: string; valor: string }; variante: "briefing" | "barra" }) {
+    const [copiado, setCopiado] = useState(false);
+    useEffect(() => {
+        if (!copiado) return;
+        const t = setTimeout(() => setCopiado(false), 2000);
+        return () => clearTimeout(t);
+    }, [copiado]);
+    const copiar = async () => {
+        try {
+            await navigator.clipboard.writeText(dado.valor);
+            setCopiado(true);
+        } catch {
+            // Sem permissão de área de transferência: o valor continua à vista para digitar.
+        }
+    };
+    const Icone = copiado ? Check : Copy01;
+    const rotuloBotao = copiado ? "Copiado" : "Copiar";
+
+    if (variante === "barra") {
+        return (
+            <div className="flex shrink-0 items-center gap-2 rounded-lg bg-white/10 py-1 pr-1 pl-3">
+                <span className="text-sm whitespace-nowrap text-base-white">
+                    {dado.rotulo} <span className="font-semibold tabular-nums">{dado.valor}</span>
+                </span>
+                <button
+                    type="button"
+                    onClick={copiar}
+                    aria-label={copiado ? `${dado.rotulo} copiado` : `Copiar ${dado.rotulo}`}
+                    className="flex items-center gap-1 rounded-md px-2 py-1 text-sm font-semibold text-base-white transition duration-100 ease-linear hover:bg-white/15"
+                >
+                    <Icone className="size-4" aria-hidden="true" />
+                    {rotuloBotao}
+                </button>
+                <span className="sr-only" aria-live="polite">{copiado ? `${dado.rotulo} copiado` : ""}</span>
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-secondary p-3 ring-1 ring-border-secondary">
+            <div className="flex min-w-0 flex-col">
+                <span className="text-xs font-medium text-tertiary">{dado.rotulo}</span>
+                <span className="truncate text-lg font-semibold text-primary tabular-nums">{dado.valor}</span>
+            </div>
+            <Button size="sm" color="secondary" iconLeading={Icone} onClick={copiar} aria-label={copiado ? `${dado.rotulo} copiado` : `Copiar ${dado.rotulo}`}>
+                {rotuloBotao}
+            </Button>
+            <span className="sr-only" aria-live="polite">{copiado ? `${dado.rotulo} copiado` : ""}</span>
+        </div>
+    );
+}
+
+function BarraTarefa({ enunciado, dado, onConcluir }: { enunciado: string; dado?: { rotulo: string; valor: string }; onConcluir: () => void }) {
     // Empurra o conteúdo do protótipo pra baixo enquanto a barra existe (evita sobreposição).
     useEffect(() => {
         const prev = document.body.style.paddingTop;
@@ -447,7 +500,8 @@ function BarraTarefa({ enunciado, onConcluir }: { enunciado: string; onConcluir:
             style={{ height: BARRA_H }}
             className="fixed inset-x-0 top-0 z-[10000] flex items-center justify-between gap-3 bg-blue-800 px-4 text-base-white shadow-lg"
         >
-            <span className="truncate text-sm font-medium text-base-white">{enunciado}</span>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-base-white">{enunciado}</span>
+            {dado && <DadoCopiavel dado={dado} variante="barra" />}
             <button
                 type="button"
                 onClick={onConcluir}
@@ -513,6 +567,7 @@ function Briefing({
                 <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
                     <span className="text-xs font-semibold tracking-wide text-brand-secondary uppercase">Sua tarefa</span>
                     <h2 className="text-xl font-semibold text-primary">{bloco.enunciado}</h2>
+                    {bloco.dadoParaCopiar && <DadoCopiavel dado={bloco.dadoParaCopiar} variante="briefing" />}
                     {bloco.descricao && <RichTextView html={bloco.descricao} className="text-sm leading-relaxed text-tertiary" />}
                 </div>
                 <Button size="lg" color="primary" onClick={onComecar} className="w-full">

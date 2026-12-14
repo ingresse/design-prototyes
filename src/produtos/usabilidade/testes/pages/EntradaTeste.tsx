@@ -101,17 +101,20 @@ export function EntradaTeste() {
 
                 {estado.tela === "intro" && (
                     <>
+                        <FeaturedIcon icon={Star06} color="brand" theme="light" size="xl" />
+                        <h1 className="text-xl font-semibold text-primary">{titulo}</h1>
+                        {texto && <RichTextView html={texto} className="text-sm text-tertiary" />}
+                        <p className="text-xs text-quaternary">
+                            {estado.teste.ocultarEtapas
+                                ? "Sua sessão será gravada para análise."
+                                : `${nConteudo} ${nConteudo === 1 ? "etapa" : "etapas"} · sua sessão será gravada para análise`}
+                        </p>
+                        {/* Aviso de pré-visualização logo acima do botão, para não competir com o título. */}
                         {preview && (
                             <span className="flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-tertiary">
                                 <Eye className="size-3.5" aria-hidden="true" /> Pré-visualização — nada é gravado
                             </span>
                         )}
-                        <FeaturedIcon icon={Star06} color="brand" theme="light" size="xl" />
-                        <h1 className="text-xl font-semibold text-primary">{titulo}</h1>
-                        {texto && <RichTextView html={texto} className="text-sm text-tertiary" />}
-                        <p className="text-xs text-quaternary">
-                            {nConteudo} {nConteudo === 1 ? "etapa" : "etapas"} · sua sessão será gravada para análise
-                        </p>
                         <Button size="lg" color="primary" iconTrailing={ArrowRight} onClick={() => comecar(estado.teste)} className="w-full">
                             Começar
                         </Button>
