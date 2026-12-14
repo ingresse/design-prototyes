@@ -174,3 +174,10 @@ html.tema-backstage .group\/button-group[data-selected][data-hovered] {
 html.tema-backstage .group\/button-group[data-selected] svg {
   color: inherit;
 }
+
+/* Tooltip do DS no escuro: o AFTER DS inverte o fundo (bg-primary-solid fica claro), mas o título usa
+   text-white e some (branco sobre claro). No Backstage o text-white já vira preto; fora dele, o título
+   do tooltip passa a usar o texto escuro. Sem mexer em src/components. */
+html.dark-mode:not(.tema-backstage) [role="tooltip"] .text-white {
+  color: var(--color-neutral-950);
+}

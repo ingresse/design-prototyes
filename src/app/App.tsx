@@ -266,8 +266,8 @@ export default function App() {
     const backstage = rotaNoEscuro(pathname);
     document.documentElement.classList.toggle('tema-backstage', backstage);
     // Backstage e Freepass começam no escuro; quem escolheu um tema em Ajustes continua com ele (BKS-73).
-    // Teste de usabilidade em andamento segue o tema do protótipo testado, também nas telas do próprio teste.
-    const run = lerRun();
+    // Nas telas do próprio teste (/t/...), vale o tema do protótipo testado; fora delas (ex.: painel /testes), o padrão.
+    const run = pathname.startsWith('/t/') ? lerRun() : null;
     setPadrao(backstage || (run && testeNoEscuro(run.teste)) ? 'dark' : 'system');
   }, [pathname, setPadrao]);
   return (
