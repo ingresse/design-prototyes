@@ -426,16 +426,16 @@ export const SERVICOS: Record<ServicoId, Servico> = {
     },
     // Bolso Protegido: seguro de celular da Zurich (via discovermarket), um celular por ingresso, R$ 9,90 cada.
     // Condições indicativas da Zurich (proposta da discovermarket). Copy do agente de Writing com ux-copy:
-    // ideia central "Pode parar de conferir o bolso" (hub), fato "da ida até a volta" (oferta, condições, confirmação).
+    // ideia central "Seu celular protegido no evento" (hub e oferta, títulos leves, sem medo), fato "da ida até a volta" (oferta, condições, confirmação).
     seguro: {
         id: "seguro",
         parceiro: "Bolso Protegido",
         iconeSelo: IconlyCelular,
         corSelo: "bg-utility-blue-600",
-        categoria: "Seguro Zurich",
+        categoria: "Seguro de celular",
         evento: true,
-        titulo: "Celular protegido, cabeça {noEvento}",
-        legenda: "Seguro de celular da Zurich contra roubo e furto, da ida até a volta {doEvento}. R$ 9,90 por celular, pagamento único.",
+        titulo: "Seu celular protegido {noEvento}",
+        legenda: "Seu celular fica coberto contra roubo e furto no dia {doEvento}.",
         descricao: "Seguro de celular contra roubo e furto, da ida até a volta {doEvento}.",
         beneficios: [
             { icone: IconlyEscudo, texto: "Roubo e furto cobertos, até R$ 2.000" },
@@ -619,8 +619,8 @@ export const ROLE = {
                 },
                 {
                     id: "seguro",
-                    titulo: "Pode parar de conferir o bolso",
-                    apoio: "Seguro de celular contra roubo e furto",
+                    titulo: "Seu celular protegido {noEvento}",
+                    apoio: "Vale da saída de casa até a volta. Só R$ 9,90.",
                     rotulo: "Ver oferta do Bolso Protegido, seguro de celular contra roubo e furto",
                     status: { titulo: "Bolso protegido pro {categoria}!", apoio: "{valor} · vale da ida até a volta", acao: "Ver proteção", rotulo: "Bolso Protegido contratado. Ver proteção" },
                 },
