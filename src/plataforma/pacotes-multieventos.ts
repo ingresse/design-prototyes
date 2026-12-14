@@ -80,6 +80,8 @@ export interface JogoDoPacote {
     nome: string;
     adversario: string;
     categoria: CategoriaDoJogo;
+    /** Campeonato do jogo (filtro da lista de jogos). */
+    campeonato: string;
     /** Início do jogo (ISO local). */
     data: string;
     local: string;
@@ -97,22 +99,26 @@ export interface IngressoDoJogo {
     tipoIngresso: TipoIngresso;
 }
 
-const JOGOS_BASE: [string, string, CategoriaDoJogo, string][] = [
-    ["e1", "Estrela do Sul", "A", "2027-03-14T16:00"],
-    ["e2", "União Litoral", "B", "2027-03-28T18:30"],
-    ["e3", "Bandeirante EC", "C", "2027-04-07T21:30"],
-    ["e4", "Atlético Serrano", "A", "2027-04-18T16:00"],
-    ["e5", "Real Planalto", "B", "2027-04-28T19:00"],
-    ["e6", "Porto Alto FC", "C", "2027-05-09T18:30"],
-    ["e7", "Vale Verde EC", "B", "2027-05-19T21:30"],
-    ["e8", "Cidade Nova EC", "C", "2027-05-30T16:00"],
-    ["e9", "Operário Central", "B", "2027-06-13T18:30"],
-    ["e10", "Sertão FC", "C", "2027-06-27T16:00"],
+const BRASILEIRAO = "Brasileirão 2027";
+const COPA = "Copa do Brasil 2027";
+const ESTADUAL = "Estadual 2027";
+
+const JOGOS_BASE: [string, string, CategoriaDoJogo, string, string][] = [
+    ["e1", "Estrela do Sul", "A", "2027-03-14T16:00", BRASILEIRAO],
+    ["e2", "União Litoral", "B", "2027-03-28T18:30", BRASILEIRAO],
+    ["e3", "Bandeirante EC", "C", "2027-04-07T21:30", COPA],
+    ["e4", "Atlético Serrano", "A", "2027-04-18T16:00", BRASILEIRAO],
+    ["e5", "Real Planalto", "B", "2027-04-28T19:00", COPA],
+    ["e6", "Porto Alto FC", "C", "2027-05-09T18:30", BRASILEIRAO],
+    ["e7", "Vale Verde EC", "B", "2027-05-19T21:30", COPA],
+    ["e8", "Cidade Nova EC", "C", "2027-05-30T16:00", BRASILEIRAO],
+    ["e9", "Operário Central", "B", "2027-06-13T18:30", BRASILEIRAO],
+    ["e10", "Sertão FC", "C", "2027-06-27T16:00", BRASILEIRAO],
     // Estadual 2027: todos os jogos já aconteceram.
-    ["s1", "Pampa FC", "B", "2027-01-24T16:00"],
-    ["s2", "Fronteira EC", "C", "2027-02-07T18:30"],
-    ["s3", "Serra Gaúcha", "B", "2027-02-21T16:00"],
-    ["s4", "Litoral Norte", "C", "2027-03-07T16:00"],
+    ["s1", "Pampa FC", "B", "2027-01-24T16:00", ESTADUAL],
+    ["s2", "Fronteira EC", "C", "2027-02-07T18:30", ESTADUAL],
+    ["s3", "Serra Gaúcha", "B", "2027-02-21T16:00", ESTADUAL],
+    ["s4", "Litoral Norte", "C", "2027-03-07T16:00", ESTADUAL],
 ];
 
 /** Período do pacote multieventos (PMV-14): do início do primeiro jogo ao início do último. */
@@ -132,7 +138,7 @@ const fimDoJogo = (inicio: string) => {
 };
 
 function montarJogos(): JogoDoPacote[] {
-    return JOGOS_BASE.map(([id, adversario, categoria, data]) => {
+    return JOGOS_BASE.map(([id, adversario, categoria, data, campeonato]) => {
         // e7: o Gramado Oeste não abre nesse jogo.
         const grupos: Grupo[] = SETORES.filter((s) => !(id === "e7" && s.id === "gramado")).map((s) => {
             const inteira = s.base[categoria];
@@ -174,7 +180,7 @@ function montarJogos(): JogoDoPacote[] {
             criadoEm: "2026-12-01T10:00",
             atualizadoEm: "2026-12-01T10:00",
         };
-        return { id, nome, adversario, categoria, data, local: "Arena Azul", evento };
+        return { id, nome, adversario, categoria, campeonato, data, local: "Arena Azul", evento };
     });
 }
 
@@ -291,6 +297,8 @@ export interface PacoteMultieventos {
     descricao: string;
     /** Nome do arquivo do banner enviado. Opcional. */
     banner?: string;
+    /** Imagem do banner enviado (data URL reduzida, guardada neste navegador). */
+    bannerImagem?: string;
     pixel: string;
     status: StatusDoMultieventos;
     pagamento: { pix: boolean; cartao: boolean; parcelas: number; juros: "organizador" | "comprador" };
@@ -672,7 +680,7 @@ const QUEM = "Você";
 const idNovo = (prefixo: string) => `${prefixo}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 const ordenarJogos = (ids: string[]) => JOGOS_DOS_PACOTES.map((j) => j.id).filter((id) => ids.includes(id));
 
-export type DadosDoMultieventos = Pick<PacoteMultieventos, "nome" | "jogos" | "programasDeMembros" | "limitePorUsuario" | "descricao" | "banner">;
+export type DadosDoMultieventos = Pick<PacoteMultieventos, "nome" | "jogos" | "programasDeMembros" | "limitePorUsuario" | "descricao" | "banner" | "bannerImagem">;
 
 export function criarMultieventos(dados: DadosDoMultieventos): PacoteMultieventos {
     const m: PacoteMultieventos = {

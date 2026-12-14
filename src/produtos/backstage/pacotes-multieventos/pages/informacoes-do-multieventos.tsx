@@ -29,6 +29,7 @@ import { CheckboxSelect } from "../../components/CheckboxSelect";
 import { Aviso } from "../components/aviso";
 import { ListaDeJogos } from "../components/lista-de-jogos";
 import { MolduraDoMultieventos } from "../components/moldura-do-multieventos";
+import { imagemDoBanner } from "../components/poster-do-multieventos";
 import { rotaDoMultieventos, useMultieventosDaRota } from "../data/plataforma";
 
 /*
@@ -42,8 +43,6 @@ const T = {
     titulo: "Informações do evento",
     subtituloNovo: "Preencha as informações e escolha os jogos. Depois, você cria os pacotes que o torcedor compra.",
     jogos: "Jogos do pacote multieventos",
-    jogosDica: "Os próximos jogos já vêm marcados. Desmarque os que não entram.",
-    vigenteAte: (data: string) => `, vigente até ${data} (último jogo)`,
     usadoEmPacote: "Usado em pacote",
     encerrado: "Encerrado",
     programa: "Programa de membros",
@@ -56,7 +55,6 @@ const T = {
     periodoAjuda: "O período vem dos jogos: começa no primeiro e termina no último. Quando você marca ou desmarca jogos, ele muda sozinho.",
     periodoTexto: (de: string, ate: string) => `De ${de} a ${ate}`,
     periodoDica: (primeiro: string, ultimo: string) => `Do primeiro jogo (${primeiro}) ao último (${ultimo}).`,
-    periodoVazio: "Marque os jogos, lá embaixo, para definir o período.",
     moeda: "Moeda",
     real: "Real (R$)",
     limite: "Limite de compra por usuário",
@@ -100,6 +98,7 @@ export function InformacoesDoMultieventos() {
         limitePorUsuario: m?.limitePorUsuario ?? 4,
         descricao: m?.descricao ?? "",
         banner: m?.banner,
+        bannerImagem: m?.bannerImagem,
     }));
     const [tentou, setTentou] = useState(false);
     const resumoRef = useRef<HTMLDivElement>(null);
@@ -174,20 +173,6 @@ export function InformacoesDoMultieventos() {
                 <div id="campo-nome">
                     <Input label={T.nome} isRequired maxLength={80} placeholder={T.nomePlaceholder} value={dados.nome} onChange={(v) => mudar("nome", v)} isInvalid={!!ver("nome")} hint={ver("nome")} />
                 </div>
-                {/* Período só leitura (PMV-14): não se digita, sai do primeiro e do último jogo marcados. */}
-                <div className="flex flex-col gap-1.5">
-                    <Label tooltip={T.periodoAjuda}>{T.periodo}</Label>
-                    <div aria-live="polite" className="flex flex-col gap-0.5 rounded-lg bg-secondary_subtle px-3.5 py-2.5 ring-1 ring-secondary ring-inset">
-                        {primeiro && ultimo ? (
-                            <>
-                                <span className="text-md font-medium text-primary">{T.periodoTexto(dataLongaDoPacote(primeiro.data), dataLongaDoPacote(ultimo.data))}</span>
-                                <span className="text-sm text-tertiary">{T.periodoDica(primeiro.adversario, ultimo.adversario)}</span>
-                            </>
-                        ) : (
-                            <span className="text-sm text-tertiary">{T.periodoVazio}</span>
-                        )}
-                    </div>
-                </div>
                 <div className="grid gap-5 md:grid-cols-2">
                     <Select label={T.moeda} isDisabled selectedKey="BRL" items={[{ id: "BRL", label: T.real }]}>
                         {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
@@ -201,37 +186,60 @@ export function InformacoesDoMultieventos() {
                     <span className="text-sm font-medium text-secondary">{`${T.banner} ${T.opcional}`}</span>
                     {dados.banner ? (
                         <div className="flex items-center gap-3 rounded-xl px-4 py-3 ring-1 ring-secondary">
-                            <Image01 className="size-5 text-fg-quaternary" aria-hidden="true" />
+                            {imagemDoBanner(dados) ? (
+                                <img src={imagemDoBanner(dados)} alt="" className="h-16 w-12 shrink-0 rounded-md object-cover" />
+                            ) : (
+                                <Image01 className="size-5 text-fg-quaternary" aria-hidden="true" />
+                            )}
                             <span className="min-w-0 flex-1 truncate text-sm text-primary">{dados.banner}</span>
-                            <ButtonUtility size="sm" color="tertiary" icon={Trash01} tooltip={T.removerBanner} onClick={() => mudar("banner", undefined)} />
+                            <ButtonUtility
+                                size="sm"
+                                color="tertiary"
+                                icon={Trash01}
+                                tooltip={T.removerBanner}
+                                onClick={() => setDados((d) => ({ ...d, banner: undefined, bannerImagem: undefined }))}
+                            />
                         </div>
                     ) : (
                         <FileUpload.DropZone
                             accept="image/*"
                             allowsMultiple={false}
                             hint={T.bannerDica}
-                            onDropFiles={(files) => files[0] && mudar("banner", files[0].name)}
+                            onDropFiles={(files) => {
+                                const f = files[0];
+                                if (!f) return;
+                                mudar("banner", f.name);
+                                reduzirImagem(f).then((url) => url && mudar("bannerImagem", url));
+                            }}
                         />
                     )}
                 </div>
             </section>
 
             <section id="campo-jogos" className="flex flex-col gap-3 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
-                <div>
-                    <h2 className="text-lg font-semibold text-primary">{T.jogos}</h2>
-                    <p className="text-sm text-tertiary">{T.jogosDica}</p>
-                </div>
+                <h2 className="text-lg font-semibold text-primary">{T.jogos}</h2>
                 <ListaDeJogos
                     jogos={disponiveis}
                     marcados={jogos}
                     travados={travados}
                     invalido={!!ver("jogos")}
-                    resumo={ultimo ? T.vigenteAte(dataLongaDoPacote(ultimo.data)) : undefined}
                     onMudar={(id, on) => setJogos((js) => (on ? [...js, id] : js.filter((x) => x !== id)))}
-                    onTodos={(on) => setJogos(on ? disponiveis.filter((j) => !jogoJaAconteceu(j) || jogos.includes(j.id)).map((j) => j.id) : jogos.filter((id) => !!travados[id]))}
+                    onTodos={(_, proximos) => setJogos(proximos)}
                 />
                 <Surgir visivel={!!ver("jogos")}>
                     <p className="text-sm text-error-primary">{ver("jogos")}</p>
+                </Surgir>
+                {/* Período só leitura (PMV-14): sai do primeiro e do último jogo marcados e só aparece depois que há jogo marcado. */}
+                <Surgir visivel={!!(primeiro && ultimo)}>
+                    {primeiro && ultimo && (
+                        <div className="flex flex-col gap-1.5 pt-2">
+                            <Label tooltip={T.periodoAjuda}>{T.periodo}</Label>
+                            <div aria-live="polite" className="flex flex-col gap-0.5 rounded-lg bg-secondary_subtle px-3.5 py-2.5 ring-1 ring-secondary ring-inset">
+                                <span className="text-md font-medium text-primary">{T.periodoTexto(dataLongaDoPacote(primeiro.data), dataLongaDoPacote(ultimo.data))}</span>
+                                <span className="text-sm text-tertiary">{T.periodoDica(primeiro.adversario, ultimo.adversario)}</span>
+                            </div>
+                        </div>
+                    )}
                 </Surgir>
             </section>
 
@@ -242,4 +250,26 @@ export function InformacoesDoMultieventos() {
             </div>
         </MolduraDoMultieventos>
     );
+}
+
+/** Lê a imagem enviada e reduz para até 600 px de largura (JPEG), para caber no armazenamento do navegador. */
+function reduzirImagem(arquivo: File): Promise<string | undefined> {
+    return new Promise((resolver) => {
+        const leitor = new FileReader();
+        leitor.onerror = () => resolver(undefined);
+        leitor.onload = () => {
+            const img = new Image();
+            img.onerror = () => resolver(undefined);
+            img.onload = () => {
+                const escala = Math.min(1, 600 / img.width);
+                const tela = document.createElement("canvas");
+                tela.width = Math.round(img.width * escala);
+                tela.height = Math.round(img.height * escala);
+                tela.getContext("2d")?.drawImage(img, 0, 0, tela.width, tela.height);
+                resolver(tela.toDataURL("image/jpeg", 0.8));
+            };
+            img.src = String(leitor.result);
+        };
+        leitor.readAsDataURL(arquivo);
+    });
 }

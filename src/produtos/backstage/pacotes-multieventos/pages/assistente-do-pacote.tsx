@@ -12,6 +12,7 @@ import { Surgir } from "@/components/foundations/transicao";
 import {
     brl as brlComCentavos,
     ingressoDoJogo,
+    ingressosDoJogo,
     jogoDoPacote,
     jogoJaAconteceu,
     jogosDoMultieventos,
@@ -32,29 +33,33 @@ import {
     type TipoDeDesconto,
 } from "@/plataforma";
 import { cx } from "@/utils/cx";
-import { BackstageLayout } from "../../components/Backstage";
 import { CampoNumero } from "../../components/campo-numero";
-import { PainelDePassos } from "../../components/painel-de-passos";
+import { Progress } from "@/components/application/progress-steps/progress-steps";
+import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
+import { MolduraDoMultieventos } from "../components/moldura-do-multieventos";
 import { useProtecaoDoPreenchido } from "../../components/painel-lateral";
 import { Aviso } from "../components/aviso";
-import { ListaDeJogos } from "../components/lista-de-jogos";
 import { PassoIngressos } from "../components/passo-ingressos";
 import { PreviaDePrecos } from "../components/previa-de-precos";
 import { rotaDoMultieventos, rotaDoPacote, useMultieventosDaRota } from "../data/plataforma";
 
 /*
- * Criar e editar pacote em cinco passos (PMV-20 a PMV-35): Jogos, Ingressos, Quantidade, Desconto,
- * Revisar e nomear. O pacote nasce dentro do pacote multieventos: o grupo de jogos não é escolhido
+ * Criar e editar pacote em quatro passos (PMV-21 a PMV-35): Ingressos, Quantidade, Desconto, Revisar e
+ * nomear. Não há passo Jogos: o pacote leva os jogos do pacote multieventos, e o filtro Jogo, em
+ * Ingressos, restringe. O pacote nasce dentro do pacote multieventos: o grupo de jogos não é escolhido
  * aqui. Cada passo valida antes de seguir. Editar abre no Revisar, com todos os passos liberados.
  */
 
+/** Primeiro passo do assistente: o 0 (Jogos) saiu; os índices dos demais ficam como estavam. */
+const PRIMEIRO = 1;
+
 const T = {
+    etapa: (i: number, total: number, nome: string) => `Etapa ${i} de ${total}: ${nome}`,
     novo: "Novo pacote",
     editar: "Editar pacote",
     passos: ["Jogos", "Ingressos", "Quantidade", "Desconto", "Revisar e nomear"],
     contexto: (nome: string, jogos: number, data: string) => `Em ${nome}, com ${jogos} jogos, vigente até ${data}. Cada ingresso vendido sai do jogo de origem.`,
     comVenda: "Este pacote já tem vendas. As mudanças valem para as próximas compras; os jogos com venda pelo pacote não saem.",
-    resumoTitulo: "Seu pacote",
     alterar: "Alterar",
     cancelar: "Cancelar",
     voltar: "Voltar",
@@ -64,7 +69,6 @@ const T = {
     corrija: "Corrija para continuar",
     descartar: "Sair sem salvar?",
     descartarDica: "O que você preencheu neste pacote será perdido.",
-    jogos: { titulo: "Quais jogos entram no pacote?", dica: "Todos os jogos do pacote multieventos já vêm marcados. Desmarque os que não devem entrar.", comVenda: "Tem venda pelo pacote" },
     qtd: {
         titulo: "Quantos ingressos o torcedor leva?",
         dica: (n: number) => `Um ingresso por jogo. O pacote tem ${n} jogos.`,
@@ -108,7 +112,6 @@ const T = {
         nomeDica: "Aparece para o torcedor no site.",
         sugerido: "Sugerimos um nome. Você pode trocar.",
         jogosEIngressos: (jogos: number, ingressos: number) => `Jogos e ingressos (${jogos} jogos, ${ingressos} ingressos)`,
-        alterarJogos: "Alterar jogos",
         alterarIngressos: "Alterar ingressos",
         quantidade: "Quantidade",
         desconto: "Desconto",
@@ -116,9 +119,9 @@ const T = {
         previaDica: "Preço que o torcedor paga em cada jogo, com o lote vigente de hoje. Se o lote virar, o pacote acompanha nas próximas compras.",
     },
     erros: {
-        jogos: "Deixe pelo menos 2 jogos marcados.",
+        jogos: "O pacote precisa de pelo menos 2 jogos. Escolha mais jogos no filtro Jogo.",
         ingressos: "Escolha os ingressos do pacote. Dica: busque pelo nome, como Inteira.",
-        jogosSemIngresso: (n: number, nomes: string) => `${n === 1 ? "1 jogo está" : `${n} jogos estão`} sem ingresso: ${nomes}. Escolha um ingresso nele ou volte e desmarque o jogo.`,
+        jogosSemIngresso: (n: number, nomes: string) => `${n === 1 ? "1 jogo está" : `${n} jogos estão`} sem ingresso: ${nomes}. Escolha um ingresso nele ou tire o jogo no filtro Jogo.`,
         minimo: "Informe o mínimo de ingressos (1 ou mais).",
         maximo: "Informe o máximo de ingressos.",
         maximoAcima: (n: number) => `O pacote tem ${n} jogos. O máximo vai até ${n}.`,
@@ -199,7 +202,8 @@ export function AssistenteDoPacote() {
         }
         return {
             jogos: m ? m.jogos.filter((id) => !jogoJaAconteceu(jogoDoPacote(id)!)) : [],
-            ingressos: [],
+            // Filtros vazios valem "todos": o pacote novo já nasce com todos os ingressos dos jogos.
+            ingressos: m ? m.jogos.filter((id) => !jogoJaAconteceu(jogoDoPacote(id)!)).flatMap(ingressosDoJogo).map((x) => x.id) : [],
             modo: "todos",
             seguirComRestantes: false,
             minimoRestantes: 3,
@@ -209,8 +213,9 @@ export function AssistenteDoPacote() {
             nomeManual: false,
         };
     });
-    const [passo, setPasso] = useState(editando ? 4 : 0);
-    const [visitado, setVisitado] = useState(editando ? 4 : 0);
+    // Sem passo Jogos: o pacote parte de todos os jogos do pacote multieventos; o filtro Jogo, em Ingressos, restringe.
+    const [passo, setPasso] = useState(editando ? 4 : PRIMEIRO);
+    const [, setVisitado] = useState(editando ? 4 : PRIMEIRO);
     const [erros, setErros] = useState<string[]>([]);
     const [alterado, setAlterado] = useState(false);
     const mudar = (parcial: Partial<Formulario>) => {
@@ -226,6 +231,8 @@ export function AssistenteDoPacote() {
     const qtd = F.modo === "todos" ? { minimo: n, maximo: n } : { minimo: F.minimo ?? 0, maximo: F.maximo ?? 0 };
     const itens = useMemo(() => F.ingressos.map(ingressoDoJogo).filter((x): x is IngressoDoJogo => !!x), [F.ingressos]);
     const travados = editando && editando.vendidos > 0 ? editando.jogos : [];
+    // Jogos que o pacote pode ter: os próximos do pacote multieventos (e, editando, os que ele já tem).
+    const jogosBase = useMemo(() => (m ? m.jogos.filter((id) => !jogoJaAconteceu(jogoDoPacote(id)!) || !!editando?.jogos.includes(id)) : []), [m, editando]);
     const fixo = qtd.minimo === qtd.maximo;
 
     // Desconto como o pacote vai gravar: quantidade fixa tem uma faixa só, começando na quantidade (PMV-31).
@@ -245,10 +252,10 @@ export function AssistenteDoPacote() {
 
     function validar(k: number): string[] {
         const e: string[] = [];
-        if (k === 0 && n < 2) e.push(T.erros.jogos);
         if (k === 1) {
             const sem = F.jogos.filter((jid) => !itens.some((x) => x.jogoId === jid));
-            if (!itens.length) e.push(T.erros.ingressos);
+            if (n < 2) e.push(T.erros.jogos);
+            else if (!itens.length) e.push(T.erros.ingressos);
             else if (sem.length) e.push(T.erros.jogosSemIngresso(sem.length, sem.map((x) => jogoDoPacote(x)!.adversario).join(", ")));
         }
         if (k === 2) {
@@ -307,7 +314,7 @@ export function AssistenteDoPacote() {
     };
 
     const salvar = () => {
-        for (let k = 0; k <= 4; k++) {
+        for (let k = PRIMEIRO; k <= 4; k++) {
             const e = validar(k);
             if (e.length) {
                 setPasso(k);
@@ -358,96 +365,29 @@ export function AssistenteDoPacote() {
         </Surgir>
     );
 
-    const resumoDoPasso = (k: number): string => {
-        if (k === 0) return n ? `${n} jogos` : "";
-        if (k === 1) return itens.length ? `${itens.length} ingressos` : "";
-        if (k === 2) return F.modo === "todos" ? (n ? `Todos obrigatórios (${n})` : "") : F.minimo && F.maximo ? (F.minimo === F.maximo ? `${F.minimo} ingressos` : `De ${F.minimo} a ${F.maximo}`) : "";
-        if (k === 3) return F.tipoDeDesconto === "nenhum" ? "Sem desconto" : faixasValidas.some((f) => f.valor > 0) ? resumoDoDesconto({ desconto, minimo: qtd.minimo, maximo: qtd.maximo }) : T.desc.tipos[F.tipoDeDesconto][0];
-        return nome;
-    };
-
-    const lateral = (
-        <div className="flex flex-col gap-3 border-t border-secondary pt-4">
-            <span className="text-xs font-semibold text-tertiary uppercase">{T.resumoTitulo}</span>
-            <ul className="flex flex-col gap-2">
-                {T.passos.map((rotulo, k) =>
-                    k <= visitado && resumoDoPasso(k) ? (
-                        <li key={rotulo} className="flex items-start justify-between gap-2 text-sm">
-                            <div className="flex min-w-0 flex-col">
-                                <span className="text-tertiary">{rotulo}</span>
-                                <span className="truncate font-medium text-primary">{resumoDoPasso(k)}</span>
-                            </div>
-                            {k !== passo && (
-                                <Button color="link-color" size="sm" onClick={() => irPara(k)}>
-                                    {T.alterar}
-                                </Button>
-                            )}
-                        </li>
-                    ) : null,
-                )}
-            </ul>
-        </div>
-    );
-
     return (
-        <BackstageLayout showEventContext={false} activeProducer="pacotes" recolherGuia>
-            <PainelDePassos
-                titulo={editando ? T.editar : T.novo}
-                passos={T.passos}
-                atual={passo}
-                lateral={lateral}
-                resumoNoCelular={<span className="text-sm text-tertiary">{`${n} jogos, ${itens.length} ingressos`}</span>}
-                rodapeInicio={
-                    <Button color="secondary" onClick={protecao.pedirParaFechar}>
-                        {T.cancelar}
-                    </Button>
-                }
-                rodapeFim={
-                    <>
-                        {passo > 0 && (
-                            <Button color="secondary" onClick={() => irPara(passo - 1)}>
-                                {T.voltar}
-                            </Button>
-                        )}
-                        <Button onClick={() => (passo < 4 ? irPara(passo + 1) : salvar())}>{passo < 4 ? T.continuar(T.passos[passo + 1]) : editando ? T.salvar : T.criar}</Button>
-                    </>
-                }
-            >
-                {passo === 0 && <p className="text-sm text-tertiary">{ultimo && T.contexto(m.nome, m.jogos.length, dataLongaDoPacote(ultimo.data))}</p>}
+        <MolduraDoMultieventos multieventos={m} atual="pacotes">
+            <CabecalhoDaPagina titulo={editando ? T.editar : T.novo} />
+            {/* Passos no topo, como wizard: os concluídos ficam marcados, o atual em destaque. */}
+            <Progress.IconsWithText
+                type="number"
+                orientation="horizontal"
+                size="sm"
+                className="max-md:hidden"
+                items={T.passos.slice(PRIMEIRO).map((rotulo, i) => ({ title: rotulo, description: "", status: i + PRIMEIRO < passo ? "complete" : i + PRIMEIRO === passo ? "current" : "incomplete" }))}
+            />
+            <p className="text-sm text-tertiary md:hidden">{T.etapa(passo - PRIMEIRO + 1, T.passos.length - PRIMEIRO, T.passos[passo])}</p>
+            <div className="flex flex-col gap-6">
                 {editando && editando.vendidos > 0 && <Aviso tom="info">{T.comVenda}</Aviso>}
-
-                {passo === 0 && (
-                    <Cartao titulo={T.jogos.titulo} dica={T.jogos.dica}>
-                        {caixaDeErro}
-                        <ListaDeJogos
-                            jogos={jogosDoMultieventos(m)}
-                            marcados={F.jogos}
-                            travados={Object.fromEntries(travados.map((id) => [id, T.jogos.comVenda]))}
-                            onMudar={(id, on) =>
-                                mudar({
-                                    jogos: on ? [...F.jogos, id] : F.jogos.filter((x) => x !== id),
-                                    ingressos: on ? F.ingressos : F.ingressos.filter((i) => ingressoDoJogo(i)?.jogoId !== id),
-                                })
-                            }
-                            onTodos={(on) => {
-                                const jogos = m.jogos.filter((id) => travados.includes(id) || (on && !jogoJaAconteceu(jogoDoPacote(id)!)));
-                                mudar({ jogos, ingressos: F.ingressos.filter((i) => jogos.includes(ingressoDoJogo(i)?.jogoId ?? "")) });
-                            }}
-                        />
-                    </Cartao>
-                )}
 
                 {passo === 1 && (
                     <PassoIngressos
-                        E={E}
-                        jogos={F.jogos}
+                        jogos={jogosBase}
                         marcados={F.ingressos}
                         erro={caixaDeErro}
-                        onMarcar={(ids, on) => {
-                            const s = new Set(F.ingressos);
-                            ids.forEach((id) => (on ? s.add(id) : s.delete(id)));
-                            mudar({ ingressos: [...s] });
-                        }}
+                        onDefinir={(ingressos, escolhidos) =>
+                            mudar({ ingressos, jogos: escolhidos.length ? jogosBase.filter((id) => escolhidos.includes(id) || travados.includes(id)) : jogosBase })
+                        }
                     />
                 )}
 
@@ -513,9 +453,6 @@ export function AssistenteDoPacote() {
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <dt className="text-sm text-tertiary">{T.rev.jogosEIngressos(n, itens.length)}</dt>
                                         <div className="flex gap-3">
-                                            <Button color="link-color" size="sm" onClick={() => irPara(0)}>
-                                                {T.rev.alterarJogos}
-                                            </Button>
                                             <Button color="link-color" size="sm" onClick={() => irPara(1)}>
                                                 {T.rev.alterarIngressos}
                                             </Button>
@@ -574,9 +511,22 @@ export function AssistenteDoPacote() {
                         </Cartao>
                     </>
                 )}
-            </PainelDePassos>
+            </div>
+            <div className="flex items-center justify-between gap-3 border-t border-secondary pt-4">
+                <Button color="secondary" onClick={protecao.pedirParaFechar}>
+                    {T.cancelar}
+                </Button>
+                <div className="flex gap-3">
+                    {passo > PRIMEIRO && (
+                        <Button color="secondary" onClick={() => irPara(passo - 1)}>
+                            {T.voltar}
+                        </Button>
+                    )}
+                    <Button onClick={() => (passo < 4 ? irPara(passo + 1) : salvar())}>{passo < 4 ? T.continuar(T.passos[passo + 1]) : editando ? T.salvar : T.criar}</Button>
+                </div>
+            </div>
             {protecao.confirmacao}
-        </BackstageLayout>
+        </MolduraDoMultieventos>
     );
 }
 

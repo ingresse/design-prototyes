@@ -1,43 +1,37 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { BarChart07, CalendarCheck01, DotsVertical, Edit05, Package, Plus } from "@untitledui/icons";
+import { BarChart07, CalendarCheck01, DotsVertical, Edit05, Package, Plus, SearchLg } from "@untitledui/icons";
 import { BadgeWithDot } from "@/components/base/badges/badges";
-import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
-import { pacotesDoMultieventos, situacaoDoMultieventos, usePacotesMultieventos, type PacoteMultieventos } from "@/plataforma";
+import { InputBase } from "@/components/base/input/input";
+import { Select } from "@/components/base/select/select";
+import { situacaoDoMultieventos, usePacotesMultieventos, type PacoteMultieventos } from "@/plataforma";
 import { BackstageLayout } from "../../components/Backstage";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
-import { BarraDaLista, CartaoDaTabela, SemResultados, VazioDaTabela } from "../../components/tabela";
-import { Aviso } from "../components/aviso";
+import { CartaoDaTabela, SemResultados, VazioDaTabela } from "../../components/tabela";
 import { PosterDoMultieventos } from "../components/poster-do-multieventos";
 import { rotaDoMultieventos } from "../data/plataforma";
 
 /*
  * Pacotes multieventos da organização (menu da organização › Pacotes, PMV-01 e PMV-02): cartões com
- * capa, como Eventos. Em vigência até o último jogo; depois, Encerrados. O cartão "Criar pacote
- * multieventos" fica no fim da lista em vigência.
+ * capa, iguais aos de Seus eventos do AWA: busca e um filtro de status ao lado (Todos por padrão).
+ * Os encerrados (último jogo já aconteceu) vêm por último.
  */
-
-type Vigencia = "vigentes" | "encerrados";
 
 const T = {
     titulo: "Pacotes multieventos",
-    subtitulo: "Pacotes de vários jogos, vendidos juntos com desconto.",
     criar: "Criar pacote multieventos",
     buscar: "Buscar pacote multieventos",
-    filtro: "Filtrar por vigência",
-    filtros: { vigentes: "Em vigência", encerrados: "Encerrados" } satisfies Record<Vigencia, string>,
-    dicaVigentes: "Um pacote multieventos fica em vigência até o último jogo. Depois disso, vai para Encerrados.",
-    dicaEncerrados: "Todos os jogos já aconteceram. Ficam aqui para consulta.",
-    semEncerrados: "Nenhum pacote multieventos encerrado",
-    semEncerradosDica: "Quando o último jogo acontecer, ele aparece aqui.",
-    nada: "Nenhum pacote multieventos encerrado com esse nome.",
+    filtro: "Filtrar por status",
+    todos: "Todos",
+    semNada: "Nenhum pacote multieventos ainda",
+    semNadaDica: "Crie o primeiro para vender vários jogos juntos com desconto.",
+    nada: "Nenhum pacote multieventos com esse nome ou status.",
     acoes: "Ações de {nome}",
     menu: { informacoes: "Informações", pacotes: "Pacotes", aberturas: "Aberturas de vendas", relatorios: "Relatórios" },
-    vendas: (inicio: string, fim: string) => `Jogos de ${inicio} a ${fim}`,
-    pacotes: (n: number, vendidos: number) => `${n} ${n === 1 ? "pacote" : "pacotes"}, ${vendidos.toLocaleString("pt-BR")} vendidos`,
+    periodo: (inicio: string, fim: string) => `${inicio} a ${fim}`,
 };
 
 const diaEMes = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -45,66 +39,64 @@ const diaEMes = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day
 export function ListaDeMultieventos() {
     const E = usePacotesMultieventos();
     const navegar = useNavigate();
-    const [vigencia, setVigencia] = useState<Vigencia>("vigentes");
+    const [status, setStatus] = useState("todos");
     const [busca, setBusca] = useState("");
 
-    const todos = useMemo(() => E.multieventos.map((m) => ({ m, situacao: situacaoDoMultieventos(m) })), [E]);
-    const vigentes = todos.filter((x) => x.situacao.id !== "encerrado");
-    const encerrados = todos.filter((x) => x.situacao.id === "encerrado");
+    // Encerrados por último; o resto na ordem do cadastro.
+    const todos = useMemo(() => {
+        const xs = E.multieventos.map((m) => ({ m, situacao: situacaoDoMultieventos(m) }));
+        return [...xs.filter((x) => x.situacao.id !== "encerrado"), ...xs.filter((x) => x.situacao.id === "encerrado")];
+    }, [E]);
+    // Opções do filtro: Todos e os status que existem na lista (sem o complemento ", só pelo link").
+    const opcoes = useMemo(() => {
+        const vistos = new Map<string, string>();
+        todos.forEach(({ situacao }) => !vistos.has(situacao.id) && vistos.set(situacao.id, situacao.id === "a-venda" ? "À venda" : situacao.id === "sem-abertura-vigente" ? "Sem abertura vigente" : situacao.rotulo));
+        return [{ id: "todos", label: T.todos }, ...[...vistos].map(([id, label]) => ({ id, label }))];
+    }, [todos]);
     const termo = busca.trim().toLowerCase();
-    const lista = (vigencia === "vigentes" ? vigentes : encerrados).filter((x) => !termo || x.m.nome.toLowerCase().includes(termo));
+    const lista = todos.filter((x) => (status === "todos" || x.situacao.id === status) && (!termo || x.m.nome.toLowerCase().includes(termo)));
 
     return (
         <BackstageLayout showEventContext={false} activeProducer="pacotes">
             <div className="flex w-full min-w-0 flex-col gap-6">
                 <CabecalhoDaPagina
                     titulo={T.titulo}
-                    subtitulo={T.subtitulo}
                     acoes={
                         <Button size="md" iconLeading={Plus} href="/backstage/pacotes/novo">
                             {T.criar}
                         </Button>
                     }
                 />
-                <BarraDaLista
-                    busca={{ valor: busca, onChange: setBusca, placeholder: T.buscar }}
-                    filtro={
-                        <ButtonGroup
-                            size="sm"
-                            aria-label={T.filtro}
-                            disallowEmptySelection
-                            selectedKeys={[vigencia]}
-                            onSelectionChange={(keys) => {
-                                const [k] = [...keys];
-                                if (k !== undefined) setVigencia(String(k) as Vigencia);
-                            }}
-                        >
-                            <ButtonGroupItem id="vigentes">{`${T.filtros.vigentes} (${vigentes.length})`}</ButtonGroupItem>
-                            <ButtonGroupItem id="encerrados">{`${T.filtros.encerrados} (${encerrados.length})`}</ButtonGroupItem>
-                        </ButtonGroup>
-                    }
-                />
-                <Aviso tom="info">{vigencia === "vigentes" ? T.dicaVigentes : T.dicaEncerrados}</Aviso>
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="w-full sm:w-96">
+                        <InputBase size="sm" icon={SearchLg} aria-label={T.buscar} placeholder={T.buscar} value={busca} onChange={(v: unknown) => setBusca(typeof v === "string" ? v : "")} />
+                    </div>
+                    <div className="w-full sm:w-48">
+                        <Select size="sm" aria-label={T.filtro} items={opcoes} selectedKey={status} onSelectionChange={(k) => k != null && setStatus(String(k))}>
+                            {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+                        </Select>
+                    </div>
+                </div>
 
-                {vigencia === "encerrados" && !lista.length ? (
+                {!lista.length ? (
                     <CartaoDaTabela>
-                        {termo ? <SemResultados texto={T.nada} onLimpar={() => setBusca("")} /> : <VazioDaTabela icone={Package} titulo={T.semEncerrados} texto={T.semEncerradosDica} />}
+                        {termo || status !== "todos" ? (
+                            <SemResultados
+                                texto={T.nada}
+                                onLimpar={() => {
+                                    setBusca("");
+                                    setStatus("todos");
+                                }}
+                            />
+                        ) : (
+                            <VazioDaTabela icone={Package} titulo={T.semNada} texto={T.semNadaDica} />
+                        )}
                     </CartaoDaTabela>
                 ) : (
                     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
                         {lista.map(({ m, situacao }, i) => (
-                            <CartaoDoMultieventos key={m.id} multieventos={m} indice={i} encerrado={situacao.id === "encerrado"} rotulo={situacao.rotulo} cor={situacao.cor} vendidos={T.pacotes(pacotesDoMultieventos(E, m).length, pacotesDoMultieventos(E, m).reduce((s, p) => s + p.vendidos, 0))} onAbrir={(secao) => navegar(rotaDoMultieventos(m.id, secao))} />
+                            <CartaoDoMultieventos key={m.id} multieventos={m} indice={i} encerrado={situacao.id === "encerrado"} rotulo={situacao.rotulo} cor={situacao.cor} onAbrir={(secao) => navegar(rotaDoMultieventos(m.id, secao))} />
                         ))}
-                        {vigencia === "vigentes" && (
-                            <button
-                                type="button"
-                                onClick={() => navegar("/backstage/pacotes/novo")}
-                                className="flex min-h-64 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-primary p-4 text-sm font-semibold text-secondary outline-focus-ring transition duration-100 ease-linear hover:border-brand hover:text-brand-secondary focus-visible:outline-2"
-                            >
-                                <Plus className="size-6" aria-hidden="true" />
-                                {T.criar}
-                            </button>
-                        )}
                     </div>
                 )}
             </div>
@@ -118,15 +110,13 @@ function CartaoDoMultieventos({
     encerrado,
     rotulo,
     cor,
-    vendidos,
     onAbrir,
 }: {
     multieventos: PacoteMultieventos;
     indice: number;
     encerrado: boolean;
     rotulo: string;
-    cor: "gray" | "warning" | "success";
-    vendidos: string;
+    cor: "gray" | "warning" | "success" | "error";
     onAbrir: (secao: "informacoes" | "pacotes" | "aberturas" | "relatorios") => void;
 }) {
     return (
@@ -135,15 +125,14 @@ function CartaoDoMultieventos({
                 <div className="aspect-[3/4] w-full overflow-hidden">
                     <PosterDoMultieventos multieventos={m} indice={indice} encerrado={encerrado} className="transition-transform duration-200 ease-out group-hover:scale-105" />
                 </div>
-                <div className="flex flex-col gap-1.5 p-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm text-tertiary">{T.vendas(diaEMes(m.inicio), diaEMes(m.fim))}</span>
+                <div className="flex flex-col gap-3 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm text-tertiary">{T.periodo(diaEMes(m.inicio), diaEMes(m.fim))}</span>
                         <BadgeWithDot size="sm" type="pill-color" color={cor}>
                             {rotulo}
                         </BadgeWithDot>
                     </div>
-                    <h3 className="line-clamp-3 text-sm font-semibold text-primary">{m.nome}</h3>
-                    <span className="text-xs text-tertiary">{vendidos}</span>
+                    <h3 className="line-clamp-2 text-md font-bold text-primary">{m.nome}</h3>
                 </div>
             </button>
             <div className="absolute top-3 right-3 z-10">
