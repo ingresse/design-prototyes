@@ -475,23 +475,23 @@ export const SERVICOS: Record<ServicoId, Servico> = {
             grupos: [
                 { titulo: "O que cobre", itens: ["Roubo e furto do celular, sem franquia e sem carência", "Até R$ 2.000, limitado ao valor da nota fiscal", "Um celular por ingresso, pagamento único de R$\u00a09,90"] },
                 { titulo: "Quando vale", itens: ["No dia do evento, da saída de casa até a volta", "Se o evento passar da meia-noite, vale no dia seguinte", "Vai junto com o ingresso se ele for transferido"] },
-                { titulo: "Se acontecer um imprevisto", itens: ["Faça um boletim de ocorrência", "Em até 48 horas, toque em \u201cAcionar seguro\u201d na Carteira", "Envie boletim, nota fiscal e comprovação de uso do ingresso"] },
+                { titulo: "Se acontecer um imprevisto", itens: ["Faça um boletim de ocorrência", "Em até 48 horas, toque em \u201cAcionar seguro\u201d em Minhas Compras", "Envie boletim, nota fiscal e comprovação de uso do ingresso"] },
             ],
         },
         condicoes: [
             "Cobre roubo e furto do celular, até R$ 2.000, limitado ao valor da nota fiscal.",
             "Vale no dia {doEvento}, da ida até a volta. Se o evento passar da meia-noite, vale também no dia seguinte.",
-            "Se acontecer, acione o seguro em até 48 horas pela Carteira.",
+            "Se acontecer, acione o seguro em até 48 horas em Minhas Compras.",
             "Dá pra proteger o celular até o horário de início do evento.",
         ],
-        destino: { rotulo: "Onde acionar o seguro, se precisar", valor: "Na Carteira, junto com o ingresso" },
+        destino: { rotulo: "Onde acionar o seguro, se precisar", valor: "Em Minhas Compras, no pedido do Bolso Protegido" },
         confirmacao: {
             titulo: "Tudo certo, seu celular está protegido",
             descricao: "Roubo e furto cobertos no dia {doEvento}, da ida até a volta pra casa. Agora é só curtir.",
             passosTitulo: "Se acontecer um imprevisto",
             passos: [
                 "Faça o boletim de ocorrência.",
-                "Em até 48 horas, toque em \u201cAcionar seguro\u201d no seu celular protegido, na Carteira.",
+                "Em até 48 horas, entre em Minhas Compras e toque em \u201cAcionar seguro\u201d.",
                 "Envie o boletim, a nota fiscal do celular e a comprovação de uso do ingresso.",
             ],
         },
