@@ -51,22 +51,41 @@ export function CoberturasProtecao({ servico, aberto, onFechar }: { servico: Ser
                             </div>
                             <div className="flex flex-col gap-5 overflow-y-auto px-5 pt-3 pb-6 lg:px-6">
                                 <p className="text-md text-tertiary">{coberturas.descricao}</p>
-                                <h3 className="text-sm font-semibold text-tertiary">Situações cobertas</h3>
+                                {coberturas.rotulo && <h3 className="text-sm font-semibold text-tertiary">{coberturas.rotulo}</h3>}
                                 <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                                    {coberturas.grupos.map((grupo) => (
-                                        <li key={grupo.titulo} className="flex flex-col gap-3 rounded-xl bg-secondary p-4">
-                                            <span className="text-md font-semibold text-primary">{grupo.titulo}</span>
-                                            <ul className="flex flex-col gap-2">
-                                                {grupo.itens.map((item) => (
-                                                    <li key={item} className="flex items-start gap-2 text-sm text-secondary">
-                                                        <Check className="mt-0.5 size-4 shrink-0 text-fg-brand-primary" aria-hidden="true" />
-                                                        {item}
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        </li>
-                                    ))}
+                                    {coberturas.grupos.map((grupo, g) => {
+                                        // Grupo que sobra sozinho na última linha ocupa a largura toda no desktop
+                                        const sobra = coberturas.grupos.length % 2 === 1 && g === coberturas.grupos.length - 1;
+                                        const Lista = grupo.numerado ? "ol" : "ul";
+                                        return (
+                                            <li key={grupo.titulo} className={cx("flex flex-col gap-3 rounded-xl bg-secondary p-4", sobra && "lg:col-span-2")}>
+                                                <span className="text-md font-semibold text-primary">{grupo.titulo}</span>
+                                                <Lista className="flex flex-col gap-2">
+                                                    {grupo.itens.map((item, n) => (
+                                                        <li key={item} className="flex items-start gap-2 text-sm text-secondary">
+                                                            {/* Check alinhado à primeira linha do texto (linha de 20px, ícone de 16px) */}
+                                                            {grupo.numerado ? (
+                                                                <span className="shrink-0 tabular-nums">{n + 1}.</span>
+                                                            ) : (
+                                                                <Check
+                                                                    className={cx("mt-0.5 size-4 shrink-0", coberturas.checkNeutro ? "text-fg-secondary" : "text-fg-brand-primary")}
+                                                                    aria-hidden="true"
+                                                                />
+                                                            )}
+                                                            {item}
+                                                        </li>
+                                                    ))}
+                                                </Lista>
+                                            </li>
+                                        );
+                                    })}
                                 </ul>
+                                {coberturas.nota && <p className="text-md text-tertiary">{coberturas.nota}</p>}
+                                {coberturas.link && (
+                                    <Button size="md" color="link-color" className="self-start underline">
+                                        {coberturas.link}
+                                    </Button>
+                                )}
                             </div>
                             <div className="border-t border-secondary px-5 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] lg:px-6">
                                 <Button size="lg" color="primary" className="w-full" onClick={close}>

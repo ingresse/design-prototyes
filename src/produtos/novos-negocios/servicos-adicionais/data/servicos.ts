@@ -42,6 +42,8 @@ export interface IngressoProtegivel {
 export interface GrupoCobertura {
     titulo: string;
     itens: string[];
+    /** Passo a passo: itens numerados (1, 2, 3) em vez de check. */
+    numerado?: boolean;
 }
 
 export interface Servico {
@@ -76,6 +78,8 @@ export interface Servico {
     pergunta: string;
     /** Texto de apoio logo abaixo da pergunta (ex.: a regra de 1 celular por ingresso). */
     perguntaApoio?: string;
+    /** Esconde a categoria abaixo do nome na marca da oferta e do checkout (o nome já diz o que é). */
+    semCategoriaNaMarca?: boolean;
     /** Nome do que se compra, usado no resumo ("Crédito Uber", "Saldo Meep"). */
     item: string;
     valores: number[];
@@ -113,7 +117,18 @@ export interface Servico {
     /** CTA com a quantidade escolhida ("Proteger 2 celulares"): troca {n} e {unidade}. */
     ctaQuantidade?: string;
     /** Situações cobertas, abertas pelo link do benefício (`Beneficio.link`). */
-    coberturas?: { titulo: string; descricao: string; grupos: GrupoCobertura[] };
+    coberturas?: {
+        titulo: string;
+        descricao: string;
+        /** Rótulo acima dos grupos (ex.: "Situações cobertas"); sem ele, os grupos vêm direto. */
+        rotulo?: string;
+        grupos: GrupoCobertura[];
+        /** Check neutro (cinza) em vez da cor da marca. */
+        checkNeutro?: boolean;
+        /** Nota e link no fim do modal (ex.: condições gerais do seguro). */
+        nota?: string;
+        link?: string;
+    };
     /** Aviso curto exibido junto da seleção de valor. */
     aviso?: string;
     condicoes: string[];
@@ -370,6 +385,7 @@ export const SERVICOS: Record<ServicoId, Servico> = {
         coberturas: {
             titulo: "O que a proteção cobre",
             descricao: "Se uma destas situações te impedir de ir ao evento, você pode pedir o reembolso. Cada pedido é analisado conforme as regras da proteção.",
+            rotulo: "Situações cobertas",
             grupos: [
                 { titulo: "Saúde", itens: ["Acidente, doença ou lesão", "Condição médica preexistente", "Infecção por COVID-19 e isolamento"] },
                 { titulo: "Imprevistos no caminho", itens: ["Falha no transporte público", "Falha de veículo privado"] },
@@ -437,6 +453,7 @@ export const SERVICOS: Record<ServicoId, Servico> = {
         iconeSelo: IconlyCelular,
         corSelo: "bg-utility-blue-600",
         categoria: "Seguro de celular",
+        semCategoriaNaMarca: true,
         evento: true,
         titulo: "Seu celular protegido {noEvento}",
         descricao: "Seguro de celular contra roubo e furto, da ida até a volta {doEvento}.",
@@ -451,8 +468,8 @@ export const SERVICOS: Record<ServicoId, Servico> = {
         valores: [],
         // Um celular por ingresso da pessoa no evento; a proteção fica ligada ao ingresso
         ingressos: [
-            { id: "pista-2", nome: "{nomeCurto} | Pista Premium | ({dataCurta})", rotulo: "Pista Premium · seu ingresso", titular: "Mariana Costa", valor: 240 },
-            { id: "pista-1", nome: "{nomeCurto} | Pista | ({dataCurta})", rotulo: "Pista · ingresso sem nome", titular: "", valor: 240 },
+            { id: "pista-2", nome: "{nomeCurto} | Pista Premium | ({dataCurta})", rotulo: "Pista Premium", titular: "Mariana Costa", valor: 240 },
+            { id: "pista-1", nome: "{nomeCurto} | Pista | ({dataCurta})", rotulo: "Pista", titular: "", valor: 240 },
         ],
         precoPorIngresso: 9.9,
         unidade: { um: "celular", varios: "celulares" },
@@ -471,11 +488,14 @@ export const SERVICOS: Record<ServicoId, Servico> = {
         },
         coberturas: {
             titulo: "Condições do Bolso Protegido",
-            descricao: "Um resumo pra você saber como a proteção funciona no dia do evento. A seguradora analisa cada pedido conforme as condições gerais.",
+            descricao: "Um resumo pra você saber como a proteção funciona no dia do evento.",
+            checkNeutro: true,
+            nota: "A seguradora analisa cada pedido conforme as condições gerais.",
+            link: "Ler condições gerais do seguro",
             grupos: [
                 { titulo: "O que cobre", itens: ["Roubo e furto do celular, sem franquia e sem carência", "Até R$ 2.000, limitado ao valor da nota fiscal", "Um celular por ingresso, pagamento único de R$\u00a09,90"] },
                 { titulo: "Quando vale", itens: ["No dia do evento, da saída de casa até a volta", "Se o evento passar da meia-noite, vale no dia seguinte", "Vai junto com o ingresso se ele for transferido"] },
-                { titulo: "Se acontecer um imprevisto", itens: ["Faça um boletim de ocorrência", "Em até 48 horas, toque em \u201cAcionar seguro\u201d em Minhas Compras", "Envie boletim, nota fiscal e comprovação de uso do ingresso"] },
+                { titulo: "Se acontecer um imprevisto", numerado: true, itens: ["Faça um boletim de ocorrência", "Em até 48 horas, toque em \u201cAcionar seguro\u201d em Minhas Compras", "Envie boletim, nota fiscal e comprovação de uso do ingresso"] },
             ],
         },
         condicoes: [
