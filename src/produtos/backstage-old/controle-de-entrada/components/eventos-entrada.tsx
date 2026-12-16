@@ -219,7 +219,7 @@ export function PreviaEventos({
                 buscaEvento.trim() ? <VazioBuscaEvento termo={buscaEvento} onLimpar={() => onBuscaEvento("")} /> : <VazioPeriodo periodo={periodo} onPeriodo={onPeriodo} />
             ) : (
                 <div className="relative">
-                    <div ref={caixa} onScroll={medir} className="rolagem-entrada relative max-h-[364px] overflow-y-auto overscroll-contain rounded-xl p-0.5 pr-2">
+                    <div ref={caixa} onScroll={medir} className="rolagem-entrada relative -mr-[18px] -ml-0.5 max-h-[364px] overflow-y-auto overscroll-contain rounded-xl p-0.5 pr-2">
                         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                             {eventos.map((e) => (
                                 <li key={e.id}>
