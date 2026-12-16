@@ -1,5 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlertCircle, Calendar, CheckCircle, Clock, FlipBackward, SwitchHorizontal01 } from "@untitledui/icons";
+import { AlertCircle, Calendar, CheckCircle, Clock, FlipBackward, InfoCircle } from "@untitledui/icons";
+import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
@@ -37,13 +38,11 @@ export type DesenhoLinha = "colunas" | "hover";
 
 /** Grade do desenho "hover": sem coluna de status; a coluna da ação (200 px) mostra o botão ou o validado. */
 export const GRADE_LINHA_HOVER =
-    "grid grid-cols-1 items-center gap-y-3 md:grid-cols-[minmax(0,1fr)_200px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_auto]";
+    "grid grid-cols-1 items-center gap-y-3 md:grid-cols-[minmax(0,1fr)_auto] md:gap-6";
 
 /** Copy do agente de Writing (16/12/2026). */
 export const TXT_TRANSFERENCIA = {
     badge: "Transferência pendente",
-    botao: "Validação bloqueada",
-    motivo: "A transferência precisa ser aceita ou cancelada no app.",
     leitor: (nome: string) => `Validar entrada de ${nome} indisponível. Transferência pendente: precisa ser aceita ou cancelada no app.`,
 };
 
@@ -66,36 +65,29 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
     const erro = estado === "erro-validar" || estado === "erro-desfazer";
     /** Transferência pendente: não valida; tocar no botão bloqueado abre a meia tela no bloco da transferência. */
     const emTransferencia = Boolean(ingresso.transferencia) && !ingresso.validacao;
-    const badge = emTransferencia && (
-        <Badge size="sm" type="pill-color" color="warning" className="shrink-0">
-            {TXT_TRANSFERENCIA.badge}
-        </Badge>
-    );
+    /**
+     * Transferência pendente: no lugar de "Validar entrada", só a badge, do lado direito (16/12/2026, pedido da designer:
+     * nada nos dados da pessoa e sem legenda, a operação já sabe o que significa). Os detalhes ficam no ícone de detalhes.
+     */
     const bloqueado = emTransferencia && (
-        <div className="flex w-full flex-col items-stretch gap-1.5 md:w-[200px]">
-            <button
-                type="button"
-                aria-disabled="true"
-                onClick={() => onDetalhes?.("transferencia")}
-                aria-label={TXT_TRANSFERENCIA.leitor(ingresso.nome)}
-                className="inline-flex min-h-11 w-full shrink-0 cursor-not-allowed items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold whitespace-nowrap text-tertiary ring-1 ring-border-secondary ring-inset outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2 md:min-h-10"
-            >
-                <SwitchHorizontal01 className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
-                {TXT_TRANSFERENCIA.botao}
-            </button>
-            <span className="text-sm text-tertiary">{TXT_TRANSFERENCIA.motivo}</span>
+        <div className="flex w-full items-center md:w-[200px] md:justify-end" role="group" aria-label={TXT_TRANSFERENCIA.leitor(ingresso.nome)}>
+            <Badge size="md" type="pill-color" color="warning" aria-hidden="true">
+                {TXT_TRANSFERENCIA.badge}
+            </Badge>
         </div>
     );
+
+    /** Detalhes: botão só com ícone (ButtonUtility, como a lupa da busca de eventos), depois da ação principal. 44 px no celular e 40 px a partir do tablet, a altura do "Validar entrada". */
     const detalhes = onDetalhes && (
-        <Button
-            size="md"
-            color="tertiary"
-            className="min-h-11 w-full shrink-0 md:min-h-0 md:w-[200px] xl:w-auto"
+        <ButtonUtility
+            size="sm"
+            color="secondary"
+            icon={InfoCircle}
+            tooltip="Detalhes do ingresso"
             aria-label={`Ver detalhes do ingresso de ${ingresso.nome}`}
+            className="size-11 shrink-0 justify-center md:size-10"
             onClick={() => onDetalhes()}
-        >
-            Detalhes
-        </Button>
+        />
     );
 
     return (
@@ -124,7 +116,6 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                     <div className="flex min-w-0 flex-col gap-1 px-4 pb-3">
                         <span className="flex min-w-0 items-center gap-2">
                             <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
-                            {badge}
                         </span>
                         <span className="truncate text-sm text-tertiary">{ingresso.email}</span>
                         <span className="truncate text-sm text-tertiary tabular-nums">CPF {ingresso.documento}</span>
@@ -152,7 +143,6 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             <div className={cx("relative min-w-0 flex-col xl:hidden", evento ? "hidden md:flex" : "flex")}>
                 <span className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
-                    {badge}
                 </span>
                 <span className="truncate text-sm text-secondary">
                     {ingresso.grupo} · {ingresso.tipo}
@@ -169,7 +159,6 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                 <div className="flex min-w-0 flex-col gap-1">
                     <span className="flex min-w-0 items-center gap-2">
                         <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
-                        {badge}
                     </span>
                     <span className="truncate text-sm text-tertiary">{ingresso.email}</span>
                     <span className="truncate text-sm text-tertiary tabular-nums">CPF {ingresso.documento}</span>
@@ -199,16 +188,16 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             {desenho === "hover" ? (
                 <div
                     className={cx(
-                        "relative flex flex-col items-stretch gap-2 md:items-end md:border-0 md:pt-0 xl:flex-row xl:items-center xl:justify-end xl:gap-3",
+                        "relative flex gap-2 md:justify-end md:border-0 md:pt-0",
+                        // O ícone acompanha o botão: embaixo do validado no toque (onde fica "Desfazer validação"); centrado com a badge da transferência.
+                        ingresso.validacao ? "items-end xl:items-center" : emTransferencia ? "items-center" : "items-start",
                         evento && ingresso.validacao ? "-mx-4 border-t border-secondary px-4 pt-3 md:mx-0 md:px-0" : "pt-1",
                     )}
                 >
-                    {/* Detalhes: ação secundária, à esquerda da principal no desktop e embaixo dela no tablet e no celular. */}
-                    {detalhes && <div className="order-last xl:order-first">{detalhes}</div>}
                     <AnimatePresence mode="wait" initial={false}>
                         <motion.div
                             key={ingresso.validacao ? "validado" : emTransferencia ? "transferencia" : "pendente"}
-                            className="flex w-full flex-col items-stretch gap-1 md:items-end xl:w-auto"
+                            className="flex min-w-0 flex-1 flex-col items-stretch gap-1 md:w-[200px] md:flex-none md:items-end"
                             initial={reduzir ? false : { opacity: 0, scale: 0.97 }}
                             animate={{ opacity: 1, scale: 1 }}
                             exit={reduzir ? undefined : { opacity: 0, scale: 0.97 }}
@@ -262,6 +251,8 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                             )}
                         </motion.div>
                     </AnimatePresence>
+                    {/* Detalhes: ícone depois da ação principal, em todos os tamanhos. */}
+                    {detalhes}
                 </div>
             ) : (
             <>
