@@ -140,20 +140,20 @@ export const ATRIBUICOES: Opcao<"qualquer" | "comprador">[] = [
 ];
 
 export const AJUDA = {
-    pcd: "PCD é uma lista de documentos aprovados. O atleta pede a participação pelo formulário de participação do evento, com laudo; depois da aprovação, o documento entra na lista e ele pode se inscrever nesta categoria.",
-    sexo: "Quem pode se inscrever pelo sexo do cadastro do atleta. Com idade definida, o atleta precisa atender às duas regras.",
+    pcd: "Só atletas aprovados pelo formulário de participação, com laudo.",
+    sexo: "Pelo sexo do cadastro do atleta.",
     atleta:
-        "Outra pessoa pode ter conta ou não: na compra, quem não tem conta é cadastrado como dependente de quem compra. Com \"Somente quem compra\", cada pedido tem 1 inscrição, para o próprio comprador.",
+        "Quem não tem conta é cadastrado como dependente de quem compra.",
     idadeCalculadaEm:
-        "Data usada para calcular a idade do atleta. Federações costumam usar o final do ano do evento (31/12): quem faz 18 até 31/12 já conta como 18.",
-    descontoLegal: "Desconto previsto em lei (idoso 50%, PCD 40%). A taxa de serviço é cobrada proporcionalmente. Não soma com cupom: vale o maior.",
-    transferencia: "Define se o atleta pode passar a inscrição para outra pessoa: sempre, só durante a compra ou nunca.",
+        "Data do cálculo da idade. Federações usam 31/12 do ano do evento.",
+    descontoLegal: "Idoso 50%, PCD 40%. Não soma com cupom: vale o maior.",
+    transferencia: "Se o atleta pode passar a inscrição para outra pessoa.",
 };
 
 /** Mensagens de erro que não citam os níveis: dizem o motivo e como corrigir (HintText do campo). */
 export const MSG = {
     /* v0.51 (SCE-307): aberturas de vendas */
-    semAbertura: "Crie uma abertura de vendas: sem ela, as inscrições não abrem",
+    semAbertura: "Crie uma abertura de vendas para abrir as inscrições",
     aberturaNome: "Dê um nome à abertura",
     aberturaInicio: "Informe quando as vendas começam",
     aberturaFim: "Informe quando as vendas terminam",
@@ -164,12 +164,12 @@ export const MSG = {
     esporte: "Escolha o esporte",
     dataInvalida: "Informe uma data válida",
     dataPassada: "A data precisa ser futura",
-    descricaoLonga: "Passou do limite. Use até 30.000 caracteres na descrição",
+    descricaoLonga: "Use até 30.000 caracteres",
     terminoVazio: "Informe quando a prova termina",
     terminoAntes: "O término precisa ser depois da largada",
-    idadeAbaixoDoEvento: (min: number) => `A idade mínima do evento é ${min} anos. Ajuste a faixa etária para começar em ${min} ou mais`,
+    idadeAbaixoDoEvento: (min: number) => `Comece em ${min} anos ou mais, a idade mínima do evento`,
     localVazio: "Busque e escolha o local da largada",
-    localFalhou: "Não foi possível buscar agora. Tente de novo em instantes",
+    localFalhou: "Tente de novo em instantes. A busca falhou",
     maiorQueZero: "Informe um número maior que zero",
     /** v0.15: vagas da modalidade são obrigatórias (sem "Sem limite"). */
     vagasDaModalidade: "Informe as vagas da modalidade",
@@ -179,34 +179,34 @@ export const MSG = {
     valorInvalido: "Informe um valor válido",
     dataLimitePassada: "A data limite precisa ser futura",
     // v0.70 (SCE-341, SCE-342)
-    dataLimiteObrigatoria: "Informe a quantidade ou a data limite: sem uma delas, o próximo lote não começa",
-    ultimoLoteAntesDoFim: "O último lote termina antes do fim das vendas: depois dessa data, esta inscrição para de vender",
+    dataLimiteObrigatoria: "Informe a quantidade ou a data limite para o próximo lote abrir",
+    ultimoLoteAntesDoFim: "O último lote acaba antes do fim das vendas",
     dataLimiteForaDeOrdem: "Escolha uma data depois da data limite do lote anterior",
     loteAcimaDaModalidade: (vagas: number, nome: string) => `Informe até ${vagas.toLocaleString("pt-BR")}: são as vagas de ${nome}`,
     /** v0.8: lote copiado ou duplicado que ainda não foi revisado. Não impede publicar. */
-    loteARevisar: "Lote copiado: confira quantidade, valor e data limite",
+    loteARevisar: "Confira o lote copiado",
     faltaPreencher: "Falta preencher",
     textoDaPergunta: "Escreva a pergunta",
     opcaoVazia: "Dê um nome à opção",
     semOpcao: "Adicione ao menos uma opção",
-    opcoesEsgotadas: "Todas as opções estão com quantidade 0. Aumente a quantidade ou deixe a pergunta opcional",
+    opcoesEsgotadas: "Aumente a quantidade ou deixe a pergunta opcional. Todas as opções estão zeradas",
     revisarData: "Revise esta data",
     /** v0.16 (SCE-215): data que não vem na cópia do evento. */
     insiraData: "Insira a data",
     /** v0.19 (SCE-239): limite da categoria acima do limite do evento. */
     limiteAcimaDoEvento: (n: number) => `Use um número de 1 a ${n}, o limite do evento`,
-    limiteDoEvento: "Informe quantas inscrições cada comprador pode fazer no evento",
+    limiteDoEvento: "Use 1 ou mais, ou deixe em branco",
     /** v0.20 (SCE-242): inscrição única por atleta + sem compra para outro atleta = limite 1. */
     limiteUnico:
-        "O limite precisa ser 1: cada atleta só pode ter uma inscrição no evento e a compra para terceiros está desligada, então cada comprador só consegue inscrever a si mesmo, uma vez",
+        "Use 1: com uma inscrição por atleta e sem compra para terceiros, cada pessoa compra uma",
     trocaInicioVazio: "Informe quando a troca de titularidade começa",
-    trocaFimVazio: "Informe até quando a troca de titularidade é permitida",
+    trocaFimVazio: "Informe até quando a troca vale",
     trocaFimAntes: "O fim precisa ser depois do início",
-    trocaDepoisDaLargada: "A troca precisa terminar até a largada do evento",
+    trocaDepoisDaLargada: "A troca precisa acabar até a largada",
     /** v0.73 (SCE-352): o início da troca, quando informado, não pode ser no passado. */
-    trocaInicioPassado: "Escolha uma data a partir de agora ou deixe em branco para valer desde a compra",
+    trocaInicioPassado: "Escolha uma data futura ou deixe em branco",
     /** v0.18 (SCE-236): categoria só para PCD num evento com o formulário de participação desativado. */
-    formularioPcdInativo: "Ative o formulário de participação do evento: sem ele, ninguém consegue pedir para participar como PCD",
+    formularioPcdInativo: "Ative o formulário de participação para receber pedidos PCD",
 };
 
 export const LIMITE_NOME = 70;

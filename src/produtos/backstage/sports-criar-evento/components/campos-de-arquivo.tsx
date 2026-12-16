@@ -73,6 +73,9 @@ async function exportarRecorte(img: HTMLImageElement, recorte: PixelCrop, zoom: 
     const escalaY = img.naturalHeight / img.height;
     canvas.width = saida.largura;
     canvas.height = saida.altura;
+    // v0.83 (validação TUBIG, 07/12): com zoom abaixo de 100% a imagem fica menor que o recorte; o espaço que sobra sai branco.
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     const k = saida.largura / (recorte.width * escalaX);
     ctx.scale(k, k);
     ctx.imageSmoothingQuality = "high";
@@ -134,7 +137,7 @@ export function CampoImagemComRecorte({
     const proporcao = razao(regras.proporcao);
     // v0.29 (validação com design): formato, proporção e tamanho saem do cartão e ficam no (?) do rótulo; se a
     // imagem não servir, o motivo aparece em vermelho embaixo do cartão.
-    const ajuda = `${dica ? `${dica} ` : ""}Para ficar mais nítida, use uma imagem de ${px(regras.recomendado.largura)} × ${px(regras.recomendado.altura)} px ou maior. Depois de escolher, você ajusta o recorte na proporção ${regras.proporcao}.`;
+    const ajuda = `${dica ? `${dica} ` : ""}Recomendado: ${px(regras.recomendado.largura)} × ${px(regras.recomendado.altura)} px.`;
 
     const aceitar = async (f: File) => {
         const motivo = motivoDoArquivo(f, regras.limite);
@@ -251,6 +254,9 @@ export function CampoImagemComRecorte({
     );
 }
 
+/** v0.83 (validação TUBIG, 07/12): o zoom desce até 50%, para caber a arte inteira sem cortar o logo. */
+const ZOOM_MINIMO = 0.5;
+
 /** "Ajustar imagem" (como o do AWA): proporção no título, zoom − e +, rotação, Cancelar e Aplicar recorte (botões do DS). */
 function AjustarImagem({
     imagem,
@@ -295,7 +301,7 @@ function AjustarImagem({
                             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
                                 <div className="flex items-center gap-1" role="group" aria-label="Zoom">
                                     <span className="mr-1 font-medium text-secondary">Zoom:</span>
-                                    <ButtonUtility icon={ZoomOut} color="tertiary" size="sm" tooltip="Diminuir zoom" isDisabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, +(z - 0.1).toFixed(1)))} />
+                                    <ButtonUtility icon={ZoomOut} color="tertiary" size="sm" tooltip="Diminuir zoom" isDisabled={zoom <= ZOOM_MINIMO} onClick={() => setZoom((z) => Math.max(ZOOM_MINIMO, +(z - 0.1).toFixed(1)))} />
                                     <span className="w-12 text-center text-secondary tabular-nums" aria-live="polite">
                                         {Math.round(zoom * 100)}%
                                     </span>
@@ -323,7 +329,7 @@ function AjustarImagem({
                             </Cropper>
                         </div>
                         <p className="px-4 pt-3 text-sm text-tertiary sm:px-6">
-                            Arraste a área para escolher o que aparece. A imagem fica em {px(regras.recomendado.largura)} × {px(regras.recomendado.altura)} px.
+                            Arraste para enquadrar. Diminua o zoom para caber a imagem inteira. Tamanho final: {px(regras.recomendado.largura)} × {px(regras.recomendado.altura)} px.
                         </p>
                         <div className="flex flex-col-reverse gap-3 px-4 pt-5 pb-4 sm:flex-row sm:justify-end sm:px-6 sm:pb-6">
                             <Button color="secondary" size="md" onClick={onCancelar}>

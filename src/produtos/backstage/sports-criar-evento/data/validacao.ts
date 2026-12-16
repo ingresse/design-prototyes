@@ -37,8 +37,9 @@ export function validar(r: Rascunho, t: Vocabulario): Pendencia[] {
     const regras = regrasDe(r);
     // v0.20 (SCE-242): inscrição única por atleta e sem compra para outro atleta: o limite só pode ser 1.
     const limiteUnico = !regras.variasPorCpf && regras.atribuicao === "comprador";
-    if (!(regras.limitePorComprador && regras.limitePorComprador >= 1)) add("evento", CAMPO.limitePorComprador, MSG.limiteDoEvento);
-    else if (limiteUnico && regras.limitePorComprador > 1) add("evento", CAMPO.limitePorComprador, MSG.limiteUnico);
+    // v0.83 (validação TUBIG, 07/12): em branco = sem limite por comprador. Só recusa número menor que 1.
+    if (regras.limitePorComprador != null && !(regras.limitePorComprador >= 1)) add("evento", CAMPO.limitePorComprador, MSG.limiteDoEvento);
+    else if (limiteUnico && regras.limitePorComprador !== 1) add("evento", CAMPO.limitePorComprador, MSG.limiteUnico);
     // v0.20 (SCE-241): período da troca de titularidade, dentro do evento (futuro e até a largada).
     // v0.73 (SCE-352): datas opcionais (em branco = desde a compra / até a largada); só valida o que foi informado.
     const periodoDaTroca = (ligada: boolean | undefined, inicio: string | undefined, fim: string | undefined, campoInicio: string, campoFim: string) => {
@@ -53,23 +54,18 @@ export function validar(r: Rascunho, t: Vocabulario): Pendencia[] {
 
     /* 2. Modalidades e categorias (RN-01) */
     if (r.modalidades.length === 0) add("modalidades", CAMPO.modalidades, t.msgSemNivel1);
-    const nomesDeModalidade = new Set<string>();
     for (const m of r.modalidades) {
         const mod = vazio(m.nome) ? t.nivel1SemNome : t.contextoNivel1(m.nome.trim());
         if (vazio(m.nome)) add("modalidades", CAMPO.modNome(m.id), t.msgNomeNivel1, { contexto: mod });
-        else if (nomesDeModalidade.has(chave(m.nome))) add("modalidades", CAMPO.modNome(m.id), t.msgNivel1Repetida, { contexto: mod });
-        nomesDeModalidade.add(chave(m.nome));
         if (!m.tipo) add("modalidades", CAMPO.modTipo(m.id), t.msgTipoNivel1, { contexto: mod });
         if (!(m.vagas && m.vagas > 0)) add("modalidades", CAMPO.modVagas(m.id), m.vagas == null ? MSG.vagasDaModalidade : MSG.maiorQueZero, { contexto: `${mod}, vagas` });
         if (m.categorias.length === 0) add("modalidades", CAMPO.modCategorias(m.id), t.msgSemNivel2, { contexto: mod });
 
-        const nomesDeCategoria = new Set<string>();
         for (const c of m.categorias) {
             const ctx = t.contextoNivel2(nomeOu(m.nome, t.nivel1SemNome), nomeOu(c.nome, "sem nome"));
             const cat = { contexto: ctx, categoria: { modalidadeId: m.id, categoriaId: c.id } };
+            // v0.94: categorias podem ter o mesmo nome na modalidade (decisão da PM); só o nome vazio é erro.
             if (vazio(c.nome)) add("modalidades", CAMPO.catNome(c.id), t.msgNomeNivel2, cat);
-            else if (nomesDeCategoria.has(chave(c.nome))) add("modalidades", CAMPO.catNome(c.id), t.msgNivel2Repetida, cat);
-            nomesDeCategoria.add(chave(c.nome));
             if (c.idadeMin != null && c.idadeMax != null && c.idadeMin > c.idadeMax) add("modalidades", CAMPO.catIdade(c.id), MSG.faixaEtaria, cat);
             // v0.9 (SCE-201): a faixa da categoria respeita a idade mínima do evento (sem faixa, vale a do evento).
             else if (idadeDoEvento > 0 && ((c.idadeMin != null && c.idadeMin < idadeDoEvento) || (c.idadeMax != null && c.idadeMax < idadeDoEvento)))
@@ -238,6 +234,8 @@ export function avisos(r: Rascunho, t: Vocabulario): Pendencia[] {
         if (precisaDefinirEstoque(q)) lista.push({ secao: "inscricao", campo: CAMPO.perguntaOpcoes(q.id), texto: t.avisoRevisarQuantidade, ...ctx });
         if (existentes.size && !Object.keys(q.vinculos).some((c) => existentes.has(c)))
             lista.push({ secao: "inscricao", campo: CAMPO.perguntaVinculo(q.id), texto: t.avisoPerguntaSemVinculo, ...ctx });
+        // v0.83 (validação TUBIG, 07/12): pergunta opcional em todas as categorias não gera aviso de quantidade (nem todo atleta escolhe).
+        else if (Object.values(q.vinculos).every((v) => v === "opcional")) continue;
         else if (temOpcoes(q.tipo) && q.opcoes.length && q.opcoes.every((o) => ehNumero(o.quantidade)) && q.opcoes.some((o) => (o.quantidade ?? 0) > 0)) {
             const soma = q.opcoes.reduce((s, o) => s + (o.quantidade ?? 0), 0);
             const cap = capacidade(r, q);

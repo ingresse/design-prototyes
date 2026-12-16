@@ -63,7 +63,7 @@ export function EscolherInicio() {
                     </div>
                     <div className="flex flex-col gap-1">
                         <h1 className={TITULO_PAGINA}>Criar evento</h1>
-                        <p className="max-w-[60ch] text-md text-tertiary">Comece do zero ou aproveite um evento que você já fez.</p>
+                        <p className="max-w-[60ch] text-md text-tertiary">Comece do zero ou copie um evento seu.</p>
                     </div>
                 </header>
 

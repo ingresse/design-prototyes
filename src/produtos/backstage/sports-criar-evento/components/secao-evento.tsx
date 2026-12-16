@@ -1,4 +1,3 @@
-import { Mail01 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { Surgir } from "@/components/foundations/transicao";
@@ -20,15 +19,18 @@ import { useFormulario } from "./contexto";
 /*
  * Passo 1: Evento (v0.9, SCE-200 a SCE-204). Três cartões na largura toda (grade por container query):
  * - Informações da prova: nome e esporte; largada, término e idade mínima; local; descrição (editor, v0.10).
- * - Imagens: banner (4:5, também no e-mail de confirmação) e imagem do percurso (o "Mapa" do AWA), com recorte.
+ * - Página do evento: descrição e banner (1:1, imagem do calendário). v0.83: a imagem do percurso foi para a modalidade.
  * - Termo de uso: um dos termos ativos da organização, com o padrão já escolhido (v0.11).
  */
 
-/** Banner: a proporção e o tamanho do recorte do Criar evento do AWA (1080 × 1350, 4:5). */
+/**
+ * Banner: v0.83 (validação TUBIG, 07/12; decisão da Renata) quadrado, 1:1, como a imagem do evento no calendário da
+ * Ticket Sports. Substitui o 4:5 do AWA (v0.9).
+ */
 export const REGRAS_DO_BANNER: RegrasDaImagem = {
-    proporcao: "4:5",
-    recomendado: { largura: 1080, altura: 1350 },
-    minimo: { largura: 540, altura: 675 },
+    proporcao: "1:1",
+    recomendado: { largura: 1080, altura: 1080 },
+    minimo: { largura: 540, altura: 540 },
     limite: 5 * 1024 * 1024,
 };
 /** v0.26 (SCE-257): banner do e-mail de confirmação, 16:9 como no AWA. */
@@ -38,11 +40,11 @@ export const REGRAS_DO_BANNER_DO_EMAIL: RegrasDaImagem = {
     minimo: { largura: 600, altura: 338 },
     limite: 5 * 1024 * 1024,
 };
-/** Percurso: o AWA não fixa proporção para o mapa; aqui, paisagem 4:3, que cabe no fluxo de compra. */
+/** Percurso: v0.86 (Renata) retrato 3:4, por enquanto. Substitui o 4:3. */
 export const REGRAS_DO_PERCURSO: RegrasDaImagem = {
-    proporcao: "4:3",
-    recomendado: { largura: 1600, altura: 1200 },
-    minimo: { largura: 800, altura: 600 },
+    proporcao: "3:4",
+    recomendado: { largura: 1200, altura: 1600 },
+    minimo: { largura: 600, altura: 800 },
     limite: 5 * 1024 * 1024,
 };
 
@@ -103,7 +105,7 @@ export function SecaoEvento() {
                         // v0.16 (SCE-215): o calendário abre no mês da largada; os dias antes dela ficam desabilitados.
                         minimo={r.largada || undefined}
                         revisar={revisar(CAMPO.termino)}
-                        dica={r.terminoSugerido ? "Sugerido 4 h depois da largada. Ajuste se precisar." : "Quando a prova termina, depois da largada."}
+                        dica={r.terminoSugerido ? "Sugerido: 4 h depois da largada." : undefined}
                         onChange={(termino) => {
                             atualizar((a) => ({ ...a, termino, terminoSugerido: false }));
                             revisado(CAMPO.termino);
@@ -146,7 +148,7 @@ export function SecaoEvento() {
                         opcoes={MOEDAS}
                         valor={r.moeda || MOEDA_PADRAO}
                         onChange={(moeda) => atualizar((a) => ({ ...a, moeda }))}
-                        tooltip="Moeda em que os preços dos lotes são cobrados."
+                        tooltip="Moeda dos preços."
                     />
                 </div>
             </Secao>
@@ -155,7 +157,7 @@ export function SecaoEvento() {
             <Secao
                 className="@container"
                 titulo="Página do evento"
-                descricao="O que o atleta vê na página de inscrição. Nas imagens, você ajusta o recorte depois de escolher."
+                
             >
                 {/* v0.10 (SCE-206): "Descrição" com o editor do "Sobre o evento" do AWA, na largura toda. */}
                 <div className="mb-6">
@@ -166,7 +168,8 @@ export function SecaoEvento() {
                         erro={e(CAMPO.descricao)}
                     />
                 </div>
-                {/* v0.10 (SCE-205): cartões compactos de uma linha, lado a lado, como o Banner e o Mapa do AWA. */}
+                {/* v0.83 (validação TUBIG e Run Sports): o banner é a imagem do calendário, e não o topo da página; a imagem
+                    do percurso saiu daqui e fica em cada modalidade (a maioria dos eventos tem mais de uma distância). */}
                 <div className="grid items-start gap-x-8 gap-y-6 @3xl:grid-cols-2">
                     <CampoImagemComRecorte
                         id={CAMPO.imagem}
@@ -174,21 +177,10 @@ export function SecaoEvento() {
                         titulo="Clique para escolher"
                         regras={REGRAS_DO_BANNER}
                         arquivo={r.imagem}
-                        dica="A capa do evento na página de inscrição."
-                        // v0.9 (SCE-204): sem configuração de QR Code no e-mail; o banner é o do e-mail de confirmação.
+                        dica="Imagem do evento no calendário e na busca."
+                        observacao="Aparece no calendário e na busca."
                         onAplicar={(imagem) => atualizar((a) => ({ ...a, imagem }))}
                         onRemover={() => atualizar((a) => ({ ...a, imagem: null }))}
-                    />
-                    <CampoImagemComRecorte
-                        id={CAMPO.percurso}
-                        label="Imagem do percurso da prova (opcional)"
-                        titulo="Clique para escolher"
-                        regras={REGRAS_DO_PERCURSO}
-                        arquivo={r.percurso}
-                        dica="O mapa do percurso, com largada, chegada e pontos de apoio."
-                        observacao="O atleta vê esta imagem durante a compra da inscrição."
-                        onAplicar={(percurso) => atualizar((a) => ({ ...a, percurso }))}
-                        onRemover={() => atualizar((a) => ({ ...a, percurso: null }))}
                     />
                 </div>
             </Secao>
@@ -206,33 +198,26 @@ export function SecaoEvento() {
                 o organizador só personaliza com um texto e um banner próprios, opcionais. */}
             <Secao
                 className="@container"
-                titulo="E-mail de confirmação"
-                descricao="Deixe o e-mail de inscrição confirmada com a cara do seu evento: inclua um recado e uma imagem."
+                titulo="Recado no e-mail de confirmação"
+                descricao="O atleta já recebe o e-mail com QR Code. Aqui você pode acrescentar um recado."
             >
                 <div className="grid items-start gap-x-8 gap-y-6 @3xl:grid-cols-2">
                     <CampoTextoLongo
                         id={CAMPO.emailInfo}
-                        label="Informações adicionais (opcional)"
-                        placeholder="Ex.: entre no grupo de WhatsApp da prova; retirada do kit no sábado, das 9h às 18h."
+                        label="Recado para o atleta (opcional)"
+                        placeholder="Ex.: retirada do kit no sábado, das 9h às 18h."
                         limite={500}
                         compacto
                         valor={r.emailInfo ?? ""}
                         onChange={(emailInfo) => atualizar((a) => ({ ...a, emailInfo }))}
-                        dica="Aparece abaixo do QR Code."
                     />
                     <CampoImagemComRecorte
                         id={CAMPO.emailBanner}
-                        label="Banner do e-mail (opcional)"
+                        label="Imagem no e-mail (opcional)"
                         titulo="Clique para escolher"
                         regras={REGRAS_DO_BANNER_DO_EMAIL}
                         arquivo={r.emailBanner ?? null}
-                        dica="Imagem própria do e-mail, diferente do banner do evento. Ex.: instruções de retirada do kit."
-                        observacao={
-                            <>
-                                <Mail01 className="mt-0.5 size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
-                                Aparece no corpo do e-mail, logo abaixo dos detalhes da inscrição.
-                            </>
-                        }
+                        dica="Ex.: instruções de retirada do kit."
                         onAplicar={(emailBanner) => atualizar((a) => ({ ...a, emailBanner }))}
                         onRemover={() => atualizar((a) => ({ ...a, emailBanner: null }))}
                     />
@@ -291,7 +276,7 @@ function TrocaComPeriodo(props: {
                         // v0.29 (Bruna): dias passados nem aparecem para escolher.
                         minimo={agoraIsoLocal()}
                         maximo={r.largada || undefined}
-                        dica={ligada ? "Opcional. Em branco, vale desde a compra." : undefined}
+                        dica={ligada ? "Em branco: desde a compra." : undefined}
                         onChange={props.onInicio}
                         onBlur={() => tocar(props.campoInicio)}
                         erro={ligada ? erro(props.campoInicio, "evento") : undefined}
@@ -306,8 +291,8 @@ function TrocaComPeriodo(props: {
                         dica={
                             ligada
                                 ? props.fimSugerido
-                                    ? "Sugerido na véspera da largada. Ajuste se precisar."
-                                    : "Opcional. Em branco, vale até a largada."
+                                    ? "Sugerido: véspera da largada."
+                                    : "Em branco: até a largada."
                                 : undefined
                         }
                         onChange={props.onFim}
@@ -361,28 +346,26 @@ function RegrasDaInscricaoCartao() {
             return { ...a, regras: novas };
         });
     return (
-        <Secao className="@container" titulo="Regras da inscrição" descricao="Valem para o evento inteiro e já vêm com o mais comum.">
+        <Secao className="@container" titulo="Regras da inscrição">
             {/* v0.28 (SCE-259): uma regra abaixo da outra; o texto de apoio quebra linha dentro da largura. */}
             <div className="flex max-w-3xl flex-col gap-6">
                 <Toggle
                     size="sm"
                     className="w-full"
-                    label="Permitir mais de uma inscrição para o mesmo atleta"
-                    hint="Ligado: o mesmo CPF pode ter mais de uma inscrição. Desligado: uma inscrição por CPF no evento."
+                    label="Mais de uma inscrição para o mesmo documento"
                     isSelected={regras.variasPorCpf}
                     onChange={(variasPorCpf) => set({ variasPorCpf })}
                 />
                 <Toggle
                     size="sm"
                     className="w-full"
-                    label="Permitir compra para terceiros"
-                    hint="Ligado: o comprador pode inscrever outras pessoas. Desligado: só inscreve a si mesmo."
+                    label="Compra para outras pessoas"
                     isSelected={regras.atribuicao === "qualquer"}
                     onChange={(sim) => set({ atribuicao: sim ? "qualquer" : "comprador" })}
                 />
                 <TrocaComPeriodo
-                    label="Permitir troca de titularidade depois da compra"
-                    hint="O atleta passa a inscrição para outra pessoa pela carteira, no período abaixo."
+                    label="Troca de titularidade"
+                    hint="O atleta passa a inscrição para outra pessoa."
                     ligada={regras.trocaDeTitularidade}
                     onLigar={(trocaDeTitularidade) => set({ trocaDeTitularidade })}
                     campoInicio={CAMPO.trocaInicio}
@@ -395,8 +378,8 @@ function RegrasDaInscricaoCartao() {
                 />
                 {/* v0.73 (SCE-352): troca da inscrição (outra modalidade ou categoria), no mesmo desenho da titularidade. */}
                 <TrocaComPeriodo
-                    label="Permitir troca de inscrição depois da compra"
-                    hint={`O atleta troca de ${t.nivel1.um} ou ${t.nivel2.um} pela carteira, no período abaixo.`}
+                    label="Troca de inscrição"
+                    hint={`O atleta troca de ${t.nivel1.um} ou ${t.nivel2.um}.`}
                     ligada={!!regras.trocaDeInscricao}
                     onLigar={(trocaDeInscricao) => set({ trocaDeInscricao })}
                     campoInicio={CAMPO.trocaInscricaoInicio}
@@ -412,8 +395,8 @@ function RegrasDaInscricaoCartao() {
                     <CampoNumero
                         id={CAMPO.limitePorComprador}
                         label="Limite de compra"
-                        tooltip="Uma categoria pode ter um limite menor, por exemplo PCD ou cortesia."
-                        isRequired
+                        tooltip="Por pessoa, no evento todo."
+                        placeholder="Sem limite"
                         semSetas
                         className="max-w-xs"
                         valor={regras.limitePorComprador}
@@ -422,8 +405,8 @@ function RegrasDaInscricaoCartao() {
                         erro={e(CAMPO.limitePorComprador)}
                         dica={
                             limiteUnico
-                                ? "Precisa ser 1: uma inscrição por atleta e sem compra para terceiros."
-                                : "Inscrições por pessoa neste evento, somando todos os pedidos."
+                                ? "Precisa ser 1 com essas regras."
+                                : undefined
                         }
                     />
                     <Surgir visivel={categoriasAcima.length > 0}>

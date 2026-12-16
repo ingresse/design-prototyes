@@ -99,9 +99,6 @@ export function SeusEventos() {
                         </Button>
                     </div>
                     <FerramentasDoPrototipo />
-                    <p className="text-sm text-tertiary">
-                        Protótipo v0.15 da criação de evento esportivo. Clique em "Novo evento" para começar; os eventos de exemplo não abrem.
-                    </p>
                 </header>
 
                 <div className="flex flex-wrap items-end gap-3">
@@ -154,7 +151,7 @@ export function SeusEventos() {
                         {lista.map((e) => (
                             <li key={e.id} className="relative flex flex-col overflow-hidden rounded-2xl bg-primary ring-1 ring-secondary">
                                 <AriaButton onPress={() => abrir(e)} aria-label={`Abrir ${e.nome}`} className="flex cursor-pointer flex-col text-left outline-focus-ring focus-visible:outline-2 focus-visible:-outline-offset-2">
-                                    <span className="flex aspect-[4/5] w-full items-center justify-center bg-secondary">
+                                    <span className="flex aspect-square w-full items-center justify-center bg-secondary">
                                         <Image01 className="size-8 text-fg-quaternary" aria-hidden="true" />
                                     </span>
                                     <span className="flex flex-col gap-3 p-4">

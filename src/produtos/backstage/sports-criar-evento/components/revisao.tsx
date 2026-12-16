@@ -60,7 +60,7 @@ export function Revisao({ onEditar }: { onEditar: (s: SecaoId) => void }) {
                 <Secao
                     id="lista-pendencias"
                     titulo={pendencias.length ? "Falta para abrir as inscrições" : "Pronto para publicar"}
-                    descricao={pendencias.length ? "Toque em cada item para ir até o campo." : undefined}
+                    descricao={undefined}
                 >
                     <ListaDePendencias />
                 </Secao>
@@ -74,7 +74,7 @@ export function Revisao({ onEditar }: { onEditar: (s: SecaoId) => void }) {
                                 {avisos.length === 1 ? "1 aviso" : `${avisos.length} avisos`}
                             </span>
                         }
-                        descricao="Não impedem publicar, mas vale conferir antes. Toque em cada um para ir até o lugar."
+                        descricao="Não impedem publicar."
                     >
                         <ListaDeAvisos />
                     </Secao>
@@ -97,12 +97,17 @@ export function Revisao({ onEditar }: { onEditar: (s: SecaoId) => void }) {
                     <Linha rotulo="Local">{local ?? <NaoInformado />}</Linha>
                     {/* Imagem é opcional: só aparece no resumo quando foi enviada (SCE-14). */}
                     {r.imagem && <Linha rotulo="Banner">{r.imagem.nome}</Linha>}
-                    {r.percurso && <Linha rotulo="Percurso">{r.percurso.nome}</Linha>}
+                    {/* v0.83: a imagem do percurso é de cada modalidade; aqui, quantas têm. */}
+                    {r.modalidades.some((m) => m.percurso) && (
+                        <Linha rotulo="Imagens do percurso">
+                            {r.modalidades.filter((m) => m.percurso).length} de {r.modalidades.length}
+                        </Linha>
+                    )}
                     <Linha rotulo="E-mail de confirmação">
                         {[
-                            "Com QR Code",
-                            r.emailInfo?.trim() ? "com informações adicionais" : null,
-                            r.emailBanner ? `com banner (${r.emailBanner.nome})` : null,
+                            "Padrão, com QR Code",
+                            r.emailInfo?.trim() ? "com recado" : null,
+                            r.emailBanner ? `com imagem (${r.emailBanner.nome})` : null,
                         ]
                             .filter(Boolean)
                             .join(", ")}
@@ -113,7 +118,7 @@ export function Revisao({ onEditar }: { onEditar: (s: SecaoId) => void }) {
                         <span className="flex flex-col gap-0.5">
                             <span>{regras.variasPorCpf ? "Mais de uma inscrição para o mesmo atleta" : "Uma inscrição por atleta"}</span>
                             <span>{regras.atribuicao === "qualquer" ? "Permite compra para terceiros" : "Sem compra para terceiros"}</span>
-                            <span>{regras.limitePorComprador ? `Limite de compra: ${regras.limitePorComprador} por comprador` : "Limite de compra: não informado"}</span>
+                            <span>{regras.limitePorComprador ? `Limite de compra: ${regras.limitePorComprador} por comprador` : "Sem limite de compra por pessoa"}</span>
                             {/* v0.73 (SCE-352): datas opcionais; em branco, desde a compra / até a largada. */}
                             <span>{regras.trocaDeTitularidade ? `Troca de titularidade ${regras.trocaInicio ? `de ${formatarDataHora(regras.trocaInicio)}` : "desde a compra"} ${regras.trocaFim ? `até ${formatarDataHora(regras.trocaFim)}` : "até a largada"}` : "Sem troca de titularidade"}</span>
                             <span>{regras.trocaDeInscricao ? `Troca de inscrição ${regras.trocaInscricaoInicio ? `de ${formatarDataHora(regras.trocaInscricaoInicio)}` : "desde a compra"} ${regras.trocaInscricaoFim ? `até ${formatarDataHora(regras.trocaInscricaoFim)}` : "até a largada"}` : "Sem troca de inscrição"}</span>
@@ -165,7 +170,7 @@ export function Revisao({ onEditar }: { onEditar: (s: SecaoId) => void }) {
                                                 <dt className="font-medium text-secondary">Quem pode se inscrever</dt>
                                                 <dd className="text-tertiary">{maiuscula(quemPodeSeInscrever(c, r.largada, Number(r.idadeMinima || 0)))}</dd>
                                                 <dt className="font-medium text-secondary">Limite de compra</dt>
-                                                <dd className="text-tertiary">{c.limiteComprador != null ? `Até ${c.limiteComprador} por comprador` : `O do evento (${regras.limitePorComprador ?? "não informado"} por comprador)`}</dd>
+                                                <dd className="text-tertiary">{c.limiteComprador != null ? `Até ${c.limiteComprador} por comprador` : regras.limitePorComprador == null ? "O do evento (sem limite)" : `O do evento (${regras.limitePorComprador} por comprador)`}</dd>
                                                 <dt className="font-medium text-secondary">Vagas</dt>
                                                 <dd className="text-tertiary">{vagasTexto(c.lotes, m.vagas)}</dd>
                                                 <dt className="font-medium text-secondary">Lotes</dt>
@@ -289,7 +294,7 @@ export function Revisao({ onEditar }: { onEditar: (s: SecaoId) => void }) {
                                     <span className="font-medium text-secondary">{periodoCurto(a)}</span>
                                     {a.configuracoes.map((c) => {
                                         const ids = new Set(categoriasDaConfiguracao(c, r.modalidades));
-                                        const cats = r.modalidades.flatMap((m) => m.categorias.filter((x) => ids.has(x.id)).map((x) => `${m.nome.trim() || "Sem nome"} › ${x.nome.trim() || "sem nome"}`));
+                                        const cats = r.modalidades.flatMap((m) => m.categorias.filter((x) => ids.has(x.id)).map((x) => `${m.nome.trim() || "Sem nome"}, ${x.nome.trim() || "sem nome"}`));
                                         return (
                                             <span key={c.id}>
                                                 {nomeDoPublico(c.publico) || "Público a definir"}, {c.canais.length ? `por ${listaDeCanais(c.canais)}` : "sem canal"}: {cats.length ? cats.join(", ") : "nenhuma categoria"}
@@ -305,12 +310,15 @@ export function Revisao({ onEditar }: { onEditar: (s: SecaoId) => void }) {
 
             {/* v0.29 (Bruna): o pagamento do evento à vista antes de publicar. Vem do contrato da organização no
                 sistema financeiro; aqui só se lê. Valores de exemplo do protótipo. */}
-            <Secao titulo="Pagamento" descricao="Definido no contrato da sua organização. Para mudar, fale com seu atendimento na Ticket Sports.">
+            <Secao titulo="Pagamento" descricao="Do contrato da sua organização.">
                 <dl className="-my-3 divide-y divide-secondary">
                     <Linha rotulo="Formas de pagamento">Pix e cartão de crédito</Linha>
                     <Linha rotulo="Parcelamento">Até 10 vezes no cartão</Linha>
                     <Linha rotulo="Boleto">Não aceito</Linha>
                     <Linha rotulo="Desconto por cartão (BIN)">Nenhum</Linha>
+                    {/* v0.83 (validação Unlimited, 07/12): a pré-venda para clientes de um cartão (BIN) é ativada pela Ticket
+                        Sports; aparece aqui só para conferência. Valor de exemplo do protótipo. */}
+                    <Linha rotulo="Pré-venda por cartão (BIN)">Nenhuma. Para ter, fale com seu atendimento.</Linha>
                 </dl>
             </Secao>
             </div>
@@ -336,7 +344,7 @@ function NecessarioParaOEscolhido() {
     return (
         // v0.69 (critique UI-VIS-019): um nível de contêiner; o aviso fica direto no cartão da seção.
         // Orienta para um evento sem falhas; não bloqueia: o módulo fica em outra parte do sistema e a abertura pode ser editada.
-        <Secao titulo="Necessário para o que você escolheu" descricao="Não impede publicar. Você pode resolver agora ou depois.">
+        <Secao titulo="Necessário para o que você escolheu" descricao="Não impede publicar.">
             <div className="flex flex-col items-start gap-3">
                 <p className="flex items-start gap-2 text-sm text-secondary">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0 text-fg-warning-secondary" aria-hidden="true" />
@@ -360,8 +368,8 @@ function QuerFazerMais({ depoisDePublicar }: { depoisDePublicar?: boolean }) {
     ];
     return (
         <Secao
-            titulo={depoisDePublicar ? "Quer fazer mais?" : "Quer fazer mais? (opcional)"}
-            descricao={depoisDePublicar ? "Configure quando quiser pelo menu do evento." : "Seu evento já pode ser publicado. Se quiser, configure agora ou depois pelo menu do evento."}
+            titulo="Quer fazer mais?"
+            descricao="Também pelo menu do evento."
         >
             {/* v0.69 (critique UI-VIS-019): linhas de lista com divisória, sem caixa dentro do cartão. */}
             <ul className="flex flex-col divide-y divide-secondary">

@@ -286,6 +286,7 @@ export const CampoVagas = ({
                 placeholder={livre ? "Sem limite" : "Ex.: 500"}
                 isDisabled={livre}
                 isRequired={!livre}
+                semSetas
                 onChange={(v) => onChange(false, v)}
                 onBlur={onBlur}
                 erro={livre ? undefined : erro}

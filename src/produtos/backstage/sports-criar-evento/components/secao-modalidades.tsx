@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState, type FC, type ReactNode } from "react";
-import { Dialog as AriaDialog, DialogTrigger, Popover as AriaPopover } from "react-aria-components";
+import { Button as AriaButton, Dialog as AriaDialog, DialogTrigger, Popover as AriaPopover } from "react-aria-components";
 import { NumberParser } from "@internationalized/number";
 import { SlideoutMenu } from "@/components/application/slideout-menus/slideout-menu";
+import { useSearchParams } from "react-router";
+import { Dropdown } from "@/components/base/dropdown/dropdown";
+import { EVENTOS_ANTERIORES } from "../data/eventos-anteriores";
+import { podeVer, usePerfil } from "../data/perfil";
 import { AnimatePresence, motion, Reorder, useDragControls } from "motion/react";
 import { toast } from "sonner";
 import {
@@ -36,13 +40,17 @@ import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
 import { Surgir, useTransicao } from "@/components/foundations/transicao";
 import { cx } from "@/utils/cx";
+import { CampoImagemComRecorte } from "./campos-de-arquivo";
+import { REGRAS_DO_PERCURSO } from "./secao-evento";
 import { CAMPO, FORMATO_REAIS, formatarDataHora, formatarReais, irParaCampo } from "../data/campos";
-import { duplicarCategoria, novaCategoria, novaModalidade, nomeDeCopia, usaVagasDaModalidade, vagasDaCategoria } from "../data/modelos";
+import { duplicarCategoria, lotesPorRevisar, novaCategoria, novaModalidade, nomeDeCopia, usaVagasDaModalidade, vagasDaCategoria } from "../data/modelos";
+import { ABRIR_EDICAO_DE_LOTES, EdicaoDeLotes } from "./edicao-de-lotes";
 import { labelDe, MSG, SEXOS, TIPOS_DE_MODALIDADE, TIPOS_DE_RESPOSTA } from "../data/opcoes";
 import { CampoTipoDeModalidade } from "./campo-tipo-de-modalidade";
 import { comoOLoteVende } from "./categoria-detalhe";
+import { PreviaDoFormulario } from "./previa-formulario";
 import { comPresenca, copiarVinculos, herdarPerguntas, presencaNa } from "../data/perguntas";
-import type { Categoria, Modalidade, Pendencia, Presenca, Rascunho } from "../data/tipos";
+import type { Arquivo, Categoria, Modalidade, Pendencia, Presenca, Rascunho } from "../data/tipos";
 import { pendenciasDaCategoria, regraSugerida } from "../data/validacao";
 import { useVocabulario, type Vocabulario } from "../data/vocabulario";
 import { aberturasDe, AVISO_LOTE_BLOQUEADO, loteComVendasIniciadas, statusDeVenda, type TipoDeStatusDeVenda } from "../data/vendas";
@@ -54,7 +62,8 @@ import { useFormulario } from "./contexto";
 import { entrarNaRevisao, FluxoDeCopia } from "./copia-guiada";
 import { comModalidade, inserirDepois, mover } from "./operacoes";
 import { Alca, ProvedorDeOrdem, useOrdem } from "./reordenar";
-import { AtalhoMarketing } from "./atalho-marketing";
+import { AtalhoMarketing, VinculosDeMarketing } from "./atalho-marketing";
+import { MenuDeAcoes } from "./menu-de-acoes";
 import { loteOculto } from "../data/marketing";
 
 /* ------------------------------------------------------------------ */
@@ -77,7 +86,7 @@ const COL = { preco: "@3xl:w-28", emissoes: "@3xl:w-28", venda: "@3xl:w-36", vin
 
 /** Explicação de emitidas e pendentes, a partir do texto do detalhe de ingresso do AWA (itens/pages/IngressoDetalhe.tsx). */
 const AJUDA_EMISSOES =
-    "Emitidas: inscrições pagas. Pendentes: em pagamento ou reservadas; seguram a vaga por 15 minutos e, sem pagamento, voltam para disponíveis. As duas contam no estoque.";
+    "Emitidas: pagas. Pendentes: em pagamento, seguram a vaga por 15 min.";
 
 /** No rascunho ainda não há inscrições: emitidas e pendentes são zero. */
 const emissoes = (semLimite: boolean, vagas: number | null, emitidas = 0) =>
@@ -90,7 +99,7 @@ export function SecaoModalidades() {
     useEffect(() => {
         if (!recente) return;
         atualizar((a) => ({ ...a, copiaRecente: undefined }));
-        const texto = recente.lotes ? `Cópia concluída. ${recente.lotes === 1 ? "1 lote para revisar" : `${recente.lotes} lotes para revisar`} na tabela.` : "Cópia concluída.";
+        const texto = recente.lotes ? `Cópia concluída. ${recente.lotes === 1 ? "1 lote para revisar" : `${recente.lotes} lotes para revisar`} ` : "Cópia concluída.";
         const antes = recente.antes;
         toast.success(texto, antes ? { action: { label: "Desfazer", onClick: () => atualizar((x) => ({ ...x, ...antes })) } } : undefined);
     }, [recente, atualizar]);
@@ -170,6 +179,13 @@ function ResumoDeErros({ erros }: { erros: Pendencia[] }) {
     );
 }
 
+/** v0.86: a organização tem evento para copiar? (?semEventos=1 simula que não.) */
+export function useTemEventoParaCopiar() {
+    const perfil = usePerfil();
+    const [params] = useSearchParams();
+    return params.get("semEventos") !== "1" && EVENTOS_ANTERIORES.some((e) => podeVer(perfil, e.organizacaoId));
+}
+
 function Lista() {
     const { rascunho: r, atualizar, erro, pendencias, secoesTentadas } = useFormulario();
     const { t } = useVocabulario();
@@ -187,17 +203,50 @@ function Lista() {
         if (comErro) setRecolhidas((s) => new Set([...s].filter((id) => !comErro.split("|").includes(id))));
     }, [comErro]);
     const [criando, setCriando] = useState(false);
+    // v0.84: edição de lotes em massa (painel). Abre também de fora (aviso da Revisão) pelo evento ABRIR_EDICAO_DE_LOTES.
+    const [edicaoDeLotes, setEdicaoDeLotes] = useState<{ soRevisar: boolean } | null>(null);
+    useEffect(() => {
+        const abrir = (e: Event) => setEdicaoDeLotes({ soRevisar: !!(e as CustomEvent).detail?.soRevisar });
+        window.addEventListener(ABRIR_EDICAO_DE_LOTES, abrir);
+        return () => window.removeEventListener(ABRIR_EDICAO_DE_LOTES, abrir);
+    }, []);
+    const temEventoParaCopiar = useTemEventoParaCopiar();
+    const temLotes = r.modalidades.some((m) => m.categorias.some((c) => c.lotes.length > 0));
+    const aRevisar = lotesPorRevisar(r).length;
     const alternar = (id: string) => setRecolhidas((s) => (s.has(id) ? (s.delete(id), new Set(s)) : new Set(s).add(id)));
     const vazio = r.modalidades.length === 0;
 
     const acoes = (
         <>
-            <Button size="md" color="secondary" iconLeading={Copy06} onClick={() => atualizar((a) => ({ ...a, fluxoDeCopia: { tipo: "outro-evento", etapa: "escolher" } }))}>
-                {t.copiarNivel1DeOutroEvento}
-            </Button>
-            <Button size="md" color="primary" iconLeading={Plus} onClick={() => setCriando(true)}>
-                {t.criarNivel1}
-            </Button>
+            {temLotes && (
+                <Button size="md" color="secondary" iconLeading={Edit01} onClick={() => setEdicaoDeLotes({ soRevisar: false })}>
+                    Editar lotes
+                </Button>
+            )}
+            {/* v0.86: um botão só, "Nova modalidade", com Criar e Copiar de outro evento. Sem evento na organização,
+                não há o que copiar: o botão cria direto. (?semEventos=1 simula a organização sem eventos.) */}
+            {temEventoParaCopiar ? (
+                <Dropdown.Root>
+                    <Button size="md" color="primary" iconLeading={Plus}>
+                        {t.novaNivel1}
+                    </Button>
+                    <Dropdown.Popover className="w-64" placement="bottom end">
+                        <Dropdown.Menu
+                            aria-label={t.novaNivel1}
+                            onAction={(k) =>
+                                k === "criar" ? setCriando(true) : atualizar((a) => ({ ...a, fluxoDeCopia: { tipo: "outro-evento", etapa: "escolher" } }))
+                            }
+                        >
+                            <Dropdown.Item id="criar" icon={Plus} label={t.criarNivel1} />
+                            <Dropdown.Item id="copiar" icon={Copy06} label="Copiar de outro evento" />
+                        </Dropdown.Menu>
+                    </Dropdown.Popover>
+                </Dropdown.Root>
+            ) : (
+                <Button size="md" color="primary" iconLeading={Plus} onClick={() => setCriando(true)}>
+                    {t.novaNivel1}
+                </Button>
+            )}
         </>
     );
 
@@ -206,13 +255,27 @@ function Lista() {
             <div className="flex flex-col gap-4 @3xl:flex-row @3xl:items-start @3xl:justify-between">
                 <div className="flex flex-col gap-0.5">
                     <h2 className="text-lg font-semibold text-primary">{t.tituloDaSecao}</h2>
-                    <p className="max-w-[65ch] text-sm text-tertiary">{t.subtituloDaSecao}</p>
+                    {t.subtituloDaSecao && <p className="max-w-[65ch] text-sm text-tertiary">{t.subtituloDaSecao}</p>}
                 </div>
                 {/* v0.5: sem modalidades, as ações ficam só no estado vazio (sem botão repetido). */}
                 {!vazio && <div className="flex shrink-0 flex-wrap items-center gap-3">{acoes}</div>}
             </div>
 
             {erros.length > 0 && <ResumoDeErros erros={erros} />}
+
+            {/* v0.84: lotes copiados a revisar: um aviso só, que abre a edição de lotes já filtrada (substitui a revisão linha a linha). */}
+            {aRevisar > 0 && (
+                <div id="aviso-revisar-lotes" className="flex flex-wrap items-center gap-3 rounded-xl bg-warning-primary p-4 ring-1 ring-warning_subtle">
+                    <AlertTriangle className="size-5 shrink-0 text-fg-warning-primary" aria-hidden="true" />
+                    <div className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-sm font-semibold text-primary">{aRevisar === 1 ? "1 lote copiado para revisar" : `${aRevisar} lotes copiados para revisar`}</span>
+                        <span className="text-sm text-tertiary">Confira preço, quantidade e data.</span>
+                    </div>
+                    <Button size="sm" color="primary" onClick={() => setEdicaoDeLotes({ soRevisar: true })}>
+                        Revisar lotes
+                    </Button>
+                </div>
+            )}
 
             {vazio ? (
                 <div id={CAMPO.modalidades} className="flex scroll-mt-6 flex-col gap-2 rounded-2xl bg-primary py-10 ring-1 ring-secondary">
@@ -237,6 +300,7 @@ function Lista() {
                 </Reorder.Group>
             )}
 
+            {edicaoDeLotes && <EdicaoDeLotes soRevisarAoAbrir={edicaoDeLotes.soRevisar} onFechar={() => setEdicaoDeLotes(null)} />}
             <NovaModalidadeModal aberto={criando} onFechar={() => setCriando(false)} onCriada={(id) => setRecolhidas((s) => (s.delete(id), new Set(s)))} />
         </section>
     );
@@ -294,15 +358,8 @@ function CartaoModalidade({
     const transicao = useTransicao();
     const controles = useDragControls();
     const [abrindo, setAbrindo] = useState(false);
-    const [lotesAbertos, setLotesAbertos] = useState<Set<string>>(() => new Set(m.categorias.filter((c) => c.lotes.some((l) => l.revisar)).map((c) => c.id)));
-    // v0.74 (SCE-353): categoria com lote a revisar abre os lotes, porque a revisão acontece aqui na tabela.
-    const comRevisar = m.categorias
-        .filter((c) => c.lotes.some((l) => l.revisar))
-        .map((c) => c.id)
-        .join(",");
-    useEffect(() => {
-        if (comRevisar) setLotesAbertos((s) => new Set([...s, ...comRevisar.split(",")]));
-    }, [comRevisar]);
+    // v0.84: a revisão saiu da tabela (vai para "Editar lotes"); os lotes abrem só quando a pessoa pede.
+    const [lotesAbertos, setLotesAbertos] = useState<Set<string>>(() => new Set());
     const titulo = m.nome.trim() || t.nivel1N(indice + 1);
     const vazia = m.categorias.length === 0;
     const editando = editandoNivel1 === m.id;
@@ -314,6 +371,7 @@ function CartaoModalidade({
         toast(t.nivel1Removida(titulo), { action: { label: "Desfazer", onClick: () => atualizar((a) => ({ ...a, modalidades: antes })) } });
     };
     // v0.16 (SCE-216): copia categorias de outro evento para dentro desta modalidade (fluxo de cópia em dois passos).
+    const temEventoParaCopiar = useTemEventoParaCopiar();
     const copiarCategorias = () => atualizar((a) => ({ ...a, fluxoDeCopia: { tipo: "categorias-de-outro-evento", etapa: "escolher", destinoId: m.id } }));
     const novaCat = () => {
         // v0.17 (SCE-228): nasce marcada como nova; só fica no evento depois de "Salvar categoria".
@@ -383,29 +441,10 @@ function CartaoModalidade({
                                 <span>
                                     Pendentes: <span className="text-secondary">0</span>
                                 </span>
-                                <span>
-                                    {t.listaNivel2}: <span className="text-secondary">{m.categorias.length}</span>
-                                </span>
                             </span>
                         </span>
                     </button>
-                    <ButtonUtility
-                        icon={Edit01}
-                        color="tertiary"
-                        size="sm"
-                        tooltip={t.editarNivel1}
-                        aria-label={`${t.editarNivel1} ${titulo}`}
-                        onClick={() => setEditandoNivel1(m.id)}
-                    />
-                    <ButtonUtility
-                        icon={Copy01}
-                        color="tertiary"
-                        size="sm"
-                        tooltip={t.duplicarNivel1}
-                        aria-label={`${t.duplicarNivel1} ${titulo}`}
-                        onClick={() => atualizar((a) => ({ ...a, fluxoDeCopia: { tipo: "duplicar-modalidade", etapa: "escolher", origemId: m.id } }))}
-                    />
-                    <ButtonUtility icon={Trash01} color="tertiary" size="sm" tooltip={t.removerNivel1} aria-label={`${t.removerNivel1} ${titulo}`} onClick={remover} />
+                    {/* v0.99: a seta antes e o "⋮" sempre na ponta direita, como nas perguntas e nas aberturas. */}
                     <button
                         type="button"
                         onClick={onAlternar}
@@ -414,6 +453,12 @@ function CartaoModalidade({
                     >
                         <ChevronDown className={cx("size-5 transition-transform duration-200", aberta && "rotate-180")} />
                     </button>
+                    <MenuDeAcoes
+                        nome={titulo}
+                        onEditar={() => setEditandoNivel1(m.id)}
+                        onDuplicar={() => atualizar((a) => ({ ...a, fluxoDeCopia: { tipo: "duplicar-modalidade", etapa: "escolher", origemId: m.id } }))}
+                        onExcluir={remover}
+                    />
                 </div>
             )}
 
@@ -426,12 +471,24 @@ function CartaoModalidade({
                         descricao={t.vazioNivel2Descricao}
                         acao={
                             <div className="flex flex-wrap justify-center gap-3">
-                                <Button color="secondary" size="md" iconLeading={Copy06} onClick={copiarCategorias}>
-                                    {t.copiarNivel2DeOutroEvento}
-                                </Button>
-                                <Button color="secondary" size="md" iconLeading={Plus} onClick={novaCat}>
-                                    {t.criarPrimeiraNivel2}
-                                </Button>
+                                {/* v0.86: mesmo padrão de "Nova modalidade": um botão, com Criar e Copiar de outro evento. */}
+                                {temEventoParaCopiar ? (
+                                    <Dropdown.Root>
+                                        <Button color="secondary" size="md" iconLeading={Plus}>
+                                            {t.novaNivel2}
+                                        </Button>
+                                        <Dropdown.Popover className="w-64" placement="bottom">
+                                            <Dropdown.Menu aria-label={t.novaNivel2} onAction={(k) => (k === "criar" ? novaCat() : copiarCategorias())}>
+                                                <Dropdown.Item id="criar" icon={Plus} label={`Criar ${t.nivel2.um}`} />
+                                                <Dropdown.Item id="copiar" icon={Copy06} label="Copiar de outro evento" />
+                                            </Dropdown.Menu>
+                                        </Dropdown.Popover>
+                                    </Dropdown.Root>
+                                ) : (
+                                    <Button color="secondary" size="md" iconLeading={Plus} onClick={novaCat}>
+                                        {t.novaNivel2}
+                                    </Button>
+                                )}
                             </div>
                         }
                     />
@@ -494,22 +551,26 @@ function CartaoModalidade({
             {/* Rodapé do cartão (visível sempre que já há categoria), como "+ Novo ingresso" */}
             {!vazia && (
                 <div className={cx("flex flex-wrap items-center rounded-b-xl", !aberta && "border-t border-secondary")}>
-                    <button
-                        type="button"
-                        onClick={novaCat}
-                        className="flex items-center gap-2 rounded-bl-xl px-4 py-3.5 text-left text-sm font-semibold text-brand-secondary outline-focus-ring transition duration-100 ease-linear hover:bg-tertiary hover:text-brand-secondary_hover focus-visible:outline-2 focus-visible:-outline-offset-2"
-                    >
-                        <Plus className="size-4" aria-hidden="true" />
-                        {t.novaNivel2}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={copiarCategorias}
-                        className="flex items-center gap-2 px-4 py-3.5 text-left text-sm font-semibold text-tertiary outline-focus-ring transition duration-100 ease-linear hover:bg-tertiary hover:text-secondary focus-visible:outline-2 focus-visible:-outline-offset-2"
-                    >
-                        <Copy06 className="size-4" aria-hidden="true" />
-                        {t.copiarNivel2DeOutroEvento}
-                    </button>
+                    {/* v0.86: "+ Nova categoria" abre o menu Criar e Copiar de outro evento (sem evento para copiar, cria direto). */}
+                    {temEventoParaCopiar ? (
+                        <Dropdown.Root>
+                            <AriaButton className="flex cursor-pointer items-center gap-2 rounded-bl-xl px-4 py-3.5 text-left text-sm font-semibold text-brand-secondary outline-focus-ring transition duration-100 ease-linear hover:bg-tertiary hover:text-brand-secondary_hover focus-visible:outline-2 focus-visible:-outline-offset-2">
+                                <Plus className="size-4" aria-hidden="true" />
+                                {t.novaNivel2}
+                            </AriaButton>
+                            <Dropdown.Popover className="w-64" placement="bottom start">
+                                <Dropdown.Menu aria-label={t.novaNivel2} onAction={(k) => (k === "criar" ? novaCat() : copiarCategorias())}>
+                                    <Dropdown.Item id="criar" icon={Plus} label={`Criar ${t.nivel2.um}`} />
+                                    <Dropdown.Item id="copiar" icon={Copy06} label="Copiar de outro evento" />
+                                </Dropdown.Menu>
+                            </Dropdown.Popover>
+                        </Dropdown.Root>
+                    ) : (
+                        <button type="button" onClick={novaCat} className="flex cursor-pointer items-center gap-2 rounded-bl-xl px-4 py-3.5 text-left text-sm font-semibold text-brand-secondary outline-focus-ring transition duration-100 ease-linear hover:bg-tertiary hover:text-brand-secondary_hover focus-visible:outline-2 focus-visible:-outline-offset-2">
+                            <Plus className="size-4" aria-hidden="true" />
+                            {t.novaNivel2}
+                        </button>
+                    )}
                 </div>
             )}
         </Reorder.Item>
@@ -602,7 +663,7 @@ function LinhaCategoria({
         : "preço a definir";
     // v0.70 (SCE-341): com lote sem quantidade, a categoria usa as vagas da modalidade (teto).
     const vagasCat = vagasDaCategoria(c, m.vagas);
-    const textoDeEmissoes = `${emissoes(false, vagasCat, statusDeVenda(r, c).tipo === "esgotada" ? vagasCat : 0)}${usaVagasDaModalidade(c) ? ` · ${t.asVagasDoNivel1.replace(/^as /, "")}` : ""}`;
+    const textoDeEmissoes = `${emissoes(false, vagasCat, statusDeVenda(r, c).tipo === "esgotada" ? vagasCat : 0)}${usaVagasDaModalidade(c) ? `, ${t.asVagasDoNivel1.replace(/^as /, "")}` : ""}`;
     // v0.66 (SCE-335) e v0.69 (SCE-339): edição rápida de preço e quantidade; travada depois que as vendas do lote começam.
     const edicaoDoPreco = (l: Categoria["lotes"][number], i: number) => (
         <EdicaoRapida
@@ -699,9 +760,6 @@ function LinhaCategoria({
                         </span>
                         {/* v0.29 (Bruna): quem pode se inscrever à vista na lista, para conferir a regra logo depois de
                             duplicar (ex.: a cópia virou PCD, mas a regra ainda é a do original). Clicar abre para editar. */}
-                        <span className="truncate text-sm text-tertiary">
-                            {resumoDaCategoria(c)}, {lotesDe(c)}
-                        </span>
                     </button>
                     {/* v0.59 (SCE-325): oculta por chave de acesso: só o ícone, explicação no tooltip (mouse, foco e toque). */}
                     <span className="hidden @3xl:flex">
@@ -720,7 +778,7 @@ function LinhaCategoria({
                                 {selos}
                             </span>
                             <span className="text-sm text-tertiary">
-                                {lotesDe(c)} · {faixaDePreco}
+                                {lotesDe(c)}, {faixaDePreco}
                             </span>
                             <SeloDeVenda categoria={c} compacto />
                         </span>
@@ -742,9 +800,7 @@ function LinhaCategoria({
                     <Vinculos categoria={c} />
                 </div>
                 <div className={cx("hidden shrink-0 items-center justify-end gap-0.5 @3xl:flex", COL.acoes)}>
-                    <ButtonUtility size="xs" color="tertiary" icon={Edit01} tooltip="Editar" aria-label={t.editarNivel2(nome)} onClick={editar} />
-                    <ButtonUtility size="xs" color="tertiary" icon={Copy01} tooltip={t.duplicarNivel2} aria-label={`${t.duplicarNivel2} ${nome}`} onClick={duplicar} />
-                    <ButtonUtility size="xs" color="tertiary" icon={Trash01} tooltip={t.removerNivel2} aria-label={`${t.removerNivel2} ${nome}`} onClick={remover} />
+                    <MenuDeAcoes nome={nome} onEditar={editar} onDuplicar={duplicar} onExcluir={remover} />
                 </div>
             </div>
 
@@ -762,7 +818,7 @@ function LinhaCategoria({
                         >
                             {c.lotes.map((l, i) => {
                                 // v0.76 (SCE-353): lote a revisar já vem aberto para editar, no lugar da linha; salvar fecha e volta à linha normal.
-                                const emEdicao = l.revisar || loteEmEdicao === l.id;
+                                const emEdicao = loteEmEdicao === l.id;
                                 return (
                                     <AnimatePresence key={l.id} initial={false} mode="wait">
                                         {emEdicao ? (
@@ -773,7 +829,7 @@ function LinhaCategoria({
                                                     vagasDaModalidade={m.vagas}
                                                     ativo={l.ativo !== false}
                                                     onPausar={(ativo) => pausarLote(l.id, ativo)}
-                                                    onCancelar={l.revisar ? undefined : () => setLoteEmEdicao(null)}
+                                                    onCancelar={() => setLoteEmEdicao(null)}
                                                     onSalvar={(mudanca) => {
                                                         setLote(l.id, { ...mudanca, revisar: false });
                                                         setLoteEmEdicao(null);
@@ -792,11 +848,16 @@ function LinhaCategoria({
                                                     />
                                                     <div className={cx("flex min-w-0 flex-1 flex-col", l.ativo === false && "opacity-60")}>
                                                         <span className="flex flex-wrap items-center gap-2">
-                                                            <span className="truncate text-sm text-primary">{nomeDoLote(l, i)}</span>
+                                                            {/* v0.87: como o lote vende fica no tooltip do nome, não numa linha embaixo. */}
+                                                            <Tooltip title={comoOLoteVende(l, i === c.lotes.length - 1, m.vagas && m.vagas > 0 ? m.vagas : null, t.asVagasDoNivel1, t.vagasDisponiveisNoNivel1)}>
+                                                                <TooltipTrigger className="cursor-default truncate text-left text-sm text-primary">{nomeDoLote(l, i)}</TooltipTrigger>
+                                                            </Tooltip>
                                                             <SeloOculta lotes={[l.id]} />
-                                                        </span>
-                                                        <span className="text-sm text-tertiary">
-                                                            {l.dataLimite ? `Até ${formatarDataHora(l.dataLimite)}` : "Vira quando esgota"}
+                                                            {l.revisar && (
+                                                                <Badge type="pill-color" color="warning" size="sm">
+                                                                    Revisar
+                                                                </Badge>
+                                                            )}
                                                         </span>
                                                     </div>
                                                     {/* v0.74 (SCE-353): preço e quantidade em texto; a edição do lote é um lápis só, sempre visível, em Ações. */}
@@ -809,9 +870,8 @@ function LinhaCategoria({
                                                         <EstadoDoLote categoria={c} lote={l} />
                                                     </span>
                                                     {/* v0.37 (SCE-279, SCE-280): cupom e chave também no lote (só nele). */}
-                                                    <span className={cx("flex shrink-0 flex-col items-start gap-1", COL.vinculos)}>
-                                                        <AtalhoMarketing recurso="cupom" alvo={{ categoria: c, lote: l }} />
-                                                        <AtalhoMarketing recurso="chave" alvo={{ categoria: c, lote: l }} />
+                                                    <span className={cx("flex shrink-0 items-center gap-1.5", COL.vinculos)}>
+                                                        <VinculosDeMarketing alvo={{ categoria: c, lote: l }} reservarPerguntas />
                                                     </span>
                                                     <span className={cx("flex shrink-0 justify-end", COL.acoes)}>
                                                         <BotaoEditarLote
@@ -883,7 +943,7 @@ function LinhaCategoria({
 
 const plural = (n: number, um: string, muitos: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : muitos}`;
 
-function Vinculos({ categoria: c }: { categoria: Categoria }) {
+function Vinculos({ categoria: c, comNome }: { categoria: Categoria; comNome?: boolean }) {
     const { rascunho: r } = useFormulario();
     const [listaAberta, setListaAberta] = useState(false);
     const perguntas = r.perguntas.filter((p) => p.vinculos[c.id]).length;
@@ -892,9 +952,10 @@ function Vinculos({ categoria: c }: { categoria: Categoria }) {
     // v0.37 (SCE-279, SCE-280): cupom e chave são atalhos: abrem o que está ligado à categoria (todos os lotes) para gerenciar.
     return (
         // v0.49 (SCE-297): um abaixo do outro, cada um com o que é.
-        <ul className="flex flex-col items-start gap-1" aria-label="Vínculos">
+        // v0.97: perguntas, cupons e chaves lado a lado, só ícone e número; o nome vem no tooltip.
+        <ul className="flex flex-wrap items-center gap-1.5" aria-label="Vínculos">
             <li>
-                <Tooltip title={texto} description="Clique para escolher as perguntas desta categoria">
+                <Tooltip title="Perguntas do formulário" description={texto}>
                     <TooltipTrigger
                         aria-label={`${texto}: escolher perguntas`}
                         // v0.44 (SCE-291): abre sempre, mesmo com zero: é o atalho para incluir perguntas.
@@ -905,15 +966,14 @@ function Vinculos({ categoria: c }: { categoria: Categoria }) {
                         )}
                     >
                         <ClipboardCheck className={cx("size-3.5", perguntas > 0 ? "text-fg-quaternary" : "text-fg-quaternary opacity-50")} aria-hidden="true" />
-                        {perguntas} {perguntas === 1 ? "pergunta" : "perguntas"}
+                        <span className="tabular-nums">{perguntas}</span>
+                        {/* v0.99 (SCE-399): no detalhe do celular não há tooltip: o nome vem escrito. */}
+                        {comNome && <span>{perguntas === 1 ? "pergunta" : "perguntas"}</span>}
                     </TooltipTrigger>
                 </Tooltip>
             </li>
-            <li>
-                <AtalhoMarketing recurso="cupom" alvo={{ categoria: c }} />
-            </li>
-            <li>
-                <AtalhoMarketing recurso="chave" alvo={{ categoria: c }} />
+            <li className="flex items-center gap-1.5">
+                <VinculosDeMarketing alvo={{ categoria: c }} comNome={comNome} />
             </li>
             <PerguntasDaCategoria categoria={c} aberto={listaAberta} onFechar={() => setListaAberta(false)} />
         </ul>
@@ -961,21 +1021,25 @@ function PerguntasDaCategoria({ categoria: c, aberto, onFechar }: { categoria: C
                         <div className="flex shrink-0 flex-col gap-1 px-6 pt-6 pb-4">
                             <h2 className="text-lg font-semibold text-primary">Perguntas do formulário</h2>
                             <p className="text-sm text-tertiary">
-                                {modalidade?.nome ?? ""} › {nome} · {marcadas} de {r.perguntas.length} aparecem na inscrição. Marque para incluir.
+                                {modalidade?.nome ?? ""}, {nome}. {marcadas} de {r.perguntas.length} na inscrição.
                             </p>
                         </div>
                         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto border-y border-secondary px-6 py-5">
                             {r.perguntas.length === 0 ? (
-                                <p className="py-4 text-center text-sm text-tertiary">O formulário do evento ainda não tem perguntas. Crie no passo Formulário de inscrição.</p>
+                                <p className="py-4 text-center text-sm text-tertiary">Sem perguntas no formulário.</p>
                             ) : (
                                 <>
-                                    <div className="flex items-center justify-end gap-1">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        {/* v0.92: "Pré-visualizar" sai do topo do Formulário e fica aqui, já na categoria aberta. */}
+                                        {marcadas > 0 ? <PreviaDoFormulario categoriaId={c.id} /> : <span />}
+                                        <span className="flex items-center gap-1">
                                         <Button size="sm" color="secondary" isDisabled={marcadas === r.perguntas.length} onClick={() => todas(true)}>
                                             Marcar todas
                                         </Button>
                                         <Button size="sm" color="secondary" isDisabled={marcadas === 0} onClick={() => todas(false)}>
                                             Desmarcar todas
                                         </Button>
+                                        </span>
                                     </div>
                                     <ol className="flex flex-col divide-y divide-secondary rounded-xl px-4 ring-1 ring-secondary">
                                         {r.perguntas.map((p, i) => {
@@ -989,7 +1053,7 @@ function PerguntasDaCategoria({ categoria: c, aberto, onFechar }: { categoria: C
                                                         isSelected={ligada}
                                                         onChange={(v) => mudar(p.id, v ? p.padrao : "nao")}
                                                         label={<span className="font-semibold text-primary">{p.titulo.trim() || "Pergunta sem título"}</span>}
-                                                        hint={`${labelDe(TIPOS_DE_RESPOSTA, p.tipo)} · ${p.padrao === "obrigatoria" ? "obrigatória" : "opcional"}`}
+                                                        hint={`${labelDe(TIPOS_DE_RESPOSTA, p.tipo)}, ${p.padrao === "obrigatoria" ? "obrigatória" : "opcional"}`}
                                                     />
                                                     <ButtonUtility
                                                         size="xs"
@@ -1037,10 +1101,10 @@ function EdicaoDaModalidade({ modalidade: m, titulo, onFechar }: { modalidade: M
     const [tipo, setTipo] = useState(m.tipo);
     const [vagas, setVagas] = useState<number | null>(m.vagas);
     const [descricao, setDescricao] = useState(m.descricao ?? "");
+    const [percurso, setPercurso] = useState<Arquivo | null>(m.percurso ?? null);
     const [confirmando, setConfirmando] = useState(false);
-    const repetida = r.modalidades.some((x) => x.id !== m.id && x.nome.trim().toLowerCase() === nome.trim().toLowerCase());
     const erros = {
-        nome: !nome.trim() ? t.msgNomeNivel1 : repetida ? t.msgNivel1Repetida : undefined,
+        nome: !nome.trim() ? t.msgNomeNivel1 : undefined,
         tipo: !tipo ? t.msgTipoNivel1 : undefined,
         vagas: vagas == null ? MSG.vagasDaModalidade : !(vagas > 0) ? MSG.maiorQueZero : undefined,
     };
@@ -1053,6 +1117,11 @@ function EdicaoDaModalidade({ modalidade: m, titulo, onFechar }: { modalidade: M
             antes: (m.descricao ?? "").trim() || "Sem descrição",
             depois: descricao.trim() || "Sem descrição",
         },
+        (percurso?.url ?? null) !== (m.percurso?.url ?? null) && {
+            rotulo: "Imagem do percurso",
+            antes: m.percurso?.nome ?? "Sem imagem",
+            depois: percurso?.nome ?? "Sem imagem",
+        },
     ].filter((x): x is { rotulo: string; antes: string; depois: string } => !!x);
 
     const salvar = () => {
@@ -1064,7 +1133,7 @@ function EdicaoDaModalidade({ modalidade: m, titulo, onFechar }: { modalidade: M
         setConfirmando(true);
     };
     const confirmar = () => {
-        atualizar(comModalidade(m.id, (x) => ({ ...x, nome: nome.trim(), tipo, vagas, descricao: descricao.trim() })));
+        atualizar(comModalidade(m.id, (x) => ({ ...x, nome: nome.trim(), tipo, vagas, descricao: descricao.trim(), percurso })));
         toast.success(t.alteracoesSalvas(nome.trim()));
         setConfirmando(false);
         onFechar();
@@ -1104,9 +1173,11 @@ function EdicaoDaModalidade({ modalidade: m, titulo, onFechar }: { modalidade: M
                         limite={LIMITE_DESCRICAO_MODALIDADE}
                         valor={descricao}
                         onChange={setDescricao}
-                        dica="O atleta vê na escolha da inscrição."
                         umaLinha
                     />
+                </div>
+                <div className="@2xl:col-span-3 @2xl:max-w-1/2">
+                    <CampoPercurso id={`campo-mod-${m.id}-percurso`} arquivo={percurso} onMudar={setPercurso} />
                 </div>
             </div>
             <div className="flex justify-end gap-3">
@@ -1157,6 +1228,22 @@ function EdicaoDaModalidade({ modalidade: m, titulo, onFechar }: { modalidade: M
     );
 }
 
+/** v0.83 (validação TUBIG, 07/12): imagem do percurso na modalidade, porque cada distância tem o seu. */
+function CampoPercurso({ id, arquivo, onMudar }: { id: string; arquivo: Arquivo | null; onMudar: (a: Arquivo | null) => void }) {
+    return (
+        <CampoImagemComRecorte
+            id={id}
+            label="Imagem do percurso (opcional)"
+            titulo="Clique para escolher"
+            regras={REGRAS_DO_PERCURSO}
+            arquivo={arquivo}
+            dica="O mapa deste percurso, com largada, chegada e pontos de apoio."
+            onAplicar={onMudar}
+            onRemover={() => onMudar(null)}
+        />
+    );
+}
+
 /** Criar modalidade: modal pequeno, como "Criar ingresso" do AWA (ingressos/components/CriarIngressoModal.tsx). */
 function NovaModalidadeModal({ aberto, onFechar, onCriada }: { aberto: boolean; onFechar: () => void; onCriada: (id: string) => void }) {
     const { rascunho: r, atualizar } = useFormulario();
@@ -1165,10 +1252,10 @@ function NovaModalidadeModal({ aberto, onFechar, onCriada }: { aberto: boolean; 
     const [tipo, setTipo] = useState("");
     const [vagas, setVagas] = useState<number | null>(null);
     const [descricao, setDescricao] = useState("");
+    const [percurso, setPercurso] = useState<Arquivo | null>(null);
     const [tentou, setTentou] = useState(false);
-    const repetida = r.modalidades.some((x) => x.nome.trim().toLowerCase() === nome.trim().toLowerCase());
     const erros = {
-        nome: !nome.trim() ? t.msgNomeNivel1 : repetida ? t.msgNivel1Repetida : undefined,
+        nome: !nome.trim() ? t.msgNomeNivel1 : undefined,
         tipo: !tipo ? t.msgTipoNivel1 : undefined,
         vagas: vagas == null ? MSG.vagasDaModalidade : !(vagas > 0) ? MSG.maiorQueZero : undefined,
     };
@@ -1177,6 +1264,7 @@ function NovaModalidadeModal({ aberto, onFechar, onCriada }: { aberto: boolean; 
         setTipo("");
         setVagas(null);
         setDescricao("");
+        setPercurso(null);
         setTentou(false);
         onFechar();
     };
@@ -1187,7 +1275,7 @@ function NovaModalidadeModal({ aberto, onFechar, onCriada }: { aberto: boolean; 
             return;
         }
         // v0.4: nasce sem categorias (a "Geral" automática da RN-10 saiu); o cartão mostra o estado vazio.
-        const m = novaModalidade({ nome: nome.trim(), tipo, vagas, descricao: descricao.trim() });
+        const m = novaModalidade({ nome: nome.trim(), tipo, vagas, descricao: descricao.trim(), percurso });
         atualizar((a) => ({ ...a, modalidades: [...a.modalidades, m] }));
         onCriada(m.id);
         toast.success(t.nivel1Criada(nome.trim()));
@@ -1200,7 +1288,6 @@ function NovaModalidadeModal({ aberto, onFechar, onCriada }: { aberto: boolean; 
                     <div className="flex w-full flex-col gap-5 rounded-2xl bg-primary p-6 shadow-xl ring-1 ring-border-secondary">
                         <div className="flex flex-col gap-0.5">
                             <h2 className="text-lg font-semibold text-primary">{t.criarNivel1}</h2>
-                            <p className="text-sm text-tertiary">{t.criarNivel1Descricao}</p>
                         </div>
                         <div className="flex flex-col gap-4">
                             <CampoTexto
@@ -1240,9 +1327,9 @@ function NovaModalidadeModal({ aberto, onFechar, onCriada }: { aberto: boolean; 
                                 limite={LIMITE_DESCRICAO_MODALIDADE}
                                 valor={descricao}
                                 onChange={setDescricao}
-                                dica="O atleta vê na escolha da inscrição."
                                 umaLinha
                             />
+                            <CampoPercurso id="nova-mod-percurso" arquivo={percurso} onMudar={setPercurso} />
                         </div>
                         <div className="flex justify-end gap-3">
                             <Button size="md" color="secondary" onClick={fechar}>
@@ -1676,16 +1763,18 @@ function EditorDoLote({
                             erro={erros.data}
                         />
                     </div>
-                    <div className={cx("flex shrink-0 items-center justify-end gap-1 pt-[1.625rem] whitespace-nowrap", COL.acoes)}>
-                        {onCancelar && <ButtonUtility size="xs" color="tertiary" icon={XClose} tooltip="Cancelar" aria-label="Cancelar edição" onClick={onCancelar} />}
+                    {/* v0.95: o X (cancelar) fica em cima, na linha dos rótulos (Nome, Preço, Data); o Salvar, na linha dos campos. */}
+                    <div className={cx("relative flex shrink-0 items-center justify-end pt-[1.625rem] whitespace-nowrap", COL.acoes)}>
+                        {onCancelar && (
+                            <span className="absolute top-0 right-0 flex h-5 items-center">
+                                <ButtonUtility size="xs" color="tertiary" icon={XClose} tooltip="Cancelar" aria-label="Cancelar edição" onClick={onCancelar} />
+                            </span>
+                        )}
                         <Button size="sm" color="secondary" type="submit">
                             {l.revisar ? "Confirmar" : "Salvar"}
                         </Button>
                     </div>
                 </div>
-                <p aria-live="polite" className="text-sm text-tertiary">
-                    {comoOLoteVende({ vagas, dataLimite }, ultimo, teto, t.asVagasDoNivel1, t.vagasDisponiveisNoNivel1)}
-                </p>
             </div>
         </form>
     );
@@ -1870,7 +1959,7 @@ function DetalhesDaCategoria({
                     {selos}
                 </h2>
                 <p className="text-sm text-tertiary">
-                    {nomeDaModalidade} · {resumoDaCategoria(c)}
+                    {nomeDaModalidade}, {resumoDaCategoria(c)}
                 </p>
             </SlideoutMenu.Header>
             <SlideoutMenu.Content className="gap-0 border-t border-secondary">
@@ -1888,7 +1977,7 @@ function DetalhesDaCategoria({
                 </section>
                 <section className="flex flex-col gap-3 border-t border-secondary py-5">
                     <h3 className="text-md font-semibold text-primary">Vínculos</h3>
-                    <Vinculos categoria={c} />
+                    <Vinculos categoria={c} comNome />
                 </section>
                 <section className="flex flex-col gap-3 border-t border-secondary py-5">
                     <h3 className="text-md font-semibold text-primary">Lotes</h3>
@@ -1900,7 +1989,7 @@ function DetalhesDaCategoria({
                                     <span className="text-sm font-semibold text-primary">{nomeDoLote(l, i)}</span>
                                     <StatusDaRevisao lote={l} />
                                 </span>
-                                <span className="-mt-2 text-sm text-tertiary">{l.dataLimite ? `Até ${formatarDataHora(l.dataLimite)}` : "Vira quando esgota"}</span>
+                                <span className="-mt-2 text-sm text-tertiary">{l.dataLimite ? `Até ${formatarDataHora(l.dataLimite)}` : ""}</span>
                                 <AtivaOuPausada nome={nomeDoLote(l, i)} ativa={l.ativo !== false} feminino={false} onChange={(v) => onPausarLote(l.id, v)} comRotulo />
                                 <dl className="grid grid-cols-2 gap-3">
                                     <Campo rotulo="Preço">{edicaoDoPreco(l, i)}</Campo>
@@ -1911,8 +2000,7 @@ function DetalhesDaCategoria({
                                 </dl>
                                 <SeloOculta lotes={[l.id]} comTexto />
                                 <div className="flex flex-wrap gap-2">
-                                    <AtalhoMarketing recurso="cupom" alvo={{ categoria: c, lote: l }} />
-                                    <AtalhoMarketing recurso="chave" alvo={{ categoria: c, lote: l }} />
+                                    <VinculosDeMarketing alvo={{ categoria: c, lote: l }} comNome />
                                 </div>
                             </li>
                         ))}

@@ -35,6 +35,7 @@ import { ItemDaArvore, lotesDaCategoria } from "./arvore-de-modalidades";
 import { CampoDataHora, CampoSelect, ErroDaLista, Secao, Vazio } from "./campos";
 import { useFormulario } from "./contexto";
 import { resumoDaCategoria } from "./secao-modalidades";
+import { MenuDeAcoes } from "./menu-de-acoes";
 
 /* ------------------------------------------------------------------ */
 /*  Passo 4: Aberturas de vendas (v0.51, SCE-306 a SCE-310)            */
@@ -92,7 +93,7 @@ export function SecaoVendas() {
                         <Vazio
                             icone={CalendarCheck01}
                             titulo="Nenhuma abertura de vendas"
-                            descricao="Sem abertura, as inscrições não abrem. A primeira já vem com o mais comum: público geral, todas as categorias, pelo site."
+                            descricao="Quando, para quem e por onde vender."
                             acao={
                                 <Button color="primary" size="md" iconLeading={Plus} onClick={criar}>
                                     Criar abertura
@@ -247,9 +248,9 @@ function CartaoAbertura({ abertura: a, nova, onSalva }: { abertura: AberturaDeVe
                         </span>
                         <span className="text-sm text-tertiary">{periodoCurto(a)}</span>
                     </button>
-                    <ButtonUtility size="sm" color="tertiary" icon={Trash01} tooltip="Excluir abertura" aria-label={`Excluir ${nome}`} onClick={remover} />
-                    <ButtonUtility size="sm" color="tertiary" icon={Edit01} tooltip="Editar" aria-label={`Editar ${nome}`} onClick={editar} />
+                    {/* v0.99 (SCE-398): Editar e Excluir no menu "⋮"; a seta de abrir e fechar continua à vista. */}
                     <ButtonUtility size="sm" color="tertiary" icon={ChevronDown} tooltip={aberto ? "Recolher" : "Abrir"} aria-label={aberto ? `Recolher ${nome}` : `Abrir ${nome}`} onClick={() => setAberto((v) => !v)} className={cx("transition-transform", !aberto && "-rotate-90")} />
+                    <MenuDeAcoes nome={nome} onEditar={editar} onExcluir={remover} />
                 </div>
             )}
 
@@ -345,42 +346,40 @@ function LinhaLeitura({ abertura: a, config: c }: { abertura: AberturaDeVendas; 
                 {grupos.length === 0 ? (
                     <span className="text-sm text-error-primary">Nenhuma selecionada</span>
                 ) : (
-                    <ul className="flex flex-col divide-y divide-secondary rounded-xl px-4 py-1 ring-1 ring-secondary">
+                    // v0.96 (UI-VIS-019, UI-LST-001): sem caixa dentro do cartão; uma linha por modalidade, fechada.
+                    // O toque abre as categorias dela. Assim o resumo aguenta dezenas de modalidades.
+                    <ul className="flex flex-col divide-y divide-secondary border-y border-secondary">
                         {grupos.map(({ m, cats }) => {
                             const total = m.categorias.filter((x) => !x.nova).length;
                             const inteira = cats.length === total;
                             const aberta = expandidas.has(m.id);
-                            const mostradas = aberta ? cats : cats.slice(0, LIMITE_LEITURA);
+                            const nome = m.nome.trim() || t.nivel1SemNome;
                             return (
-                                <li key={m.id} className="flex flex-col py-1.5">
-                                    {/* v0.57 (SCE-320): a contagem diz "todas (N)" quando a modalidade vai inteira. */}
-                                    <LinhaDaArvore nivel={1} nome={m.nome.trim() || t.nivel1SemNome} contagem={inteira ? `todas (${total})` : `${cats.length} de ${total}`} />
-                                    {/* v0.60 (SCE-327): as categorias sempre listadas, só pelo nome (também quando são todas). */}
-                                    {(
-                                        <ul className="ml-2 flex flex-col gap-1 border-l border-secondary py-1 pl-5">
-                                            {mostradas.map((x) => (
+                                <li key={m.id} className="flex flex-col">
+                                    <button
+                                        type="button"
+                                        aria-expanded={aberta}
+                                        onClick={() =>
+                                            setExpandidas((x) => {
+                                                const n = new Set(x);
+                                                if (aberta) n.delete(m.id);
+                                                else n.add(m.id);
+                                                return n;
+                                            })
+                                        }
+                                        className="flex min-h-10 items-center gap-2 text-left text-sm outline-focus-ring focus-visible:outline-2"
+                                    >
+                                        <ChevronDown className={cx("size-4 shrink-0 text-fg-quaternary transition-transform duration-150", aberta ? "rotate-0" : "-rotate-90")} aria-hidden="true" />
+                                        <span className="min-w-0 flex-1 truncate font-semibold text-primary">{nome}</span>
+                                        <span className="shrink-0 text-tertiary tabular-nums">{inteira ? `Todas (${total})` : `${cats.length} de ${total}`}</span>
+                                    </button>
+                                    {aberta && (
+                                        <ul className="mb-2 ml-2 flex flex-col gap-1 border-l border-secondary pl-5">
+                                            {cats.map((x) => (
                                                 <li key={x.id} className="text-sm text-secondary">
                                                     {x.nome.trim() || t.nivel2SemNome}
                                                 </li>
                                             ))}
-                                            {cats.length > LIMITE_LEITURA && (
-                                                <li>
-                                                    <Button
-                                                        size="sm"
-                                                        color="link-color"
-                                                        onClick={() =>
-                                                            setExpandidas((s) => {
-                                                                const n = new Set(s);
-                                                                if (aberta) n.delete(m.id);
-                                                                else n.add(m.id);
-                                                                return n;
-                                                            })
-                                                        }
-                                                    >
-                                                        {aberta ? "Ver menos" : `Ver as outras ${cats.length - LIMITE_LEITURA}`}
-                                                    </Button>
-                                                </li>
-                                            )}
                                         </ul>
                                     )}
                                 </li>
@@ -410,7 +409,7 @@ function AvisoDeRepetidas({ abertura: a, config: c }: { abertura: AberturaDeVend
     const { t } = useVocabulario();
     const rep = categoriasRepetidas(a, c);
     if (!rep.size) return null;
-    const nomes = r.modalidades.flatMap((m) => m.categorias.filter((x) => rep.has(x.id)).map((x) => `${m.nome.trim()} › ${x.nome.trim() || t.nivel2SemNome}`));
+    const nomes = r.modalidades.flatMap((m) => m.categorias.filter((x) => rep.has(x.id)).map((x) => `${m.nome.trim()}, ${x.nome.trim() || t.nivel2SemNome}`));
     const numero = [...rep.values()][0];
     return (
         <p className="flex items-start gap-2 rounded-lg bg-warning-primary px-3 py-2 text-sm text-warning-primary md:col-span-2">

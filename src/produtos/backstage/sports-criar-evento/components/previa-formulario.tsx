@@ -20,13 +20,14 @@ import { useFormulario } from "./contexto";
 /*  campos do DS. Opção com quantidade 0 não aparece (esgotada).       */
 /* ------------------------------------------------------------------ */
 
-export function PreviaDoFormulario() {
+/** v0.92: o botão fica no painel "Perguntas do formulário" da categoria e já abre nela (categoriaId). */
+export function PreviaDoFormulario({ categoriaId }: { categoriaId?: string } = {}) {
     const { rascunho: r } = useFormulario();
     const { t } = useVocabulario();
     const opcoes = r.modalidades.flatMap((m, i) =>
         m.categorias.map((c) => ({ id: c.id, label: t.opcaoDaPrevia(m.nome.trim() || t.nivel1N(i + 1), c.nome.trim() || t.nivel2SemNome) })),
     );
-    const [escolhida, setEscolhida] = useState<string | null>(null);
+    const [escolhida, setEscolhida] = useState<string | null>(categoriaId ?? null);
     const [aberta, setAberta] = useState(false);
     const atual = opcoes.find((o) => o.id === escolhida) ?? opcoes[0];
 
@@ -36,7 +37,7 @@ export function PreviaDoFormulario() {
     return (
         <>
             {/* "Pré-visualizar" no topo, como no formulário do AWA; a categoria se escolhe dentro do modal. */}
-            <Button color="secondary" size="md" iconLeading={Eye} onClick={() => setAberta(true)}>
+            <Button color="secondary" size={categoriaId ? "sm" : "md"} iconLeading={Eye} onClick={() => (categoriaId && setEscolhida(categoriaId), setAberta(true))}>
                 Pré-visualizar
             </Button>
 

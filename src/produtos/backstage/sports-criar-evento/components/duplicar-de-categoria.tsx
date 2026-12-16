@@ -33,7 +33,7 @@ export function DuplicarDeOutraCategoria({ aberto, onFechar }: { aberto: boolean
     const [erro, setErro] = useState<string>();
 
     const opcoes = r.modalidades.flatMap((m, i) =>
-        m.categorias.map((c) => ({ id: c.id, label: `${m.nome.trim() || t.nivel1N(i + 1)} › ${c.nome.trim() || t.nivel2SemNome}` })),
+        m.categorias.map((c) => ({ id: c.id, label: `${m.nome.trim() || t.nivel1N(i + 1)}, ${c.nome.trim() || t.nivel2SemNome}` })),
     );
     const daOrigem = origem ? r.perguntas.filter((p) => p.vinculos[origem]) : [];
     const todosDestinos = idsDasCategorias(r.modalidades).filter((c) => c !== origem);

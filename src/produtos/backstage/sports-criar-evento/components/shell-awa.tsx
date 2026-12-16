@@ -230,37 +230,31 @@ function RailDoEvento({ evento }: { evento: MenuDoEvento }) {
     const alternar = (id: string) => setAbertos((s) => (s.has(id) ? (s.delete(id), new Set(s)) : new Set(s).add(id)));
     const publicado = r.publicado;
     const faltam = validar(r, t).length;
+    const dataCurtaDoEvento = dia ? `${dia.semana.charAt(0) + dia.semana.slice(1).toLowerCase()}, ${dia.dia} ${dia.mes.charAt(0) + dia.mes.slice(1).toLowerCase()}` : null;
 
     return (
         <div className="flex flex-col gap-4">
             {/* Cartão do evento: capa, status, data, ID, nome, local e status de publicação. */}
+            {/* v0.96 (UI-NAV-005): cartão compacto, capa pequena ao lado do nome, data em texto e o status num lugar só
+                (o botão abaixo), para o menu do evento caber na tela sem rolar. */}
             <div className="flex flex-col gap-3 rounded-2xl bg-secondary p-3">
-                <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-tertiary">
-                    {r.imagem?.url ? (
-                        <img src={r.imagem.url} alt="" className="size-full object-cover" />
-                    ) : (
-                        <span className="flex size-full items-center justify-center">
-                            <Image01 className="size-8 text-fg-quaternary" aria-hidden="true" />
-                        </span>
-                    )}
-                    <span className="absolute top-3 left-3 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary uppercase">
-                        {publicado ? "Público" : "Rascunho"}
-                    </span>
-                    {dia && (
-                        <span className="absolute right-3 bottom-3 flex flex-col items-center rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary">
-                            <span>{dia.semana}</span>
-                            <span className="text-lg leading-tight">{dia.dia}</span>
-                            <span>{dia.mes}</span>
-                        </span>
-                    )}
-                </div>
-                <div className="flex items-center gap-1 text-xs text-tertiary">
-                    <span className="truncate">ID: rascunho-sports-0001</span>
-                    <ButtonUtility icon={Copy01} color="tertiary" size="xs" tooltip="Copiar ID" onClick={foraDoEscopo} />
-                </div>
-                <div className="flex flex-col gap-0.5">
-                    <p className="line-clamp-3 text-md font-bold text-primary uppercase">{r.nome.trim() || "Evento sem nome"}</p>
-                    <p className="truncate text-sm text-tertiary">{r.local?.nome ?? "Local a definir"}</p>
+                <div className="flex items-start gap-3">
+                    <div className="size-14 shrink-0 overflow-hidden rounded-lg bg-tertiary">
+                        {r.imagem?.url ? (
+                            <img src={r.imagem.url} alt="" className="size-full object-cover" />
+                        ) : (
+                            <span className="flex size-full items-center justify-center">
+                                <Image01 className="size-5 text-fg-quaternary" aria-hidden="true" />
+                            </span>
+                        )}
+                    </div>
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <p className="line-clamp-2 text-sm font-semibold text-primary" title={r.nome.trim() || "Evento sem nome"}>
+                            {r.nome.trim() || "Evento sem nome"}
+                        </p>
+                        <p className="truncate text-xs text-tertiary">{dataCurtaDoEvento ?? "Data a definir"}</p>
+                        <p className="truncate text-xs text-tertiary">{r.local?.nome ?? "Local a definir"}</p>
+                    </div>
                 </div>
                 <div className="flex items-center gap-2">
                     <ButtonUtility icon={LinkExternal01} color="secondary" size="sm" tooltip="Abrir página do evento" onClick={foraDoEscopo} />

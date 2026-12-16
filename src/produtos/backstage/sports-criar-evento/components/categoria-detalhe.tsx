@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 import { AlertCircle, AlertTriangle, ArrowLeft, Check, Lock01, CheckCircle, ClipboardCheck, Lightbulb02, Plus, Trash01, Users01 } from "@untitledui/icons";
@@ -308,8 +309,8 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                         <CampoNumero
                             id={CAMPO.catMaximo(c.id)}
                             label="Limite de compra nesta categoria (opcional)"
-                            tooltip="Use quando esta categoria precisa de um limite menor que o do evento, por exemplo PCD, idoso ou cortesia."
-                            placeholder={limiteDoEvento && limiteDoEvento > 1 ? `De 1 a ${limiteDoEvento}` : "1"}
+                            tooltip="Para um limite menor que o do evento. Ex.: PCD."
+                            placeholder={limiteDoEvento == null ? "Ex.: 2" : limiteDoEvento > 1 ? `De 1 a ${limiteDoEvento}` : "1"}
                             semSetas
                             isDisabled={limiteDoEvento === 1}
                             valor={c.limiteComprador ?? null}
@@ -321,8 +322,12 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                                 limiteDoEvento === 1
                                     ? "O evento já limita a 1 por comprador."
                                     : c.limiteComprador == null
-                                      ? `Em branco, vale o limite do evento: ${limiteDoEvento ?? "?"} por comprador.`
-                                      : `Até ${c.limiteComprador} por comprador nesta ${t.nivel2.um}. O evento permite até ${limiteDoEvento ?? "?"}.`
+                                      ? limiteDoEvento == null
+                                          ? "Em branco, vale o do evento: sem limite por comprador."
+                                          : `Em branco, vale o limite do evento: ${limiteDoEvento} por comprador.`
+                                      : limiteDoEvento == null
+                                        ? `Até ${c.limiteComprador} por comprador nesta ${t.nivel2.um}. O evento não tem limite.`
+                                        : `Até ${c.limiteComprador} por comprador nesta ${t.nivel2.um}. O evento permite até ${limiteDoEvento}.`
                             }
                         />
                         {/* v0.24 (SCE-248): descrição opcional, na largura toda, abaixo do nome e do limite. */}
@@ -330,11 +335,10 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                             <CampoTextoLongo
                                 id={`campo-cat-${c.id}-descricao`}
                                 label="Descrição (opcional)"
-                                placeholder="Ex.: para atletas com 60 anos ou mais; retirada do kit com documento com foto."
+                                placeholder="Ex.: para atletas com 60 anos ou mais."
                                 limite={1000}
                                 valor={c.descricao ?? ""}
                                 onChange={(descricao) => set((x) => ({ ...x, descricao }))}
-                                dica="O atleta vê na escolha da inscrição."
                                 umaLinha
                             />
                         </div>
@@ -376,7 +380,9 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                             <CampoNumero
                                 id={`${CAMPO.catIdade(c.id)}-max`}
                                 label="Idade máxima"
-                                placeholder="Ex.: 29"
+                                // v0.83 (validação Run Sports, 09/12): o organizador digitava 99 para "sem máximo"; o campo diz que pode ficar em branco.
+                                tooltip="Opcional. Em branco, não há idade máxima."
+                                placeholder="Sem máximo"
                                 semSetas
                                 valor={c.idadeMax}
                                 onChange={(idadeMax) => set((x) => ({ ...x, idadeMax }))}
@@ -412,8 +418,8 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                         {!e(CAMPO.catIdade(c.id)) && (
                             <HintText>
                                 {idadeDoEvento > 0
-                                    ? `O evento aceita atletas a partir de ${idadeDoEvento} anos. A idade mínima aqui não pode ser menor.`
-                                    : "O evento é livre para todas as idades. Defina uma faixa só se esta inscrição for para uma idade específica."}
+                                    ? `O evento aceita a partir de ${idadeDoEvento} anos.`
+                                    : "Em branco, todas as idades."}
                             </HintText>
                         )}
                         <ErroDaLista erro={e(CAMPO.catIdade(c.id))} />
@@ -425,7 +431,7 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                             size="sm"
                             className="w-full max-w-3xl"
                             label="Somente pessoas com deficiência (PCD)"
-                            hint="O atleta pede a participação pelo formulário do evento e só se inscreve depois de aprovado."
+                            hint="Só atletas aprovados pelo formulário de participação."
                             isSelected={!!c.pcd}
                             // v0.19: ligar PCD sugere o limite de 1 por comprador (o mais comum), se ainda não houver limite próprio.
                             onChange={(pcd) => set((x) => ({ ...x, pcd, limiteComprador: pcd && x.limiteComprador == null ? 1 : x.limiteComprador }))}
@@ -502,7 +508,9 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                                         <div className={cx("flex flex-col gap-3 py-4 transition-colors duration-200", l.revisar && "-mx-3 rounded-lg bg-warning-primary/40 px-3")}>
                                             <div className="flex flex-wrap items-center justify-between gap-2">
                                                 <span className="flex flex-wrap items-center gap-2">
-                                                    <span className="text-sm font-semibold text-primary">{l.nome.trim() || `${i + 1}º lote`}</span>
+                                                    <Tooltip title={comoOLoteVende(l, ultimo, tetoDaModalidade, t.asVagasDoNivel1, t.vagasDisponiveisNoNivel1)}>
+                                                        <TooltipTrigger className="cursor-default text-sm font-semibold text-primary">{l.nome.trim() || `${i + 1}º lote`}</TooltipTrigger>
+                                                    </Tooltip>
                                                     {/* v0.8 (SCE-191): lote copiado a revisar; mexer em qualquer campo também marca como revisado. */}
                                                     {l.revisar && (
                                                         <>
@@ -547,7 +555,7 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                                                     isRequired
                                                     placeholder="Ex.: 1º lote"
                                                     // v0.70 (SCE-344): o nome é o que o atleta vê na compra. v0.71: explicação no tooltip, não embaixo do campo.
-                                                    tooltip="O atleta vê este nome na compra. Ex.: Pré-venda, Promocional"
+                                                    tooltip="O atleta vê este nome. Ex.: Pré-venda."
                                                     isReadOnly={bloqueado}
                                                     valor={l.nome}
                                                     onChange={(nome) => atualizar(comLote(m.id, c.id, l.id, (y) => ({ ...y, nome, revisar: false })))}
@@ -597,11 +605,6 @@ function Detalhe({ modalidade: m, categoria: c, onFechar }: { modalidade: Modali
                                             </div>
                                             </div>
                                             {/* v0.71 (SCE-341, SCE-342): uma frase embaixo do lote diz como ele vende e quando vira, em vez de dicas soltas em cada campo. */}
-                                            {!bloqueado && (
-                                                <p aria-live="polite" className="text-sm text-tertiary">
-                                                    {comoOLoteVende(l, ultimo, tetoDaModalidade, t.asVagasDoNivel1, t.vagasDisponiveisNoNivel1)}
-                                                </p>
-                                            )}
                                         </div>
                                     </motion.li>
                                     );

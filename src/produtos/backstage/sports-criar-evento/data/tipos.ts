@@ -41,7 +41,7 @@ export type DescontoLegal = "nenhum" | "idoso" | "pcd";
 
 /** v0.19 (SCE-238): políticas do evento (valem para todas as categorias). */
 export interface RegrasDaInscricao {
-    /** Permite mais de uma inscrição para o mesmo atleta (CPF) no evento. Não = inscrição nominal. */
+    /** Permite mais de uma inscrição para o mesmo atleta (documento) no evento. Não = inscrição nominal. */
     variasPorCpf: boolean;
     /** Quem pode ser o atleta: quem compra ou outra pessoa, ou somente quem compra. */
     atribuicao: "qualquer" | "comprador";
@@ -104,6 +104,8 @@ export interface Modalidade {
     vagas: number | null;
     /** v0.23 (SCE-247): descrição opcional para o atleta (até 1.000 caracteres), como a descrição do ingresso no AWA. */
     descricao?: string;
+    /** v0.83 (validação TUBIG, 07/12): imagem do percurso desta modalidade (era uma só, no evento). Opcional. */
+    percurso?: Arquivo | null;
     categorias: Categoria[];
 }
 

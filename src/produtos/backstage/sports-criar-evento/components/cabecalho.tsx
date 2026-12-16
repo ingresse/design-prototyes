@@ -1,16 +1,13 @@
 import { useEffect, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
-import { ArrowLeft, CheckCircle, Copy06, HelpCircle, PlayCircle, RefreshCw01, Tool02 } from "@untitledui/icons";
+import { ArrowLeft, CheckCircle, Copy06, HelpCircle, PlayCircle, RefreshCw01 } from "@untitledui/icons";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
-import { BadgeWithIcon } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
-import { Select } from "@/components/base/select/select";
-import { Toggle } from "@/components/base/toggle/toggle";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { TITULO_PAGINA } from "../../components/titulo-pagina";
-import { ehPerfil, escolherPerfil, PERFIS, usePerfil, type Perfil } from "../data/perfil";
+import { ehPerfil, escolherPerfil } from "../data/perfil";
 import { atualizarRascunho, useRascunho } from "../data/rascunho";
-import { ehVariante, escolherVariante, useVocabulario, VARIANTES, type VarianteDeNomes } from "../data/vocabulario";
+import { ehVariante, escolherVariante, type VarianteDeNomes } from "../data/vocabulario";
 
 /* Cabeçalho das telas: ferramentas de protótipo (perfil e nomes dos níveis), título, salvamento automático e ajuda. v0.13: a Versão B saiu; a criação é o assistente. */
 
@@ -25,69 +22,26 @@ export const ROTAS = {
  * para o teste de nomenclatura (SCE-80). Os nomes também vêm da URL (`?nomes=`) e ficam no navegador.
  */
 export function FerramentasDoPrototipo() {
-    const { variante } = useVocabulario();
-    const [params, setParams] = useSearchParams();
+    const [params] = useSearchParams();
     const daUrl = params.get("nomes");
     // Ao abrir pela URL com ?nomes=, essa variante passa a valer (e fica salva no navegador).
     useEffect(() => {
         if (ehVariante(daUrl)) escolherVariante(daUrl);
     }, [daUrl]);
-    const perfil = usePerfil();
     const perfilDaUrl = params.get("perfil");
     // ?perfil= escolhe o perfil ao abrir (RN-09) e fica salvo no navegador.
     useEffect(() => {
         if (ehPerfil(perfilDaUrl)) escolherPerfil(perfilDaUrl);
     }, [perfilDaUrl]);
-    const trocarPerfil = (v: Perfil) => {
-        escolherPerfil(v);
-        const p = new URLSearchParams(params);
-        p.set("perfil", v);
-        setParams(p, { replace: true });
-    };
-    const trocarNomes = (v: VarianteDeNomes) => {
-        escolherVariante(v);
-        const p = new URLSearchParams(params);
-        p.set("nomes", v);
-        setParams(p, { replace: true });
-    };
-    const { rascunho } = useRascunho();
-    return (
-        <div className="flex flex-col gap-2 md:items-end" role="group" aria-label="Ferramentas do protótipo">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 md:justify-end">
-                <BadgeWithIcon type="pill-color" color="gray" size="sm" iconLeading={Tool02}>
-                    Protótipo v0.82
-                </BadgeWithIcon>
-                <div className="w-full sm:w-60">
-                    <Select
-                        aria-label="Perfil de quem usa"
-                        size="sm"
-                        items={PERFIS}
-                        selectedKey={perfil}
-                        onSelectionChange={(k) => ehPerfil(String(k)) && trocarPerfil(String(k) as Perfil)}
-                    >
-                        {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
-                    </Select>
-                </div>
-                {/* v0.53 (SCE-313): simular evento publicado, junto das ferramentas do protótipo. */}
-                <Toggle size="sm" label="Simular evento publicado" isSelected={!!rascunho.simularPublicado} onChange={(v) => atualizarRascunho((x) => ({ ...x, simularPublicado: v }))} />
-                <div className="w-full sm:w-72">
-                    <Select
-                        aria-label="Nomes dos níveis"
-                        size="sm"
-                        items={OPCOES_DE_NOMES}
-                        selectedKey={variante}
-                        onSelectionChange={(k) => ehVariante(String(k)) && trocarNomes(String(k) as VarianteDeNomes)}
-                    >
-                        {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
-                    </Select>
-                </div>
-            </div>
-            <p className="text-sm text-tertiary">Para o teste de nomenclatura: troque os nomes sem mudar a estrutura.</p>
-        </div>
-    );
+    // v0.85: ferramentas do protótipo fora da tela, para a experiência ficar igual à real. Continuam pela URL:
+    // ?perfil=, ?nomes= e ?publicado=1 (simula evento publicado).
+    const publicadoDaUrl = params.get("publicado");
+    useEffect(() => {
+        if (publicadoDaUrl != null) atualizarRascunho((x) => ({ ...x, simularPublicado: publicadoDaUrl === "1" }));
+    }, [publicadoDaUrl]);
+    return null;
 }
 
-const OPCOES_DE_NOMES = (Object.keys(VARIANTES) as VarianteDeNomes[]).map((id) => ({ id, label: VARIANTES[id].rotulo }));
 
 /** Caminho com a variante de nomes na URL, para trocar de tela sem perder a escolha. */
 export const comNomes = (caminho: string, variante: VarianteDeNomes) => `${caminho}${caminho.includes("?") ? "&" : "?"}nomes=${variante}`;
@@ -106,11 +60,10 @@ export function IndicadorDeSalvamento() {
                 ) : rascunho.salvoEm ? (
                     <>
                         <CheckCircle className="size-4 text-fg-success-primary" aria-hidden="true" />
-                        Salvo automaticamente às {rascunho.salvoEm}
+                        Salvo às {rascunho.salvoEm}
                     </>
                 ) : null}
             </span>
-            <span className="text-tertiary">Você pode sair e continuar depois.</span>
         </div>
     );
 }
@@ -169,20 +122,14 @@ export function CabecalhoDaPagina({
 export function AvisoDeCopia() {
     const { rascunho } = useRascunho();
     if (rascunho.origem !== "copia" || !rascunho.copiadoDe) return null;
-    // v0.8 (SCE-184): diz o que falta revisar: lotes copiados (SCE-191) e a largada. Data limite em branco é normal.
-    const lotes = rascunho.modalidades.reduce((n, m) => n + m.categorias.reduce((k, c) => k + c.lotes.filter((l) => l.revisar).length, 0), 0);
-    const largada = rascunho.datasARevisar.includes("campo-largada") || rascunho.datasARevisar.includes("campo-termino");
-    const partes = [
-        lotes > 0 && `${lotes === 1 ? "1 lote copiado está marcado" : `${lotes} lotes copiados estão marcados`} para revisar.`,
-        largada && 'A largada e o término não vêm na cópia: preencha os dois campos marcados com "Insira a data".',
-    ].filter(Boolean);
+    // v0.85: só a origem e o que não vem. Lotes a revisar têm aviso na etapa; datas, o "Insira a data" no campo.
     return (
         <div className="flex items-start gap-3 rounded-xl bg-primary p-4 ring-1 ring-secondary ring-inset" role="note">
             <FeaturedIcon icon={Copy06} color="brand" theme="modern" size="md" />
             <div className="flex min-w-0 flex-col gap-0.5">
                 <p className="text-sm font-semibold text-primary">Copiado de {rascunho.copiadoDe}</p>
                 <p className="max-w-[65ch] text-sm text-tertiary">
-                    Datas de venda, inscritos e cupons não vêm na cópia. {partes.length ? partes.join(" ") : "Tudo já foi revisado."}
+                    Inscritos, cupons e datas de venda não vêm na cópia.
                 </p>
             </div>
         </div>

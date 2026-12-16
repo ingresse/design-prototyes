@@ -53,7 +53,7 @@ const NOME: Record<Recurso, { um: string; muitos: string; nenhum: string; titulo
 type Item = CupomDeDesconto | ChaveDeAcesso;
 
 /** Indicador clicável (ícone + número). Zero fica apagado, mas abre igual: é por ele que se cria o primeiro. */
-export function AtalhoMarketing({ recurso, alvo }: { recurso: Recurso; alvo: Alvo }) {
+export function AtalhoMarketing({ recurso, alvo, comNome }: { recurso: Recurso; alvo: Alvo; comNome?: boolean }) {
     const { rascunho: r } = useFormulario();
     const [aberto, setAberto] = useState(false);
     const itens: Item[] = recurso === "cupom" ? cuponsDe(r) : chavesDe(r);
@@ -62,7 +62,8 @@ export function AtalhoMarketing({ recurso, alvo }: { recurso: Recurso; alvo: Alv
     const texto = n === 0 ? NOME[recurso].nenhum : n === 1 ? `1 ${NOME[recurso].um}` : `${n} ${NOME[recurso].muitos}`;
     return (
         <>
-            <Tooltip title={texto} description="Clique para vincular ou criar">
+            {/* v0.97: só o ícone e o número; o nome vem no tooltip. */}
+            <Tooltip title={NOME[recurso].titulo} description={texto}>
                 <TooltipTrigger
                     aria-label={`${texto}: vincular ou criar`}
                     onPress={() => setAberto(true)}
@@ -72,11 +73,36 @@ export function AtalhoMarketing({ recurso, alvo }: { recurso: Recurso; alvo: Alv
                     )}
                 >
                     <Icone className={cx("size-3.5", n > 0 ? "text-fg-quaternary" : "text-fg-quaternary opacity-50")} aria-hidden="true" />
-                    {/* v0.49 (SCE-297): número e o que é, por extenso. */}
-                    {n} {recurso === "cupom" ? (n === 1 ? "cupom" : "cupons") : n === 1 ? "chave de acesso" : "chaves de acesso"}
+                    <span className="tabular-nums">{n}</span>
+                    {comNome && <span>{recurso === "cupom" ? (n === 1 ? "cupom" : "cupons") : n === 1 ? "chave de acesso" : "chaves de acesso"}</span>}
                 </TooltipTrigger>
             </Tooltip>
             <PainelMarketing recurso={recurso} alvo={alvo} aberto={aberto} onFechar={() => setAberto(false)} />
+        </>
+    );
+}
+
+/**
+ * v0.96 (UI-TXT-011): cupom e chave sem vínculo não viram "0 cupons" e "0 chaves de acesso" em toda linha.
+ * Mostra só o que existe; o que falta fica num único "+ Vincular", com Cupom de desconto e Chave de acesso.
+ */
+/** v0.97: cupom e chave sempre à vista, só ícone e número (substitui o "+ Vincular" da v0.96). */
+/**
+ * v0.97 (SCE-392): cupom e chave sempre à vista, só ícone e número.
+ * v0.99 (SCE-397): no lote, reserva o lugar do ícone de perguntas, para cupom ficar embaixo de cupom e chave embaixo de chave.
+ * v0.99 (SCE-399): comNome escreve o nome (detalhe do celular, sem tooltip).
+ */
+export function VinculosDeMarketing({ alvo, comNome, reservarPerguntas }: { alvo: Alvo; comNome?: boolean; reservarPerguntas?: boolean }) {
+    return (
+        <>
+            {reservarPerguntas && (
+                <span aria-hidden="true" className="invisible flex items-center gap-1 px-1.5 py-0.5 text-xs font-medium ring-1 ring-transparent">
+                    <span className="size-3.5" />
+                    <span className="tabular-nums">0</span>
+                </span>
+            )}
+            <AtalhoMarketing recurso="cupom" alvo={alvo} comNome={comNome} />
+            <AtalhoMarketing recurso="chave" alvo={alvo} comNome={comNome} />
         </>
     );
 }
@@ -90,7 +116,7 @@ function PainelMarketing({ recurso, alvo, aberto, onFechar }: { recurso: Recurso
     const ids = lotesDoAlvo(alvo);
     const modalidade = r.modalidades.find((m) => m.categorias.some((c) => c.id === alvo.categoria.id));
     const nomeCat = alvo.categoria.nome.trim() || t.nivel2SemNome;
-    const onde = alvo.lote ? `${modalidade?.nome ?? ""} › ${nomeCat} › ${alvo.lote.nome.trim() || "lote sem nome"}` : `${modalidade?.nome ?? ""} › ${nomeCat}`;
+    const onde = alvo.lote ? `${modalidade?.nome ?? ""}, ${nomeCat}, ${alvo.lote.nome.trim() || "lote sem nome"}` : `${modalidade?.nome ?? ""}, ${nomeCat}`;
     // v0.43 (SCE-290): o nome dos lotes por extenso.
     const nomesDosLotes = (alvo.lote ? [alvo.lote] : alvo.categoria.lotes).map((l, i) => l.nome.trim() || `${i + 1}º lote`);
     const listaDeLotes = nomesDosLotes.length <= 1 ? nomesDosLotes[0] ?? "" : `${nomesDosLotes.slice(0, -1).join(", ")} e ${nomesDosLotes[nomesDosLotes.length - 1]}`;
@@ -149,7 +175,7 @@ function PainelMarketing({ recurso, alvo, aberto, onFechar }: { recurso: Recurso
                             <div className="flex min-w-0 flex-col gap-1">
                                 <h2 className="text-lg font-semibold text-primary">{criando ? NOME[recurso].novo : NOME[recurso].titulo}</h2>
                                 <p className="text-sm text-tertiary">
-                                    {onde} · vale para {ondeLotes}
+                                    {onde}. Vale para {ondeLotes}
                                 </p>
                             </div>
                             {!criando && (
@@ -205,7 +231,7 @@ function PainelMarketing({ recurso, alvo, aberto, onFechar }: { recurso: Recurso
                                                 <h3 className="text-sm font-semibold text-primary">
                                                     {chave ? "Chaves do evento" : "Cupons do evento"}{" "}
                                                     <span className="font-normal text-tertiary">
-                                                        · {marcados} de {itens.length} vinculad{chave ? "as" : "os"} aqui. Marque para vincular.
+                                                        ({marcados} de {itens.length} vinculad{chave ? "as" : "os"} aqui)
                                                     </span>
                                                 </h3>
                                                 {/* v0.42 (SCE-289): marcar e desmarcar todos (os encontrados, com busca). */}
@@ -239,7 +265,7 @@ function PainelMarketing({ recurso, alvo, aberto, onFechar }: { recurso: Recurso
                                                                         !item.ativo ? (chave ? "inativa" : "inativo") : null,
                                                                     ]
                                                                         .filter(Boolean)
-                                                                        .join(" · ")}
+                                                                        .join(", ")}
                                                                 />
                                                                 <ButtonUtility
                                                                     size="xs"

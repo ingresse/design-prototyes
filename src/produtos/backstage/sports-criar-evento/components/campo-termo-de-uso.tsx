@@ -40,7 +40,7 @@ export function CampoTermoDeUso({ id, termoId, onEscolher }: { id: string; termo
 
     return (
         <div id={id} className="flex min-w-0 scroll-mt-6 flex-col gap-1.5">
-            <Label id={`${id}-rotulo`} tooltip="Antes de iniciar a inscrição, o atleta vê o termo e marca que leu e aceita para seguir. Os termos são da organização: o padrão já vem escolhido.">
+            <Label id={`${id}-rotulo`} tooltip="O atleta aceita antes de se inscrever.">
                 Termo de uso
             </Label>
             <div className="flex flex-wrap items-start gap-2">
@@ -74,7 +74,7 @@ export function CampoTermoDeUso({ id, termoId, onEscolher }: { id: string; termo
                 <HintText>
                     {podeAlterar
                         ? "O atleta aceita este termo antes de iniciar a inscrição."
-                        : "O atleta aceita este termo antes de iniciar a inscrição. Só a equipe da plataforma altera o termo: para trocar, fale com o atendimento."}
+                        : "Para alterar o termo, fale com o atendimento."}
                 </HintText>
                 {podeAlterar && (
                     <Button color="link-gray" size="sm" onClick={() => toast(FORA_DO_ESCOPO)}>

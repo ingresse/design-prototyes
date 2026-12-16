@@ -184,7 +184,7 @@ export function EscolherDeOutroEvento({ onCancelar, destinoId }: { onCancelar: (
                             </span>
                             <RadioGroup aria-labelledby="copiar-mod-levar" value={levar} onChange={(v) => setLevar(v as "categorias" | "formulario")}>
                                 <RadioButton value="formulario" label={t.nivel2EFormulario} hint={t.nivel2EFormularioDicaCopiar} />
-                                <RadioButton value="categorias" label={t.somenteNivel2} hint={t.somenteNivel2Dica} />
+                                <RadioButton value="categorias" label={t.somenteNivel2} hint={t.somenteNivel2Dica || undefined} />
                             </RadioGroup>
                         </div>
                         {/* O que vem e o que não vem (RN-07) */}

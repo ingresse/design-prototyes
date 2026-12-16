@@ -23,10 +23,11 @@ import { useVocabulario } from "../data/vocabulario";
 import { CampoNumero, CampoSelect, CampoTexto, ErroDaLista } from "./campos";
 import { useFormulario } from "./contexto";
 import { CopiarPerguntasDeOutroEvento } from "./copiar-perguntas";
+import { MenuDeAcoes } from "./menu-de-acoes";
 import { ItemDaArvore } from "./arvore-de-modalidades";
-import { resumoDaCategoria } from "./secao-modalidades";
+import { resumoDaCategoria, useTemEventoParaCopiar } from "./secao-modalidades";
+import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { mover } from "./operacoes";
-import { PreviaDoFormulario } from "./previa-formulario";
 import { Alca, ProvedorDeOrdem, useOrdem } from "./reordenar";
 
 /* ------------------------------------------------------------------ */
@@ -56,6 +57,7 @@ function Conteudo() {
     const ordem = useOrdem();
     const [duplicando, setDuplicando] = useState(false);
     const [biblioteca, setBiblioteca] = useState(false);
+    const temEventoParaCopiar = useTemEventoParaCopiar();
     const temCategorias = idsDasCategorias(r.modalidades).length > 0;
     const aRevisar = r.perguntas.filter(precisaDefinirEstoque);
 
@@ -77,13 +79,6 @@ function Conteudo() {
                     <h2 className="text-lg font-semibold text-primary">{TITULO_FORMULARIO}</h2>
                     <p className="max-w-[65ch] text-sm text-tertiary">{t.ajudaDoFormulario}</p>
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-3">
-                    {/* Diretório de perguntas do evento: visível, fora do escopo do protótipo. */}
-                    <Button size="md" color="link-gray" iconLeading={BookOpen01} onClick={() => toast(FORA_DO_ESCOPO)}>
-                        Gerenciar perguntas do evento
-                    </Button>
-                    {r.perguntas.length > 0 && temCategorias && <PreviaDoFormulario />}
-                </div>
             </div>
 
             {/*
@@ -92,15 +87,27 @@ function Conteudo() {
             */}
             <div className="sticky top-14 z-20 -mx-1 flex flex-col gap-3 border-b border-secondary bg-primary_alt px-1 py-3 lg:top-0">
                 <div className="flex flex-wrap items-center gap-2">
-                    <Button size="md" color="primary" iconLeading={Plus} onClick={nova}>
-                        Nova pergunta
-                    </Button>
+                    {/* v0.91: mesmo padrão de "Nova modalidade" e "Nova categoria": um botão, com Criar e Copiar de outro evento.
+                        Sem evento para copiar, cria direto. */}
+                    {temEventoParaCopiar ? (
+                        <Dropdown.Root>
+                            <Button size="md" color="primary" iconLeading={Plus}>
+                                Nova pergunta
+                            </Button>
+                            <Dropdown.Popover className="w-64" placement="bottom start">
+                                <Dropdown.Menu aria-label="Nova pergunta" onAction={(k) => (k === "criar" ? nova() : setDuplicando(true))}>
+                                    <Dropdown.Item id="criar" icon={Plus} label="Criar pergunta" />
+                                    <Dropdown.Item id="copiar" icon={Copy01} label="Copiar de outro evento" />
+                                </Dropdown.Menu>
+                            </Dropdown.Popover>
+                        </Dropdown.Root>
+                    ) : (
+                        <Button size="md" color="primary" iconLeading={Plus} onClick={nova}>
+                            Nova pergunta
+                        </Button>
+                    )}
                     <Button size="md" color="secondary" iconLeading={BookOpen01} onClick={() => setBiblioteca(true)}>
                         Perguntas prontas
-                    </Button>
-                    {/* v0.29: copiar perguntas de outro evento (no lugar de "Duplicar de outra categoria"). */}
-                    <Button size="md" color="secondary" iconLeading={Copy01} onClick={() => setDuplicando(true)}>
-                        Copiar de outro evento
                     </Button>
                 </div>
                 {/* Estoque vindo de outro evento: aviso com atalho para as perguntas (SCE-172). */}
@@ -120,7 +127,7 @@ function Conteudo() {
             {r.perguntas.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-secondary px-6 py-10 text-center">
                     <p className="text-sm font-medium text-secondary">Nenhuma pergunta adicionada</p>
-                    <p className="text-sm text-tertiary">Use uma pergunta pronta, copie de outro evento ou crie a sua, nos botões acima.</p>
+                    <p className="text-sm text-tertiary">Use uma pergunta pronta ou crie a sua.</p>
                 </div>
             ) : (
                 <Reorder.Group
@@ -256,8 +263,8 @@ function LinhaPergunta({ pergunta: p, indice, total, ordem }: { pergunta: Pergun
                     </span>
                     <ChevronDown className={cx("size-5 shrink-0 text-fg-quaternary transition-transform duration-200", aberta && "rotate-180")} aria-hidden="true" />
                 </button>
-                <ButtonUtility size="sm" color="tertiary" icon={Copy01} tooltip="Duplicar pergunta" aria-label={`Duplicar ${titulo}`} onClick={duplicar} />
-                <ButtonUtility size="sm" color="tertiary" icon={Trash01} tooltip="Excluir pergunta" aria-label={`Excluir ${titulo}`} onClick={remover} />
+                {/* v0.99 (SCE-398): Duplicar e Excluir no menu "⋮", como em modalidades e categorias. */}
+                <MenuDeAcoes nome={titulo} onDuplicar={duplicar} onExcluir={remover} />
             </div>
 
             <AnimatePresence initial={false}>
@@ -319,7 +326,7 @@ function EdicaoDaPergunta({ pergunta: p }: { pergunta: Pergunta }) {
                 <Toggle
                     size="sm"
                     label="Resposta obrigatória"
-                    hint="Vale para todas as categorias em que a pergunta aparece."
+                    
                     isSelected={obrigatoria}
                     onChange={(sim) => {
                         const padrao: Presenca = sim ? "obrigatoria" : "opcional";
@@ -456,7 +463,22 @@ function CategoriasVinculadas({ pergunta: p, onMudar }: { pergunta: Pergunta; on
     const { t } = useVocabulario();
     const todosIds = idsDasCategorias(r.modalidades);
     const marcadas = todosIds.filter((c) => presencaNa(p, c) !== "nao");
-    const tudo = todosIds.length > 0 && marcadas.length === todosIds.length;
+    // v0.90: uma busca só, que acha modalidade ou categoria pelo nome. Achou a modalidade: mostra todas as categorias dela;
+    // senão, só as categorias com o termo. "Todas as filtradas" marca e desmarca só o que aparece.
+    const [busca, setBusca] = useState("");
+    const termo = busca.trim().toLowerCase();
+    const nomeCat = (c: { nome: string }) => c.nome.trim() || t.nivel2SemNome;
+    const modsVisiveis = r.modalidades
+        .map((m, i) => {
+            const nomeMod = (m.nome.trim() || t.nivel1N(i + 1)).toLowerCase();
+            const cats = !termo || nomeMod.includes(termo) ? m.categorias : m.categorias.filter((c) => nomeCat(c).toLowerCase().includes(termo));
+            return { m, i, cats };
+        })
+        .filter((x) => !termo || x.cats.length > 0);
+    const filtrando = termo.length > 0;
+    const idsVisiveis = modsVisiveis.flatMap((x) => x.cats.map((c) => c.id));
+    const marcadasVisiveis = idsVisiveis.filter((c) => presencaNa(p, c) !== "nao");
+    const tudo = idsVisiveis.length > 0 && marcadasVisiveis.length === idsVisiveis.length;
     // Com todas marcadas, a pergunta passa a valer para "todas" (as criadas depois também recebem, SCE-105).
     const ligar = (ids: string[], sim: boolean) =>
         onMudar((x) => {
@@ -474,18 +496,30 @@ function CategoriasVinculadas({ pergunta: p, onMudar }: { pergunta: Pergunta; on
                 <p className="text-sm text-tertiary">{t.vazioNivel1}.</p>
             ) : (
                 <div className="overflow-hidden rounded-xl bg-primary ring-1 ring-secondary">
-                    <div className="border-b border-secondary bg-secondary/40 px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-secondary bg-secondary/40 px-4 py-3">
                         <Checkbox
-                            label={<span className="font-semibold text-primary">{t.todasNivel2}</span>}
+                            label={<span className="font-semibold text-primary">{filtrando ? "Todas as filtradas" : t.todasNivel2}</span>}
                             hint={t.nivel2Marcadas(marcadas.length, todosIds.length)}
                             isSelected={tudo}
-                            isIndeterminate={marcadas.length > 0 && !tudo}
-                            onChange={(sim) => ligar(sim ? todosIds.filter((c) => presencaNa(p, c) === "nao") : todosIds, sim)}
+                            isIndeterminate={marcadasVisiveis.length > 0 && !tudo}
+                            isDisabled={idsVisiveis.length === 0}
+                            onChange={(sim) => ligar(sim ? idsVisiveis.filter((c) => presencaNa(p, c) === "nao") : idsVisiveis, sim)}
                         />
+                        {r.modalidades.length > 1 || todosIds.length > 6 ? (
+                            <Input
+                                className="w-full sm:w-72"
+                                aria-label={`Buscar ${t.nivel1.um} ou ${t.nivel2.um}`}
+                                icon={SearchLg}
+                                placeholder={`Buscar ${t.nivel1.um} ou ${t.nivel2.um}`}
+                                value={busca}
+                                onChange={setBusca}
+                            />
+                        ) : null}
                     </div>
+                    {filtrando && modsVisiveis.length === 0 && <p className="px-4 py-6 text-center text-sm text-tertiary">Nada encontrado.</p>}
                     <ul className="flex flex-col divide-y divide-secondary">
-                        {r.modalidades.map((m, i) => {
-                            const ids = m.categorias.map((c) => c.id);
+                        {modsVisiveis.map(({ m, i, cats }) => {
+                            const ids = cats.map((c) => c.id);
                             const k = ids.filter((c) => presencaNa(p, c) !== "nao").length;
                             const nome = m.nome.trim() || t.nivel1N(i + 1);
                             return (
@@ -503,7 +537,7 @@ function CategoriasVinculadas({ pergunta: p, onMudar }: { pergunta: Pergunta; on
                                     />
                                     {ids.length > 0 && (
                                         <ul className="ml-2 flex flex-col border-l border-secondary pl-5">
-                                            {m.categorias.map((c) => (
+                                            {cats.map((c) => (
                                                 <li key={c.id}>
                                                     <ItemDaArvore
                                                         nivel={2}
@@ -646,10 +680,10 @@ const selecionadas = (n: number) => `${num(n)} ${n === 1 ? "selecionada" : "sele
 function LinhaDeConsumo({ consumo: c }: { consumo: ConsumoDaOpcao }) {
     const texto =
         c.limite == null
-            ? `${selecionadas(c.selecionadas)} · sem limite`
+            ? `${selecionadas(c.selecionadas)}, sem limite`
             : c.estado === "esgotada"
-              ? `${num(c.selecionadas)} de ${num(c.limite)} selecionadas · esgotada, não aparece mais no formulário`
-              : `${num(c.selecionadas)} de ${num(c.limite)} selecionadas · restam ${num(c.restam ?? 0)}${c.estado === "perto" ? " · perto do limite" : ""}`;
+              ? `${num(c.selecionadas)} de ${num(c.limite)} selecionadas. Esgotada, não aparece mais no formulário`
+              : `${num(c.selecionadas)} de ${num(c.limite)} selecionadas, restam ${num(c.restam ?? 0)}${c.estado === "perto" ? ". Perto do limite" : ""}`;
     return (
         // Alinhado ao campo do nome (depois da alça).
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-9 text-xs">
@@ -677,15 +711,15 @@ function ResumoDoEstoque({ pergunta: p }: { pergunta: Pergunta }) {
         <p className="text-sm text-tertiary">
             {t.todasComLimite ? (
                 <>
-                    Estoque total {forte(num(t.estoque))} · {forte(selecionadas(t.selecionadasComLimite))} ({pct}%) · restam {forte(num(t.restam))}
+                    Estoque total {forte(num(t.estoque))}, {forte(selecionadas(t.selecionadasComLimite))} ({pct}%), restam {forte(num(t.restam))}
                 </>
             ) : t.algumaComLimite ? (
                 <>
-                    Estoque total {forte(num(t.estoque))} nas opções com limite · {forte(selecionadas(t.selecionadas))} no total
+                    Estoque total {forte(num(t.estoque))} nas opções com limite, {forte(selecionadas(t.selecionadas))} no total
                 </>
             ) : (
                 <>
-                    {forte(selecionadas(t.selecionadas))} no total · opções sem limite
+                    {forte(selecionadas(t.selecionadas))} no total, opções sem limite
                 </>
             )}
         </p>

@@ -59,7 +59,7 @@ export function Tour({ aberto, onFechar }: { aberto: boolean; onFechar: () => vo
         { icone: Tag01, titulo: "Lotes", texto: t.tourLote },
         { icone: ClipboardCheck, titulo: TITULO_FORMULARIO, texto: t.tourFormulario },
         { icone: Calendar, titulo: TITULO_VENDAS, texto: t.tourVendas },
-        { icone: CheckCircle, titulo: "Revisar e publicar", texto: "Confira tudo e publique. Produtos adicionais e outros extras você ativa quando quiser, pelo menu do evento." },
+        { icone: CheckCircle, titulo: "Revisar e publicar", texto: "Confira e publique." },
     ];
     const atual = passos[passo];
     const ultimo = passo === passos.length - 1;

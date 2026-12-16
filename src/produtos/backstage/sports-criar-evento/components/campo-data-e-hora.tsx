@@ -145,12 +145,15 @@ export function CampoDataEHora({ id, label, valor, onChange, onBlur, erro, hint,
                             <CalendarIcon className={compacto ? "size-4" : "size-5"} />
                         </AriaButton>
                     </GrupoClicavel>
+                    {/* v0.83 (validação TUBIG, 07/12): meses que ocupam 6 semanas (ex.: janeiro de 2027) não cabiam na altura
+                        e o calendário cortava a última linha. Células menores, sem rolagem interna, altura sempre de 6 semanas (para a posição não mudar ao trocar de mês) e abre para cima se faltar espaço. */}
                     <AriaPopover
                         offset={6}
+                        shouldFlip
                         placement="bottom start"
                         className={({ isEntering, isExiting }) =>
                             cx(
-                                "w-(--trigger-width) min-w-[288px] overflow-y-auto rounded-2xl will-change-transform",
+                                "w-(--trigger-width) min-w-[288px] !max-h-none overflow-visible rounded-2xl will-change-transform",
                                 isEntering && "duration-150 ease-out animate-in fade-in motion-reduce:animate-none",
                                 isExiting && "duration-100 ease-in animate-out fade-out motion-reduce:animate-none",
                             )
@@ -159,8 +162,8 @@ export function CampoDataEHora({ id, label, valor, onChange, onBlur, erro, hint,
                         <AriaDialog
                             aria-label={label}
                             className={cx(
-                                "rounded-2xl bg-primary p-4 shadow-xl ring ring-secondary_alt outline-hidden",
-                                "[&_table]:w-full [&_table]:table-fixed [&_th>div]:w-full [&_[role=gridcell]>div]:h-10 [&_[role=gridcell]>div]:w-full [&_[role=gridcell]>div>div]:mx-auto [&_[role=gridcell]>div>div]:size-10",
+                                "min-h-87 rounded-2xl bg-primary p-3 shadow-xl ring ring-secondary_alt outline-hidden",
+                                "[&_table]:w-full [&_table]:table-fixed [&_th>div]:w-full [&_[role=gridcell]>div]:h-9 [&_[role=gridcell]>div]:w-full [&_[role=gridcell]>div>div]:mx-auto [&_[role=gridcell]>div>div]:size-9",
                             )}
                         >
                             {/* Escolher o dia fecha o calendário; a hora vem no campo ao lado. */}

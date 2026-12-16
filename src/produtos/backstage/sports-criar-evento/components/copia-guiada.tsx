@@ -189,7 +189,7 @@ function EscolherDaModalidade({ modalidade: m, onCancelar }: { modalidade: Modal
                     </span>
                     <RadioGroup aria-labelledby="dup-mod-levar" value={levar} onChange={(v) => setLevar(v as "categorias" | "formulario")}>
                         <RadioButton value="formulario" label={t.nivel2EFormulario} hint={t.nivel2EFormularioDicaDuplicar} />
-                        <RadioButton value="categorias" label={t.somenteNivel2} hint={t.somenteNivel2Dica} />
+                        <RadioButton value="categorias" label={t.somenteNivel2} hint={t.somenteNivel2Dica || undefined} />
                     </RadioGroup>
                 </div>
             </div>
@@ -447,7 +447,7 @@ function BlocoDaCategoria({ modalidade: m, categoriaId, onMarcar }: { modalidade
     const vagas = c.lotes.every((l) => l.vagas != null) ? c.lotes.reduce((n, l) => n + (l.vagas ?? 0), 0) : null;
     const resumo = [c.lotes.length === 1 ? "1 lote" : `${c.lotes.length} lotes`, vagas != null && c.lotes.length ? `${vagas.toLocaleString("pt-BR")} vagas` : null]
         .filter(Boolean)
-        .join(" · ");
+        .join(", ");
     return (
         // v0.25 (critique UI-VIS-019): a categoria é um subgrupo da modalidade (linha e espaço), não outra caixa.
         <div className="flex flex-col gap-3 border-t border-secondary pt-5 first:border-t-0 first:pt-0">
@@ -710,7 +710,7 @@ function ListaDeMudancas({ mudancas }: { mudancas: Mudanca[] }) {
             {grupos.map((g) => (
                 <Fragment key={g.caminho.join("›")}>
                     <div className="flex flex-col gap-1.5">
-                        <dt className="text-sm font-semibold text-primary">{g.caminho.join(" › ")}</dt>
+                        <dt className="text-sm font-semibold text-primary">{g.caminho.join(", ")}</dt>
                         {g.itens.map((x) => (
                             <dd key={x.campo} className="flex flex-wrap items-center gap-2 pl-3 text-sm">
                                 <span className="text-secondary">{x.campo}:</span>

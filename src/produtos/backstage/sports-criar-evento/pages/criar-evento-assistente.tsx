@@ -1,4 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { cx } from "@/utils/cx";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AlertTriangle, ArrowLeft, Check } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
@@ -18,7 +20,7 @@ import { IDS_DAS_SECOES, secoes } from "../data/opcoes";
 import { useVocabulario, type Vocabulario } from "../data/vocabulario";
 import { salvarAgora } from "../data/rascunho";
 import { lotesPorRevisar, marcarTodosRevisados } from "../data/modelos";
-import { idDoLoteNaTabela } from "../components/secao-modalidades";
+import { ABRIR_EDICAO_DE_LOTES } from "../components/edicao-de-lotes";
 import type { SecaoId } from "../data/tipos";
 
 /* ------------------------------------------------------------------ */
@@ -30,20 +32,34 @@ import type { SecaoId } from "../data/tipos";
 
 type IdDoPasso = SecaoId | "revisao";
 const passosDe = (t: Vocabulario): { id: IdDoPasso; titulo: string }[] => [...secoes(t), { id: "revisao", titulo: "Revisão" }];
+const ROTULO_CURTO: Partial<Record<IdDoPasso, string>> = { evento: "Evento", modalidades: "Modalidades", inscricao: "Formulário", vendas: "Vendas", revisao: "Revisão" };
 const IDS_DOS_PASSOS: IdDoPasso[] = [...IDS_DAS_SECOES, "revisao"];
 
 const topo = () => document.getElementById("topo-do-formulario")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 export function CriarEventoAssistente() {
-    const [passo, setPasso] = useState(0);
-    const [visitados, setVisitados] = useState(1);
+    // v0.83 (validação TUBIG e Run Sports): cada passo vira uma entrada no histórico (?passo=), então o "voltar" do
+    // navegador volta ao passo anterior em vez de sair do assistente. Só no 1º passo o voltar sai do fluxo.
+    const [params, setParams] = useSearchParams();
+    const passo = Math.max(0, IDS_DOS_PASSOS.indexOf((params.get("passo") ?? "evento") as IdDoPasso));
+    const [visitados, setVisitados] = useState(passo + 1);
+    useEffect(() => setVisitados((v) => Math.max(v, passo + 1)), [passo]);
 
     const irPara = useCallback(
         (i: number) => {
-            setPasso(i);
+            // Mesmo passo: não cria entrada repetida no histórico (o voltar precisaria de dois cliques).
+            if (i !== passo)
+                setParams(
+                (p) => {
+                    const n = new URLSearchParams(p);
+                    n.set("passo", IDS_DOS_PASSOS[i]);
+                    return n;
+                },
+                { preventScrollReset: true },
+            );
             setVisitados((v) => Math.max(v, i + 1));
         },
-        [],
+        [passo, setParams],
     );
     // Pendência clicada na revisão: abre o passo da seção antes de rolar até o campo.
     const antesDeIr = useCallback(
@@ -92,7 +108,8 @@ function Assistente({ passo, visitados, irPara, onReverTour }: { passo: number; 
         const n = pendenciasDe(p.id).length + avisos.filter((a) => a.ajuste && a.secao === p.id).length;
         return {
             id: p.id,
-            titulo: p.titulo,
+            // v0.88: rótulo curto no indicador de etapas, sem corte (o título completo continua na seção).
+            titulo: ROTULO_CURTO[p.id] ?? p.titulo,
             navegavel: visitado,
             status: i === passo ? "atual" : !visitado ? "futuro" : n > 0 ? "pendencia" : "concluido",
         };
@@ -141,11 +158,8 @@ function Assistente({ passo, visitados, irPara, onReverTour }: { passo: number; 
         const primeiro = aRevisar[0];
         mudarDePasso(PASSOS.findIndex((p) => p.id === "modalidades"));
         if (!primeiro) return;
-        setTimeout(() => {
-            const el = document.getElementById(idDoLoteNaTabela(primeiro.id));
-            el?.scrollIntoView({ behavior: "smooth", block: "center" });
-            el?.querySelector<HTMLElement>("input")?.focus({ preventScroll: true });
-        }, 350);
+        // v0.84: abre a edição de lotes já filtrada nos lotes a revisar.
+        setTimeout(() => window.dispatchEvent(new CustomEvent(ABRIR_EDICAO_DE_LOTES, { detail: { soRevisar: true } })), 350);
     };
 
     const publicar = () => {
@@ -175,7 +189,9 @@ function Assistente({ passo, visitados, irPara, onReverTour }: { passo: number; 
             </CabecalhoDaPagina>
 
             {/* v0.4 (SCE-158): todas as etapas usam a largura toda da área de conteúdo, como Modalidades e a tela de Ingressos do AWA. */}
-            <div className="flex w-full flex-col gap-6">
+            {/* v0.96 (UI-VIS-009): Evento e Formulário são formulário: centralizados com até 732 px. Modalidades, Vendas e
+                Revisão têm tabela e resumo lado a lado e usam a largura toda (substitui a SCE-158 nesses dois passos). */}
+            <div className={cx("flex w-full flex-col gap-6", (atual.id === "evento" || atual.id === "inscricao") && "mx-auto max-w-[732px]")}>
                 {/* v0.15 (SCE-214): o aviso da cópia fica no Evento e, em Modalidades, só durante a cópia guiada. */}
                 {(passo === 0 || (atual.id === "modalidades" && rascunho.fluxoDeCopia?.tipo === "evento")) && <AvisoDeCopia />}
                 {atual.id === "evento" && <SecaoEvento />}
@@ -191,7 +207,7 @@ function Assistente({ passo, visitados, irPara, onReverTour }: { passo: number; 
                                 <p className="text-sm font-semibold text-primary">
                                     {aRevisar.length === 1 ? "1 lote copiado ainda não foi revisado" : `${aRevisar.length} lotes copiados ainda não foram revisados`}
                                 </p>
-                                <p className="text-sm text-tertiary">Para publicar, confirme os lotes. Se os valores copiados estiverem certos, marque todos de uma vez.</p>
+                                <p className="text-sm text-tertiary">Confirme os lotes para publicar.</p>
                             </div>
                         </div>
                         <div className="flex shrink-0 flex-wrap gap-2">
@@ -233,12 +249,7 @@ function Assistente({ passo, visitados, irPara, onReverTour }: { passo: number; 
                         </>
                     ) : atual.id === "modalidades" && rascunho.fluxoDeCopia ? null : (
                         <>
-                            {/* v0.77 (SCE-354): dá para seguir com os valores copiados e revisar depois; o atalho confirma tudo de uma vez. */}
-                            {atual.id === "modalidades" && aRevisar.length > 0 && (
-                                <Button color="secondary" size="md" iconLeading={Check} onClick={marcarTodos}>
-                                    Marcar todos como revisados
-                                </Button>
-                            )}
+                            {/* v0.84: "Marcar todos como revisados" saiu do rodapé; fica na confirmação de "Editar lotes". */}
                             {/* Na cópia guiada, as ações ficam na própria etapa (SCE-180). */}
                             <Button color="primary" size="md" onClick={avancar}>
                                 Salvar e continuar
