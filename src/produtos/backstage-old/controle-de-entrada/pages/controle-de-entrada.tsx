@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigationType, useSearchParams } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
-import { AlertCircle, CheckCircle, RefreshCw01, SearchLg, Ticket02 } from "@untitledui/icons";
+import { AlertCircle, CheckCircle, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
@@ -352,17 +352,35 @@ export function ControleDeEntrada() {
                             Busque uma pessoa ou um ingresso
                         </h2>
                         <div className="flex w-full max-w-2xl flex-col gap-2 max-md:sticky max-md:top-[61px] max-md:z-20 max-md:-mx-4 max-md:w-auto max-md:bg-[var(--entrada-fundo-pagina)] max-md:px-4 max-md:py-2">
-                            <Input
-                                size="lg"
-                                aria-labelledby="busca-pessoa"
-                                icon={SearchLg}
-                                placeholder="Nome, CPF ou código do ingresso"
-                                value={termo}
-                                onChange={setTermo}
-                                wrapperClassName="dark:bg-secondary"
-                                ref={campoPessoa}
-                                onFocus={() => !celular && recolher(true)}
-                            />
+                            {/* Com termo, um X à direita limpa a busca e devolve o foco ao campo (mesmo padrão da busca de eventos).
+                                Esc no campo faz o mesmo. */}
+                            <div className="relative" onKeyDown={(e) => e.key === "Escape" && termo && (e.preventDefault(), limparBusca())}>
+                                <Input
+                                    size="lg"
+                                    aria-labelledby="busca-pessoa"
+                                    icon={SearchLg}
+                                    placeholder="Nome, CPF ou código do ingresso"
+                                    value={termo}
+                                    onChange={setTermo}
+                                    wrapperClassName={cx("dark:bg-secondary", termo && "pr-10")}
+                                    ref={campoPessoa}
+                                    onFocus={() => !celular && recolher(true)}
+                                />
+                                {termo && (
+                                    <button
+                                        type="button"
+                                        aria-label="Limpar busca"
+                                        title="Limpar busca"
+                                        onClick={() => {
+                                            limparBusca();
+                                            campoPessoa.current?.focus();
+                                        }}
+                                        className="absolute top-1/2 right-1 flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-fg-quaternary outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover focus-visible:outline-2"
+                                    >
+                                        <XClose className="size-5" aria-hidden="true" />
+                                    </button>
+                                )}
+                            </div>
                             {curto && (
                                 <p className="text-sm text-tertiary" aria-live="polite">
                                     Digite ao menos 3 caracteres.
