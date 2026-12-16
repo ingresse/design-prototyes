@@ -147,7 +147,6 @@ export const TXT_SELECAO = {
     ligar: "Selecionar eventos",
     /** O botão de ícone, ligado, tira a seleção (não conclui). */
     desligar: "Cancelar seleção",
-    instrucao: "Marque os eventos para buscar só neles",
     contagem: (n: number) => (n === 1 ? "1 evento selecionado" : `${n} eventos selecionados`),
     limpar: "Desmarcar todos",
     /** O estado vem do aria-checked (role="checkbox"). */
@@ -277,18 +276,17 @@ export function PreviaEventos({
     );
 }
 
-/** Modo de seleção: quantos estão marcados (ou a instrução) e "Desmarcar todos". Desktop e celular. */
+/** Modo de seleção: quantos estão marcados e "Desmarcar todos". Sem nenhum marcado, não aparece (sem instrução, 16/12/2026). */
 export function BarraSelecao({ selecao }: { selecao: SelecaoEventos }) {
+    if (!selecao.ids.length) return null;
     return (
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2" aria-live="polite">
             <span className="text-sm text-secondary">
-                {selecao.ids.length ? <span className="font-semibold text-primary">{TXT_SELECAO.contagem(selecao.ids.length)}</span> : TXT_SELECAO.instrucao}
+                <span className="font-semibold text-primary">{TXT_SELECAO.contagem(selecao.ids.length)}</span>
             </span>
-            {selecao.ids.length > 0 && (
-                <Button size="sm" color="link-gray" onClick={selecao.onLimpar} className="min-h-11 md:min-h-0">
-                    {TXT_SELECAO.limpar}
-                </Button>
-            )}
+            <Button size="sm" color="link-gray" onClick={selecao.onLimpar} className="min-h-11 md:min-h-0">
+                {TXT_SELECAO.limpar}
+            </Button>
         </div>
     );
 }
