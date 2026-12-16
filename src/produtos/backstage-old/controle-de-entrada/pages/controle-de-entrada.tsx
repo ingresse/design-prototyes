@@ -47,6 +47,7 @@ import {
     CENARIOS,
     CabecalhoEventos,
     ChipSessao,
+    LinhaSessoes,
     EventoEscolhidoCelular,
     ListaEventosCelular,
     ModalSessaoFechada,
@@ -888,30 +889,8 @@ function FaixaEventos({
                     </span>
                 </div>
             </div>
-            {/* Os horários ficam sempre à mão: o escolhido marcado, os outros sem seleção. Tocar de novo no escolhido tira a sessão. */}
-            {doCard.length > 1 && (
-                <div role="group" aria-label={`Sessões de ${evento.nome}`} className="flex flex-wrap gap-2">
-                    {doCard.map((s) => {
-                        const h = rotuloChipSessao(s);
-                        if (situacaoSessao(s) !== "em-operacao") {
-                            return (
-                                <Tooltip key={s.id} title={`Entrada abre ${sessaoDeHoje(s) ? `às ${aberturaSessao(s)}` : aberturaComDia(s)}`} placement="top">
-                                    <TooltipTrigger aria-disabled="true" aria-label={`Sessão ${sessaoDeHoje(s) ? `das ${h}` : `de ${h}`}. Entrada abre ${aberturaNaFrase(s)}`} className={cx(chip, "cursor-not-allowed opacity-50")}>
-                                        {h}
-                                    </TooltipTrigger>
-                                </Tooltip>
-                            );
-                        }
-                        const chave = chaveSessao(evento.id, s.id);
-                        const ativo = sessao === chave;
-                        return (
-                            <ChipSessao key={s.id} ativo={ativo} aria-label={ativo ? `Sessão das ${h}, selecionada` : `Sessão das ${h}`} onPress={() => onEscolherSessao(ativo ? null : chave)}>
-                                {h}
-                            </ChipSessao>
-                        );
-                    })}
-                </div>
-            )}
+            {/* Os horários ficam sempre à mão, em fila até onde cabem; o que sobra vai para o "+N". Tocar de novo no escolhido tira a sessão. */}
+            {doCard.length > 1 && <LinhaSessoes evento={evento} sessoes={doCard} sessao={sessao} onEscolherSessao={onEscolherSessao} className="flex-1 basis-0 justify-end" />}
             {/* Divisória e "Trocar evento" secundário, sem seta: não parece um dropdown. */}
             <div className="flex shrink-0 items-center gap-3">
                 {doCard.length > 1 && <span aria-hidden="true" className="h-6 w-px bg-border-secondary" />}

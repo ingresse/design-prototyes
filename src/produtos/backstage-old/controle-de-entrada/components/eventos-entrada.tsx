@@ -1,5 +1,6 @@
 /** Peças da tela do Controle de entrada: eventos (cards, chips, celular), vazios e textos. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Button as AriaButton } from "react-aria-components";
 import { useSearchParams } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
@@ -9,6 +10,7 @@ import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/mod
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { Badge } from "@/components/base/badges/badges";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
+import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { CheckboxBase } from "@/components/base/checkbox/checkbox";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
@@ -110,7 +112,8 @@ export const CENARIOS: Array<{ rotulo: string; termo?: string; evento?: string; 
     { termo: "Mariana Duarte", rotulo: "Mesma pessoa em 2 eventos (dias diferentes)" },
     { termo: "Lucas Prado", rotulo: "Ingresso só na última sessão" },
     { termo: "Rafael Monteiro", rotulo: "Mesma pessoa: online e PDV (dias diferentes)" },
-    { evento: "52500", sessao: chaveSessao("52500", "s3"), rotulo: "Evento com 6 sessões" },
+    { evento: "52500", rotulo: "Evento com 12 sessões" },
+    { evento: "52500", sessao: chaveSessao("52500", "s1"), rotulo: "12 sessões, escolhida pela lista" },
     { termo: "Otávio Lemos", rotulo: "Um resultado, já validado" },
     { termo: "Ana", rotulo: "Muitos resultados" },
     { termo: "Lucas", evento: "52110", rotulo: "Busca só no Festival de Verão" },
@@ -369,38 +372,171 @@ export function CardEvento({
                 <span className="truncate text-sm text-tertiary tabular-nums">
                     ID {evento.id} · {dataEvento(evento)}
                 </span>
-                {/* Evento de um dia só não mostra sessão: não há o que escolher. */}
+                {/* Evento de um dia só não mostra sessão: não há o que escolher. Os horários vão em fila até onde cabem; o que sobra vai para o "+N". */}
                 {varias && (
-                    <div role="group" aria-label={`Sessões de ${evento.nome}`} className="pointer-events-none relative z-10 flex flex-wrap gap-2 pt-2 *:pointer-events-auto">
-                        {doCard.map((s) => {
-                            const chave = chaveSessao(evento.id, s.id);
-                            const h = rotuloChipSessao(s);
-                            if (situacaoSessao(s) !== "em-operacao") {
-                                return (
-                                    <Tooltip key={s.id} title={`Entrada abre ${sessaoDeHoje(s) ? `às ${aberturaSessao(s)}` : aberturaComDia(s)}`} placement="top">
-                                        <TooltipTrigger
-                                            aria-disabled="true"
-                                            aria-label={`Sessão ${sessaoDeHoje(s) ? `das ${h}` : `de ${h}`}. Entrada abre ${aberturaNaFrase(s)}`}
-                                            className={cx(chip, "cursor-not-allowed opacity-50")}
-                                        >
-                                            {h}
-                                        </TooltipTrigger>
-                                    </Tooltip>
-                                );
-                            }
-                            const ativo = sessao === chave;
-                            return (
-                                <ChipSessao key={s.id} ativo={ativo} aria-label={ativo ? `Sessão das ${h}, selecionada` : `Sessão das ${h}`} onPress={() => onEscolherSessao(ativo ? null : chave)}>
-                                    {h}
-                                </ChipSessao>
-                            );
-                        })}
-                    </div>
+                    <LinhaSessoes
+                        evento={evento}
+                        sessoes={doCard}
+                        sessao={sessao}
+                        onEscolherSessao={onEscolherSessao}
+                        className="pointer-events-none z-10 pt-2 *:pointer-events-auto"
+                    />
                 )}
             </div>
         </div>
     );
 }
+
+/** Um horário de sessão: aberto vira chip de filtro; ainda fechado fica apagado, com o horário de abertura no tooltip. */
+export function ChipDeSessao({ eventoId, s, sessao, onEscolherSessao }: { eventoId: string; s: SessaoV2; sessao: string | null; onEscolherSessao: (chave: string | null) => void }) {
+    const h = rotuloChipSessao(s);
+    if (situacaoSessao(s) !== "em-operacao") {
+        return (
+            <Tooltip title={`Entrada abre ${sessaoDeHoje(s) ? `às ${aberturaSessao(s)}` : aberturaComDia(s)}`} placement="top">
+                <TooltipTrigger
+                    aria-disabled="true"
+                    aria-label={`Sessão ${sessaoDeHoje(s) ? `das ${h}` : `de ${h}`}. Entrada abre ${aberturaNaFrase(s)}`}
+                    className={cx(chip, "shrink-0 cursor-not-allowed opacity-50")}
+                >
+                    {h}
+                </TooltipTrigger>
+            </Tooltip>
+        );
+    }
+    const chave = chaveSessao(eventoId, s.id);
+    const ativo = sessao === chave;
+    return (
+        <ChipSessao ativo={ativo} aria-label={ativo ? `Sessão das ${h}, selecionada` : `Sessão das ${h}`} onPress={() => onEscolherSessao(ativo ? null : chave)}>
+            {h}
+        </ChipSessao>
+    );
+}
+
+/**
+ * Horários em fila, em ordem, numa linha só. Quando não cabem todos na largura disponível (muda com a tela), o último
+ * espaço vira "+N", que abre a lista completa. A sessão escolhida nunca some: entra no lugar do último horário à vista.
+ * A largura de cada chip é medida numa cópia invisível, e recalculada quando o espaço muda.
+ */
+export function LinhaSessoes({
+    evento,
+    sessoes,
+    sessao,
+    onEscolherSessao,
+    className,
+}: {
+    evento: EventoV2;
+    sessoes: SessaoV2[];
+    sessao: string | null;
+    onEscolherSessao: (chave: string | null) => void;
+    className?: string;
+}) {
+    const caixa = useRef<HTMLDivElement>(null);
+    const medidas = useRef<HTMLDivElement>(null);
+    const [cabem, setCabem] = useState(sessoes.length);
+    useLayoutEffect(() => {
+        const c = caixa.current;
+        const m = medidas.current;
+        if (!c || !m) return;
+        const calcular = () => {
+            const larguras = [...m.children].map((el) => (el as HTMLElement).offsetWidth);
+            const mais = larguras.pop() ?? 0;
+            const livre = c.clientWidth;
+            const gap = 8;
+            const todas = larguras.reduce((t, w) => t + w, 0) + gap * (larguras.length - 1);
+            if (todas <= livre) return setCabem(larguras.length);
+            let soma = mais;
+            let k = 0;
+            while (k < larguras.length && soma + larguras[k] + gap <= livre) soma += larguras[k++] + gap;
+            setCabem(Math.max(1, k));
+        };
+        calcular();
+        const ro = new ResizeObserver(calcular);
+        ro.observe(c);
+        return () => ro.disconnect();
+    }, [sessoes.length]);
+    let visiveis = sessoes.slice(0, cabem);
+    const escolhida = sessoes.find((s) => chaveSessao(evento.id, s.id) === sessao);
+    if (escolhida && !visiveis.includes(escolhida)) visiveis = [...visiveis.slice(0, -1), escolhida].sort((a, b) => a.inicio.localeCompare(b.inicio));
+    const ocultas = sessoes.length - visiveis.length;
+    return (
+        <div ref={caixa} role="group" aria-label={`Sessões de ${evento.nome}`} className={cx("relative flex min-w-0 gap-2", className)}>
+            {visiveis.map((s) => (
+                <ChipDeSessao key={s.id} eventoId={evento.id} s={s} sessao={sessao} onEscolherSessao={onEscolherSessao} />
+            ))}
+            {ocultas > 0 && <MaisSessoes evento={evento} sessoes={sessoes} sessao={sessao} ocultas={ocultas} onEscolherSessao={onEscolherSessao} />}
+            {/* Régua invisível: os mesmos chips, para medir quanto cabe (o último é o "+N" com o maior número possível). */}
+            <div ref={medidas} aria-hidden="true" className="invisible absolute top-0 left-0 flex h-0 w-0 gap-2 overflow-hidden *:shrink-0">
+                {sessoes.map((s) => (
+                    <span key={s.id} className={chip}>
+                        {rotuloChipSessao(s)}
+                    </span>
+                ))}
+                <span className={chip}>{TXT_SESSOES.rotulo(sessoes.length)}</span>
+            </div>
+        </div>
+    );
+}
+
+/** "+N": abre todas as sessões do dia num menu (escolha única). As que ainda não abriram ficam desabilitadas, com o horário de abertura. */
+export function MaisSessoes({
+    evento,
+    sessoes,
+    sessao,
+    ocultas,
+    onEscolherSessao,
+}: {
+    evento: EventoV2;
+    sessoes: SessaoV2[];
+    sessao: string | null;
+    ocultas: number;
+    onEscolherSessao: (chave: string | null) => void;
+}) {
+    const fechadas = sessoes.filter((s) => situacaoSessao(s) !== "em-operacao").map((s) => chaveSessao(evento.id, s.id));
+    return (
+        <Dropdown.Root>
+            <Tooltip title={TXT_SESSOES.tooltip} placement="top">
+                <AriaButton aria-label={TXT_SESSOES.aria(ocultas)} className={cx(chip, "shrink-0 cursor-pointer hover:bg-secondary_hover hover:text-primary")}>
+                    {TXT_SESSOES.rotulo(ocultas)}
+                </AriaButton>
+            </Tooltip>
+            <Dropdown.Popover placement="bottom start" className={fechadas.length ? "w-48" : "w-32"}>
+                <p className="px-4 pt-3 pb-1 text-xs font-semibold text-tertiary">{TXT_SESSOES.titulo}</p>
+                <Dropdown.Menu
+                    aria-label={`Sessões de ${evento.nome}`}
+                    selectionMode="single"
+                    selectedKeys={sessao ? [sessao] : []}
+                    disabledKeys={fechadas}
+                    onAction={(k) => onEscolherSessao(String(k) === sessao ? null : String(k))}
+                    className="max-h-80"
+                >
+                    {sessoes.map((s) => {
+                        const k = chaveSessao(evento.id, s.id);
+                        const aberta = situacaoSessao(s) === "em-operacao";
+                        return (
+                            <Dropdown.Item
+                                key={k}
+                                id={k}
+                                label={rotuloChipSessao(s)}
+                                textValue={rotuloChipSessao(s)}
+                                addon={aberta ? undefined : TXT_SESSOES.abre(s)}
+                            />
+                        );
+                    })}
+                </Dropdown.Menu>
+            </Dropdown.Popover>
+        </Dropdown.Root>
+    );
+}
+
+/** Copy do "+N" e da lista de sessões (agente de writing). */
+export const TXT_SESSOES = {
+    rotulo: (n: number) => `+${n}`,
+    aria: (n: number) => `Ver mais ${n} ${n === 1 ? "sessão" : "sessões"}`,
+    tooltip: "Ver todas as sessões",
+    titulo: "Sessões do dia",
+    /** Igual ao tooltip dos chips fechados ("Entrada abre às 16h"), mais curto. */
+    abre: (s: SessaoV2) => (sessaoDeHoje(s) ? `Abre às ${aberturaSessao(s)}` : `Abre ${aberturaComDia(s)}`),
+};
 
 export const chipAtivo = "bg-fg-primary text-bg-primary ring-transparent hover:bg-fg-secondary hover:text-bg-primary";
 
@@ -414,7 +550,7 @@ export function ChipSessao({ ativo, onPress, children, "aria-label": ariaLabel }
             aria-pressed={ativo}
             aria-label={ariaLabel}
             onClick={onPress}
-            className={cx(chip, "cursor-pointer hover:bg-secondary_hover hover:text-primary", ativo && chipAtivo)}
+            className={cx(chip, "shrink-0 cursor-pointer hover:bg-secondary_hover hover:text-primary", ativo && chipAtivo)}
         >
             {children}
         </button>

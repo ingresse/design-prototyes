@@ -18,6 +18,8 @@ export interface SessaoV2 {
     id: string;
     /** Início da sessão, em ISO. */
     inicio: string;
+    /** Abertura da entrada, quando não segue a regra das 2 h antes (ex.: sessões do mesmo dia que abrem juntas). */
+    abre?: string;
 }
 
 export interface EventoV2 {
@@ -84,8 +86,8 @@ function EXTRAS(): EventoV2[] {
 
 /** Cada evento é diferente (nome e capa); variam o número de sessões e a situação de cada uma. */
 export const EVENTOS_V2: EventoV2[] = [
-    // Seis sessões no dia: cinco com a entrada aberta e a última ainda por abrir.
-    { id: "52500", nome: "Planetário: Viagem ao Sistema Solar", local: "Planetário do Ibirapuera, São Paulo", capa: CAPA_PLANETARIO, sessoes: sessoes(-2, -1, 0, 1, 2, 4) },
+    // Doze sessões no dia, uma por hora, todas com a entrada aberta: a entrada do dia abre junto para todas (testa o card com muitas sessões).
+    { id: "52500", nome: "Planetário: Viagem ao Sistema Solar", local: "Planetário do Ibirapuera, São Paulo", capa: CAPA_PLANETARIO, sessoes: sessoes(-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6).map((s) => ({ ...s, abre: emHoras(-7) })) },
     // Duas sessões: a segunda ainda não abriu a entrada (aparece no card, fora da busca).
     { id: "52344", nome: "Rock na Praça", local: "Praça da Apoteose, Rio de Janeiro", capa: CAPA_ROCK, sessoes: sessoes(-1, 5) },
     // Uma sessão só: sem escolha de sessão.
@@ -116,7 +118,7 @@ export const EVENTOS_V2: EventoV2[] = [
 
 export const janelaDe = (s: SessaoV2) => {
     const ini = new Date(s.inicio).getTime();
-    return { abre: ini - JANELA_ABRE_ANTES_H * HORA, fecha: ini + JANELA_FECHA_DEPOIS_H * HORA };
+    return { abre: s.abre ? new Date(s.abre).getTime() : ini - JANELA_ABRE_ANTES_H * HORA, fecha: ini + JANELA_FECHA_DEPOIS_H * HORA };
 };
 
 export type SituacaoOperacao = "em-operacao" | "encerrado" | "nao-comecou";
