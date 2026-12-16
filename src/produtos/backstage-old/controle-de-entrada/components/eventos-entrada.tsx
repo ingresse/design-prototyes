@@ -499,7 +499,7 @@ export function MaisSessoes({
                     {TXT_SESSOES.rotulo(ocultas)}
                 </AriaButton>
             </Tooltip>
-            <Dropdown.Popover placement="bottom start" className={fechadas.length ? "w-48" : "w-32"}>
+            <Dropdown.Popover placement="bottom start" className={fechadas.length ? "w-48" : "w-36"}>
                 <p className="px-4 pt-3 pb-1 text-xs font-semibold text-tertiary">{TXT_SESSOES.titulo}</p>
                 <Dropdown.Menu
                     aria-label={`Sessões de ${evento.nome}`}
