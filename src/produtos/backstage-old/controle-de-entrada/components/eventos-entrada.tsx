@@ -148,7 +148,6 @@ export const TXT_SELECAO = {
     /** O botão de ícone, ligado, tira a seleção (não conclui). */
     desligar: "Cancelar seleção",
     contagem: (n: number) => (n === 1 ? "1 evento selecionado" : `${n} eventos selecionados`),
-    limpar: "Desmarcar todos",
     /** O estado vem do aria-checked (role="checkbox"). */
     card: (nome: string, id: string) => `${nome}, ID ${id}`,
     faixaBotao: "Mudar seleção",
@@ -276,7 +275,7 @@ export function PreviaEventos({
     );
 }
 
-/** Modo de seleção: quantos estão marcados e "Desmarcar todos". Sem nenhum marcado, não aparece (sem instrução, 16/12/2026). */
+/** Modo de seleção: quantos estão marcados. Sem nenhum marcado, não aparece. Sem "Desmarcar todos": desmarcar tudo é o botão de seleção (16/12/2026). */
 export function BarraSelecao({ selecao }: { selecao: SelecaoEventos }) {
     if (!selecao.ids.length) return null;
     return (
@@ -284,9 +283,6 @@ export function BarraSelecao({ selecao }: { selecao: SelecaoEventos }) {
             <span className="text-sm text-secondary">
                 <span className="font-semibold text-primary">{TXT_SELECAO.contagem(selecao.ids.length)}</span>
             </span>
-            <Button size="sm" color="link-gray" onClick={selecao.onLimpar} className="min-h-11 md:min-h-0">
-                {TXT_SELECAO.limpar}
-            </Button>
         </div>
     );
 }
