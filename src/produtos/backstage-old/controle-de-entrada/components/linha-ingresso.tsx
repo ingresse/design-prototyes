@@ -320,7 +320,7 @@ function ValidadoComDesfazer({ ingresso, estado, onDesfazer }: { ingresso: Ingre
     const erro = estado === "erro-desfazer";
     return (
         <div className="flex w-full flex-col items-stretch gap-3 xl:hidden">
-            <span className="flex min-w-0 items-center gap-2 self-center md:self-start" title={`Validado por ${quemValidou(v.por)}`}>
+            <span className="flex min-w-0 items-center gap-2 self-start" title={`Validado por ${quemValidou(v.por)}`}>
                 <CheckCircle className="size-5 shrink-0 text-fg-success-primary" aria-hidden="true" />
                 <span className="flex min-w-0 flex-col leading-tight">
                     <span className="truncate text-sm font-medium text-primary">{ROTULO_VALIDADO[v.canal]}</span>
