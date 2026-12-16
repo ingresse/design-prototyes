@@ -1,5 +1,5 @@
 import { useEffect, useState, type FC, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle, FlipBackward, InfoCircle, SearchLg, SwitchHorizontal01, XClose } from "@untitledui/icons";
+import { CheckCircle, FlipBackward, InfoCircle, SearchLg, SwitchHorizontal01, XClose } from "@untitledui/icons";
 import { Dialog as AriaDialog, Modal as AriaModal, ModalOverlay as AriaModalOverlay } from "react-aria-components";
 import { Tabs } from "@/components/application/tabs/tabs";
 import { Badge } from "@/components/base/badges/badges";
@@ -31,14 +31,8 @@ const TXT = {
     secoes: { titular: "Titular", ingresso: "Ingresso", evento: "Evento e sessão", transferencia: "Transferência", validacao: "Validação" },
     status: { naoValidado: "Não validado", validado: "Validado", transferencia: "Transferência pendente", fechada: "Entrada ainda fechada" },
     semValidacao: "Este ingresso ainda não foi validado.",
-    aviso: {
-        titulo: "Transferência pendente",
-        corpo: "Este ingresso foi enviado para outra pessoa, que ainda não aceitou. A entrada só pode ser validada depois que a transferência for aceita ou cancelada no app.",
-        orientar: "O que dizer ao participante",
-        recebeu: ["Se recebeu o ingresso:", "“Aceite a transferência no app da Ingresse.”"],
-        enviou: ["Se enviou o ingresso:", "“Cancele a transferência no app. O ingresso volta para a sua conta.”"],
-        nota: "Depois, busque de novo para validar a entrada. A transferência não pode ser cancelada pelo Backstage.",
-    },
+    /** Legenda do status, no lugar do aviso em card (16/12/2026, texto da designer). */
+    legendaTransferencia: "Este ingresso foi transferido para outra pessoa, que ainda não aceitou. A entrada só pode ser validada depois que a transferência for aceita ou cancelada.",
     nota: "Buscas por nome ou CPF aparecem em todos os ingressos do titular. Não indicam que este ingresso foi aberto ou validado.",
     filtros: { tudo: "Tudo", validacoes: "Validações", buscas: "Buscas" } as Record<FiltroHistorico, string>,
     vazio: {
@@ -153,37 +147,17 @@ function AbaDetalhes({ d }: { d: DetalheAberto }) {
 
     return (
         <div className="flex flex-col gap-6">
-            {/* O status vem primeiro: é o que a portaria procura ao abrir. */}
-            <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm text-tertiary">Status</span>
-                <Badge size="md" type="pill-color" color={status.cor}>
-                    {status.rotulo}
-                </Badge>
-                {d.entradaFechada && !v && !t && <span className="text-sm text-tertiary">{d.entradaFechada}</span>}
+            {/* O status vem primeiro: é o que a portaria procura ao abrir. Com transferência, a legenda explica o bloqueio. */}
+            <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm text-tertiary">Status</span>
+                    <Badge size="md" type="pill-color" color={status.cor}>
+                        {status.rotulo}
+                    </Badge>
+                    {d.entradaFechada && !v && !t && <span className="text-sm text-tertiary">{d.entradaFechada}</span>}
+                </div>
+                {t && <p className="text-sm text-tertiary">{TXT.legendaTransferencia}</p>}
             </div>
-
-            {t && (
-                <section role="note" aria-labelledby="aviso-transferencia" className="flex gap-3 rounded-xl bg-secondary p-4 ring-1 ring-border-secondary ring-inset">
-                    <AlertTriangle className="mt-0.5 size-5 shrink-0 text-fg-warning-primary" aria-hidden="true" />
-                    <div className="flex min-w-0 flex-col gap-3 text-sm">
-                        <div className="flex flex-col gap-1">
-                            <h3 id="aviso-transferencia" className="font-semibold text-primary">
-                                {TXT.aviso.titulo}
-                            </h3>
-                            <p className="text-secondary">{TXT.aviso.corpo}</p>
-                        </div>
-                        <div className="flex flex-col gap-1.5">
-                            <p className="font-semibold text-primary">{TXT.aviso.orientar}</p>
-                            {[TXT.aviso.recebeu, TXT.aviso.enviou].map(([quem, fala]) => (
-                                <p key={quem} className="text-secondary">
-                                    <span className="font-medium text-primary">{quem}</span> {fala}
-                                </p>
-                            ))}
-                        </div>
-                        <p className="text-tertiary">{TXT.aviso.nota}</p>
-                    </div>
-                </section>
-            )}
 
             <Secao titulo={TXT.secoes.titular}>
                 <Campo rotulo="Nome">{i.nome}</Campo>

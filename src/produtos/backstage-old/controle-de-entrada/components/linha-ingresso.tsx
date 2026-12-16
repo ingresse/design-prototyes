@@ -188,7 +188,9 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             {desenho === "hover" ? (
                 <div
                     className={cx(
-                        "relative flex gap-2 md:justify-end md:border-0 md:pt-0",
+                        // Mais respiro entre a badge da transferência e o ícone de detalhes (16/12/2026).
+                        "relative flex md:justify-end md:border-0 md:pt-0",
+                        emTransferencia ? "gap-4" : "gap-2",
                         // O ícone acompanha o botão: embaixo do validado no toque (onde fica "Desfazer validação"); centrado com a badge da transferência.
                         ingresso.validacao ? "items-end xl:items-center" : emTransferencia ? "items-center" : "items-start",
                         evento && ingresso.validacao ? "-mx-4 border-t border-secondary px-4 pt-3 md:mx-0 md:px-0" : "pt-1",
