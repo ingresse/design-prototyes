@@ -3,8 +3,6 @@ import { CheckCircle, FlipBackward, InfoCircle, SearchLg, SwitchHorizontal01, XC
 import { Dialog as AriaDialog, Modal as AriaModal, ModalOverlay as AriaModalOverlay } from "react-aria-components";
 import { Tabs } from "@/components/application/tabs/tabs";
 import { Badge } from "@/components/base/badges/badges";
-import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
-import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { cx } from "@/utils/cx";
 import { ehBusca, ehValidacao, historicoDoIngresso, useVersaoHistorico, type Atividade, type TipoAtividade } from "../data/historico-entrada";
@@ -21,7 +19,6 @@ export interface DetalheAberto {
 }
 
 type Aba = "detalhes" | "historico";
-type FiltroHistorico = "tudo" | "validacoes" | "buscas";
 
 /** Copy do agente de Writing (16/12/2026). "Histórico de atividades" é o nome do pedido; o agente sugeriu "Histórico". */
 const TXT = {
@@ -33,13 +30,7 @@ const TXT = {
     /** Legenda do status, no lugar do aviso em card (16/12/2026, texto da designer). */
     legendaTransferencia: "Este ingresso foi transferido para outra pessoa, que ainda não aceitou. A entrada só pode ser validada depois que a transferência for aceita ou cancelada.",
     nota: "Buscas por nome ou CPF aparecem em todos os ingressos do titular. Não indicam que este ingresso foi aberto ou validado.",
-    filtros: { tudo: "Tudo", validacoes: "Validações", buscas: "Buscas" } as Record<FiltroHistorico, string>,
-    vazio: {
-        tudo: { titulo: "Nenhuma atividade ainda", descricao: "Buscas e validações deste ingresso aparecem aqui." },
-        validacoes: { titulo: "Nenhuma validação", descricao: "Este ingresso ainda não foi validado." },
-        buscas: { titulo: "Nenhuma busca", descricao: "Ninguém buscou este ingresso ou o titular até agora." },
-        acao: "Ver tudo",
-    },
+    vazio: { titulo: "Nenhuma atividade ainda", descricao: "Buscas e validações deste ingresso aparecem aqui." },
 };
 
 const ROTULO_ATIVIDADE: Record<TipoAtividade, string> = {
@@ -60,15 +51,11 @@ const ROTULO_ATIVIDADE: Record<TipoAtividade, string> = {
  */
 export function DetalhesIngresso({ aberto, foco, onFechar }: { aberto: DetalheAberto | null; foco?: "transferencia"; onFechar: () => void }) {
     const [aba, setAba] = useState<Aba>("detalhes");
-    const [filtro, setFiltro] = useState<FiltroHistorico>("tudo");
     useVersaoHistorico();
     const id = aberto?.ingresso.id;
-    // Cada ingresso abre em "Detalhes", com o histórico em "Tudo".
+    // Cada ingresso abre em "Detalhes".
     useEffect(() => {
-        if (id) {
-            setAba("detalhes");
-            setFiltro("tudo");
-        }
+        if (id) setAba("detalhes");
     }, [id, foco]);
 
     const historico = aberto ? historicoDoIngresso(aberto.ingresso) : [];
@@ -119,7 +106,7 @@ export function DetalhesIngresso({ aberto, foco, onFechar }: { aberto: DetalheAb
                                     <AbaDetalhes d={aberto} />
                                 </Tabs.Panel>
                                 <Tabs.Panel id="historico" className="min-h-0 flex-1 overflow-y-auto px-4 py-5 outline-hidden md:px-6">
-                                    <AbaHistorico historico={historico} filtro={filtro} onFiltro={setFiltro} />
+                                    <AbaHistorico historico={historico} />
                                 </Tabs.Panel>
                             </Tabs>
                         </>
@@ -233,41 +220,21 @@ function Campo({ rotulo, children, mono, numerico }: { rotulo: string; children:
 
 /* ------------------------------ Aba Histórico ------------------------------ */
 
-function AbaHistorico({ historico, filtro, onFiltro }: { historico: Atividade[]; filtro: FiltroHistorico; onFiltro: (f: FiltroHistorico) => void }) {
-    const lista = historico.filter((a) => filtro === "tudo" || (filtro === "buscas" ? ehBusca(a.tipo) : ehValidacao(a.tipo)));
-    const vazio = TXT.vazio[filtro];
+/** Só a linha do tempo, sem filtro (16/12/2026, pedido da designer). */
+function AbaHistorico({ historico }: { historico: Atividade[] }) {
+    const lista = historico;
+    const vazio = TXT.vazio;
     return (
         <div className="flex flex-col gap-5">
             <p className="flex gap-2 text-sm text-tertiary">
                 <InfoCircle className="mt-0.5 size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
                 {TXT.nota}
             </p>
-            <ButtonGroup
-                aria-label="Filtrar histórico"
-                selectedKeys={[filtro]}
-                disallowEmptySelection
-                onSelectionChange={(k) => {
-                    const f = [...k][0] as FiltroHistorico | undefined;
-                    if (f) onFiltro(f);
-                }}
-                className="w-full md:w-max"
-            >
-                {(Object.keys(TXT.filtros) as FiltroHistorico[]).map((f) => (
-                    <ButtonGroupItem key={f} id={f} className="flex-1 justify-center md:flex-none">
-                        {TXT.filtros[f]}
-                    </ButtonGroupItem>
-                ))}
-            </ButtonGroup>
 
             {lista.length === 0 ? (
                 <div className="flex flex-col items-start gap-1 rounded-xl p-4 ring-1 ring-border-secondary ring-inset">
                     <p className="text-sm font-semibold text-primary">{vazio.titulo}</p>
                     <p className="text-sm text-tertiary">{vazio.descricao}</p>
-                    {filtro !== "tudo" && (
-                        <Button size="sm" color="link-gray" className="mt-2 min-h-11 md:min-h-0" onClick={() => onFiltro("tudo")}>
-                            {TXT.vazio.acao}
-                        </Button>
-                    )}
                 </div>
             ) : (
                 <ol className="flex flex-col">

@@ -3,12 +3,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { AlertCircle, ArrowDown, CheckCircle, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
+import { AlertCircle, ArrowDown, CheckCircle, CheckSquare, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
 import { EmptyState } from "@/components/application/empty-state/empty-state";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { Badge } from "@/components/base/badges/badges";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
+import { CheckboxBase } from "@/components/base/checkbox/checkbox";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
@@ -105,7 +106,7 @@ export const TXT_VAZIO = {
 };
 
 /** Atalhos do painel de simulação: cada um mostra um cenário da busca. */
-export const CENARIOS: Array<{ rotulo: string; termo?: string; evento?: string; sessao?: string }> = [
+export const CENARIOS: Array<{ rotulo: string; termo?: string; evento?: string; sessao?: string; eventos?: string[] }> = [
     { termo: "Mariana Duarte", rotulo: "Mesma pessoa em 2 eventos (dias diferentes)" },
     { termo: "Lucas Prado", rotulo: "Ingresso só na última sessão" },
     { termo: "Rafael Monteiro", rotulo: "Mesma pessoa: online e PDV (dias diferentes)" },
@@ -124,7 +125,36 @@ export const CENARIOS: Array<{ rotulo: string; termo?: string; evento?: string; 
     { termo: "Camila Brandão", rotulo: "Validação desfeita" },
     { termo: "Thiago Moura", rotulo: "Transferência pendente" },
     { termo: "Paulo Rezende", rotulo: "3 ingressos e buscas de vários operadores" },
+    { termo: "Ana", eventos: ["52110", "48213", "51027"], rotulo: "Busca em 3 eventos selecionados" },
 ];
+
+/* ------------------------- Seleção de vários eventos (16/12/2026) ------------------------- */
+
+/** Modo de seleção: o botão ao lado da lupa liga; os cards ganham caixa de seleção e a busca vale só nos marcados. */
+export interface SelecaoEventos {
+    ativo: boolean;
+    ids: string[];
+    onAlternarModo: () => void;
+    onMarcar: (id: string) => void;
+    onLimpar: () => void;
+    onConcluir: () => void;
+}
+
+/** Copy do agente de Writing. */
+export const TXT_SELECAO = {
+    ligar: "Selecionar eventos",
+    desligar: "Concluir seleção",
+    instrucao: "Marque os eventos para buscar só neles",
+    contagem: (n: number) => (n === 1 ? "1 evento selecionado" : `${n} eventos selecionados`),
+    limpar: "Desmarcar todos",
+    concluir: "Concluir",
+    /** O estado vem do aria-checked (role="checkbox"). */
+    card: (nome: string, id: string) => `${nome}, ID ${id}`,
+    faixaBotao: "Mudar seleção",
+    /** "nos 3 eventos selecionados": não confunde com a busca em todos ("em 5 eventos"). */
+    titulo: (n: number) => `nos ${n} eventos selecionados`,
+    vazio: (n: number) => `A busca está só nos ${n} eventos selecionados. O ingresso pode ser de outro evento.`,
+};
 
 /* ------------------------- Prévia dos eventos em operação ------------------------- */
 
@@ -144,7 +174,9 @@ export function PreviaEventos({
     onEscolher,
     onEscolherSessao,
     dicaSobreFundo = false,
+    selecao,
 }: {
+    selecao?: SelecaoEventos;
     periodo: Periodo;
     onPeriodo: (p: Periodo) => void;
     buscaEvento: string;
@@ -180,7 +212,25 @@ export function PreviaEventos({
     }, [selecionado]);
     return (
         <section aria-labelledby="previa-eventos" className="flex flex-col gap-3">
-            <CabecalhoEventos id="previa-eventos" periodo={periodo} onPeriodo={onPeriodo} buscaEvento={buscaEvento} onBuscaEvento={onBuscaEvento} total={eventos.length} />
+            <CabecalhoEventos id="previa-eventos" periodo={periodo} onPeriodo={onPeriodo} buscaEvento={buscaEvento} onBuscaEvento={onBuscaEvento} total={eventos.length} selecao={selecao} />
+            {/* Modo de seleção: quantos estão marcados, desmarcar todos e concluir (recolhe os cards). */}
+            {selecao?.ativo && (
+                <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2" aria-live="polite">
+                    <span className="text-sm text-secondary">
+                        {selecao.ids.length ? <span className="font-semibold text-primary">{TXT_SELECAO.contagem(selecao.ids.length)}</span> : TXT_SELECAO.instrucao}
+                    </span>
+                    <div className="flex items-center gap-2">
+                        {selecao.ids.length > 0 && (
+                            <Button size="sm" color="link-gray" onClick={selecao.onLimpar}>
+                                {TXT_SELECAO.limpar}
+                            </Button>
+                        )}
+                        <Button size="sm" color="secondary" className="ml-2" onClick={selecao.onConcluir}>
+                            {TXT_SELECAO.concluir}
+                        </Button>
+                    </div>
+                </div>
+            )}
             {eventos.length === 0 ? (
                 buscaEvento.trim() ? <VazioBuscaEvento termo={buscaEvento} onLimpar={() => onBuscaEvento("")} /> : <VazioPeriodo periodo={periodo} onPeriodo={onPeriodo} />
             ) : (
@@ -191,6 +241,9 @@ export function PreviaEventos({
                                 <li key={e.id}>
                                     <CardEvento
                                         evento={e}
+                                        marcavel={selecao?.ativo}
+                                        marcado={selecao?.ids.includes(e.id)}
+                                        onMarcar={() => selecao?.onMarcar(e.id)}
                                         selecionado={selecionado === e.id}
                                         sessao={selecionado === e.id ? sessao : null}
                                         onClick={() => onEscolher(e.id)}
@@ -251,7 +304,14 @@ export function CardEvento({
     sessao,
     onClick,
     onEscolherSessao,
+    marcavel = false,
+    marcado = false,
+    onMarcar,
 }: {
+    /** Modo de seleção de vários eventos: caixa de seleção no card, sem os horários (a busca vale para todas as sessões). */
+    marcavel?: boolean;
+    marcado?: boolean;
+    onMarcar?: () => void;
     evento: EventoV2;
     selecionado: boolean;
     sessao: string | null;
@@ -261,6 +321,35 @@ export function CardEvento({
     const doCard = sessoesDoCard(evento);
     const varias = doCard.length > 1;
     const base = `${evento.nome}, ID ${evento.id}, ${dataPorExtenso(evento)}.`;
+    if (marcavel) {
+        return (
+            <div
+                className={cx(
+                    "relative flex h-full cursor-pointer items-center gap-3 rounded-xl bg-primary p-3 ring-1 ring-border-secondary ring-inset transition duration-100 ease-linear hover:bg-primary_hover has-[[data-card]:focus-visible]:outline-2 has-[[data-card]:focus-visible]:outline-offset-2 has-[[data-card]:focus-visible]:outline-focus-ring",
+                    marcado && "bg-secondary ring-2 ring-fg-primary hover:bg-secondary",
+                )}
+            >
+                <CheckboxBase size="md" isSelected={marcado} className="shrink-0" />
+                <img src={evento.capa} alt="" className="aspect-[3/4] w-12 shrink-0 rounded-md object-cover" />
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <button
+                        type="button"
+                        data-card
+                        role="checkbox"
+                        aria-checked={marcado}
+                        onClick={onMarcar}
+                        aria-label={TXT_SELECAO.card(evento.nome, evento.id)}
+                        className="cursor-pointer truncate text-left text-sm font-semibold text-primary outline-none after:absolute after:inset-0 after:rounded-xl"
+                    >
+                        {evento.nome}
+                    </button>
+                    <span className="truncate text-sm text-tertiary tabular-nums">
+                        ID {evento.id} · {dataEvento(evento)}
+                    </span>
+                </div>
+            </div>
+        );
+    }
     return (
         // O botão do evento cobre o card inteiro (::after); os chips ficam por cima dele, com z-index.
         <div
@@ -505,7 +594,9 @@ export function CabecalhoEventos({
     onBuscaEvento,
     total,
     celular = false,
+    selecao,
 }: {
+    selecao?: SelecaoEventos;
     id: string;
     periodo: Periodo;
     onPeriodo: (p: Periodo) => void;
@@ -582,6 +673,19 @@ export function CabecalhoEventos({
                     <>
                         {lupa}
                         {campoBusca}
+                        {/* Selecionar vários eventos: ao lado da lupa, no mesmo tamanho; ligado, fica marcado. */}
+                        {selecao && (
+                            <ButtonUtility
+                                size="sm"
+                                color="secondary"
+                                icon={CheckSquare}
+                                tooltip={selecao.ativo ? TXT_SELECAO.desligar : TXT_SELECAO.ligar}
+                                aria-label={selecao.ativo ? TXT_SELECAO.desligar : TXT_SELECAO.ligar}
+                                aria-pressed={selecao.ativo}
+                                className={cx("size-11 justify-center", selecao.ativo && "bg-active ring-2 ring-fg-primary *:data-icon:text-fg-primary")}
+                                onClick={selecao.onAlternarModo}
+                            />
+                        )}
                     </>
                 )}
                 <div className={cx(celular ? "flex w-full items-center gap-2" : "w-60 shrink-0")}>

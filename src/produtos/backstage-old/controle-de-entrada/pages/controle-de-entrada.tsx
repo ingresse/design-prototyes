@@ -53,7 +53,9 @@ import {
     PERIODOS,
     PreviaEventos,
     STATUS,
+    TXT_SELECAO,
     TXT_VAZIO,
+    type SelecaoEventos,
     VAZIO_PERIODO,
     VazioBuscaEvento,
     VazioPeriodo,
@@ -105,6 +107,11 @@ export function ControleDeEntrada() {
     const [buscado, setBuscado] = useState(() => (normalizar(params.get("q") ?? "").length >= MIN_BUSCA ? (params.get("q") ?? "") : ""));
     const [eventoId, setEventoId] = useState<string | null>(() => params.get("e"));
     const [sessao, setSessao] = useState<string | null>(() => params.get("s"));
+    /** Vários eventos escolhidos no modo de seleção (16/12/2026); a busca vale só neles. Na URL: es=52110,48213. */
+    const [eventoIds, setEventoIds] = useState<string[]>(() => params.get("es")?.split(",").filter(Boolean) ?? []);
+    /** Modo de seleção ligado: os cards ganham caixa de seleção. */
+    const [selecionando, setSelecionando] = useState(false);
+    const chaveIds = eventoIds.join(",");
     const [status, setStatus] = useState<FiltroStatus>(() => (STATUS.some((x) => x.id === params.get("st")) ? (params.get("st") as FiltroStatus) : "todos"));
     /** Ingressos que mudaram de status com o filtro ativo: ficam na lista até o recorte mudar, para nada sumir debaixo do dedo. */
     const [retidos, setRetidos] = useState<Set<string>>(new Set());
@@ -118,10 +125,12 @@ export function ControleDeEntrada() {
         const q = normalizar(buscaEvento.trim());
         const lista = eventosDoPeriodo(periodo).filter((e) => !q || normalizar(e.nome).includes(q) || e.id.includes(q));
         const sel = eventoId ? ativos.find((e) => e.id === eventoId) : undefined;
-        return sel && !lista.some((e) => e.id === sel.id) ? [sel, ...lista] : lista;
+        // Os escolhidos (um ou vários) sempre aparecem, mesmo fora do período ou da busca de eventos.
+        const fora = [...(sel ? [sel] : []), ...ativos.filter((e) => eventoIds.includes(e.id))].filter((e) => !lista.some((x) => x.id === e.id));
+        return [...fora, ...lista];
     })();
     /** Cards recolhidos na faixa compacta. Abre aberto; com busca ou recorte vindos da URL, abre recolhido. */
-    const [recolhido, setRecolhido] = useState(() => Boolean(params.get("q") || params.get("e") || params.get("s")));
+    const [recolhido, setRecolhido] = useState(() => Boolean(params.get("q") || params.get("e") || params.get("s") || params.get("es")));
     /** Anúncio para leitor de tela, só na primeira vez que os cards recolhem sozinhos. */
     const [anuncio, setAnuncio] = useState("");
     const anunciado = useRef(false);
@@ -164,16 +173,17 @@ export function ControleDeEntrada() {
         if (termo.trim()) p.q = termo.trim();
         if (eventoId) p.e = eventoId;
         if (sessao) p.s = sessao;
+        if (chaveIds) p.es = chaveIds;
         if (status !== "todos") p.st = status;
         if (periodo !== "agora") p.p = periodo;
         setParams(p, { replace: true });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [buscado, eventoId, sessao, status, periodo]);
+    }, [buscado, eventoId, sessao, chaveIds, status, periodo]);
 
     // Recorte, filtro ou página mudou: o que estava retido volta a seguir o filtro.
-    useEffect(() => setRetidos(new Set()), [buscado, eventoId, sessao, status, page, pageSize]);
+    useEffect(() => setRetidos(new Set()), [buscado, eventoId, sessao, chaveIds, status, page, pageSize]);
 
-    const ativa = Boolean(buscado || eventoId || sessao);
+    const ativa = Boolean(buscado || eventoId || sessao || chaveIds);
     useEffect(() => {
         setPage(0);
         if (!ativa) {
@@ -183,7 +193,7 @@ export function ControleDeEntrada() {
         setConsulta("carregando");
         const t = window.setTimeout(() => setConsulta(simRef.current.falharCarregamento ? "erro" : "ok"), ATRASO_BUSCA);
         return () => window.clearTimeout(t);
-    }, [ativa, buscado, eventoId, sessao, rodada]);
+    }, [ativa, buscado, eventoId, sessao, chaveIds, rodada]);
 
     const versaoStore = useVersaoIngressos();
     const celular = useCelular();
@@ -192,7 +202,7 @@ export function ControleDeEntrada() {
         if (celular) window.scrollTo({ top: 0 });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [eventoId]);
-    const resultados = useMemo(() => buscarNaOrganizacao(buscado, { eventoId, sessao }), [buscado, eventoId, sessao, versaoStore]);
+    const resultados = useMemo(() => buscarNaOrganizacao(buscado, { eventoId, sessao, eventoIds }), [buscado, eventoId, sessao, chaveIds, versaoStore]);
     const qtdEventos = new Set(resultados.map((r) => r.evento.id)).size;
     const curto = termo.trim() !== "" && normalizar(termo).length < MIN_BUSCA;
 
@@ -245,6 +255,7 @@ export function ControleDeEntrada() {
     }, [sessao, ativos]);
 
     const escolherEvento = (id: string | null) => {
+        setEventoIds([]);
         setEventoId(id);
         // Trocar de evento limpa a sessão (ela é de outro evento).
         if (!id || !sessao?.startsWith(`${id}:`)) setSessao(null);
@@ -257,6 +268,34 @@ export function ControleDeEntrada() {
     const limparFiltros = () => {
         setEventoId(null);
         setSessao(null);
+        setEventoIds([]);
+        setSelecionando(false);
+    };
+
+    /* ----------------------- Seleção de vários eventos (16/12/2026) ----------------------- */
+
+    const eventosMarcados = ativos.filter((e) => eventoIds.includes(e.id));
+    /** Liga o modo levando o evento escolhido (se houver) como o primeiro marcado; desligar é concluir. */
+    const alternarSelecao = () => {
+        if (selecionando) return concluirSelecao();
+        setEventoIds(eventoId ? [eventoId] : eventoIds);
+        setEventoId(null);
+        setSessao(null);
+        setSelecionando(true);
+        setRecolhido(false);
+    };
+    const marcarEvento = (id: string) => setEventoIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+    /** Concluir: um só marcado vira o evento escolhido (com os horários); com algum marcado, os cards recolhem na faixa. */
+    const concluirSelecao = () => {
+        setSelecionando(false);
+        if (eventoIds.length === 1) {
+            setEventoId(eventoIds[0]);
+            setEventoIds([]);
+        }
+        if (eventoIds.length) {
+            recolher();
+            focarBusca();
+        }
     };
     const limparBusca = () => {
         setTermo("");
@@ -264,7 +303,7 @@ export function ControleDeEntrada() {
     };
 
     /** "em Festival de Verão" / "na sessão das 16h". */
-    const recorte = sessaoSel ? `na sessão das ${horaSessao(sessaoSel.sessao)}` : eventoSel ? `em ${eventoSel.nome}` : "";
+    const recorte = sessaoSel ? `na sessão das ${horaSessao(sessaoSel.sessao)}` : eventoSel ? `em ${eventoSel.nome}` : eventoIds.length ? TXT_SELECAO.titulo(eventoIds.length) : "";
 
     /* --------------------------- Validar / desfazer --------------------------- */
 
@@ -311,13 +350,17 @@ export function ControleDeEntrada() {
         if (!c.termo) setBuscado("");
         setEventoId(c.evento ?? null);
         setSessao(c.sessao ?? null);
+        setEventoIds(c.eventos ?? []);
+        setSelecionando(false);
     };
 
     const validados = resultados.filter((r) => r.ingresso.validacao).length;
 
     /** Título da lista: "41 ingressos em Festival de Verão, sessão das 17h" / "4 resultados para "ana" em …". Com um
      *  card escolhido, o ID fica no card; sem card e com resultados num evento só, o ID entra no título (nomes iguais). */
-    const onde = eventoSel
+    const onde = eventoIds.length
+        ? TXT_SELECAO.titulo(eventoIds.length)
+        : eventoSel
         ? `em ${eventoSel.nome}${sessaoSel ? `, sessão das ${horaSessao(sessaoSel.sessao)}` : ""}`
         : qtdEventos > 1
           ? `em ${qtdEventos} eventos`
@@ -344,6 +387,8 @@ export function ControleDeEntrada() {
                             onBuscaEvento={setBuscaEvento}
                             eventos={doPeriodo}
                             evento={eventoSel}
+                            marcados={eventosMarcados}
+                            selecao={{ ativo: selecionando, ids: eventoIds, onAlternarModo: alternarSelecao, onMarcar: marcarEvento, onLimpar: () => setEventoIds([]), onConcluir: concluirSelecao }}
                             sessao={sessao}
                             sessaoSel={sessaoSel?.sessao}
                             onEscolher={(id) => {
@@ -462,7 +507,9 @@ export function ControleDeEntrada() {
                                 descricao={
                                     sessaoSel
                                         ? `A busca está só na sessão das ${horaSessao(sessaoSel.sessao)} de ${sessaoSel.evento.nome}. O ingresso pode ser de outra sessão.`
-                                        : `A busca está só em ${eventoSel?.nome} (ID ${eventoSel?.id}). O ingresso pode ser de outro evento.`
+                                        : eventoIds.length
+                                          ? TXT_SELECAO.vazio(eventoIds.length)
+                                          : `A busca está só em ${eventoSel?.nome} (ID ${eventoSel?.id}). O ingresso pode ser de outro evento.`
                                 }
                                 acao={{ label: "Buscar em todos os eventos", onClick: limparFiltros }}
                             />
@@ -476,11 +523,13 @@ export function ControleDeEntrada() {
                         ) : (
                             <Vazio
                                 icone={Ticket02}
-                                titulo={sessaoSel ? "Nenhum ingresso nesta sessão" : "Nenhum ingresso neste evento"}
+                                titulo={sessaoSel ? "Nenhum ingresso nesta sessão" : eventoIds.length ? "Nenhum ingresso nesses eventos" : "Nenhum ingresso neste evento"}
                                 descricao={
                                     sessaoSel
                                         ? `A sessão das ${horaSessao(sessaoSel.sessao)} ainda não tem ingressos emitidos. Escolha outra sessão ou busque pelo nome, CPF ou código.`
-                                        : `${eventoSel?.nome} ainda não tem ingressos emitidos.`
+                                        : eventoIds.length
+                                          ? "Os eventos selecionados ainda não têm ingressos emitidos."
+                                          : `${eventoSel?.nome} ainda não tem ingressos emitidos.`
                                 }
                                 acao={{ label: "Buscar em todos os eventos", onClick: limparFiltros }}
                             />
@@ -655,7 +704,11 @@ function AreaEventos({
     sessaoSel,
     onEscolher,
     onEscolherSessao,
+    selecao,
+    marcados,
 }: {
+    selecao: SelecaoEventos;
+    marcados: EventoV2[];
     recolhido: boolean;
     onExpandir: () => void;
     periodo: Periodo;
@@ -683,6 +736,7 @@ function AreaEventos({
                                 periodo={periodo}
                                 eventos={eventos}
                                 evento={evento}
+                                marcados={marcados}
                                 sessao={sessao}
                                 sessaoSel={sessaoSel}
                                 onExpandir={onExpandir}
@@ -704,6 +758,7 @@ function AreaEventos({
                                 onEscolher={onEscolher}
                                 onEscolherSessao={onEscolherSessao}
                                 dicaSobreFundo
+                                selecao={selecao}
                             />
                         </div>
                     </motion.div>
@@ -721,7 +776,8 @@ function AreaEventos({
  */
 function FaixaEventos({
     periodo,
-    eventos,
+    eventos: todosEventos,
+    marcados,
     evento,
     sessao,
     sessaoSel,
@@ -730,12 +786,16 @@ function FaixaEventos({
 }: {
     periodo: Periodo;
     eventos: EventoV2[];
+    /** Vários eventos escolhidos: a faixa mostra só eles, com "3 eventos selecionados" e "Mudar seleção". */
+    marcados: EventoV2[];
     evento?: EventoV2;
     sessao: string | null;
     sessaoSel?: SessaoV2;
     onExpandir: () => void;
     onEscolherSessao: (chave: string | null) => void;
 }) {
+    const varios = !evento && marcados.length > 0;
+    const eventos = varios ? marcados : todosEventos;
     const caixa = "flex min-h-[72px] flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-primary p-3 ring-1 ring-border-secondary ring-inset";
     const total = eventos.length;
 
@@ -754,7 +814,7 @@ function FaixaEventos({
                     id="faixa-contexto"
                     aria-expanded={false}
                     aria-controls="area-eventos"
-                    aria-label={`Mostrar eventos. ${PERIODOS.find((x) => x.id === periodo)!.titulo}: ${listaNomes}`}
+                    aria-label={varios ? `${TXT_SELECAO.faixaBotao}. ${TXT_SELECAO.contagem(total)}: ${listaNomes}` : `Mostrar eventos. ${PERIODOS.find((x) => x.id === periodo)!.titulo}: ${listaNomes}`}
                     onClick={onExpandir}
                     className={cx(caixa, "group w-full cursor-pointer flex-nowrap text-left outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2")}
                 >
@@ -785,13 +845,13 @@ function FaixaEventos({
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="truncate text-sm text-tertiary">
-                            <span className="font-semibold text-primary">{contagemPeriodo(periodo, total)}</span>
+                            <span className="font-semibold text-primary">{varios ? TXT_SELECAO.contagem(total) : contagemPeriodo(periodo, total)}</span>
                         </span>
                         <span className="truncate text-sm text-tertiary">{listaNomes}</span>
                     </span>
                     {/* Rótulo visível do alvo (a faixa inteira); secundário e sem seta, para não parecer um dropdown. */}
                     <span aria-hidden="true" className={cx(rotuloSecundario, "shrink-0 group-hover:bg-secondary_hover group-hover:text-secondary_hover")}>
-                        Mostrar eventos
+                        {varios ? TXT_SELECAO.faixaBotao : "Mostrar eventos"}
                     </span>
                 </button>
             </section>

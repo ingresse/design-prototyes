@@ -393,11 +393,16 @@ export const chaveSessao = (eventoId: string, sessaoId: string) => `${eventoId}:
  * quando a entrada abrir.
  * Com evento ou sessão escolhidos, o termo pode ficar vazio: devolve o recorte inteiro (hipótese da V2).
  */
-export function buscarNaOrganizacao(termo: string, filtro: { eventoId?: string | null; sessao?: string | null } = {}): ResultadoBusca[] {
+export function buscarNaOrganizacao(
+    termo: string,
+    filtro: { eventoId?: string | null; sessao?: string | null; /** Seleção de vários eventos (16/12/2026). */ eventoIds?: string[] } = {},
+): ResultadoBusca[] {
     const q = normalizar(termo.trim());
-    if (q.length < MIN_BUSCA && !filtro.eventoId && !filtro.sessao) return [];
+    const varios = filtro.eventoIds?.length ? filtro.eventoIds : null;
+    if (q.length < MIN_BUSCA && !filtro.eventoId && !filtro.sessao && !varios) return [];
     return eventosAtivos()
         .filter((e) => !filtro.eventoId || e.id === filtro.eventoId)
+        .filter((e) => !varios || varios.includes(e.id))
         .flatMap((evento) => {
             const abertas = sessoesDoCard(evento).filter((s) => !filtro.sessao || chaveSessao(evento.id, s.id) === filtro.sessao);
             return ingressosDoEvento({ id: evento.id, data: evento.sessoes[0].inicio })
