@@ -275,9 +275,17 @@ export function ControleDeEntrada() {
     /* ----------------------- Seleção de vários eventos (16/12/2026) ----------------------- */
 
     const eventosMarcados = ativos.filter((e) => eventoIds.includes(e.id));
-    /** Liga o modo levando o evento escolhido (se houver) como o primeiro marcado; desligar é concluir. */
+    /**
+     * Liga o modo levando o evento escolhido (se houver) como o primeiro marcado. Com o modo ligado, o mesmo botão
+     * cancela: tira a seleção e a busca volta a valer em todos os eventos (16/12/2026, pedido da designer). Para manter
+     * os marcados, basta ir para a busca: os cards recolhem com a seleção.
+     */
     const alternarSelecao = () => {
-        if (selecionando) return concluirSelecao();
+        if (selecionando) {
+            setEventoIds([]);
+            setSelecionando(false);
+            return;
+        }
         setEventoIds(eventoId ? [eventoId] : eventoIds);
         setEventoId(null);
         setSessao(null);
@@ -285,18 +293,19 @@ export function ControleDeEntrada() {
         setRecolhido(false);
     };
     const marcarEvento = (id: string) => setEventoIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
-    /** Concluir: um só marcado vira o evento escolhido (com os horários); com algum marcado, os cards recolhem na faixa. */
-    const concluirSelecao = () => {
+    /**
+     * Sem botão "Concluir" (16/12/2026, pedido da designer): marcou e foi para a busca, os cards recolhem na faixa e a
+     * seleção fica. Ao recolher, o modo desliga; com um só marcado, ele vira o evento escolhido (com os horários).
+     */
+    useEffect(() => {
+        if (!recolhido || !selecionando) return;
         setSelecionando(false);
         if (eventoIds.length === 1) {
             setEventoId(eventoIds[0]);
             setEventoIds([]);
         }
-        if (eventoIds.length) {
-            recolher();
-            focarBusca();
-        }
-    };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [recolhido]);
     const limparBusca = () => {
         setTermo("");
         setBuscado("");
@@ -380,7 +389,11 @@ export function ControleDeEntrada() {
                     {ativos.length > 0 && !celular && (
                         <AreaEventos
                             recolhido={recolhido}
-                            onExpandir={() => setRecolhido(false)}
+                            onExpandir={() => {
+                                // "Mudar seleção": com vários eventos marcados, os cards reabrem no modo de seleção.
+                                if (eventoIds.length) setSelecionando(true);
+                                setRecolhido(false);
+                            }}
                             periodo={periodo}
                             onPeriodo={setPeriodo}
                             buscaEvento={buscaEvento}
@@ -388,7 +401,7 @@ export function ControleDeEntrada() {
                             eventos={doPeriodo}
                             evento={eventoSel}
                             marcados={eventosMarcados}
-                            selecao={{ ativo: selecionando, ids: eventoIds, onAlternarModo: alternarSelecao, onMarcar: marcarEvento, onLimpar: () => setEventoIds([]), onConcluir: concluirSelecao }}
+                            selecao={{ ativo: selecionando, ids: eventoIds, onAlternarModo: alternarSelecao, onMarcar: marcarEvento, onLimpar: () => setEventoIds([]) }}
                             sessao={sessao}
                             sessaoSel={sessaoSel?.sessao}
                             onEscolher={(id) => {

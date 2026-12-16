@@ -137,17 +137,16 @@ export interface SelecaoEventos {
     onAlternarModo: () => void;
     onMarcar: (id: string) => void;
     onLimpar: () => void;
-    onConcluir: () => void;
 }
 
 /** Copy do agente de Writing. */
 export const TXT_SELECAO = {
     ligar: "Selecionar eventos",
-    desligar: "Concluir seleção",
+    /** O botão de ícone, ligado, tira a seleção (não conclui). */
+    desligar: "Cancelar seleção",
     instrucao: "Marque os eventos para buscar só neles",
     contagem: (n: number) => (n === 1 ? "1 evento selecionado" : `${n} eventos selecionados`),
     limpar: "Desmarcar todos",
-    concluir: "Concluir",
     /** O estado vem do aria-checked (role="checkbox"). */
     card: (nome: string, id: string) => `${nome}, ID ${id}`,
     faixaBotao: "Mudar seleção",
@@ -213,7 +212,7 @@ export function PreviaEventos({
     return (
         <section aria-labelledby="previa-eventos" className="flex flex-col gap-3">
             <CabecalhoEventos id="previa-eventos" periodo={periodo} onPeriodo={onPeriodo} buscaEvento={buscaEvento} onBuscaEvento={onBuscaEvento} total={eventos.length} selecao={selecao} />
-            {/* Modo de seleção: quantos estão marcados, desmarcar todos e concluir (recolhe os cards). */}
+            {/* Modo de seleção: quantos estão marcados e desmarcar todos. Sem "Concluir": ir para a busca recolhe os cards. */}
             {selecao?.ativo && (
                 <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2" aria-live="polite">
                     <span className="text-sm text-secondary">
@@ -225,9 +224,6 @@ export function PreviaEventos({
                                 {TXT_SELECAO.limpar}
                             </Button>
                         )}
-                        <Button size="sm" color="secondary" className="ml-2" onClick={selecao.onConcluir}>
-                            {TXT_SELECAO.concluir}
-                        </Button>
                     </div>
                 </div>
             )}
