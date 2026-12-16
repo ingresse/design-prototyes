@@ -77,7 +77,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
         </div>
     );
 
-    /** Detalhes: botão só com ícone (ButtonUtility, como a lupa da busca de eventos), depois da ação principal. 44 px no celular e 40 px a partir do tablet, a altura do "Validar entrada". */
+    /** Detalhes: botão só com ícone (ButtonUtility, como a lupa da busca de eventos), depois da ação principal. mesma altura dos botões da linha: 44 px no celular, 40 px no tablet e 44 px no desktop (onde o validado que vira "Desfazer" tem 44 px; o "Validar entrada" acompanha). */
     const detalhes = onDetalhes && (
         <ButtonUtility
             size="sm"
@@ -85,7 +85,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             icon={InfoCircle}
             tooltip="Detalhes do ingresso"
             aria-label={`Ver detalhes do ingresso de ${ingresso.nome}`}
-            className="size-11 shrink-0 justify-center md:size-10"
+            className="size-11 shrink-0 justify-center md:size-10 xl:size-11"
             onClick={() => onDetalhes()}
         />
     );
@@ -213,7 +213,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                                     aria-disabled="true"
                                     onClick={entradaFechada.onInfo}
                                     aria-label={`${entradaFechada.rotulo.replace("Abre", "Entrada abre")}. Ingresso de ${ingresso.nome}`}
-                                    className="inline-flex min-h-11 w-full shrink-0 cursor-not-allowed items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold whitespace-nowrap text-tertiary ring-1 ring-border-secondary ring-inset outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2 md:min-h-10 md:w-[200px]"
+                                    className="inline-flex min-h-11 w-full shrink-0 cursor-not-allowed items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold whitespace-nowrap text-tertiary ring-1 ring-border-secondary ring-inset outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2 md:min-h-10 md:w-[200px] xl:min-h-11"
                                 >
                                     <Clock className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
                                     {entradaFechada.rotulo}
@@ -222,7 +222,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                                 <>
                                     {/* Toque (até 1280 px): sem hover, o status e o "Desfazer" ficam sempre à vista. */}
                                     <ValidadoComDesfazer ingresso={ingresso} estado={estado} onDesfazer={() => onAlternar(false)} />
-                                    <div className="hidden xl:block">
+                                    <div className="hidden xl:flex">
                                         <ValidadoQueDesfaz ingresso={ingresso} estado={estado} onDesfazer={() => onAlternar(false)} />
                                     </div>
                                 </>
@@ -230,7 +230,7 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
                                 <Button
                                     size="md"
                                     color="secondary"
-                                    className="min-h-11 w-full shrink-0 md:min-h-0 md:w-[200px]"
+                                    className="min-h-11 w-full shrink-0 md:min-h-0 md:w-[200px] xl:min-h-11"
                                     isLoading={estado === "validando"}
                                     showTextWhileLoading
                                     aria-label={estado === "erro-validar" ? `Tentar validar de novo a entrada de ${ingresso.nome}` : `Validar entrada de ${ingresso.nome}`}
