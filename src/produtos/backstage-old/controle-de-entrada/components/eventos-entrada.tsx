@@ -533,7 +533,7 @@ export const TXT_SESSOES = {
     rotulo: (n: number) => `+${n}`,
     aria: (n: number) => `Ver mais ${n} ${n === 1 ? "sessão" : "sessões"}`,
     tooltip: "Ver todas as sessões",
-    titulo: "Sessões do dia",
+    titulo: "Todas as sessões",
     /** Igual ao tooltip dos chips fechados ("Entrada abre às 16h"), mais curto. */
     abre: (s: SessaoV2) => (sessaoDeHoje(s) ? `Abre às ${aberturaSessao(s)}` : `Abre ${aberturaComDia(s)}`),
 };
