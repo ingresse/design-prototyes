@@ -28,9 +28,8 @@ const TXT = {
     titulo: "Detalhes do ingresso",
     fechar: "Fechar detalhes do ingresso",
     abas: { detalhes: "Detalhes", historico: "Histórico de atividades" },
-    secoes: { titular: "Titular", ingresso: "Ingresso", evento: "Evento e sessão", transferencia: "Transferência", validacao: "Validação" },
+    secoes: { titular: "Titular", ingresso: "Ingresso", evento: "Evento e sessão", transferencia: "Transferência" },
     status: { naoValidado: "Não validado", validado: "Validado", transferencia: "Transferência pendente", fechada: "Entrada ainda fechada" },
-    semValidacao: "Este ingresso ainda não foi validado.",
     /** Legenda do status, no lugar do aviso em card (16/12/2026, texto da designer). */
     legendaTransferencia: "Este ingresso foi transferido para outra pessoa, que ainda não aceitou. A entrada só pode ser validada depois que a transferência for aceita ou cancelada.",
     nota: "Buscas por nome ou CPF aparecem em todos os ingressos do titular. Não indicam que este ingresso foi aberto ou validado.",
@@ -157,6 +156,16 @@ function AbaDetalhes({ d }: { d: DetalheAberto }) {
                     {d.entradaFechada && !v && !t && <span className="text-sm text-tertiary">{d.entradaFechada}</span>}
                 </div>
                 {t && <p className="text-sm text-tertiary">{TXT.legendaTransferencia}</p>}
+                {/* Validado: canal, quando e quem logo abaixo do status (16/12/2026: sem seção "Validação" repetindo o status). */}
+                {v && (
+                    <dl className="grid grid-cols-[120px_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
+                        <Campo rotulo="Canal">{ROTULO_CANAL[v.canal]}</Campo>
+                        <Campo rotulo="Data e hora" numerico>
+                            {rotuloValidacao(v.em)}
+                        </Campo>
+                        <Campo rotulo="Validado por">{v.por}</Campo>
+                    </dl>
+                )}
             </div>
 
             <Secao titulo={TXT.secoes.titular}>
@@ -200,20 +209,6 @@ function AbaDetalhes({ d }: { d: DetalheAberto }) {
                     <Campo rotulo="Aceite">Aguardando {t.paraNome} aceitar</Campo>
                 </Secao>
             )}
-
-            <Secao titulo={TXT.secoes.validacao}>
-                {v ? (
-                    <>
-                        <Campo rotulo="Canal">{ROTULO_CANAL[v.canal]}</Campo>
-                        <Campo rotulo="Data e hora" numerico>
-                            {rotuloValidacao(v.em)}
-                        </Campo>
-                        <Campo rotulo="Validado por">{v.por}</Campo>
-                    </>
-                ) : (
-                    <p className="col-span-2 text-sm text-tertiary">{TXT.semValidacao}</p>
-                )}
-            </Secao>
         </div>
     );
 }
