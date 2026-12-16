@@ -45,7 +45,9 @@ import {
 import { OPERADOR_APP_SIMULADO, normalizar, plural, type IngressoEntrada } from "../data/ingressos-entrada";
 import {
     CENARIOS,
+    BarraSelecao,
     CabecalhoEventos,
+    CardEvento,
     ChipSessao,
     LinhaSessoes,
     EventoEscolhidoCelular,
@@ -298,15 +300,18 @@ export function ControleDeEntrada() {
      * Sem botão "Concluir" (16/12/2026, pedido da designer): marcou e foi para a busca, os cards recolhem na faixa e a
      * seleção fica. Ao recolher, o modo desliga; com um só marcado, ele vira o evento escolhido (com os horários).
      */
-    useEffect(() => {
-        if (!recolhido || !selecionando) return;
+    const terminarSelecao = () => {
         setSelecionando(false);
         if (eventoIds.length === 1) {
             setEventoId(eventoIds[0]);
             setEventoIds([]);
         }
+    };
+    useEffect(() => {
+        if (recolhido && selecionando) terminarSelecao();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [recolhido]);
+    const selecaoProps = { ativo: selecionando, ids: eventoIds, onAlternarModo: alternarSelecao, onMarcar: marcarEvento, onLimpar: () => setEventoIds([]) };
     const limparBusca = () => {
         setTermo("");
         setBuscado("");
@@ -402,7 +407,7 @@ export function ControleDeEntrada() {
                             eventos={doPeriodo}
                             evento={eventoSel}
                             marcados={eventosMarcados}
-                            selecao={{ ativo: selecionando, ids: eventoIds, onAlternarModo: alternarSelecao, onMarcar: marcarEvento, onLimpar: () => setEventoIds([]) }}
+                            selecao={selecaoProps}
                             sessao={sessao}
                             sessaoSel={sessaoSel?.sessao}
                             onEscolher={(id) => {
@@ -432,6 +437,10 @@ export function ControleDeEntrada() {
                     {celular && eventoSel && (
                         <EventoEscolhidoCelular evento={eventoSel} sessao={sessao} onVoltar={limparFiltros} onEscolherSessao={(chave) => escolherSessao(eventoSel.id, chave)} />
                     )}
+                    {/* Celular, com vários eventos marcados: a mesma faixa do desktop; tocar reabre a lista no modo de seleção. */}
+                    {celular && !eventoSel && eventoIds.length > 0 && !selecionando && (
+                        <FaixaEventos periodo={periodo} eventos={doPeriodo} marcados={eventosMarcados} sessao={sessao} onExpandir={() => setSelecionando(true)} onEscolherSessao={() => {}} />
+                    )}
 
                     {/* Título e campo, sempre no mesmo lugar. Celular: a seção se desfaz (contents) para só o campo ficar
                         preso no topo ao rolar; o filtro de eventos vira uma faixa de chips logo abaixo. */}
@@ -456,7 +465,7 @@ export function ControleDeEntrada() {
                                     onChange={setTermo}
                                     wrapperClassName={cx("dark:bg-secondary", termo && "pr-10")}
                                     ref={campoPessoa}
-                                    onFocus={() => !celular && recolher(true)}
+                                    onFocus={() => (celular ? selecionando && terminarSelecao() : recolher(true))}
                                 />
                                 {termo && (
                                     <button
@@ -482,11 +491,39 @@ export function ControleDeEntrada() {
                     </section>
 
                     {/* Celular, sem evento e sem busca: os eventos em operação, como no desktop. Tocar entra no evento. */}
-                    {celular && ativos.length > 0 && !eventoSel && !buscado && !curto && (
+                    {celular && ativos.length > 0 && !eventoSel && (selecionando || (!buscado && !curto && eventoIds.length === 0)) && (
                         <section aria-labelledby="eventos-celular" className="flex flex-col gap-3 pt-2">
-                            <CabecalhoEventos id="eventos-celular" periodo={periodo} onPeriodo={setPeriodo} buscaEvento={buscaEvento} onBuscaEvento={setBuscaEvento} total={doPeriodo.length} celular />
+                            <CabecalhoEventos
+                                id="eventos-celular"
+                                periodo={periodo}
+                                onPeriodo={setPeriodo}
+                                buscaEvento={buscaEvento}
+                                onBuscaEvento={setBuscaEvento}
+                                total={doPeriodo.length}
+                                celular
+                                selecao={selecaoProps}
+                            />
+                            {/* Modo de seleção: a lista vira caixas de seleção. Tocar no campo de busca encerra o modo, com a seleção. */}
+                            {selecionando && <BarraSelecao selecao={selecaoProps} />}
                             {doPeriodo.length === 0 ? (
                                 buscaEvento.trim() ? <VazioBuscaEvento termo={buscaEvento} onLimpar={() => setBuscaEvento("")} /> : <VazioPeriodo periodo={periodo} onPeriodo={setPeriodo} />
+                            ) : selecionando ? (
+                                <ul className="flex flex-col gap-3">
+                                    {doPeriodo.map((e) => (
+                                        <li key={e.id}>
+                                            <CardEvento
+                                                evento={e}
+                                                marcavel
+                                                marcado={eventoIds.includes(e.id)}
+                                                onMarcar={() => marcarEvento(e.id)}
+                                                selecionado={false}
+                                                sessao={null}
+                                                onClick={() => {}}
+                                                onEscolherSessao={() => {}}
+                                            />
+                                        </li>
+                                    ))}
+                                </ul>
                             ) : (
                                 <ListaEventosCelular eventos={doPeriodo} onEscolher={(id) => escolherEvento(id)} />
                             )}
@@ -495,7 +532,7 @@ export function ControleDeEntrada() {
 
                     {ativos.length === 0 ? (
                         <Vazio icone={SearchLg} titulo={VAZIO_PERIODO.todos.titulo} descricao={VAZIO_PERIODO.todos.descricao} />
-                    ) : consulta === "ociosa" ? null : consulta === "carregando" ? (
+                    ) : consulta === "ociosa" || (celular && selecionando) ? null : consulta === "carregando" ? (
                         <div className="flex flex-col gap-3" role="status" aria-label="Buscando ingressos…">
                             <span className="flex flex-col gap-1">
                                 <span className="h-5 w-56 animate-pulse rounded bg-tertiary" />

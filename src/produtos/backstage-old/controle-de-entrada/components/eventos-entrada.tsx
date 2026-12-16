@@ -216,20 +216,7 @@ export function PreviaEventos({
         <section aria-labelledby="previa-eventos" className="flex flex-col gap-3">
             <CabecalhoEventos id="previa-eventos" periodo={periodo} onPeriodo={onPeriodo} buscaEvento={buscaEvento} onBuscaEvento={onBuscaEvento} total={eventos.length} selecao={selecao} />
             {/* Modo de seleção: quantos estão marcados e desmarcar todos. Sem "Concluir": ir para a busca recolhe os cards. */}
-            {selecao?.ativo && (
-                <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2" aria-live="polite">
-                    <span className="text-sm text-secondary">
-                        {selecao.ids.length ? <span className="font-semibold text-primary">{TXT_SELECAO.contagem(selecao.ids.length)}</span> : TXT_SELECAO.instrucao}
-                    </span>
-                    <div className="flex items-center gap-2">
-                        {selecao.ids.length > 0 && (
-                            <Button size="sm" color="link-gray" onClick={selecao.onLimpar}>
-                                {TXT_SELECAO.limpar}
-                            </Button>
-                        )}
-                    </div>
-                </div>
-            )}
+            {selecao?.ativo && <BarraSelecao selecao={selecao} />}
             {eventos.length === 0 ? (
                 buscaEvento.trim() ? <VazioBuscaEvento termo={buscaEvento} onLimpar={() => onBuscaEvento("")} /> : <VazioPeriodo periodo={periodo} onPeriodo={onPeriodo} />
             ) : (
@@ -287,6 +274,22 @@ export function PreviaEventos({
                 </div>
             )}
         </section>
+    );
+}
+
+/** Modo de seleção: quantos estão marcados (ou a instrução) e "Desmarcar todos". Desktop e celular. */
+export function BarraSelecao({ selecao }: { selecao: SelecaoEventos }) {
+    return (
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-secondary px-4 py-2" aria-live="polite">
+            <span className="text-sm text-secondary">
+                {selecao.ids.length ? <span className="font-semibold text-primary">{TXT_SELECAO.contagem(selecao.ids.length)}</span> : TXT_SELECAO.instrucao}
+            </span>
+            {selecao.ids.length > 0 && (
+                <Button size="sm" color="link-gray" onClick={selecao.onLimpar} className="min-h-11 md:min-h-0">
+                    {TXT_SELECAO.limpar}
+                </Button>
+            )}
+        </div>
     );
 }
 
@@ -388,9 +391,35 @@ export function CardEvento({
 }
 
 /** Um horário de sessão: aberto vira chip de filtro; ainda fechado fica apagado, com o horário de abertura no tooltip. */
-export function ChipDeSessao({ eventoId, s, sessao, onEscolherSessao }: { eventoId: string; s: SessaoV2; sessao: string | null; onEscolherSessao: (chave: string | null) => void }) {
+export function ChipDeSessao({
+    eventoId,
+    s,
+    sessao,
+    onEscolherSessao,
+    onFechada,
+}: {
+    eventoId: string;
+    s: SessaoV2;
+    sessao: string | null;
+    onEscolherSessao: (chave: string | null) => void;
+    /** Celular: tocar na sessão fechada explica num modal (no desktop é o tooltip). */
+    onFechada?: (s: SessaoV2) => void;
+}) {
     const h = rotuloChipSessao(s);
     if (situacaoSessao(s) !== "em-operacao") {
+        if (onFechada) {
+            return (
+                <button
+                    type="button"
+                    aria-disabled="true"
+                    aria-label={`Sessão ${sessaoDeHoje(s) ? `das ${h}` : `de ${h}`}. Entrada abre ${aberturaNaFrase(s)}`}
+                    onClick={() => onFechada(s)}
+                    className={cx(chip, "shrink-0 opacity-50")}
+                >
+                    {h}
+                </button>
+            );
+        }
         return (
             <Tooltip title={`Entrada abre ${sessaoDeHoje(s) ? `às ${aberturaSessao(s)}` : aberturaComDia(s)}`} placement="top">
                 <TooltipTrigger
@@ -422,12 +451,14 @@ export function LinhaSessoes({
     sessoes,
     sessao,
     onEscolherSessao,
+    onFechada,
     className,
 }: {
     evento: EventoV2;
     sessoes: SessaoV2[];
     sessao: string | null;
     onEscolherSessao: (chave: string | null) => void;
+    onFechada?: (s: SessaoV2) => void;
     className?: string;
 }) {
     const caixa = useRef<HTMLDivElement>(null);
@@ -461,7 +492,7 @@ export function LinhaSessoes({
     return (
         <div ref={caixa} role="group" aria-label={`Sessões de ${evento.nome}`} className={cx("relative flex min-w-0 gap-2", className)}>
             {visiveis.map((s) => (
-                <ChipDeSessao key={s.id} eventoId={evento.id} s={s} sessao={sessao} onEscolherSessao={onEscolherSessao} />
+                <ChipDeSessao key={s.id} eventoId={evento.id} s={s} sessao={sessao} onEscolherSessao={onEscolherSessao} onFechada={onFechada} />
             ))}
             {ocultas > 0 && <MaisSessoes evento={evento} sessoes={sessoes} sessao={sessao} ocultas={ocultas} onEscolherSessao={onEscolherSessao} />}
             {/* Régua invisível: os mesmos chips, para medir quanto cabe (o último é o "+N" com o maior número possível). */}
@@ -499,7 +530,7 @@ export function MaisSessoes({
                     {TXT_SESSOES.rotulo(ocultas)}
                 </AriaButton>
             </Tooltip>
-            <Dropdown.Popover placement="bottom start" className={fechadas.length ? "w-48" : "w-36"}>
+            <Dropdown.Popover placement="bottom start" className={cx("tema-entrada", fechadas.length ? "w-48" : "w-36")}>
                 <p className="px-4 pt-3 pb-1 text-xs font-semibold text-tertiary">{TXT_SESSOES.titulo}</p>
                 <Dropdown.Menu
                     aria-label={`Sessões de ${evento.nome}`}
@@ -641,37 +672,8 @@ export function EventoEscolhidoCelular({
                         </span>
                     </div>
                 </div>
-                {/* Evento de um dia só não mostra sessão: não há o que escolher. */}
-                {doCard.length > 1 && (
-                    <div role="group" aria-label={`Sessões de ${evento.nome}`} className="-mx-3 flex snap-x scroll-px-3 gap-2 overflow-x-auto px-3 [scrollbar-width:none]">
-                        {doCard.map((s) => {
-                            const h = rotuloChipSessao(s);
-                            if (situacaoSessao(s) !== "em-operacao") {
-                                return (
-                                    <button
-                                        key={s.id}
-                                        type="button"
-                                        aria-disabled="true"
-                                        aria-label={`Sessão ${sessaoDeHoje(s) ? `das ${h}` : `de ${h}`}. Entrada abre ${aberturaNaFrase(s)}`}
-                                        onClick={() => setFechada(s)}
-                                        className={cx(chip, "shrink-0 snap-start opacity-50")}
-                                    >
-                                        {h}
-                                    </button>
-                                );
-                            }
-                            const chave = chaveSessao(evento.id, s.id);
-                            const ativo = sessao === chave;
-                            return (
-                                <span key={s.id} className="shrink-0 snap-start">
-                                    <ChipSessao ativo={ativo} aria-label={ativo ? `Sessão das ${h}, selecionada` : `Sessão das ${h}`} onPress={() => onEscolherSessao(ativo ? null : chave)}>
-                                        {h}
-                                    </ChipSessao>
-                                </span>
-                            );
-                        })}
-                    </div>
-                )}
+                {/* Evento de um dia só não mostra sessão. Com várias, a mesma fila do desktop: até onde cabem, e "+N" com todas. */}
+                {doCard.length > 1 && <LinhaSessoes evento={evento} sessoes={doCard} sessao={sessao} onEscolherSessao={onEscolherSessao} onFechada={setFechada} />}
             </div>
             <ModalSessaoFechada sessao={fechada} onFechar={() => setFechada(null)} />
         </motion.section>
@@ -748,6 +750,18 @@ export function CabecalhoEventos({
     const lupa = !aberta && (
         <ButtonUtility size="sm" color="secondary" icon={SearchLg} tooltip={TXT_BUSCA_EVENTO.abrir} aria-label={TXT_BUSCA_EVENTO.abrir} className="size-11 justify-center" onClick={() => setAberta(true)} />
     );
+    const botaoSelecao = selecao && (
+        <ButtonUtility
+            size="sm"
+            color="secondary"
+            icon={CheckSquare}
+            tooltip={selecao.ativo ? TXT_SELECAO.desligar : TXT_SELECAO.ligar}
+            aria-label={selecao.ativo ? TXT_SELECAO.desligar : TXT_SELECAO.ligar}
+            aria-pressed={selecao.ativo}
+            className={cx("size-11 shrink-0 justify-center", selecao.ativo && "bg-active ring-2 ring-fg-primary *:data-icon:text-fg-primary")}
+            onClick={selecao.onAlternarModo}
+        />
+    );
     const campoBusca = (
         <AnimatePresence initial={false}>
             {aberta && (
@@ -806,18 +820,7 @@ export function CabecalhoEventos({
                         {lupa}
                         {campoBusca}
                         {/* Selecionar vários eventos: ao lado da lupa, no mesmo tamanho; ligado, fica marcado. */}
-                        {selecao && (
-                            <ButtonUtility
-                                size="sm"
-                                color="secondary"
-                                icon={CheckSquare}
-                                tooltip={selecao.ativo ? TXT_SELECAO.desligar : TXT_SELECAO.ligar}
-                                aria-label={selecao.ativo ? TXT_SELECAO.desligar : TXT_SELECAO.ligar}
-                                aria-pressed={selecao.ativo}
-                                className={cx("size-11 justify-center", selecao.ativo && "bg-active ring-2 ring-fg-primary *:data-icon:text-fg-primary")}
-                                onClick={selecao.onAlternarModo}
-                            />
-                        )}
+                        {botaoSelecao}
                     </>
                 )}
                 <div className={cx(celular ? "flex w-full items-center gap-2" : "w-60 shrink-0")}>
@@ -838,6 +841,7 @@ export function CabecalhoEventos({
                         </Select>
                     </div>
                     {celular && lupa}
+                    {celular && botaoSelecao}
                 </div>
                 {/* Celular: o campo abre abaixo do seletor, na largura toda. */}
                 {celular && aberta && campoBusca}
