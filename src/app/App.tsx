@@ -25,6 +25,9 @@ import { Questionarios } from '../produtos/backstage/relatorios/pages/Questionar
 import { RelatorioPersonalizado } from '../produtos/backstage/relatorios/pages/RelatorioPersonalizado';
 import { Eventos as BackstageEventos } from '../produtos/backstage/eventos/pages/Eventos';
 import { CriarEvento as BackstageCriarEvento } from '../produtos/backstage/eventos/pages/CriarEvento';
+import { EscolherInicio as SportsEscolherInicio } from '../produtos/backstage/sports-criar-evento/pages/escolher-inicio';
+import { SeusEventos as SportsSeusEventos } from '../produtos/backstage/sports-criar-evento/pages/seus-eventos';
+import { CriarEventoAssistente as SportsCriarEventoAssistente } from '../produtos/backstage/sports-criar-evento/pages/criar-evento-assistente';
 import { VisaoGeralEvento } from '../produtos/backstage/eventos/pages/VisaoGeralEvento';
 import { InformacoesEvento } from '../produtos/backstage/eventos/pages/InformacoesEvento';
 import { Categorias as BackstageCategorias } from '../produtos/backstage/categorias/pages/categorias';
@@ -291,6 +294,11 @@ export default function App() {
         <Route path="/backstage/pacotes/:multieventosId/relatorios" element={<RelatoriosDoMultieventos />} />
         <Route path="/backstage/pacotes/:multieventosId/marketing" element={<MarketingDoMultieventos />} />
         <Route path="/backstage/categorias" element={<BackstageCategorias />} />
+        <Route path="/backstage/sports" element={<SportsSeusEventos />} />
+        <Route path="/backstage/sports/criar-evento" element={<SportsEscolherInicio />} />
+        <Route path="/backstage/sports/criar-evento/assistente" element={<SportsCriarEventoAssistente />} />
+        {/* v0.13: a Versão B (página única) saiu; o endereço antigo leva ao assistente. */}
+        <Route path="/backstage/sports/criar-evento/pagina" element={<Navigate to="/backstage/sports/criar-evento/assistente" replace />} />
         <Route path="/backstage/evento/visao-geral" element={<VisaoGeralEvento />} />
         <Route path="/backstage/informacoes-evento" element={<InformacoesEvento />} />
         <Route path="/backstage/pedidos" element={<PedidosPosCompra />} />
