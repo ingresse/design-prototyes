@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from "react";
 import { comData, eventos, type Evento } from "../../eventos/data/eventos";
 import { GRUPOS, gerarIngressos, normalizar, sessoesDoEvento, type IngressoEntrada, type Plataforma, type Sessao } from "./ingressos-entrada";
+import { reiniciarHistorico } from "./historico-entrada";
 
 /* ------------------------------ Janela de operação ------------------------------ */
 
@@ -210,17 +211,27 @@ const CURADOS: Record<string, Array<Omit<IngressoEntrada, "id" | "sessaoId" | "c
     // Um ingresso só, na última sessão do Festival de Verão (ninguém tem dois ingressos no mesmo dia).
     "52110": [
         { nome: "Lucas Prado", email: "lucas.prado@email.com", documento: "614.205.873-18", plataforma: "app", ...grupo("pista-premium", "premium-inteira"), validacao: null, sufixo: "909", sessao: "s3" },
+        // Histórico (16/12/2026): validado na catraca, desfeito pelo suporte; volta a poder validar.
+        { nome: "Camila Brandão", email: "camila.brandao@email.com", documento: "391.076.215-88", plataforma: "site", ...grupo("pista", "pista-meia"), validacao: null, sufixo: "921" },
+        // Titular com três ingressos, em dias diferentes (CEV3-11): hoje aqui, amanhã no Jazz e na Cantata.
+        { nome: "Paulo Rezende", email: "paulo.rezende@email.com", documento: "684.209.531-76", plataforma: "site", ...grupo("pista-premium", "premium-inteira"), validacao: null, sufixo: "923", sessao: "s2" },
     ],
     // Mesma pessoa em dois eventos diferentes, em dias diferentes (online hoje; lista de promoter no dia 20).
     "48213": [
         { nome: "Mariana Duarte", email: "mariana.duarte@email.com", documento: "318.402.557-21", plataforma: "site", ...grupo("pista", "pista-inteira"), validacao: null, sufixo: "901" },
         // Mesma pessoa em dois eventos, em dias diferentes (online hoje; PDV no dia 16).
         { nome: "Rafael Monteiro", email: "rafael.monteiro@email.com", documento: "227.915.648-03", plataforma: "app", ...grupo("pista-premium", "premium-inteira"), validacao: null, sufixo: "902" },
+        // Histórico (16/12/2026): validado manualmente no Backstage pelo suporte.
+        { nome: "Gabriel Fontes", email: "gabriel.fontes@email.com", documento: "248.551.930-17", plataforma: "site", ...grupo("pista", "pista-inteira"), validacao: { em: emHoras(-40 / 60), canal: "backstage", por: "Júlia (Suporte)" }, sufixo: "920" },
+        // Transferência pendente: enviada pelo titular há pouco mais de 3 h, ainda não aceita. Não valida.
+        { nome: "Thiago Moura", email: "thiago.moura@email.com", documento: "507.623.418-09", plataforma: "app", ...grupo("pista-premium", "premium-meia"), validacao: null, sufixo: "922", transferencia: { paraNome: "Bruna Távora", paraEmail: "bruna.tavora@email.com", enviadaEm: emHoras(-190 / 60) } },
     ],
     "53235": [{ nome: "Mariana Duarte", email: "mariana.duarte@email.com", documento: "318.402.557-21", plataforma: "cortesia", ...grupo("camarote", "camarote-open-bar"), validacao: null, sufixo: "904" }],
     "53200": [{ nome: "Rafael Monteiro", email: "rafael.monteiro@email.com", documento: "227.915.648-03", plataforma: "pdv", ...grupo("pista", "pista-meia"), validacao: null, sufixo: "903" }],
     // Um resultado só, já validado.
     "51027": [
+        // Disponível para validar, sem nenhum registro no histórico (estado vazio).
+        { nome: "Renata Siqueira", email: "renata.siqueira@email.com", documento: "135.884.207-42", plataforma: "bilheteria", ...grupo("pista", "pista-inteira"), validacao: null, sufixo: "926" },
         { nome: "Otávio Lemos", email: "otavio.lemos@email.com", documento: "406.118.392-70", plataforma: "bilheteria", ...grupo("pista", "pista-inteira"), validacao: { em: emHoras(-0.5), canal: "app", por: "Carla (Portão 1)" }, sufixo: "905" },
     ],
     // Só em eventos fora da busca: não aparece.
@@ -230,7 +241,11 @@ const CURADOS: Record<string, Array<Omit<IngressoEntrada, "id" | "sessaoId" | "c
         { nome: "Marcelo Tavares", email: "marcelo.tavares@email.com", documento: "702.448.193-55", plataforma: "site", ...grupo("camarote", "camarote-open-bar"), validacao: null, sufixo: "910" },
         { nome: "Marcelo Tavares", email: "marcelo.tavares@email.com", documento: "702.448.193-55", plataforma: "site", ...grupo("pista", "pista-inteira"), validacao: null, sufixo: "911", sessao: "s2" },
     ],
-    "48230": [{ nome: "Beatriz Nogueira", email: "beatriz.nogueira@email.com", documento: "519.730.284-66", plataforma: "app", ...grupo("pista-premium", "premium-meia"), validacao: null, sufixo: "907" }],
+    "48230": [
+        { nome: "Beatriz Nogueira", email: "beatriz.nogueira@email.com", documento: "519.730.284-66", plataforma: "app", ...grupo("pista-premium", "premium-meia"), validacao: null, sufixo: "907" },
+        { nome: "Paulo Rezende", email: "paulo.rezende@email.com", documento: "684.209.531-76", plataforma: "app", ...grupo("pista", "pista-inteira"), validacao: null, sufixo: "924" },
+    ],
+    "53020": [{ nome: "Paulo Rezende", email: "paulo.rezende@email.com", documento: "684.209.531-76", plataforma: "bilheteria", ...grupo("pista", "pista-meia"), validacao: null, sufixo: "925" }],
 };
 
 /**
@@ -334,6 +349,7 @@ export function atualizarIngressos(eventoId: string, fn: (lista: IngressoEntrada
 /** Reinicia a experiência: descarta validações e desfazimentos feitos e volta aos ingressos iniciais. */
 export function reiniciarIngressos() {
     store.clear();
+    reiniciarHistorico();
     versao++;
     ouvintes.forEach((o) => o());
 }

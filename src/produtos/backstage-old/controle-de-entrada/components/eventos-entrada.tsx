@@ -117,6 +117,13 @@ export const CENARIOS: Array<{ rotulo: string; termo?: string; evento?: string; 
     { evento: "52110", sessao: chaveSessao("52110", "s2"), rotulo: "Só filtros: uma sessão" },
     { termo: "Beatriz Nogueira", rotulo: "Ingresso de amanhã (ainda fechado)" },
     { termo: "Marcelo Tavares", rotulo: "Réveillon: 31 e 01" },
+    // Detalhes e histórico (16/12/2026)
+    { termo: "Renata Siqueira", rotulo: "Disponível, sem histórico" },
+    { termo: "Otávio Lemos", rotulo: "Validado pelo app" },
+    { termo: "Gabriel Fontes", rotulo: "Validado no Backstage" },
+    { termo: "Camila Brandão", rotulo: "Validação desfeita" },
+    { termo: "Thiago Moura", rotulo: "Transferência pendente" },
+    { termo: "Paulo Rezende", rotulo: "3 ingressos e buscas de vários operadores" },
 ];
 
 /* ------------------------- Prévia dos eventos em operação ------------------------- */

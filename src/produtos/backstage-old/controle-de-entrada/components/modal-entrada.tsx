@@ -1,7 +1,7 @@
 import { XClose } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { Button } from "@/components/base/buttons/button";
-import { quemValidou, rotuloValidacao, type IngressoEntrada } from "../data/ingressos-entrada";
+import { NO_CANAL, quemValidou, rotuloValidacao, type IngressoEntrada } from "../data/ingressos-entrada";
 
 export type AcaoEntrada = "validar" | "desfazer";
 
@@ -55,7 +55,7 @@ export function ModalEntrada({ pedido, onCancelar, onConfirmar }: Props) {
                                     <>
                                         <dt className="text-tertiary">Validado</dt>
                                         <dd className="text-primary tabular-nums">
-                                            {rotuloValidacao(ingresso.validacao.em)}, {ingresso.validacao.canal === "app" ? "no app" : "no Backstage"} ({quemValidou(ingresso.validacao.por)})
+                                            {rotuloValidacao(ingresso.validacao.em)}, {NO_CANAL[ingresso.validacao.canal]} ({quemValidou(ingresso.validacao.por)})
                                         </dd>
                                     </>
                                 )}

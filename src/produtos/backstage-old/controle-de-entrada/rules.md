@@ -3,7 +3,7 @@
 > **Rota:** `/backstage-old/controle-de-entrada`. Os links antigos (`…/v2`, `…/v2/evento`, `…/v3`) levam para ela.
 > **No menu:** menu da organização › Entrada. O menu do evento voltou a ter só "Gerenciamento de cotas" (sem o grupo Operação).
 > **Versão em uso:** uma só, desde 14/12/2026: a antiga V3 (CEV3), que segue para validação e teste. A V1 e a V2 foram apagadas do código; as regras CEN e CEV2 abaixo ficam porque a tela atual herda delas tudo o que a V3 não muda.
-> **Revisado em:** 2026-12-14
+> **Revisado em:** 2026-12-16
 
 ## O que é
 
@@ -139,6 +139,21 @@ peças que vinham da V2 ficaram em `components/eventos-entrada.tsx`.
 - Os textos são do agente de writing, menos o formato "14/12 às 16h", que veio do pedido.
 - Em aberto:
   - O agente de writing sugeriu escrever, no card escolhido, "Toque de novo para buscar em todos". Isso mexe no card da V2 e ainda não entrou.
+
+## Detalhes do ingresso, transferência pendente e histórico (16/12/2026)
+
+Feedback do time de Operações: identificar por que um ingresso não entra e o que aconteceu com ele, sem sair da lista.
+Tudo na tela atual, no mesmo link; busca, recolhimento de eventos e sessões, validar e desfazer não mudam. Copy do
+agente de Writing (ux-copy).
+
+- **CEV3-13** Transferência pendente (o titular enviou o ingresso e o destinatário ainda não aceitou). O ingresso continua no nome de quem enviou e aparece na busca por essa pessoa (nome, CPF ou código); o destinatário ainda não é titular e não entra na busca. Na linha: badge "Transferência pendente" (warning) ao lado do nome e, no lugar de "Validar entrada", o botão bloqueado "Validação bloqueada" (ícone de transferência, `aria-disabled`), com "A transferência precisa ser aceita ou cancelada no app." embaixo. Tocar no botão bloqueado abre os detalhes do ingresso. Leitor de tela: "Validar entrada de {nome} indisponível. Transferência pendente: precisa ser aceita ou cancelada no app." O Backstage não cancela a transferência. A simulação "Validar um ingresso pelo app" pula esses ingressos. _(data/ingressos-entrada.ts `Transferencia`, components/linha-ingresso.tsx `TXT_TRANSFERENCIA`)_
+- **CEV3-14** "Detalhes" em cada resultado (botão terciário): à esquerda da ação principal no desktop e embaixo dela no tablet e no celular (aria-label "Ver detalhes do ingresso de {nome}"). Abre a meia tela lateral "Detalhes do ingresso" (600 px; no celular, a tela toda), no desenho da meia tela de Cortesias (Detalhes do pedido): por cima da lista, que mantém busca, recorte, filtro de status e página. Fecha pelo X ("Fechar detalhes do ingresso"), Esc ou clique fora. Só consulta: validar e desfazer continuam na linha. Cada ingresso abre na aba "Detalhes". _(components/detalhes-ingresso.tsx, pages/controle-de-entrada.tsx)_
+- **CEV3-15** Aba "Detalhes": Status primeiro (badge: Não validado, Validado, Transferência pendente, Entrada ainda fechada); com transferência, o aviso "Transferência pendente" com o que dizer ao participante (quem recebeu: aceitar no app; quem enviou: cancelar no app) e a nota de que o Backstage não cancela; depois Titular (nome, e-mail, CPF), Ingresso (ingresso, origem, código), Evento e sessão (evento, ID, sessão), Transferência quando houver (Enviada por, Para com nome e e-mail, Enviada em, Aceite "Aguardando {destinatário} aceitar") e Validação (canal, data e hora, validado por; sem validação, "Este ingresso ainda não foi validado.").
+- **CEV3-16** Aba "Histórico de atividades" (com a contagem; o agente de writing sugeriu só "Histórico", ficou o nome do pedido). Linha do tempo, do mais recente para o mais antigo, com filtro Tudo, Validações e Buscas. Registros: busca pelo CPF, pelo nome e pelo código; validado no Backstage, no app e na catraca; validação desfeita; transferência enviada. Cada um: rótulo, "{quem} · {canal} · {quando}" (validações sem o canal, que já está no rótulo) e o complemento (termo buscado, "Encontrou N ingressos desta pessoa", destinatário). Buscas e validações se diferenciam: busca com lupa em contorno neutro e título mais leve; validação com ícone de sucesso em fundo verde; desfeita com ícone de desfazer em fundo amarelo. Busca por nome ou CPF fica no titular (ligada pelo CPF) e aparece em todos os ingressos da pessoa; só a busca pelo código aponta o ingresso. Nota fixa: "Buscas por nome ou CPF aparecem em todos os ingressos do titular. Não indicam que este ingresso foi aberto ou validado." Vazios: "Nenhuma atividade ainda" / "Nenhuma validação" / "Nenhuma busca", com "Ver tudo" nos filtros. _(data/historico-entrada.ts)_
+- **CEV3-17** O que se faz no protótipo entra no histórico na hora: cada busca (um registro por pessoa encontrada, por "Você" no Backstage), validar e desfazer na linha e as mudanças simuladas do app. Entrar pelo menu reinicia o histórico junto com os ingressos (CEV3-09).
+- **CEV3-18** Cenários (Shift+D › Cenários da busca), todos em eventos de hoje, menos os outros ingressos do Paulo: Renata Siqueira (Baile da Ilha, disponível, sem histórico), Otávio Lemos (validado pelo app), Gabriel Fontes (Sunset Festival, validado no Backstage pelo suporte, depois de buscar pelo CPF), Camila Brandão (Festival de Verão, validada na catraca, desfeita pelo suporte e buscada de novo: volta a validar), Thiago Moura (Sunset Festival, transferência para Bruna Távora pendente há pouco mais de 3 h) e Paulo Rezende (três ingressos em dias diferentes, hoje no Festival de Verão, amanhã no Jazz no Parque e na Cantata de Natal, com buscas de Carla, Rafael, Júlia e uma busca pelo código do ingresso de hoje). Nomes fora da lista sorteada, sem repetir ninguém no mesmo dia (CEV3-10 e CEV3-11). _(data/entrada-v2.ts `CURADOS`, data/historico-entrada.ts, components/eventos-entrada.tsx `CENARIOS`)_
+- Sem QR Code nesta etapa.
+- Hipóteses a validar com engenharia: existem logs de busca (termo, operador, canal, hora) e de validação, incluindo a catraca; a transferência expõe destinatário, data de envio e status do aceite; a transferência pendente não expira sozinha; a busca não acha o destinatário antes do aceite.
 
 ## Hipóteses do experimento
 

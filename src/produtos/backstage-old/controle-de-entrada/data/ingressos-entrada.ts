@@ -4,7 +4,7 @@
  */
 
 export type Plataforma = "site" | "app" | "bilheteria" | "pdv" | "cortesia";
-export type CanalValidacao = "backstage" | "app";
+export type CanalValidacao = "backstage" | "app" | "catraca";
 
 export interface Validacao {
     /** Data e hora em ISO. */
@@ -27,6 +27,19 @@ export interface IngressoEntrada {
     tipo: string;
     codigo: string;
     validacao: Validacao | null;
+    /**
+     * Transferência iniciada pelo titular e ainda não aceita (PROPOSTA, 16/12/2026; a confirmar com engenharia).
+     * Enquanto pendente, o ingresso continua no nome de quem enviou, aparece na busca por essa pessoa e não valida.
+     */
+    transferencia?: Transferencia | null;
+}
+
+export interface Transferencia {
+    /** Destinatário: ainda não é titular, por isso não entra na busca. */
+    paraNome: string;
+    paraEmail: string;
+    /** Data e hora do envio, em ISO. */
+    enviadaEm: string;
 }
 
 export interface Sessao {
@@ -46,7 +59,17 @@ export const ROTULO_PLATAFORMA: Record<Plataforma, string> = {
 export const ROTULO_CANAL: Record<CanalValidacao, string> = {
     backstage: "Backstage",
     app: "App de validação",
+    catraca: "Catraca",
 };
+
+/** Status curto na linha e no resumo: "Validado no app", "Validado no Backstage", "Validado na catraca". */
+export const ROTULO_VALIDADO: Record<CanalValidacao, string> = {
+    backstage: "Validado no Backstage",
+    app: "Validado no app",
+    catraca: "Validado na catraca",
+};
+/** Para frases: "no app", "no Backstage", "na catraca". */
+export const NO_CANAL: Record<CanalValidacao, string> = { backstage: "no Backstage", app: "no app", catraca: "na catraca" };
 
 /** Grupos (setores) e os tipos de ingresso de cada um. */
 export const GRUPOS: Array<{

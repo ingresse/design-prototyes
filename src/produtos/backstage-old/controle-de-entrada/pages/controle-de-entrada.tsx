@@ -12,6 +12,8 @@ import { cx } from "@/utils/cx";
 import { BackstageLayout } from "../../components/Backstage";
 import { LinhaCarregando, LinhaIngresso, type EstadoLinha } from "../components/linha-ingresso";
 import { ModalEntrada, type AcaoEntrada } from "../components/modal-entrada";
+import { DetalhesIngresso } from "../components/detalhes-ingresso";
+import { registrar, tipoDaBusca } from "../data/historico-entrada";
 import { PainelSimulacao, type Simulacao } from "../components/painel-simulacao";
 import { CabecalhoEntrada, TemaEntrada } from "../components/ui-entrada";
 import {
@@ -202,6 +204,35 @@ export function ControleDeEntrada() {
     const safePage = Math.min(page, totalPages - 1);
     const visiveis = filtrados.slice(safePage * pageSize, safePage * pageSize + pageSize);
 
+    /* ------------------------- Detalhes do ingresso (meia tela) ------------------------- */
+
+    /** Ingresso aberto na meia tela. Lido de novo dos resultados a cada render, para refletir validações feitas. */
+    const [detalhe, setDetalhe] = useState<{ id: string; foco?: "transferencia" } | null>(null);
+    const resultadoDetalhe = detalhe ? resultados.find((r) => r.ingresso.id === detalhe.id) : undefined;
+
+    // Toda busca feita aqui entra no histórico de quem ela encontrou (um registro por pessoa, ligado pelo CPF).
+    // Busca pelo código aponta o ingresso. Termos curtos ou só filtros não contam como busca.
+    const ultimaBusca = useRef("");
+    useEffect(() => {
+        if (!buscado || consulta !== "ok" || ultimaBusca.current === buscado) return;
+        ultimaBusca.current = buscado;
+        const porPessoa = new Map<string, typeof resultados>();
+        for (const r of resultados) porPessoa.set(r.ingresso.documento, [...(porPessoa.get(r.ingresso.documento) ?? []), r]);
+        porPessoa.forEach((lista, documento) => {
+            const tipo = tipoDaBusca(buscado, lista[0].ingresso);
+            registrar({
+                tipo,
+                por: "Você",
+                canal: "backstage",
+                documento,
+                termo: buscado,
+                encontrados: lista.length,
+                ingressoId: tipo === "busca-codigo" ? lista[0].ingresso.id : undefined,
+            });
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [buscado, consulta]);
+
     /* --------------------------------- Filtros --------------------------------- */
 
     const eventoSel = eventoId ? ativos.find((e) => e.id === eventoId) : undefined;
@@ -255,18 +286,20 @@ export function ControleDeEntrada() {
             }
             if (statusRef.current !== "todos") setRetidos((s) => new Set(s).add(ingresso.id));
             atualizar(eventoId, ingresso.id, { validacao: validar ? { em: new Date().toISOString(), canal: "backstage", por: "Você" } : null });
+            registrar({ tipo: validar ? "validacao-backstage" : "validacao-desfeita", por: "Você", canal: "backstage", documento: ingresso.documento, ingressoId: ingresso.id });
             setEstado(ingresso.id, null);
         }, ATRASO_ACAO);
     };
 
     const mudarPeloApp = (validar: boolean) => {
-        const alvo = visiveis.find((r) => !estados[r.ingresso.id] && (validar ? !r.ingresso.validacao : Boolean(r.ingresso.validacao)));
+        const alvo = visiveis.find((r) => !estados[r.ingresso.id] && !r.ingresso.transferencia && (validar ? !r.ingresso.validacao : Boolean(r.ingresso.validacao)));
         if (!alvo) {
             toast(validar ? "Não há ingresso para validar nesta busca" : "Não há validação para desfazer nesta busca");
             return;
         }
         if (status !== "todos") setRetidos((s) => new Set(s).add(alvo.ingresso.id));
         atualizar(alvo.evento.id, alvo.ingresso.id, { validacao: validar ? { em: new Date().toISOString(), canal: "app", por: OPERADOR_APP_SIMULADO } : null });
+        registrar({ tipo: validar ? "validacao-app" : "validacao-desfeita", por: OPERADOR_APP_SIMULADO, canal: "app", documento: alvo.ingresso.documento, ingressoId: alvo.ingresso.id });
         setDestaques((s) => new Set(s).add(alvo.ingresso.id));
         window.setTimeout(() => setDestaques((s) => { const n = new Set(s); n.delete(alvo.ingresso.id); return n; }), 3600);
         toast.info(validar ? `Entrada de ${alvo.ingresso.nome} validada no app` : `Validação de ${alvo.ingresso.nome} desfeita no app`, { description: `Por ${OPERADOR_APP_SIMULADO}, agora` });
@@ -510,6 +543,7 @@ export function ControleDeEntrada() {
                                     desenho={simulacao.desenho}
                                     evento={{ nome: r.evento.nome, id: r.evento.id, sessao: rotuloSessaoV2(r.sessao), capa: r.evento.capa }}
                                     entradaFechada={entradaAberta(r.sessao) ? undefined : { rotulo: `Abre ${aberturaComDia(r.sessao)}`, onInfo: () => setInfoFechada(r.sessao) }}
+                                    onDetalhes={(foco) => setDetalhe({ id: r.ingresso.id, foco })}
                                     onAlternar={(v) =>
                                         estados[r.ingresso.id]?.startsWith("erro")
                                             ? alternar(r.ingresso, r.evento.id, v)
@@ -537,6 +571,20 @@ export function ControleDeEntrada() {
                 </main>
 
                 <ModalSessaoFechada sessao={infoFechada} paraValidar onFechar={() => setInfoFechada(null)} />
+                <DetalhesIngresso
+                    aberto={
+                        resultadoDetalhe
+                            ? {
+                                  ingresso: resultadoDetalhe.ingresso,
+                                  evento: resultadoDetalhe.evento,
+                                  sessao: rotuloSessaoV2(resultadoDetalhe.sessao),
+                                  entradaFechada: entradaAberta(resultadoDetalhe.sessao) ? undefined : `Entrada abre ${aberturaComDia(resultadoDetalhe.sessao)}`,
+                              }
+                            : null
+                    }
+                    foco={detalhe?.foco}
+                    onFechar={() => setDetalhe(null)}
+                />
                 <ModalEntrada
                     pedido={pedido}
                     onCancelar={() => setPedido(null)}

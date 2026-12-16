@@ -1,8 +1,9 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { AlertCircle, Calendar, CheckCircle, Clock, FlipBackward } from "@untitledui/icons";
+import { AlertCircle, Calendar, CheckCircle, Clock, FlipBackward, SwitchHorizontal01 } from "@untitledui/icons";
+import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
-import { ROTULO_PLATAFORMA, quemValidou, rotuloValidacao, type IngressoEntrada } from "../data/ingressos-entrada";
+import { ROTULO_PLATAFORMA, ROTULO_VALIDADO, quemValidou, rotuloValidacao, type IngressoEntrada } from "../data/ingressos-entrada";
 
 export type EstadoLinha = "validando" | "desfazendo" | "erro-validar" | "erro-desfazer" | null;
 
@@ -19,6 +20,8 @@ interface Props {
     evento?: EventoDaLinha;
     /** Ingresso de sessão cuja entrada ainda não abriu (PROPOSTA): no lugar de validar, quando abre; tocar explica. */
     entradaFechada?: { rotulo: string; onInfo: () => void };
+    /** Abre a meia tela "Detalhes do ingresso" (16/12/2026). Com `foco`, ela abre direto num bloco (ex.: a transferência). */
+    onDetalhes?: (foco?: "transferencia") => void;
 }
 
 export interface EventoDaLinha {
@@ -34,7 +37,15 @@ export type DesenhoLinha = "colunas" | "hover";
 
 /** Grade do desenho "hover": sem coluna de status; a coluna da ação (200 px) mostra o botão ou o validado. */
 export const GRADE_LINHA_HOVER =
-    "grid grid-cols-1 items-center gap-y-3 md:grid-cols-[minmax(0,1fr)_200px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_200px]";
+    "grid grid-cols-1 items-center gap-y-3 md:grid-cols-[minmax(0,1fr)_200px] md:gap-6 xl:grid-cols-[minmax(0,1fr)_auto]";
+
+/** Copy do agente de Writing (16/12/2026). */
+export const TXT_TRANSFERENCIA = {
+    badge: "Transferência pendente",
+    botao: "Validação bloqueada",
+    motivo: "A transferência precisa ser aceita ou cancelada no app.",
+    leitor: (nome: string) => `Validar entrada de ${nome} indisponível. Transferência pendente: precisa ser aceita ou cancelada no app.`,
+};
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -50,9 +61,42 @@ const LARGURA_ACAO = "w-[156px] shrink-0";
  * título em 14 medium e linha de apoio em 14 tertiary. Três colunas: pessoa, ingresso e entrada.
  * A coluna da entrada tem largura fixa, para a linha não mudar de tamanho entre os estados.
  */
-export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlternar, desenho = "colunas", evento, entradaFechada }: Props) {
+export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlternar, desenho = "colunas", evento, entradaFechada, onDetalhes }: Props) {
     const reduzir = useReducedMotion();
     const erro = estado === "erro-validar" || estado === "erro-desfazer";
+    /** Transferência pendente: não valida; tocar no botão bloqueado abre a meia tela no bloco da transferência. */
+    const emTransferencia = Boolean(ingresso.transferencia) && !ingresso.validacao;
+    const badge = emTransferencia && (
+        <Badge size="sm" type="pill-color" color="warning" className="shrink-0">
+            {TXT_TRANSFERENCIA.badge}
+        </Badge>
+    );
+    const bloqueado = emTransferencia && (
+        <div className="flex w-full flex-col items-stretch gap-1.5 md:w-[200px]">
+            <button
+                type="button"
+                aria-disabled="true"
+                onClick={() => onDetalhes?.("transferencia")}
+                aria-label={TXT_TRANSFERENCIA.leitor(ingresso.nome)}
+                className="inline-flex min-h-11 w-full shrink-0 cursor-not-allowed items-center justify-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold whitespace-nowrap text-tertiary ring-1 ring-border-secondary ring-inset outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2 md:min-h-10"
+            >
+                <SwitchHorizontal01 className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                {TXT_TRANSFERENCIA.botao}
+            </button>
+            <span className="text-sm text-tertiary">{TXT_TRANSFERENCIA.motivo}</span>
+        </div>
+    );
+    const detalhes = onDetalhes && (
+        <Button
+            size="md"
+            color="tertiary"
+            className="min-h-11 w-full shrink-0 md:min-h-0 md:w-[200px] xl:w-auto"
+            aria-label={`Ver detalhes do ingresso de ${ingresso.nome}`}
+            onClick={() => onDetalhes()}
+        >
+            Detalhes
+        </Button>
+    );
 
     return (
         <div
@@ -78,7 +122,10 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             {evento && (
                 <div className="relative -mx-4 flex min-w-0 flex-col divide-y divide-secondary md:hidden">
                     <div className="flex min-w-0 flex-col gap-1 px-4 pb-3">
-                        <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
+                        <span className="flex min-w-0 items-center gap-2">
+                            <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
+                            {badge}
+                        </span>
                         <span className="truncate text-sm text-tertiary">{ingresso.email}</span>
                         <span className="truncate text-sm text-tertiary tabular-nums">CPF {ingresso.documento}</span>
                     </div>
@@ -103,7 +150,10 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
 
             {/* Tablet (e celular da V1): só o que a portaria confere (nome, ingresso, CPF e código), em três linhas. */}
             <div className={cx("relative min-w-0 flex-col xl:hidden", evento ? "hidden md:flex" : "flex")}>
-                <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
+                <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
+                    {badge}
+                </span>
                 <span className="truncate text-sm text-secondary">
                     {ingresso.grupo} · {ingresso.tipo}
                 </span>
@@ -117,7 +167,10 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             {/* A partir de 1280 px: pessoa e ingresso lado a lado, cada um em três linhas (nome, e-mail, CPF · ingresso, origem, código), 4 px entre as linhas e 60 px entre as colunas. */}
             <div className={cx("relative hidden min-w-0 xl:grid", evento ? "grid-cols-[minmax(0,240px)_minmax(0,220px)_minmax(0,1fr)] gap-x-6" : "grid-cols-[260px_minmax(0,1fr)] gap-x-[60px]")}>
                 <div className="flex min-w-0 flex-col gap-1">
-                    <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
+                    <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-sm font-medium text-primary">{ingresso.nome}</span>
+                        {badge}
+                    </span>
                     <span className="truncate text-sm text-tertiary">{ingresso.email}</span>
                     <span className="truncate text-sm text-tertiary tabular-nums">CPF {ingresso.documento}</span>
                 </div>
@@ -144,17 +197,26 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
             </div>
 
             {desenho === "hover" ? (
-                <div className={cx("relative flex items-center md:justify-end md:border-0 md:pt-0", evento && ingresso.validacao ? "-mx-4 border-t border-secondary px-4 pt-3 md:mx-0 md:px-0" : "pt-1")}>
+                <div
+                    className={cx(
+                        "relative flex flex-col items-stretch gap-2 md:items-end md:border-0 md:pt-0 xl:flex-row xl:items-center xl:justify-end xl:gap-3",
+                        evento && ingresso.validacao ? "-mx-4 border-t border-secondary px-4 pt-3 md:mx-0 md:px-0" : "pt-1",
+                    )}
+                >
+                    {/* Detalhes: ação secundária, à esquerda da principal no desktop e embaixo dela no tablet e no celular. */}
+                    {detalhes && <div className="order-last xl:order-first">{detalhes}</div>}
                     <AnimatePresence mode="wait" initial={false}>
                         <motion.div
-                            key={ingresso.validacao ? "validado" : "pendente"}
-                            className="flex w-full flex-col items-stretch gap-1 md:items-end"
+                            key={ingresso.validacao ? "validado" : emTransferencia ? "transferencia" : "pendente"}
+                            className="flex w-full flex-col items-stretch gap-1 md:items-end xl:w-auto"
                             initial={reduzir ? false : { opacity: 0, scale: 0.97 }}
                             animate={{ opacity: 1, scale: 1 }}
                             exit={reduzir ? undefined : { opacity: 0, scale: 0.97 }}
                             transition={{ duration: 0.18, ease: EASE }}
                         >
-                            {entradaFechada && !ingresso.validacao ? (
+                            {emTransferencia ? (
+                                bloqueado
+                            ) : entradaFechada && !ingresso.validacao ? (
                                 <button
                                     type="button"
                                     aria-disabled="true"
@@ -221,7 +283,9 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
 
             {/* Ação: Validar entrada ou Desfazer, com a mesma largura, para a coluna não mudar entre os estados. */}
             <div className="relative flex items-center justify-end">
-                {ingresso.validacao ? (
+                {emTransferencia ? (
+                    bloqueado
+                ) : ingresso.validacao ? (
                     <Button
                         size="md"
                         color="tertiary"
@@ -266,7 +330,7 @@ function ValidadoComDesfazer({ ingresso, estado, onDesfazer }: { ingresso: Ingre
             <span className="flex min-w-0 items-center gap-2 self-center md:self-start" title={`Validado por ${quemValidou(v.por)}`}>
                 <CheckCircle className="size-5 shrink-0 text-fg-success-primary" aria-hidden="true" />
                 <span className="flex min-w-0 flex-col leading-tight">
-                    <span className="truncate text-sm font-medium text-primary">{v.canal === "app" ? "Validado no app" : "Validado no Backstage"}</span>
+                    <span className="truncate text-sm font-medium text-primary">{ROTULO_VALIDADO[v.canal]}</span>
                     <span className="truncate text-sm text-tertiary tabular-nums">{rotuloValidacao(v.em)}</span>
                 </span>
             </span>
@@ -293,7 +357,7 @@ function ValidadoComDesfazer({ ingresso, estado, onDesfazer }: { ingresso: Ingre
  */
 function ValidadoQueDesfaz({ ingresso, estado, onDesfazer }: { ingresso: IngressoEntrada; estado: EstadoLinha; onDesfazer: () => void }) {
     const v = ingresso.validacao!;
-    const onde = v.canal === "app" ? "Validado no app" : "Validado no Backstage";
+    const onde = ROTULO_VALIDADO[v.canal];
     const quando = rotuloValidacao(v.em);
     const desfazendo = estado === "desfazendo";
     const erro = estado === "erro-desfazer";
@@ -368,7 +432,7 @@ function Status({ ingresso, estado }: { ingresso: IngressoEntrada; estado: Estad
             <div className="flex min-w-0 flex-col">
                 {/* Quem validou fica no título (passar o mouse). */}
                 <span className="truncate text-sm font-medium text-primary" title={`Validado por ${quemValidou(v.por)}`}>
-                    {v.canal === "app" ? "Validado no app" : "Validado no Backstage"}
+                    {ROTULO_VALIDADO[v.canal]}
                 </span>
                 <span className="truncate text-sm text-tertiary tabular-nums">{rotuloValidacao(v.em)}</span>
                 {estado === "erro-desfazer" && (
