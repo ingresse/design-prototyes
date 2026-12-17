@@ -207,8 +207,8 @@ export function CampoDoMapa({
                         "min-h-56 rounded-xl border bg-secondary sm:h-44 sm:min-h-0",
                         "transition-[height] duration-200 motion-reduce:transition-none",
                         semEscolha ? "border-dashed border-primary" : "border-solid border-primary",
-                        // Com mapa, o quadro larga a altura fixa e toma a do recorte (EVT-209).
-                        mostrarMapa && "rounded-2xl min-h-0 sm:h-auto",
+                        // O quadro não muda de altura quando o mapa entra: a imagem é que se encaixa nele (EVT-209).
+                        mostrarMapa && "rounded-2xl",
                         sobre && "ring-2 ring-brand ring-inset",
                     )}
                     data-map-filled={mostrarMapa || undefined}
@@ -384,25 +384,27 @@ function EscolhaDoMapa({ onEscolher, escolha }: { onEscolher: (lado: "imagem" | 
  * `overflow-hidden` do quadro, e assim ele fica igual ao mapa da tela de compra, que também vai de ponta a ponta.
  *
  * Deitado, o nome e as ações ficam ao lado. Em pé não cabem: a imagem comeria a linha toda e sobraria uma tira
- * para o nome, então o mapa fica em cima, da largura toda, e as informações embaixo. Desde 17/12/2026 a camada
- * fica em fluxo nos dois tamanhos e é ela que dá a altura do quadro, que segue a proporção do recorte (EVT-209).
+ * para o nome, então o mapa fica em cima, do que sobra de altura, e as informações embaixo. Desde 17/12/2026 a
+ * camada fica em fluxo nos dois tamanhos, esticada na altura do quadro, que não muda quando o mapa entra: quem
+ * se encaixa é a imagem, na proporção dela (EVT-209).
  */
 function MapaEscolhido({ imagem, aparecer, onTrocar, onRemover }: { imagem: ImagemDoMapa; aparecer: boolean; onTrocar: () => void; onRemover: () => void }) {
     return (
         <div
             className={cx(
-                "flex w-full flex-col items-stretch sm:flex-row sm:items-center",
+                "flex w-full flex-col items-stretch self-stretch sm:flex-row sm:items-center",
                 // O fade só roda quando o mapa acabou de ser escolhido: um evento que já abre com mapa mostra o
                 // quadro pronto, sem nada piscando no carregamento.
                 aparecer && "animate-in fade-in duration-200",
             )}
         >
-            {/* A imagem entra na proporção do recorte: no celular até 20 rem de altura, no desktop até 28 rem e
-                60% da largura do campo, para o nome e as ações terem espaço ao lado (EVT-209). */}
+            {/* A imagem se encaixa inteira no quadro, na proporção dela: no desktop toma a altura do quadro e no
+                máximo 60% da largura, para o nome e as ações terem espaço ao lado; no celular, o que sobra de
+                altura acima da faixa de informações (EVT-209). */}
             <img
                 src={imagem.url}
                 alt="Pré-visualização do mapa"
-                className="mx-auto h-auto w-auto max-h-80 max-w-full object-contain sm:mx-0 sm:max-h-[28rem] sm:max-w-[60%]"
+                className="mx-auto min-h-0 w-auto max-w-full flex-1 object-contain sm:mx-0 sm:h-full sm:max-w-[60%] sm:flex-none"
             />
             <div className="flex w-full min-w-0 items-center gap-3 border-t border-secondary px-3 py-2 sm:w-auto sm:flex-1 sm:self-center sm:border-t-0 sm:px-4 sm:py-0">
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-primary">{imagem.nome}</span>

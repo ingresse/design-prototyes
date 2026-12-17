@@ -239,11 +239,13 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     único do futebol e para a regra do recorrente (`evento-recorrente/rules.md` REC-10, que já usava hoje); as sessões
     continuam limitadas aos dias do evento (EVT-89). O motivo é o guia: evento com data no passado nasce "realizado"
     e some do guia de configuração, holofote inclusive (`guia-de-configuracao/rules.md` GDC-76). _(components/periodo-do-evento.tsx)_
-- **EVT-209** **O quadro do mapa toma a proporção do recorte** (ajuste do Backstage de 17/12/2026, portado). Com mapa
-    dentro, o quadro larga a altura fixa de EVT-203 e cresce com a imagem; a imagem aparece na proporção dela,
-    até 20 rem de altura no celular e, no desktop, até 28 rem e 60% da largura do campo, para o nome e os botões
-    terem espaço ao lado, centrados na altura. Vazio, o quadro continua com a altura fixa. É o que o recorte livre
-    (EVT-205) pede: mapa comprido ou quadrado não cabe num quadro de altura única sem sobrar faixa cinza.
+- **EVT-209** **O mapa se encaixa no quadro, na proporção dele** (17/12/2026). O quadro não muda de altura quando o
+    mapa entra: fica na mesma de quando está vazio (176 px no desktop, 224 px no celular, EVT-203), e quem se
+    encaixa é a imagem, inteira e na proporção dela. No desktop ela toma a altura do quadro e no máximo 60% da
+    largura, com o nome e os botões ao lado, centrados; no celular fica em cima, no que sobra de altura acima da
+    faixa de informações. ~~O Backstage faz o quadro crescer com a imagem (ajuste de 17/12 de lá, portado de manhã);
+    aqui ficou alto demais e voltou para a altura fixa, pedido do Victor.~~ A imagem não é mais esticada na altura
+    toda: com o recorte livre (EVT-205), mapa comprido ou quadrado ficaria deformado ou cortado.
     _(components/campo-do-mapa.tsx)_
 
 ### Editar evento (Informações do evento, `/backstage/informacoes-evento`)
@@ -321,7 +323,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **A medida do mapa, 930 × 600 px** (EVT-203): número do Victor no #design-e-tudo-mais (09/09/2026, thread da Jana sobre o mapa do Botafogo). Na mesma mensagem ele dá a proporção 110:67, que daria ~990 × 603; 930 × 600 é 31:20. Ficou o número concreto, como no Backstage.
 - **A mesma configuração em dois lugares** (EVT-206 contra EVT-84): as avançadas voltaram para a criação e continuam em Itens › Configurações de ingressos. É o que o Backstage faz, mas são duas portas para o mesmo ajuste, uma que grava no fim (criação) e outra que grava na hora (Itens). Vale manter as duas ou a criação devia só herdar os padrões?
 - **A aba Recorrente está escondida, não removida** (EVT-207): nada na criação leva a um evento recorrente, enquanto `evento-recorrente/` segue inteiro no repositório, com as regras REC-10 a REC-19 e a leitura em Informações do evento. Quando a decisão fechar, a aba volta ou o formato sai de vez.
-- **A nota da reunião e o código do Backstage discordam sobre o quadro do mapa** (EVT-203): a nota diz `sm:aspect-[31/20]` com a largura travada em 930 px; o código tem alturas fixas (176 px vazio, 224 px cheio). Copiei o código, que é a fonte da verdade. Desde 17/12/2026 a altura cheia saiu: com mapa, o quadro segue a proporção do recorte (EVT-209).
+- **A nota da reunião e o código do Backstage discordam sobre o quadro do mapa** (EVT-203): a nota diz `sm:aspect-[31/20]` com a largura travada em 930 px; o código tem alturas fixas (176 px vazio, 224 px cheio). Copiei o código, que é a fonte da verdade. Desde 17/12/2026 a altura cheia saiu: o quadro fica na altura do vazio também com mapa, e a imagem se encaixa nela (EVT-209).
 
 ### De antes
 
