@@ -37,20 +37,21 @@ const agoraHora = (() => {
     d.setMinutes(0, 0, 0);
     return d.getTime();
 })();
-const emHoras = (h: number) => new Date(agoraHora + h * HORA).toISOString();
+export const emHoras = (h: number) => new Date(agoraHora + h * HORA).toISOString();
+export const sessoesEmHoras = (...horas: number[]) => sessoes(...horas);
 const sessoes = (...horas: number[]): SessaoV2[] => horas.map((h, i) => ({ id: `s${i + 1}`, inicio: emHoras(h) }));
 /** Réveillon: datas fixas (31/12 e 01/01 do ano corrente), para testar a virada do ano. */
 const anoReveillon = new Date().getMonth() === 0 && new Date().getDate() <= 2 ? new Date().getFullYear() - 1 : new Date().getFullYear();
 const dataFixa = (ano: number, mes: number, dia: number, h: number) => new Date(ano, mes, dia, h).toISOString();
 
 /** Capa simples (SVG) para os eventos sem pôster no protótipo. */
-const capaSvg = (titulo: string, de: string, ate: string) =>
+export const capaSvg = (titulo: string, de: string, ate: string) =>
     `data:image/svg+xml;utf8,${encodeURIComponent(
         `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${de}"/><stop offset="1" stop-color="${ate}"/></linearGradient></defs><rect width="300" height="400" fill="url(#g)"/><circle cx="220" cy="90" r="46" fill="#fff" opacity=".18"/><circle cx="70" cy="150" r="22" fill="#fff" opacity=".12"/><text x="24" y="330" fill="#fff" font-family="Arial, sans-serif" font-weight="700" font-size="40">${titulo}</text></svg>`,
     )}`;
 
 // Capas: os mesmos pôsteres dos eventos fictícios do Backstage antigo; eventos do mesmo evento físico usam a mesma.
-const CAPA_SUNSET = "https://kraken.ingresse.com/event/posters/103691/large/1787000382.8580675.jpg";
+export const CAPA_SUNSET = "https://kraken.ingresse.com/event/posters/103691/large/1787000382.8580675.jpg";
 const CAPA_BAILE = "https://kraken.ingresse.com/event/posters/104600/large/1786025742.4637246.jpg";
 const CAPA_VERAO = "https://kraken.ingresse.com/event/posters/108467/large/1790120499.9730182.jpg";
 const CAPA_ROCK = "https://kraken.ingresse.com/event/posters/108847/large/1790802263.758427.jpg";
@@ -256,6 +257,7 @@ const CURADOS: Record<string, Array<Omit<IngressoEntrada, "id" | "sessaoId" | "c
  * fixa) e cada evento recebe uma fatia própria, na ordem de EVENTOS_V2, independente da ordem em que é aberto.
  * A mesma pessoa em mais de um ingresso só existe nos casos curados (CURADOS), conferidos à mão.
  */
+let proximoInicioExtra = 0;
 const qtdPorSessao = (id: string) => (PERFIL[id] ?? { qtd: 12 }).qtd;
 const NOMES_UNICOS = (() => {
     const todos = PRE.flatMap((p) => SOB.map((s) => `${p} ${s}`));
@@ -274,8 +276,23 @@ const INICIO_DOS_NOMES: Record<string, number> = (() => {
         n += qtdPorSessao(e.id) * e.sessoes.length;
     }
     if (n > NOMES_UNICOS.length) throw new Error(`Faltam nomes: ${n} ingressos para ${NOMES_UNICOS.length} nomes`);
+    proximoInicioExtra = n;
     return inicio;
 })();
+
+/**
+ * Eventos que só a nova V2 (17/12/2026) usa: duplicado de um evento de hoje e eventos anteriores. Ficam fora de
+ * EVENTOS_V2, para a versão em uso não mudar; os nomes continuam únicos (cada um recebe a fatia seguinte).
+ */
+const EXTRAS_REGISTRADOS = new Map<string, EventoV2>();
+export function registrarEventosExtras(lista: EventoV2[]) {
+    for (const e of lista) {
+        if (EXTRAS_REGISTRADOS.has(e.id)) continue;
+        EXTRAS_REGISTRADOS.set(e.id, e);
+        INICIO_DOS_NOMES[e.id] = proximoInicioExtra;
+        proximoInicioExtra += qtdPorSessao(e.id) * e.sessoes.length;
+    }
+}
 
 function gerarV2(e: EventoV2): IngressoEntrada[] {
     const r = aleatorio(Number(e.id));
@@ -326,14 +343,14 @@ const ouvintes = new Set<() => void>();
 
 /** Sessões do evento: a sessão única dos eventos da V2; nos outros eventos, as da V1. */
 export function sessoesV2(evento: Pick<Evento, "id" | "data">): Sessao[] {
-    const e = eventoV2(evento.id);
+    const e = eventoV2(evento.id) ?? EXTRAS_REGISTRADOS.get(evento.id);
     return e ? e.sessoes : sessoesDoEvento(evento.data);
 }
 
 export function ingressosDoEvento(evento: Pick<Evento, "id" | "data">): IngressoEntrada[] {
     let lista = store.get(evento.id);
     if (!lista) {
-        const e = eventoV2(evento.id);
+        const e = eventoV2(evento.id) ?? EXTRAS_REGISTRADOS.get(evento.id);
         lista = e ? gerarV2(e) : gerarIngressos(evento.id, sessoesV2(evento));
         store.set(evento.id, lista);
     }
