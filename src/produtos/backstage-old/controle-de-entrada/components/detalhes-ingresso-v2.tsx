@@ -1,11 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { CheckCircle, FlipBackward, XClose } from "@untitledui/icons";
+import type { ReactNode } from "react";
+import { XClose } from "@untitledui/icons";
 import { Dialog as AriaDialog, Modal as AriaModal, ModalOverlay as AriaModalOverlay } from "react-aria-components";
-import { Tabs } from "@/components/application/tabs/tabs";
 import { Badge } from "@/components/base/badges/badges";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { cx } from "@/utils/cx";
-import { historicoDoIngresso, useVersaoHistorico, type Atividade } from "../data/historico-entrada";
 import { ROTULO_PLATAFORMA, rotuloValidacao, type CanalValidacao, type IngressoEntrada } from "../data/ingressos-entrada";
 import type { TipoImpedimento } from "../data/entrada-nova";
 
@@ -17,13 +15,10 @@ export interface DetalheAbertoV2 {
     impedimento?: TipoImpedimento;
 }
 
-type Aba = "detalhes" | "historico";
-
 /** Copy do agente de Writing (17/12/2026). */
 export const TXT_DETALHES_V2 = {
     titulo: "Detalhes do ingresso",
     fechar: "Fechar detalhes do ingresso",
-    abas: { detalhes: "Detalhes", historico: "Histórico de validação" },
     secoes: { titular: "Titular", ingresso: "Ingresso", evento: "Evento e sessão" },
     status: { naoValidado: "Não validado", validado: "Validado", revenda: "Em revenda", antifraude: "Bloqueado" },
     legenda: {
@@ -32,35 +27,17 @@ export const TXT_DETALHES_V2 = {
     },
     campos: { origem: "Origem", quando: "Data e hora", responsavel: "Responsável", ponto: "Ponto de entrada" },
     naoInformado: "Não informado",
-    vazio: { titulo: "Nenhuma validação ainda", descricao: "Quando a entrada for validada ou desfeita, o registro aparece aqui." },
 };
 
 /** Origem da validação: Backstage, app de validação ou integrador externo (catraca). */
 export const ORIGEM: Record<CanalValidacao, string> = { backstage: "Backstage", app: "App de validação", catraca: "Integrador (catraca)" };
 
-const ROTULO_ITEM: Partial<Record<Atividade["tipo"], string>> = {
-    "validacao-backstage": "Validado no Backstage",
-    "validacao-app": "Validado no app de validação",
-    "validacao-catraca": "Validado por integrador (catraca)",
-    "validacao-desfeita": "Validação desfeita",
-};
-
-/** Só validações e validações desfeitas: sem buscas e sem transferência (17/12/2026). */
-const doHistorico = (i: IngressoEntrada) => historicoDoIngresso(i).filter((a) => ROTULO_ITEM[a.tipo]);
-
 /**
- * Meia tela "Detalhes do ingresso" da V2: o mesmo desenho da versão em uso, com o status de revenda e antifraude e o
- * "Histórico de validação" (quem, quando, origem e desfeitas). A catraca não tem pessoa: no lugar do responsável, o
- * ponto de entrada.
+ * Meia tela "Detalhes do ingresso" da V2: o mesmo desenho da versão em uso, com o status de revenda e antifraude. Sem abas: só os
+ * detalhes (17/12/2026, pedido da designer: o histórico de validação saiu). A catraca não tem pessoa: no lugar do
+ * responsável, o ponto de entrada.
  */
 export function DetalhesIngressoV2({ aberto, onFechar }: { aberto: DetalheAbertoV2 | null; onFechar: () => void }) {
-    const [aba, setAba] = useState<Aba>("detalhes");
-    useVersaoHistorico();
-    const id = aberto?.ingresso.id;
-    useEffect(() => {
-        if (id) setAba("detalhes");
-    }, [id]);
-    const historico = aberto ? doHistorico(aberto.ingresso) : [];
 
     return (
         <AriaModalOverlay
@@ -96,20 +73,9 @@ export function DetalhesIngressoV2({ aberto, onFechar }: { aberto: DetalheAberto
                                 </div>
                                 <ButtonUtility size="sm" color="tertiary" icon={XClose} tooltip="Fechar" aria-label={TXT_DETALHES_V2.fechar} onClick={onFechar} />
                             </header>
-                            <Tabs selectedKey={aba} onSelectionChange={(k) => setAba(k as Aba)} className="min-h-0 flex-1">
-                                <Tabs.List type="underline" size="sm" className="mt-4 border-b border-secondary px-4 md:px-6">
-                                    <Tabs.Item id="detalhes">{TXT_DETALHES_V2.abas.detalhes}</Tabs.Item>
-                                    <Tabs.Item id="historico" badge={historico.length || undefined}>
-                                        {TXT_DETALHES_V2.abas.historico}
-                                    </Tabs.Item>
-                                </Tabs.List>
-                                <Tabs.Panel id="detalhes" className="min-h-0 flex-1 overflow-y-auto px-4 py-5 outline-hidden md:px-6">
-                                    <AbaDetalhes d={aberto} />
-                                </Tabs.Panel>
-                                <Tabs.Panel id="historico" className="min-h-0 flex-1 overflow-y-auto px-4 py-5 outline-hidden md:px-6">
-                                    <AbaHistorico historico={historico} />
-                                </Tabs.Panel>
-                            </Tabs>
+                            <div className="mt-4 min-h-0 flex-1 overflow-y-auto border-t border-secondary px-4 py-5 md:px-6">
+                                <AbaDetalhes d={aberto} />
+                            </div>
                         </>
                     )}
                 </AriaDialog>
@@ -189,43 +155,5 @@ function Campo({ rotulo, children, mono, numerico }: { rotulo: string; children:
             <dt className="text-tertiary">{rotulo}</dt>
             <dd className={cx("min-w-0 break-words text-primary", mono && "font-mono", (mono || numerico) && "tabular-nums")}>{children}</dd>
         </>
-    );
-}
-
-function AbaHistorico({ historico }: { historico: Atividade[] }) {
-    if (historico.length === 0)
-        return (
-            <div className="flex flex-col items-start gap-1 rounded-xl p-4 ring-1 ring-border-secondary ring-inset">
-                <p className="text-sm font-semibold text-primary">{TXT_DETALHES_V2.vazio.titulo}</p>
-                <p className="text-sm text-tertiary">{TXT_DETALHES_V2.vazio.descricao}</p>
-            </div>
-        );
-    return (
-        <ol className="flex flex-col">
-            {historico.map((a, n) => {
-                const desfeita = a.tipo === "validacao-desfeita";
-                const Icone = desfeita ? FlipBackward : CheckCircle;
-                const ultimo = n === historico.length - 1;
-                const catraca = a.canal === "catraca";
-                return (
-                    <li key={a.id} className="relative flex gap-3">
-                        <div className="flex shrink-0 flex-col items-center">
-                            <span className={cx("flex size-8 items-center justify-center rounded-full", desfeita ? "bg-warning-secondary" : "bg-success-secondary")}>
-                                <Icone className={cx("size-4", desfeita ? "text-fg-warning-primary" : "text-fg-success-primary")} aria-hidden="true" />
-                            </span>
-                            {!ultimo && <span className="my-1 w-px flex-1 bg-border-secondary" aria-hidden="true" />}
-                        </div>
-                        <div className={cx("flex min-w-0 flex-col gap-0.5 pt-1.5", !ultimo && "pb-5")}>
-                            <p className="text-sm font-semibold text-primary">{ROTULO_ITEM[a.tipo]}</p>
-                            <p className="text-sm text-tertiary tabular-nums">{rotuloValidacao(a.em)}</p>
-                            <p className="text-sm text-tertiary">
-                                {catraca ? TXT_DETALHES_V2.campos.ponto : TXT_DETALHES_V2.campos.responsavel}: {a.por || TXT_DETALHES_V2.naoInformado}
-                                {desfeita && a.canal ? ` · ${ORIGEM[a.canal]}` : ""}
-                            </p>
-                        </div>
-                    </li>
-                );
-            })}
-        </ol>
     );
 }

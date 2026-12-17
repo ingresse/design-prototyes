@@ -266,8 +266,8 @@ export function ControleDeEntradaV2() {
         { rotulo: "Evento futuro: Paulo Rezende na Cantata", ev: ["53020"], q: "Paulo Rezende" },
         { rotulo: "Em revenda: Thiago Moura", ev: ["48213"], q: "Thiago Moura" },
         { rotulo: `Antifraude: ${antifraude?.ingresso.nome ?? ""}`, ev: ["52110"], q: antifraude?.ingresso.nome },
-        { rotulo: "Histórico: Camila Brandão (catraca, desfeita)", ev: ["52110"], q: "Camila Brandão" },
-        { rotulo: "Histórico: Otávio Lemos (app)", ev: ["51027"], q: "Otávio Lemos" },
+        { rotulo: "Validado pela catraca: Camila Brandão", ev: ["52110"], q: "Camila Brandão" },
+        { rotulo: "Validado pelo app: Otávio Lemos", ev: ["51027"], q: "Otávio Lemos" },
         { rotulo: "Busca sem resultados", ev: ["51027"], q: "Zuleica Andrade" },
     ];
     const aplicarCenario = (c: (typeof cenarios)[number]) => {
@@ -436,7 +436,6 @@ export function ControleDeEntradaV2() {
                                                     desenho={simulacao.desenho}
                                                     evento={{ nome: r.evento.nome, id: r.evento.id, sessao: rotuloSessaoV2(r.sessao), capa: r.evento.capa }}
                                                     impedimento={imp && !r.ingresso.validacao ? TXT.impedimento[imp.tipo] : undefined}
-                                                    detalhesComTexto
                                                     onDetalhes={() => setDetalhe(r.ingresso.id)}
                                                     onAlternar={(v) =>
                                                         estados[r.ingresso.id]?.startsWith("erro")
