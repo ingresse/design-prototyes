@@ -35,6 +35,7 @@ import { BackstageLayout, prepararGuiaDoEventoNovo } from "../../components/Back
 import { DescricaoRica, paragrafosDoHtml } from "../../components/descricao-rica";
 import { useOrganizacaoAtual } from "../../organizacoes/data/organizacao-atual";
 import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
+import { AccordionDasAvancadas } from "../components/configuracoes-avancadas-do-evento";
 import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
 import { fimEfetivo, horaFimSugerida, PeriodoDoEvento } from "../components/periodo-do-evento";
 import { IDADES_COM_CLASSIFICACAO } from "../components/classificacao-indicativa";
@@ -348,6 +349,13 @@ const esperar = (ms: number) => new Promise<void>((resolve) => window.setTimeout
 
 /** Times: a lista abre com 2 letras e mostra até 10; texto solto não vale (EVT-176, CEV-05). */
 const BUSCA_DE_TIME = { minimo: 2, maximo: 10 };
+
+/**
+ * A aba "Recorrente" fica fora do Criar evento por ora (17/12/2026, pedido do Victor). A regra inteira continua
+ * no código: evento já gravado como recorrente abre e edita normalmente (REC-14), e basta voltar isto para true
+ * para a aba reaparecer no show ou festa.
+ */
+const MOSTRAR_RECORRENTE = false;
 
 /*
  * TEXTO DA DESCRIÇÃO MONTADO NA PRÓPRIA PÁGINA (EVT-177), COMENTADO DESDE 17/12/2026.
@@ -1478,7 +1486,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             <TabList type="underline" size="sm" aria-label="Como o evento acontece">
                                                 <Tab id="continuo">Um período</Tab>
                                                 <Tab id="sessoes">{f.tipo === "esportivo" ? "Várias largadas" : "Várias sessões"}</Tab>
-                                                {f.tipo === "show" && !editando && <Tab id="recorrente">Recorrente</Tab>}
+                                                {MOSTRAR_RECORRENTE && f.tipo === "show" && !editando && <Tab id="recorrente">Recorrente</Tab>}
                                             </TabList>
                                         </Tabs>
                                         <p className="text-sm text-tertiary">
@@ -1843,6 +1851,18 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 />
                             </div>
                         </Secao>
+
+                        {/* Configurações avançadas: um accordion no fim da página, fechado (17/12/2026), como o Backstage
+                            faz no cadastro, inline, e não num slideout. Sem "Confirmar" aqui dentro: cada mudança desce
+                            para o formulário e quem conclui é o "Criar evento" da barra. Formulário curto não esconde
+                            campo em accordion; isto é o opcional e raro em que a regra abre exceção (UI-FRM-006). Em
+                            Itens elas continuam, para trocar depois (ITM-66). */}
+                        <AccordionDasAvancadas
+                            valor={f.avancado}
+                            onMudar={(campo, novo) => setF((a) => ({ ...a, avancado: { ...a.avancado, [campo]: novo } }))}
+                            futebol={f.tipo === "futebol"}
+                            assentoMarcado={f.tipo === "futebol" && f.mapaTipo === "assentos"}
+                        />
                     </div>
 
                     {bannerNaColuna && (

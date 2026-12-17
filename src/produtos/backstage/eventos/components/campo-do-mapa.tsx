@@ -1,13 +1,19 @@
-import { Fragment, useEffect, useRef, useState, type DragEvent, type FC } from "react";
+import { Fragment, useEffect, useRef, useState, type DragEvent, type FC, type SyntheticEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Grid01, LinkExternal01, RefreshCw01, Trash01, UploadCloud02, XClose } from "@untitledui/icons";
+import { Crop01, Grid01, LinkExternal01, RefreshCw01, Trash01, UploadCloud02, XClose } from "@untitledui/icons";
 import { toast } from "sonner";
-import { Button as AriaButton } from "react-aria-components";
+import { Button as AriaButton, Heading as AriaHeading } from "react-aria-components";
+import type { PercentCrop } from "react-image-crop";
+import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
+import { CloseButton } from "@/components/base/buttons/close-button";
 import { Select } from "@/components/base/select/select";
+import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { Surgir } from "@/components/foundations/transicao";
+import { Cropper } from "@/components/shared-assets/image-cropper/cropper";
 import { cx } from "@/utils/cx";
+import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
 import { ACEITA_IMAGEM, FORMATOS_DE_IMAGEM, TIPOS_DE_IMAGEM } from "./campo-banner";
 
 /*
@@ -46,13 +52,25 @@ const ESMAECER = { duration: 0.12 };
 /** O encolher da opção recusada, que é o que leva a linha para o lado. */
 const ENCOLHER = { duration: 0.22, ease: "easeInOut" as const };
 
-export const lerComoDataUrl = (file: File) =>
-    new Promise<string>((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(String(r.result));
-        r.onerror = reject;
-        r.readAsDataURL(file);
-    });
+/** O maior lado da imagem gravada: mapa de 8000 px vira um data URL que não cabe no banco do protótipo. */
+const MAIOR_LADO = 2400;
+
+/** A parte recortada do mapa. PNG continua PNG, porque mapa com fundo transparente vira fundo preto em JPEG. */
+async function exportarCorte(origem: { url: string; mime: string }, r: PercentCrop): Promise<string> {
+    const imagem = new Image();
+    imagem.src = origem.url;
+    await imagem.decode();
+    const sx = (r.x / 100) * imagem.naturalWidth;
+    const sy = (r.y / 100) * imagem.naturalHeight;
+    const sw = Math.max(1, (r.width / 100) * imagem.naturalWidth);
+    const sh = Math.max(1, (r.height / 100) * imagem.naturalHeight);
+    const escala = Math.min(1, MAIOR_LADO / Math.max(sw, sh));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(sw * escala);
+    canvas.height = Math.round(sh * escala);
+    canvas.getContext("2d")?.drawImage(imagem, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    return origem.mime === "image/png" ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.9);
+}
 
 export function CampoDoMapa({
     tipo,
@@ -94,17 +112,39 @@ export function CampoDoMapa({
      */
     const [saindo, setSaindo] = useState(false);
     const [sobre, setSobre] = useState(false);
+    /** A imagem recém-escolhida, esperando o enquadrar. O mapa do evento só existe depois de Concluir. */
+    const [aRecortar, setARecortar] = useState<{ nome: string; url: string; mime: string } | null>(null);
+    /** Remover o mapa pergunta antes, como a capa (EVT-141) e como o Backstage. */
+    const [removendo, setRemovendo] = useState(false);
 
     const semEscolha = tipo === "imagem" && !imagem;
     /** O mapa na tela, já sem as opções saindo: é quando o quadro toma o cartão. */
     const mostrarMapa = tipo === "imagem" && !!imagem && !saindo;
 
-    const escolher = async (file: File) => {
+    /**
+     * A imagem escolhida passa pelo enquadrar antes de virar o mapa do evento (17/12/2026), como no Backstage e
+     * como a capa já fazia: mapa de casa vem de um PDF ou de um print, quase sempre com margem e legenda em volta.
+     * Recorte livre, sem proporção travada, porque mapa não tem formato: cada casa é de um jeito.
+     */
+    const escolher = (file: File) => {
         if (!TIPOS_DE_IMAGEM.includes(file.type)) {
             toast.error(`Escolha uma imagem ${FORMATOS_DE_IMAGEM} para o mapa.`);
             return;
         }
-        onImagem({ nome: file.name, url: URL.createObjectURL(file), dataUrl: await lerComoDataUrl(file) });
+        setARecortar({ nome: file.name, url: URL.createObjectURL(file), mime: file.type });
+    };
+
+    const fecharRecorte = () => {
+        if (aRecortar) URL.revokeObjectURL(aRecortar.url);
+        setARecortar(null);
+    };
+
+    const concluirRecorte = async (r: PercentCrop) => {
+        if (!aRecortar) return;
+        const dataUrl = await exportarCorte(aRecortar, r);
+        // O recorte é a imagem: o objeto do arquivo aponta para o original inteiro e sai de cena aqui.
+        onImagem({ nome: aRecortar.nome, url: dataUrl, dataUrl });
+        fecharRecorte();
     };
 
     const abrirSeletor = () => entrada.current?.click();
@@ -132,7 +172,7 @@ export function CampoDoMapa({
         /* Arrastar por cima de um mapa que já está lá não tem opção saindo: ali a troca é direta, e esperar
            uma saída que não vem prenderia o mapa. */
         if (semEscolha) setSaindo(true);
-        void escolher(file);
+        escolher(file);
     };
 
     useEffect(() => {
@@ -153,7 +193,7 @@ export function CampoDoMapa({
                 onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = "";
-                    if (file) void escolher(file);
+                    if (file) escolher(file);
                 }}
             />
 
@@ -187,10 +227,7 @@ export function CampoDoMapa({
                             imagem={imagem!}
                             aparecer={escolha !== null}
                             onTrocar={abrirSeletor}
-                            onRemover={() => {
-                                onImagem(null);
-                                setEscolha(null);
-                            }}
+                            onRemover={() => setRemovendo(true)}
                         />
                     )}
                 </div>
@@ -237,6 +274,25 @@ export function CampoDoMapa({
                     </Button>
                 </div>
             </Surgir>
+
+            {aRecortar && <ModalDeEnquadrarMapa foto={aRecortar} onCancelar={fecharRecorte} onConcluir={concluirRecorte} />}
+
+            {/* Os textos são os do Backstage. Remover o mapa é um clique só, e sem mandar o arquivo de novo não
+                há como desfazer: a pergunta é o que separa o clique do arrependimento. */}
+            <ModalDeConfirmacao
+                aberto={removendo}
+                titulo="Remover mapa?"
+                descricao="O mapa deixará de ser exibido neste evento. Você pode adicionar outro mapa depois."
+                confirmar="Remover"
+                destrutiva
+                icone={Trash01}
+                onConfirmar={() => {
+                    onImagem(null);
+                    setEscolha(null);
+                    setRemovendo(false);
+                }}
+                onFechar={() => setRemovendo(false)}
+            />
         </div>
     );
 }
@@ -349,5 +405,72 @@ function MapaEscolhido({ imagem, aparecer, onTrocar, onRemover }: { imagem: Imag
                 </span>
             </div>
         </div>
+    );
+}
+
+
+/**
+ * Enquadrar o mapa (17/12/2026), com a mesma casca do enquadrar da capa (EVT-191): mesmo cabeçalho, Cancelar e
+ * Concluir, e o `Cropper` do DS de arrastar a área. A diferença é não travar proporção, que no Backstage é o
+ * `aspectRatio={undefined}` do campo do mapa. Clicar fora não fecha, pelo mesmo motivo da capa: arrastar o
+ * recorte até a borda e soltar fora descartava a imagem (EVT-141). Fecham Cancelar, X e Esc (EVT-81).
+ */
+function ModalDeEnquadrarMapa({
+    foto,
+    onCancelar,
+    onConcluir,
+}: {
+    foto: { nome: string; url: string; mime: string };
+    onCancelar: () => void;
+    onConcluir: (recorte: PercentCrop) => Promise<void>;
+}) {
+    const [recorte, setRecorte] = useState<PercentCrop>();
+    const [concluindo, setConcluindo] = useState(false);
+
+    // Começa com a imagem inteira selecionada: quem só quer mandar o mapa como está aperta Concluir e pronto.
+    const aoCarregar = (_e: SyntheticEvent<HTMLImageElement>) => setRecorte((r) => r ?? { unit: "%", x: 0, y: 0, width: 100, height: 100 });
+
+    const concluir = async () => {
+        setConcluindo(true);
+        await onConcluir(recorte ?? { unit: "%", x: 0, y: 0, width: 100, height: 100 });
+    };
+
+    return (
+        <ModalOverlay isOpen onOpenChange={(aberto) => !aberto && onCancelar()}>
+            <Modal className="sm:max-w-140">
+                <Dialog>
+                    <div className="relative w-full overflow-hidden rounded-2xl bg-primary shadow-xl ring-1 ring-border-secondary">
+                        <CloseButton theme="light" size="sm" label="Fechar" onPress={onCancelar} className="absolute top-3 right-3 sm:top-4 sm:right-4" />
+                        <div className="flex gap-4 px-4 pt-5 sm:px-6 sm:pt-6">
+                            <FeaturedIcon color="gray" size="md" theme="modern" icon={Crop01} className="max-sm:hidden" />
+                            <div className="z-10 flex flex-col gap-0.5 pr-8">
+                                <AriaHeading slot="title" className="text-md font-semibold text-primary">
+                                    Enquadrar o mapa
+                                </AriaHeading>
+                                <p className="text-sm text-tertiary">Recorte livre, do tamanho que o mapa pedir.</p>
+                            </div>
+                        </div>
+                        <div className="h-5 w-full" />
+                        <div className="flex items-center justify-center px-4 sm:px-6">
+                            <Cropper crop={recorte} keepSelection minWidth={40} onChange={(_pixel, percent) => setRecorte(percent)}>
+                                <Cropper.Img src={foto.url} alt={foto.nome} onLoad={aoCarregar} className="max-h-[50vh] w-auto" />
+                            </Cropper>
+                        </div>
+                        <div className="z-10 flex flex-col pt-6 pb-4 sm:pt-8 sm:pb-6">
+                            <div className="w-full border-t border-secondary max-md:hidden" />
+                            <div className="h-4 w-full max-md:hidden sm:h-6" />
+                            <div className="flex flex-1 flex-col-reverse gap-3 px-4 sm:flex-row sm:justify-end sm:px-6">
+                                <Button color="secondary" size="md" onClick={onCancelar} isDisabled={concluindo}>
+                                    Cancelar
+                                </Button>
+                                <Button color="primary" size="md" isLoading={concluindo} showTextWhileLoading onClick={concluir}>
+                                    Concluir
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+                </Dialog>
+            </Modal>
+        </ModalOverlay>
     );
 }
