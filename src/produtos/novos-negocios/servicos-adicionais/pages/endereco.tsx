@@ -9,7 +9,7 @@ import { lerPedido } from "../utils/pedido";
 
 /** Copy do agente de Writing (ux-copy), 17/12/2026. */
 const TXT = {
-    titulo: "Seu endereço",
+    titulo: "Dados para o Bolso Protegido",
     secao: "Onde você mora?",
     apoio: "Usamos para emitir o seguro no seu nome. Vale para todos os celulares.",
     rotulo: "Endereço completo",
