@@ -247,11 +247,10 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     aqui ficou alto demais e voltou para a altura fixa, pedido do Victor.~~ A imagem não é mais esticada na altura
     toda: com o recorte livre (EVT-205), mapa comprido ou quadrado ficaria deformado ou cortado.
     _(components/campo-do-mapa.tsx)_
-- **EVT-210** **Partículas atrás do quadro vazio do mapa** (17/12/2026). O quadro do mapa, enquanto não tem mapa,
-    mostra o campo de partículas atrás das duas opções, com a mesma densidade e escala do banner e o vermelho da
-    marca com o ponteiro em cima ou arrastando um arquivo. Ele some junto com as opções: com mapa dentro não há
-    convite a fazer. As partículas tinham saído em 14/12 junto com a caixa enxuta (EVT-140), e o banner ficou
-    sendo o único lugar com elas. _(components/campo-do-mapa.tsx)_
+- **EVT-210** ~~Partículas atrás do quadro vazio do mapa (17/12/2026), como no banner.~~ Desfeita no mesmo dia,
+    minutos depois: na tela ficou pesada e disputando com as duas opções, e o Victor mandou tirar. O quadro vazio
+    do mapa não tem partículas; o banner continua com as dele. A faixa de partículas que falta portar é a do topo
+    da página, do Backstage (ver Em aberto). _(components/campo-do-mapa.tsx)_
 
 ### Editar evento (Informações do evento, `/backstage/informacoes-evento`)
 - **EVT-120** Informações do evento é o formulário da criação (os mesmos blocos e campos do tipo do evento), preenchido com o evento em contexto, dentro do evento (rail à esquerda), com "Visão geral" para voltar desde 22/11/2026 (a tela saiu do menu, BKS-07; antes não tinha voltar). O link de compra saiu desta tela em 20/11/2026 (EVT-21 e EVT-22 ficam sem lugar na tela). O banner, fixo ao rolar, gruda abaixo da barra do topo (antes o topo dele sumia sob ela). Título da primeira seção na edição: EVT-156. _(pages/InformacoesEvento.tsx, pages/CriarEvento.tsx, `EditarEvento`)_

@@ -13,7 +13,6 @@ import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-ic
 import { Surgir } from "@/components/foundations/transicao";
 import { Cropper } from "@/components/shared-assets/image-cropper/cropper";
 import { cx } from "@/utils/cx";
-import { CampoDeParticulas, useCorDeParticulas } from "../../components/campo-de-particulas";
 import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
 import { ACEITA_IMAGEM, FORMATOS_DE_IMAGEM, TIPOS_DE_IMAGEM } from "./campo-banner";
 
@@ -113,16 +112,12 @@ export function CampoDoMapa({
      */
     const [saindo, setSaindo] = useState(false);
     const [sobre, setSobre] = useState(false);
-    /** Ponteiro em cima do quadro vazio: as partículas pegam o vermelho da marca, como no banner (EVT-79). */
-    const [emFoco, setEmFoco] = useState(false);
     /** A imagem recém-escolhida, esperando o enquadrar. O mapa do evento só existe depois de Concluir. */
     const [aRecortar, setARecortar] = useState<{ nome: string; url: string; mime: string } | null>(null);
     /** Remover o mapa pergunta antes, como a capa (EVT-141) e como o Backstage. */
     const [removendo, setRemovendo] = useState(false);
 
     const semEscolha = tipo === "imagem" && !imagem;
-    const corPadraoDasParticulas = useCorDeParticulas({ escuro: 0.132, claro: 0.12 });
-    const corDasParticulas = emFoco || sobre ? "#ff271a" : corPadraoDasParticulas;
     /** O mapa na tela, já sem as opções saindo: é quando o quadro toma o cartão. */
     const mostrarMapa = tipo === "imagem" && !!imagem && !saindo;
 
@@ -208,7 +203,7 @@ export function CampoDoMapa({
             {tipo !== "assentos" && (
                 <div
                     className={cx(
-                        "relative isolate flex w-full items-center justify-center overflow-hidden",
+                        "relative flex w-full items-center justify-center overflow-hidden",
                         "min-h-56 rounded-xl border bg-secondary sm:h-44 sm:min-h-0",
                         "transition-[height] duration-200 motion-reduce:transition-none",
                         semEscolha ? "border-dashed border-primary" : "border-solid border-primary",
@@ -217,8 +212,6 @@ export function CampoDoMapa({
                         sobre && "ring-2 ring-brand ring-inset",
                     )}
                     data-map-filled={mostrarMapa || undefined}
-                    onPointerEnter={() => setEmFoco(true)}
-                    onPointerLeave={() => setEmFoco(false)}
                     onDragOver={(e) => {
                         e.preventDefault();
                         setSobre(true);
@@ -226,15 +219,7 @@ export function CampoDoMapa({
                     onDragLeave={() => setSobre(false)}
                     onDrop={soltar}
                 >
-                    {/* Partículas atrás do quadro vazio, como no banner e como a caixa de envio fazia antes de
-                        17/12 (EVT-80): é o mesmo convite a soltar um arquivo, no mesmo desenho. Somem junto com
-                        as opções, porque com mapa dentro não há o que convidar. */}
                     <AnimatePresence initial={false} onExitComplete={() => setSaindo(false)}>
-                        {semEscolha && (
-                            <motion.div key="particulas" aria-hidden="true" className="absolute inset-0 -z-10" exit={{ opacity: 0, transition: ESMAECER }}>
-                                <CampoDeParticulas cor={corDasParticulas} densidade={1.5} escala={2} className="size-full" />
-                            </motion.div>
-                        )}
                         {semEscolha && <EscolhaDoMapa key="escolha" onEscolher={aoEscolherLado} escolha={escolha} />}
                     </AnimatePresence>
 
