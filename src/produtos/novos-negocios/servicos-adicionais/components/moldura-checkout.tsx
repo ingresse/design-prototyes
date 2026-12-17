@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronLeft, HelpCircle, Share06 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
-import { cx } from "@/utils/cx";
 import { brl, valorFinal } from "../data/servicos";
 import { nomeItem, totalPedido, type ItemPedido } from "../utils/pedido";
 import { MarcaServico } from "./apresentacao-servico";
@@ -81,14 +80,14 @@ export function MolduraCheckout({
                 </div>
 
                 <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_448px]">
-                    <div className="flex min-w-0 flex-col">{children}</div>
+                    <div className="flex min-w-0 flex-col">
+                        {children}
+                        {/* No mobile o resumo fica em cima, então a ação da etapa vem depois do conteúdo */}
+                        {rodapeResumo && <div className="mt-6 lg:hidden">{rodapeResumo}</div>}
+                    </div>
 
-                    {/* Resumo do pedido: à direita no desktop. No mobile vem antes do conteúdo, exceto quando
-                        traz a ação da etapa (endereço): aí vem depois, para o botão não ficar acima do campo */}
-                    <aside
-                        aria-label="Resumo do pedido"
-                        className={cx("rounded-2xl bg-primary p-4 shadow-xs ring-1 ring-secondary lg:sticky lg:top-6 lg:order-none", !rodapeResumo && "order-first")}
-                    >
+                    {/* Resumo do pedido: à direita no desktop, antes do conteúdo no mobile (todas as etapas) */}
+                    <aside aria-label="Resumo do pedido" className="order-first rounded-2xl bg-primary p-4 shadow-xs ring-1 ring-secondary lg:sticky lg:top-6 lg:order-none">
                         {/* Mesma linha da marca da oferta, no lugar da capa do evento. Sem o selo de
                             desconto: o desconto já aparece nos itens */}
                         <MarcaServico servico={servico} semSelo />
@@ -120,7 +119,7 @@ export function MolduraCheckout({
                             <span className="text-lg font-bold text-primary tabular-nums">{brl(total)}</span>
                         </div>
 
-                        {rodapeResumo && <div className="mt-4">{rodapeResumo}</div>}
+                        {rodapeResumo && <div className="mt-4 hidden lg:block">{rodapeResumo}</div>}
                     </aside>
                 </div>
             </main>
