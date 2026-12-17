@@ -306,89 +306,50 @@ export function ControleDeEntradaV2() {
                             <motion.section
                                 key="busca"
                                 aria-labelledby="titulo-busca"
-                                className={cx("mx-auto flex w-full flex-col transition-[padding] duration-300 ease-out", comBusca ? "max-w-[1200px] gap-4 pt-4" : "max-w-[640px] gap-6 pt-[10vh]")}
+                                className="flex w-full flex-col gap-4 pt-2 md:gap-6"
                                 initial={{ opacity: 0, y: 8 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={{ opacity: 0, y: -8 }}
                                 transition={transicao}
                             >
-                                {/* Título só no estado inicial; com busca, a tela é dos resultados. */}
-                                <AnimatePresence initial={false}>
-                                    {!comBusca && (
-                                        <motion.header
-                                            key="cabecalho"
-                                            className="flex flex-col items-center gap-2 overflow-hidden text-center"
-                                            initial={{ opacity: 0, height: 0 }}
-                                            animate={{ opacity: 1, height: "auto" }}
-                                            exit={{ opacity: 0, height: 0 }}
-                                            transition={transicao}
-                                        >
-                                            <h1 id="titulo-busca" className="text-display-xs font-semibold text-primary">
-                                                {TXT.titulo}
-                                            </h1>
-                                            <p className="text-md text-tertiary">{TXT.descricao}</p>
-                                        </motion.header>
-                                    )}
-                                </AnimatePresence>
-                                {comBusca && (
-                                    <h1 id="titulo-busca" className="sr-only">
-                                        {TXT.titulo}
-                                    </h1>
-                                )}
+                                {/* Como na versão em uso: a faixa do evento no topo, a busca à esquerda e os resultados abaixo (17/12/2026, pedido da designer). */}
+                                <ContextoOperacao eventos={eventosOp} sessoes={sessoes} onSessoes={setSessoes} onAlterar={() => setAlterando(true)} />
 
-                                {/* O campo é sempre o mesmo elemento: sobe sem perder o foco. */}
-                                <div className={cx("flex w-full flex-col gap-2", comBusca ? "max-w-[640px]" : "")}>
-                                    <div className="relative" onKeyDown={(e) => e.key === "Escape" && termo && (e.preventDefault(), limparBusca())}>
-                                        <Input
-                                            size="lg"
-                                            icon={SearchLg}
-                                            aria-label={TXT.buscaRotulo}
-                                            placeholder={TXT.placeholder}
-                                            value={termo}
-                                            onChange={setTermo}
-                                            autoFocus
-                                            wrapperClassName={cx("dark:bg-secondary shadow-md", termo && "pr-10")}
-                                        />
-                                        {termo && (
-                                            <button
-                                                type="button"
-                                                aria-label="Limpar busca"
-                                                title="Limpar busca"
-                                                onClick={limparBusca}
-                                                className="absolute top-1/2 right-1 flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-fg-quaternary outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover focus-visible:outline-2"
-                                            >
-                                                <XClose className="size-5" aria-hidden="true" />
-                                            </button>
+                                {/* A busca nunca sai da tela: fica presa no topo ao rolar, abaixo do cabeçalho. */}
+                                <div className="flex flex-col gap-3 md:sticky md:top-[61px] md:z-20 md:-mx-6 md:-my-3 md:bg-[var(--entrada-fundo-pagina)] md:px-6 md:py-3 xl:top-[73px]">
+                                    <h2 id="titulo-busca" className="text-md font-semibold text-primary md:text-lg">
+                                        {TXT.titulo}
+                                    </h2>
+                                    <div className="flex w-full max-w-2xl flex-col gap-2">
+                                        <div className="relative" onKeyDown={(e) => e.key === "Escape" && termo && (e.preventDefault(), limparBusca())}>
+                                            <Input
+                                                size="lg"
+                                                icon={SearchLg}
+                                                aria-labelledby="titulo-busca"
+                                                placeholder={TXT.placeholder}
+                                                value={termo}
+                                                onChange={setTermo}
+                                                autoFocus
+                                                wrapperClassName={cx("dark:bg-secondary", termo && "pr-10")}
+                                            />
+                                            {termo && (
+                                                <button
+                                                    type="button"
+                                                    aria-label="Limpar busca"
+                                                    title="Limpar busca"
+                                                    onClick={limparBusca}
+                                                    className="absolute top-1/2 right-1 flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-fg-quaternary outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover focus-visible:outline-2"
+                                                >
+                                                    <XClose className="size-5" aria-hidden="true" />
+                                                </button>
+                                            )}
+                                        </div>
+                                        {curto && (
+                                            <p className="text-sm text-tertiary" aria-live="polite">
+                                                {TXT.dicaMinimo}
+                                            </p>
                                         )}
                                     </div>
-                                    {curto && (
-                                        <p className="text-sm text-tertiary" aria-live="polite">
-                                            {TXT.dicaMinimo}
-                                        </p>
-                                    )}
-                                </div>
-
-                                {/* Contexto: em que eventos e sessões a busca vale, e como mudar. Com resultados, divide a linha com o filtro. */}
-                                <div className={cx("flex flex-col gap-3", comBusca ? "md:flex-row md:items-center md:justify-between" : "items-center")}>
-                                    <ContextoOperacao eventos={eventosOp} sessoes={sessoes} onSessoes={setSessoes} onAlterar={() => setAlterando(true)} />
-                                    {comBusca && consulta === "ok" && resultados.length > 0 && (
-                                        <ButtonGroup
-                                            aria-label="Filtrar por status"
-                                            selectedKeys={[status]}
-                                            disallowEmptySelection
-                                            onSelectionChange={(keys) => {
-                                                const v = [...keys][0] as FiltroStatus | undefined;
-                                                if (v) setStatus(v);
-                                            }}
-                                            className="w-full shrink-0 md:w-max"
-                                        >
-                                            {STATUS.map((x) => (
-                                                <ButtonGroupItem key={x.id} id={x.id} className="flex-1 justify-center md:flex-none">
-                                                    {x.label}
-                                                </ButtonGroupItem>
-                                            ))}
-                                        </ButtonGroup>
-                                    )}
                                 </div>
 
                                 {comBusca && (
@@ -513,7 +474,11 @@ export function ControleDeEntradaV2() {
     );
 }
 
-/** Faixa compacta: capas, eventos em operação, sessões e "Alterar eventos". Não ocupa a tela com os cards. */
+/**
+ * Faixa dos eventos em operação, no formato da versão em uso: um evento mostra capa, nome (com a sessão escolhida),
+ * "ID · data", os horários à direita e "Alterar eventos"; vários mostram as capas, "N eventos selecionados" e os nomes,
+ * com os horários de cada evento de várias sessões numa linha abaixo. Nenhum horário marcado = todas as sessões.
+ */
 function ContextoOperacao({
     eventos,
     sessoes,
@@ -526,60 +491,86 @@ function ContextoOperacao({
     onAlterar: () => void;
 }) {
     if (!eventos.length) return null;
-    /** Eventos com mais de uma sessão ganham os horários como filtro (vários ao mesmo tempo; nenhum = todas). */
+    const um = eventos.length === 1 ? eventos[0] : null;
     const comSessoes = eventos.filter((e) => e.sessoes.length > 1);
     const alternar = (chave: string) => onSessoes(sessoes.includes(chave) ? sessoes.filter((k) => k !== chave) : [...sessoes, chave]);
     const limparDoEvento = (id: string) => onSessoes(sessoes.filter((k) => !k.startsWith(`${id}:`)));
-    const um = eventos.length === 1 ? eventos[0] : null;
-    const escolhidas = eventos.flatMap((e) =>
-        e.sessoes.filter((s) => sessoes.includes(`${e.id}:${s.id}`)).map((s) => (um ? rotuloChipSessao(s) : `${rotuloChipSessao(s)} (${e.nome})`)),
-    );
-    const linhaSessoes = escolhidas.length ? `${TXT_SELECAO_V2.sessoes(escolhidas.length)} · ${escolhidas.join(", ")}` : TXT.contexto.todas;
-    const nomes = eventos.map((e) => `${e.nome} (ID ${e.id})`).join(", ");
-    return (
-        <div className="flex w-full min-w-0 flex-col gap-2.5 rounded-xl bg-primary px-3 py-2.5 ring-1 ring-border-secondary ring-inset md:w-auto md:max-w-full" role="region" aria-label={`${TXT.contexto.rotulo}: ${nomes}. ${linhaSessoes}`}>
-        <div className="flex min-w-0 items-center gap-3">
-            <span className="flex shrink-0 -space-x-3" aria-hidden="true">
-                {eventos.slice(0, 3).map((e) => (
-                    <img key={e.id} src={e.capa} alt="" className="aspect-[3/4] w-8 rounded-md object-cover ring-2 ring-bg-primary" />
-                ))}
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col" title={nomes}>
-                <span className="text-xs text-tertiary">{TXT.contexto.rotulo}</span>
-                <span className="truncate text-sm font-semibold text-primary">{TXT.contexto.eventos(eventos[0].nome, eventos.length)}</span>
-                {/* Com os horários à vista nos chips, o resumo das sessões não se repete aqui. */}
-                {(um || !comSessoes.length) && (
-                    <span className="truncate text-sm text-tertiary tabular-nums">
-                        {um ? `ID ${um.id} · ${dataEvento(um)}${comSessoes.length ? "" : ` · ${linhaSessoes}`}` : linhaSessoes}
-                    </span>
-                )}
-            </span>
-            <Button size="sm" color="secondary" className="shrink-0" onClick={onAlterar}>
+    const chips = (e: EventoV2) => {
+        const doEvento = sessoes.filter((k) => k.startsWith(`${e.id}:`));
+        return (
+            <>
+                <ChipSessao ativo={doEvento.length === 0} onPress={() => limparDoEvento(e.id)}>
+                    {TXT.contexto.todas}
+                </ChipSessao>
+                {[...e.sessoes]
+                    .sort((a, b) => a.inicio.localeCompare(b.inicio))
+                    .map((s) => {
+                        const chave = `${e.id}:${s.id}`;
+                        return (
+                            <ChipSessao key={s.id} ativo={sessoes.includes(chave)} onPress={() => alternar(chave)} aria-label={`Sessão de ${rotuloChipSessao(s)}`}>
+                                {rotuloChipSessao(s)}
+                            </ChipSessao>
+                        );
+                    })}
+            </>
+        );
+    };
+    const nomes = eventos.map((e) => e.nome);
+    const listaNomes = nomes.length > 3 ? `${nomes.slice(0, 3).join(", ")} e mais ${nomes.length - 3}` : nomes.length > 1 ? `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}` : nomes[0];
+    const escolhidasUm = um ? um.sessoes.filter((s) => sessoes.includes(`${um.id}:${s.id}`)).map(rotuloChipSessao) : [];
+    const acao = (
+        <div className="flex shrink-0 items-center gap-3">
+            {um && comSessoes.length > 0 && <span aria-hidden="true" className="h-6 w-px bg-border-secondary" />}
+            <Button size="md" color="secondary" onClick={onAlterar} className="min-h-11 md:min-h-0">
                 {TXT.contexto.acao}
             </Button>
         </div>
-            {comSessoes.map((e) => {
-                const doEvento = sessoes.filter((k) => k.startsWith(`${e.id}:`));
-                return (
-                    <div key={e.id} className="flex flex-wrap items-center gap-2 border-t border-secondary pt-2.5" role="group" aria-label={`Sessões de ${e.nome}`}>
-                        {eventos.length > 1 && <span className="max-w-[180px] truncate text-sm text-tertiary">{e.nome}</span>}
-                        <ChipSessao ativo={doEvento.length === 0} onPress={() => limparDoEvento(e.id)}>
-                            {TXT.contexto.todas}
-                        </ChipSessao>
-                        {[...e.sessoes]
-                            .sort((a, b) => a.inicio.localeCompare(b.inicio))
-                            .map((s) => {
-                                const chave = `${e.id}:${s.id}`;
-                                return (
-                                    <ChipSessao key={s.id} ativo={sessoes.includes(chave)} onPress={() => alternar(chave)} aria-label={`Sessão de ${rotuloChipSessao(s)}`}>
-                                        {rotuloChipSessao(s)}
-                                    </ChipSessao>
-                                );
-                            })}
+    );
+    return (
+        <section aria-label="Eventos em operação" className="flex flex-col gap-3 rounded-xl bg-primary p-3 ring-1 ring-border-secondary ring-inset">
+            <div className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-3">
+                <div className="flex min-w-[18rem] flex-1 basis-0 items-center gap-3">
+                    <span aria-hidden="true" className="flex shrink-0 -space-x-2">
+                        {eventos.slice(0, 5).map((e, i) => (
+                            <img key={e.id} src={e.capa} alt="" style={{ zIndex: 5 - i }} className="relative aspect-[3/4] w-9 rounded-md object-cover ring-2 ring-bg-primary" />
+                        ))}
+                    </span>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                        {um ? (
+                            <>
+                                <p className="flex min-w-0 text-sm font-semibold text-primary">
+                                    <span className="truncate">{um.nome}</span>
+                                    {escolhidasUm.length > 0 && <span className="shrink-0 whitespace-pre"> · {escolhidasUm.join(", ")}</span>}
+                                </p>
+                                <span className="truncate text-sm text-tertiary tabular-nums">
+                                    ID {um.id} · {dataEvento(um)}
+                                </span>
+                            </>
+                        ) : (
+                            <>
+                                <p className="truncate text-sm font-semibold text-primary">{TXT_SELECAO_V2.contador(eventos.length)}</p>
+                                <span className="truncate text-sm text-tertiary" title={listaNomes}>
+                                    {listaNomes}
+                                </span>
+                            </>
+                        )}
                     </div>
-                );
-            })}
-        </div>
+                </div>
+                {um && comSessoes.length > 0 && (
+                    <div className="flex flex-1 basis-0 flex-wrap justify-end gap-2" role="group" aria-label={`Sessões de ${um.nome}`}>
+                        {chips(um)}
+                    </div>
+                )}
+                {acao}
+            </div>
+            {!um &&
+                comSessoes.map((e) => (
+                    <div key={e.id} className="flex flex-wrap items-center gap-2 border-t border-secondary pt-3" role="group" aria-label={`Sessões de ${e.nome}`}>
+                        <span className="mr-1 max-w-[240px] truncate text-sm text-tertiary">{e.nome}</span>
+                        {chips(e)}
+                    </div>
+                ))}
+        </section>
     );
 }
 
@@ -619,9 +610,27 @@ function Resultados({
     if (total === 0) return <Vazio icone={SearchLg} titulo={TXT.semResultados.titulo} descricao={TXT.semResultados.descricao} acao={{ label: TXT.contexto.acao, onClick: onAlterar }} />;
     return (
         <div className="flex flex-col gap-3">
-            <p className="text-md font-semibold text-primary" aria-live="polite">
-                {TXT.resultados(total)}
-            </p>
+            <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
+                <p className="text-md font-semibold text-primary" aria-live="polite">
+                    {TXT.resultados(total)}
+                </p>
+                <ButtonGroup
+                    aria-label="Filtrar por status"
+                    selectedKeys={[status]}
+                    disallowEmptySelection
+                    onSelectionChange={(keys) => {
+                        const v = [...keys][0] as FiltroStatus | undefined;
+                        if (v) onStatus(v);
+                    }}
+                    className="w-full shrink-0 md:w-max"
+                >
+                    {STATUS.map((x) => (
+                        <ButtonGroupItem key={x.id} id={x.id} className="flex-1 justify-center md:flex-none">
+                            {x.label}
+                        </ButtonGroupItem>
+                    ))}
+                </ButtonGroup>
+            </div>
             {filtrados === 0 && (
                 <Vazio
                     icone={status === "validados" ? Ticket02 : CheckCircle}
