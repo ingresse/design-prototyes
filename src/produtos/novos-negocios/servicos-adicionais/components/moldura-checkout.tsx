@@ -44,6 +44,9 @@ export function MolduraCheckout({
     const { servico } = pedido;
     const nome = servico.marca?.nome ?? servico.item;
     const total = totalPedido(pedido);
+    // Etapa com ação própria (endereço): no celular, resumo na barra do rodapé, como no checkout de
+    // ingressos. O pagamento ("Finalizar pedido") segue como era: resumo em card antes dos métodos.
+    const etapaComAcao = !!rodapeResumo;
 
     return (
         <div className="min-h-screen bg-secondary text-primary">
@@ -75,17 +78,21 @@ export function MolduraCheckout({
             </div>
 
             <main className="mx-auto w-full max-w-[1160px] px-4 pt-6 pb-6 lg:px-6 lg:pb-8">
-                {/* No celular o tempo fica embaixo do título: o nome da etapa pode ser longo */}
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                {/* Endereço: no celular o tempo fica embaixo do título, que é longo */}
+                <div className={cx("flex justify-between gap-4", etapaComAcao ? "flex-col gap-1 sm:flex-row sm:items-center sm:gap-4" : "items-center")}>
                     <h1 className="text-xl font-bold text-primary">{titulo}</h1>
                     <p className="text-xs text-secondary tabular-nums">Tempo restante: {tempo}</p>
                 </div>
 
-                <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_448px]">
+                <div className={cx("mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_448px]", !etapaComAcao && "lg:mt-8")}>
                     <div className="flex min-w-0 flex-col">{children}</div>
 
-                    {/* Resumo do pedido no desktop: card à direita */}
-                    <aside aria-label="Resumo do pedido" className="hidden rounded-2xl bg-primary p-4 shadow-xs ring-1 ring-secondary lg:sticky lg:top-6 lg:block">
+                    {/* Resumo do pedido: card à direita no desktop. No celular, no pagamento, vem antes dos
+                        métodos; no endereço, vira a barra do rodapé */}
+                    <aside
+                        aria-label="Resumo do pedido"
+                        className={cx("rounded-2xl bg-primary p-4 shadow-xs ring-1 ring-secondary lg:sticky lg:top-6 lg:order-none lg:block", etapaComAcao ? "hidden" : "order-first")}
+                    >
                         <MarcaServico servico={servico} semSelo />
                         <div className="my-4 border-t border-secondary" />
                         <ItensResumo pedido={pedido} />
@@ -97,7 +104,7 @@ export function MolduraCheckout({
             </main>
 
             {/* Resumo do pedido no celular: barra fixa no rodapé que abre como gaveta, igual ao checkout de ingressos */}
-            <ResumoCelular pedido={pedido} total={total} acao={rodapeResumo} />
+            {etapaComAcao && <ResumoCelular pedido={pedido} total={total} acao={rodapeResumo} />}
         </div>
     );
 }
