@@ -23,6 +23,13 @@ interface Props {
     entradaFechada?: { rotulo: string; onInfo: () => void };
     /** Abre a meia tela "Detalhes do ingresso" (16/12/2026). Com `foco`, ela abre direto num bloco (ex.: a transferência). */
     onDetalhes?: (foco?: "transferencia") => void;
+    /**
+     * Nova V2 (17/12/2026): ingresso que não pode ser validado (revenda, antifraude). No lugar de "Validar entrada",
+     * a badge e uma legenda curta com o que fazer; o mesmo desenho do impedimento da transferência pendente.
+     */
+    impedimento?: { badge: string; legenda: string; leitor: string; cor: "warning" | "error" };
+    /** Nova V2: detalhes num botão com texto (o ícone sozinho era pouco claro). */
+    detalhesComTexto?: boolean;
 }
 
 export interface EventoDaLinha {
@@ -60,16 +67,25 @@ const LARGURA_ACAO = "w-[156px] shrink-0";
  * título em 14 medium e linha de apoio em 14 tertiary. Três colunas: pessoa, ingresso e entrada.
  * A coluna da entrada tem largura fixa, para a linha não mudar de tamanho entre os estados.
  */
-export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlternar, desenho = "colunas", evento, entradaFechada, onDetalhes }: Props) {
+export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlternar, desenho = "colunas", evento, entradaFechada, onDetalhes, impedimento, detalhesComTexto }: Props) {
     const reduzir = useReducedMotion();
     const erro = estado === "erro-validar" || estado === "erro-desfazer";
     /** Transferência pendente: não valida; tocar no botão bloqueado abre a meia tela no bloco da transferência. */
-    const emTransferencia = Boolean(ingresso.transferencia) && !ingresso.validacao;
+    const emTransferencia = (Boolean(ingresso.transferencia) || Boolean(impedimento)) && !ingresso.validacao;
     /**
      * Transferência pendente: no lugar de "Validar entrada", só a badge, do lado direito (16/12/2026, pedido da designer:
      * nada nos dados da pessoa e sem legenda, a operação já sabe o que significa). Os detalhes ficam no ícone de detalhes.
      */
-    const bloqueado = emTransferencia && (
+    const bloqueado = impedimento ? (
+        <div className="flex w-full flex-col items-start gap-1.5 md:w-[200px] md:items-end" role="group" aria-label={`${impedimento.leitor} Ingresso de ${ingresso.nome}.`}>
+            <Badge size="md" type="pill-color" color={impedimento.cor} aria-hidden="true">
+                {impedimento.badge}
+            </Badge>
+            <span className="text-sm text-tertiary md:text-right" aria-hidden="true">
+                {impedimento.legenda}
+            </span>
+        </div>
+    ) : emTransferencia && (
         <div className="flex w-full items-center md:w-[200px] md:justify-end" role="group" aria-label={TXT_TRANSFERENCIA.leitor(ingresso.nome)}>
             <Badge size="md" type="pill-color" color="warning" aria-hidden="true">
                 {TXT_TRANSFERENCIA.badge}
@@ -78,7 +94,17 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
     );
 
     /** Detalhes: botão só com ícone (ButtonUtility, como a lupa da busca de eventos), depois da ação principal. mesma altura dos botões da linha: 44 px no celular, 40 px no tablet e 44 px no desktop (onde o validado que vira "Desfazer" tem 44 px; o "Validar entrada" acompanha). */
-    const detalhes = onDetalhes && (
+    const detalhes = onDetalhes && detalhesComTexto ? (
+        <Button
+            size="md"
+            color="tertiary"
+            className="min-h-11 shrink-0 md:min-h-10 xl:min-h-11"
+            aria-label={`Ver detalhes do ingresso de ${ingresso.nome}`}
+            onClick={() => onDetalhes()}
+        >
+            Detalhes
+        </Button>
+    ) : onDetalhes && (
         <ButtonUtility
             size="sm"
             color="secondary"

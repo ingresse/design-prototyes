@@ -1,0 +1,595 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLocation, useNavigationType, useSearchParams } from "react-router";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { toast } from "sonner";
+import { AlertCircle, CheckCircle, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
+import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
+import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
+import { Button } from "@/components/base/buttons/button";
+import { Input } from "@/components/base/input/input";
+import { cx } from "@/utils/cx";
+import { BackstageLayout } from "../../components/Backstage";
+import { LinhaCarregando, LinhaIngresso, type EstadoLinha } from "../components/linha-ingresso";
+import { ModalEntrada, type AcaoEntrada } from "../components/modal-entrada";
+import { DetalhesIngressoV2 } from "../components/detalhes-ingresso-v2";
+import { PainelSimulacao, type Simulacao } from "../components/painel-simulacao";
+import { CabecalhoEntrada, TemaEntrada } from "../components/ui-entrada";
+import { STATUS, TXT_VAZIO, Vazio, type Consulta, type FiltroStatus } from "../components/eventos-entrada";
+import { SelecaoEventosV2, TXT_SELECAO_V2 } from "../components/selecao-eventos-v2";
+import { AlterarEventosV2, TXT_ALTERAR } from "../components/alterar-eventos-v2";
+import { registrar } from "../data/historico-entrada";
+import { MIN_BUSCA, atualizarIngressos, dataEvento, reiniciarIngressos, rotuloChipSessao, rotuloSessaoV2, useVersaoIngressos, type EventoV2 } from "../data/entrada-v2";
+import {
+    buscarNova,
+    eventoNova,
+    impedimentoDe,
+    ingressoNova,
+    reiniciarImpedimentos,
+    retirarDaRevenda,
+    useVersaoImpedimentos,
+    type PeriodoNova,
+    type TipoImpedimento,
+} from "../data/entrada-nova";
+import { OPERADOR_APP_SIMULADO, normalizar, type IngressoEntrada } from "../data/ingressos-entrada";
+
+const ESPERA_DIGITACAO = 350;
+const ATRASO_BUSCA = 700;
+const ATRASO_ACAO = 1100;
+const EASE = [0.22, 1, 0.36, 1] as const;
+
+/** Copy do agente de Writing (17/12/2026). */
+const TXT = {
+    titulo: "Encontre um ingresso",
+    descricao: "Busque pelo nome, CPF ou código do ingresso.",
+    buscaRotulo: "Buscar ingresso",
+    placeholder: "Nome, CPF ou código",
+    dicaMinimo: "Digite pelo menos 3 caracteres",
+    contexto: {
+        rotulo: "Buscando em",
+        eventos: (nome: string, n: number) => (n > 1 ? `${nome} e mais ${n - 1}` : nome),
+        todas: "Todas as sessões",
+        acao: "Alterar eventos",
+    },
+    resultados: (n: number) => (n === 1 ? "1 ingresso encontrado" : `${n.toLocaleString("pt-BR")} ingressos encontrados`),
+    semResultados: {
+        titulo: "Nenhum ingresso encontrado",
+        descricao: "Buscamos só nos eventos selecionados. Confira os dados ou altere os eventos.",
+    },
+    erro: { titulo: "Não foi possível buscar", descricao: "Verifique sua conexão e tente de novo.", acao: "Tentar de novo" },
+    impedimento: {
+        revenda: {
+            badge: "Em revenda",
+            legenda: "Peça ao titular para retirar o ingresso da revenda",
+            leitor: "Ingresso em revenda. Não pode ser validado até o titular retirar o anúncio.",
+            cor: "warning" as const,
+        },
+        antifraude: {
+            badge: "Bloqueado",
+            legenda: "Oriente a pessoa a falar com o atendimento",
+            leitor: "Ingresso bloqueado pela análise de segurança. Não pode ser validado. Oriente a pessoa a falar com o atendimento da Ingresse.",
+            cor: "error" as const,
+        },
+    } satisfies Record<TipoImpedimento, { badge: string; legenda: string; leitor: string; cor: "warning" | "error" }>,
+};
+
+const lerLista = (v: string | null) => v?.split(",").filter(Boolean) ?? [];
+
+/**
+ * Rota da V2. Entrar pela URL ou pelo link (navegação "push") reinicia a experiência: validações, histórico e
+ * impedimentos voltam ao inicial. A tela só troca a URL com "replace", então não reinicia sozinha.
+ */
+export function ControleDeEntradaV2Rota() {
+    const location = useLocation();
+    const tipo = useNavigationType();
+    const [rodada, setRodada] = useState(0);
+    const chave = useRef(location.key);
+    useLayoutEffect(() => {
+        if (location.key === chave.current) return;
+        chave.current = location.key;
+        if (tipo !== "PUSH") return;
+        reiniciarIngressos();
+        reiniciarImpedimentos();
+        setRodada((r) => r + 1);
+    }, [location.key, tipo]);
+    return <ControleDeEntradaV2 key={rodada} />;
+}
+
+/**
+ * Controle de entrada V2 (17/12/2026): duas etapas. Primeiro a pessoa escolhe os eventos que vai operar (obrigatório,
+ * nada vem marcado); depois, uma busca centralizada, que sobe para o topo quando há termo. Os eventos em operação
+ * ficam numa faixa compacta com "Alterar eventos" (meia tela, com confirmação).
+ */
+export function ControleDeEntradaV2() {
+    const [params, setParams] = useSearchParams();
+    const reduzir = useReducedMotion();
+
+    /* ------------------------------ Etapa 1: seleção ------------------------------ */
+    const [emOperacao, setEmOperacao] = useState<string[]>(() => lerLista(params.get("ev")).filter((id) => eventoNova(id)));
+    const [sessoes, setSessoes] = useState<string[]>(() => lerLista(params.get("ss")));
+    const [marcados, setMarcados] = useState<string[]>([]);
+    const [periodo, setPeriodo] = useState<PeriodoNova>("hoje");
+    const [buscaEvento, setBuscaEvento] = useState("");
+    const etapa = emOperacao.length ? "busca" : "selecao";
+
+    const iniciar = () => {
+        setEmOperacao(marcados);
+        setSessoes([]);
+        setMarcados([]);
+    };
+
+    /* ------------------------------ Etapa 2: busca ------------------------------ */
+    const [termo, setTermo] = useState(() => params.get("q") ?? "");
+    const [buscado, setBuscado] = useState(() => (normalizar(params.get("q") ?? "").length >= MIN_BUSCA ? (params.get("q") ?? "").trim() : ""));
+    const [status, setStatus] = useState<FiltroStatus>(() => (STATUS.some((x) => x.id === params.get("st")) ? (params.get("st") as FiltroStatus) : "todos"));
+    const [retidos, setRetidos] = useState<Set<string>>(new Set());
+    const [consulta, setConsulta] = useState<Consulta>("ociosa");
+    const [rodada, setRodada] = useState(0);
+    const [page, setPage] = useState(0);
+    const [pageSize, setPageSize] = useState(25);
+    const [alterando, setAlterando] = useState(false);
+
+    const [estados, setEstados] = useState<Record<string, EstadoLinha>>({});
+    const [destaques, setDestaques] = useState<Set<string>>(new Set());
+    const [pedido, setPedido] = useState<{ ingresso: IngressoEntrada; acao: AcaoEntrada; eventoId: string } | null>(null);
+    const [detalhe, setDetalhe] = useState<string | null>(null);
+    const [simulacao, setSimulacao] = useState<Simulacao>({ falharCarregamento: false, falharValidacao: false, falharDesfazer: false, desenho: "hover" });
+    const simRef = useRef(simulacao);
+    simRef.current = simulacao;
+    const statusRef = useRef(status);
+    statusRef.current = status;
+
+    useEffect(() => {
+        const t = window.setTimeout(() => setBuscado(normalizar(termo).length >= MIN_BUSCA ? termo.trim() : ""), ESPERA_DIGITACAO);
+        return () => window.clearTimeout(t);
+    }, [termo]);
+
+    // Eventos, sessões, termo e filtro na URL (ev, ss, q, st): o link volta para o mesmo ponto.
+    const chaveEv = emOperacao.join(",");
+    const chaveSs = sessoes.join(",");
+    useEffect(() => {
+        const p: Record<string, string> = {};
+        if (chaveEv) p.ev = chaveEv;
+        if (chaveSs) p.ss = chaveSs;
+        if (termo.trim()) p.q = termo.trim();
+        if (status !== "todos") p.st = status;
+        setParams(p, { replace: true });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [chaveEv, chaveSs, buscado, status]);
+
+    useEffect(() => setRetidos(new Set()), [buscado, chaveEv, chaveSs, status, page, pageSize]);
+
+    useEffect(() => {
+        setPage(0);
+        if (!buscado || !chaveEv) {
+            setConsulta("ociosa");
+            return;
+        }
+        setConsulta("carregando");
+        const t = window.setTimeout(() => setConsulta(simRef.current.falharCarregamento ? "erro" : "ok"), ATRASO_BUSCA);
+        return () => window.clearTimeout(t);
+    }, [buscado, chaveEv, chaveSs, rodada]);
+
+    const versaoStore = useVersaoIngressos();
+    const versaoImp = useVersaoImpedimentos();
+    const resultados = useMemo(() => buscarNova(buscado, emOperacao, sessoes), [buscado, chaveEv, chaveSs, versaoStore, versaoImp]);
+    const filtrados = useMemo(
+        () => (status === "todos" ? resultados : resultados.filter((r) => retidos.has(r.ingresso.id) || (status === "validados") === Boolean(r.ingresso.validacao))),
+        [resultados, status, retidos],
+    );
+    const totalPages = Math.max(1, Math.ceil(filtrados.length / pageSize));
+    const safePage = Math.min(page, totalPages - 1);
+    const visiveis = filtrados.slice(safePage * pageSize, safePage * pageSize + pageSize);
+    const curto = termo.trim() !== "" && normalizar(termo).length < MIN_BUSCA;
+    /** Com termo, a busca sobe para o topo e a tela vira resultados (como a busca do Google). */
+    const comBusca = termo.trim() !== "";
+
+    const limparBusca = () => {
+        setTermo("");
+        setBuscado("");
+        document.querySelector<HTMLInputElement>('input[aria-label="Buscar ingresso"]')?.focus();
+    };
+
+    /* --------------------------- Validar / desfazer --------------------------- */
+    const setEstado = (id: string, e: EstadoLinha) => setEstados((m) => ({ ...m, [id]: e }));
+    const atualizar = (eventoId: string, id: string, mudanca: Partial<IngressoEntrada>) =>
+        atualizarIngressos(eventoId, (lista) => lista.map((i) => (i.id === id ? { ...i, ...mudanca } : i)));
+    const alternar = (ingresso: IngressoEntrada, eventoId: string, validar: boolean) => {
+        setEstado(ingresso.id, validar ? "validando" : "desfazendo");
+        window.setTimeout(() => {
+            const falhou = validar ? simRef.current.falharValidacao : simRef.current.falharDesfazer;
+            if (falhou) {
+                setEstado(ingresso.id, validar ? "erro-validar" : "erro-desfazer");
+                toast.error(validar ? `Não foi possível validar a entrada de ${ingresso.nome}` : `Não foi possível desfazer a validação de ${ingresso.nome}`, {
+                    description: validar ? "A conexão falhou e o ingresso continua sem validar." : "A conexão falhou e o ingresso continua validado.",
+                    action: { label: "Tentar de novo", onClick: () => alternar(ingresso, eventoId, validar) },
+                });
+                return;
+            }
+            if (statusRef.current !== "todos") setRetidos((s) => new Set(s).add(ingresso.id));
+            atualizar(eventoId, ingresso.id, { validacao: validar ? { em: new Date().toISOString(), canal: "backstage", por: "Você" } : null });
+            registrar({ tipo: validar ? "validacao-backstage" : "validacao-desfeita", por: "Você", canal: "backstage", documento: ingresso.documento, ingressoId: ingresso.id });
+            setEstado(ingresso.id, null);
+            toast.success(validar ? `Entrada de ${ingresso.nome} validada` : `Validação de ${ingresso.nome} desfeita`);
+        }, ATRASO_ACAO);
+    };
+
+    const mudarPeloApp = (validar: boolean) => {
+        const alvo = visiveis.find((r) => !estados[r.ingresso.id] && !impedimentoDe(r.ingresso.id) && (validar ? !r.ingresso.validacao : Boolean(r.ingresso.validacao)));
+        if (!alvo) {
+            toast(validar ? "Não há ingresso para validar nesta busca" : "Não há validação para desfazer nesta busca");
+            return;
+        }
+        if (status !== "todos") setRetidos((s) => new Set(s).add(alvo.ingresso.id));
+        atualizar(alvo.evento.id, alvo.ingresso.id, { validacao: validar ? { em: new Date().toISOString(), canal: "app", por: OPERADOR_APP_SIMULADO } : null });
+        registrar({ tipo: validar ? "validacao-app" : "validacao-desfeita", por: OPERADOR_APP_SIMULADO, canal: "app", documento: alvo.ingresso.documento, ingressoId: alvo.ingresso.id });
+        setDestaques((s) => new Set(s).add(alvo.ingresso.id));
+        window.setTimeout(() => setDestaques((s) => { const n = new Set(s); n.delete(alvo.ingresso.id); return n; }), 3600);
+        toast.info(validar ? `Entrada de ${alvo.ingresso.nome} validada no app` : `Validação de ${alvo.ingresso.nome} desfeita no app`, { description: `Por ${OPERADOR_APP_SIMULADO}, agora` });
+    };
+
+    /* ------------------------------ Cenários (Shift+D) ------------------------------ */
+    const antifraude = ingressoNova("52110-7");
+    const cenarios: Array<{ rotulo: string; ev: string[]; q?: string; ss?: string[] }> = [
+        { rotulo: "Acesso inicial, sem eventos", ev: [] },
+        { rotulo: "Um evento: Festival de Verão", ev: ["52110"] },
+        { rotulo: "Duplicados: Sunset Festival e lista de convidados", ev: ["48213", "48214"] },
+        { rotulo: "Sessão escolhida: Festival de Verão, 2ª sessão", ev: ["52110"], ss: ["52110:s2"] },
+        { rotulo: "Evento futuro: Paulo Rezende na Cantata", ev: ["53020"], q: "Paulo Rezende" },
+        { rotulo: "Em revenda: Thiago Moura", ev: ["48213"], q: "Thiago Moura" },
+        { rotulo: `Antifraude: ${antifraude?.ingresso.nome ?? ""}`, ev: ["52110"], q: antifraude?.ingresso.nome },
+        { rotulo: "Histórico: Camila Brandão (catraca, desfeita)", ev: ["52110"], q: "Camila Brandão" },
+        { rotulo: "Histórico: Otávio Lemos (app)", ev: ["51027"], q: "Otávio Lemos" },
+        { rotulo: "Busca sem resultados", ev: ["51027"], q: "Zuleica Andrade" },
+    ];
+    const aplicarCenario = (c: (typeof cenarios)[number]) => {
+        setAlterando(false);
+        setMarcados([]);
+        setEmOperacao(c.ev);
+        setSessoes(c.ss ?? []);
+        setTermo(c.q ?? "");
+        if (!c.q) setBuscado("");
+        setStatus("todos");
+    };
+
+    const resultadoDetalhe = detalhe ? resultados.find((r) => r.ingresso.id === detalhe) : undefined;
+    const eventosOp = emOperacao.map(eventoNova).filter((e): e is EventoV2 => Boolean(e));
+    const transicao = { duration: reduzir ? 0 : 0.24, ease: EASE };
+
+    return (
+        <BackstageLayout activeProducer="entrada" showEventContext={false} compactoAteXl>
+            <TemaEntrada temaLivre>
+                <CabecalhoEntrada titulo="Controle de entrada" />
+
+                <main className="flex flex-1 flex-col px-4 pb-10 md:px-6">
+                    <AnimatePresence mode="wait" initial={false}>
+                        {etapa === "selecao" ? (
+                            <motion.section
+                                key="selecao"
+                                aria-labelledby="titulo-selecao"
+                                className="mx-auto flex w-full max-w-[720px] flex-col gap-6 pt-8 md:pt-14"
+                                initial={{ opacity: 0, y: 8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -8 }}
+                                transition={transicao}
+                            >
+                                <header className="flex flex-col items-center gap-2 text-center">
+                                    <h1 id="titulo-selecao" className="text-display-xs font-semibold text-primary">
+                                        {TXT_SELECAO_V2.titulo}
+                                    </h1>
+                                    <p className="text-md text-tertiary">{TXT_SELECAO_V2.descricao}</p>
+                                </header>
+                                <SelecaoEventosV2
+                                    periodo={periodo}
+                                    onPeriodo={setPeriodo}
+                                    busca={buscaEvento}
+                                    onBusca={setBuscaEvento}
+                                    marcados={marcados}
+                                    onMarcar={(id) => setMarcados((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))}
+                                    fixos={marcados.map(eventoNova).filter((e): e is EventoV2 => Boolean(e))}
+                                />
+                                {/* Rodapé preso embaixo enquanto a lista rola: quantos e o CTA (só com algum marcado). */}
+                                <div className="sticky bottom-0 z-10 -mx-4 mt-auto flex flex-col gap-3 border-t border-secondary bg-[var(--entrada-fundo-pagina)] px-4 py-4 md:mx-0 md:flex-row md:items-center md:justify-between md:px-0">
+                                    <div className="flex min-w-0 items-center gap-3 text-sm">
+                                        <span className={cx("tabular-nums", marcados.length ? "font-medium text-secondary" : "text-tertiary")} role="status">
+                                            {TXT_SELECAO_V2.contador(marcados.length)}
+                                        </span>
+                                        {marcados.length > 0 && (
+                                            <Button size="sm" color="link-gray" onClick={() => setMarcados([])}>
+                                                {TXT_SELECAO_V2.limpar}
+                                            </Button>
+                                        )}
+                                    </div>
+                                    <Button size="lg" color="primary" isDisabled={marcados.length === 0} onClick={iniciar} className="w-full md:w-auto">
+                                        {TXT_SELECAO_V2.cta}
+                                    </Button>
+                                </div>
+                            </motion.section>
+                        ) : (
+                            <motion.section
+                                key="busca"
+                                aria-labelledby="titulo-busca"
+                                className={cx("mx-auto flex w-full flex-col transition-[padding] duration-300 ease-out", comBusca ? "max-w-[1200px] gap-4 pt-4" : "max-w-[640px] gap-6 pt-[10vh]")}
+                                initial={{ opacity: 0, y: 8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -8 }}
+                                transition={transicao}
+                            >
+                                {/* Título só no estado inicial; com busca, a tela é dos resultados. */}
+                                <AnimatePresence initial={false}>
+                                    {!comBusca && (
+                                        <motion.header
+                                            key="cabecalho"
+                                            className="flex flex-col items-center gap-2 overflow-hidden text-center"
+                                            initial={{ opacity: 0, height: 0 }}
+                                            animate={{ opacity: 1, height: "auto" }}
+                                            exit={{ opacity: 0, height: 0 }}
+                                            transition={transicao}
+                                        >
+                                            <h1 id="titulo-busca" className="text-display-xs font-semibold text-primary">
+                                                {TXT.titulo}
+                                            </h1>
+                                            <p className="text-md text-tertiary">{TXT.descricao}</p>
+                                        </motion.header>
+                                    )}
+                                </AnimatePresence>
+                                {comBusca && (
+                                    <h1 id="titulo-busca" className="sr-only">
+                                        {TXT.titulo}
+                                    </h1>
+                                )}
+
+                                {/* O campo é sempre o mesmo elemento: sobe sem perder o foco. */}
+                                <div className={cx("flex w-full flex-col gap-2", comBusca ? "max-w-[640px]" : "")}>
+                                    <div className="relative" onKeyDown={(e) => e.key === "Escape" && termo && (e.preventDefault(), limparBusca())}>
+                                        <Input
+                                            size="lg"
+                                            icon={SearchLg}
+                                            aria-label={TXT.buscaRotulo}
+                                            placeholder={TXT.placeholder}
+                                            value={termo}
+                                            onChange={setTermo}
+                                            autoFocus
+                                            wrapperClassName={cx("dark:bg-secondary shadow-md", termo && "pr-10")}
+                                        />
+                                        {termo && (
+                                            <button
+                                                type="button"
+                                                aria-label="Limpar busca"
+                                                title="Limpar busca"
+                                                onClick={limparBusca}
+                                                className="absolute top-1/2 right-1 flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-fg-quaternary outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover focus-visible:outline-2"
+                                            >
+                                                <XClose className="size-5" aria-hidden="true" />
+                                            </button>
+                                        )}
+                                    </div>
+                                    {curto && (
+                                        <p className="text-sm text-tertiary" aria-live="polite">
+                                            {TXT.dicaMinimo}
+                                        </p>
+                                    )}
+                                </div>
+
+                                {/* Contexto: em que eventos e sessões a busca vale, e como mudar. Com resultados, divide a linha com o filtro. */}
+                                <div className={cx("flex flex-col gap-3", comBusca ? "md:flex-row md:items-center md:justify-between" : "items-center")}>
+                                    <ContextoOperacao eventos={eventosOp} sessoes={sessoes} onAlterar={() => setAlterando(true)} />
+                                    {comBusca && consulta === "ok" && resultados.length > 0 && (
+                                        <ButtonGroup
+                                            aria-label="Filtrar por status"
+                                            selectedKeys={[status]}
+                                            disallowEmptySelection
+                                            onSelectionChange={(keys) => {
+                                                const v = [...keys][0] as FiltroStatus | undefined;
+                                                if (v) setStatus(v);
+                                            }}
+                                            className="w-full shrink-0 md:w-max"
+                                        >
+                                            {STATUS.map((x) => (
+                                                <ButtonGroupItem key={x.id} id={x.id} className="flex-1 justify-center md:flex-none">
+                                                    {x.label}
+                                                </ButtonGroupItem>
+                                            ))}
+                                        </ButtonGroup>
+                                    )}
+                                </div>
+
+                                {comBusca && (
+                                    <Resultados
+                                        consulta={consulta}
+                                        buscado={buscado}
+                                        total={resultados.length}
+                                        filtrados={filtrados.length}
+                                        status={status}
+                                        onStatus={setStatus}
+                                        onTentar={() => setRodada((n) => n + 1)}
+                                        onAlterar={() => setAlterando(true)}
+                                    >
+                                        {visiveis.map((r) => {
+                                            const imp = impedimentoDe(r.ingresso.id);
+                                            return (
+                                                <LinhaIngresso
+                                                    key={r.ingresso.id}
+                                                    ingresso={r.ingresso}
+                                                    estado={estados[r.ingresso.id] ?? null}
+                                                    atualizadoPorOutroCanal={destaques.has(r.ingresso.id)}
+                                                    desenho={simulacao.desenho}
+                                                    evento={{ nome: r.evento.nome, id: r.evento.id, sessao: rotuloSessaoV2(r.sessao), capa: r.evento.capa }}
+                                                    impedimento={imp && !r.ingresso.validacao ? TXT.impedimento[imp.tipo] : undefined}
+                                                    detalhesComTexto
+                                                    onDetalhes={() => setDetalhe(r.ingresso.id)}
+                                                    onAlternar={(v) =>
+                                                        estados[r.ingresso.id]?.startsWith("erro")
+                                                            ? alternar(r.ingresso, r.evento.id, v)
+                                                            : setPedido({ ingresso: r.ingresso, eventoId: r.evento.id, acao: v ? "validar" : "desfazer" })
+                                                    }
+                                                />
+                                            );
+                                        })}
+                                        {filtrados.length > pageSize && (
+                                            <div className="overflow-hidden rounded-xl bg-primary ring-1 ring-border-secondary ring-inset">
+                                                <PaginationCardAdvanced
+                                                    className="border-t-0"
+                                                    page={safePage + 1}
+                                                    total={totalPages}
+                                                    pageSize={pageSize}
+                                                    onPageChange={(p) => setPage(Math.max(0, Math.min(totalPages - 1, p - 1)))}
+                                                    onPageSizeChange={(s) => {
+                                                        setPageSize(s);
+                                                        setPage(0);
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
+                                    </Resultados>
+                                )}
+                            </motion.section>
+                        )}
+                    </AnimatePresence>
+                </main>
+
+                <AlterarEventosV2
+                    aberto={alterando}
+                    eventoIds={emOperacao}
+                    sessoes={sessoes}
+                    onFechar={() => setAlterando(false)}
+                    onAplicar={(ids, ss) => {
+                        setEmOperacao(ids);
+                        setSessoes(ss);
+                        setAlterando(false);
+                        toast.success(TXT_ALTERAR.toast);
+                    }}
+                />
+                <DetalhesIngressoV2
+                    aberto={
+                        resultadoDetalhe
+                            ? {
+                                  ingresso: resultadoDetalhe.ingresso,
+                                  evento: resultadoDetalhe.evento,
+                                  sessao: rotuloSessaoV2(resultadoDetalhe.sessao),
+                                  impedimento: impedimentoDe(resultadoDetalhe.ingresso.id)?.tipo,
+                              }
+                            : null
+                    }
+                    onFechar={() => setDetalhe(null)}
+                />
+                <ModalEntrada
+                    pedido={pedido}
+                    onCancelar={() => setPedido(null)}
+                    onConfirmar={() => {
+                        if (pedido) alternar(pedido.ingresso, pedido.eventoId, pedido.acao === "validar");
+                        setPedido(null);
+                    }}
+                />
+                <PainelSimulacao
+                    simulacao={simulacao}
+                    onChange={setSimulacao}
+                    onValidarPeloApp={() => mudarPeloApp(true)}
+                    onDesfazerPeloApp={() => mudarPeloApp(false)}
+                    onRecarregar={() => setRodada((n) => n + 1)}
+                    rotuloFalharCarregar="Falhar a busca"
+                    rotuloRecarregar="Refazer a busca"
+                    extra={
+                        <div className="flex flex-col gap-2">
+                            <span className="text-xs font-medium text-tertiary">Cenários da V2</span>
+                            {cenarios.map((c) => (
+                                <Button key={c.rotulo} size="sm" color="secondary" onClick={() => aplicarCenario(c)}>
+                                    {c.rotulo}
+                                </Button>
+                            ))}
+                            <Button
+                                size="sm"
+                                color="secondary"
+                                onClick={() => {
+                                    retirarDaRevenda("48213-c922");
+                                    toast.info("Thiago Moura tirou o ingresso da revenda", { description: "Agora a entrada pode ser validada" });
+                                }}
+                            >
+                                Titular tira Thiago Moura da revenda
+                            </Button>
+                        </div>
+                    }
+                />
+            </TemaEntrada>
+        </BackstageLayout>
+    );
+}
+
+/** Faixa compacta: capas, eventos em operação, sessões e "Alterar eventos". Não ocupa a tela com os cards. */
+function ContextoOperacao({ eventos, sessoes, onAlterar }: { eventos: EventoV2[]; sessoes: string[]; onAlterar: () => void }) {
+    if (!eventos.length) return null;
+    const um = eventos.length === 1 ? eventos[0] : null;
+    const escolhidas = eventos.flatMap((e) =>
+        e.sessoes.filter((s) => sessoes.includes(`${e.id}:${s.id}`)).map((s) => (um ? rotuloChipSessao(s) : `${rotuloChipSessao(s)} (${e.nome})`)),
+    );
+    const linhaSessoes = escolhidas.length ? `${TXT_SELECAO_V2.sessoes(escolhidas.length)} · ${escolhidas.join(", ")}` : TXT.contexto.todas;
+    const nomes = eventos.map((e) => `${e.nome} (ID ${e.id})`).join(", ");
+    return (
+        <div className="flex w-full min-w-0 items-center gap-3 rounded-xl bg-primary px-3 py-2.5 ring-1 ring-border-secondary ring-inset md:w-auto md:max-w-full" role="region" aria-label={`${TXT.contexto.rotulo}: ${nomes}. ${linhaSessoes}`}>
+            <span className="flex shrink-0 -space-x-3" aria-hidden="true">
+                {eventos.slice(0, 3).map((e) => (
+                    <img key={e.id} src={e.capa} alt="" className="aspect-[3/4] w-8 rounded-md object-cover ring-2 ring-bg-primary" />
+                ))}
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col" title={nomes}>
+                <span className="text-xs text-tertiary">{TXT.contexto.rotulo}</span>
+                <span className="truncate text-sm font-semibold text-primary">{TXT.contexto.eventos(eventos[0].nome, eventos.length)}</span>
+                <span className="truncate text-sm text-tertiary tabular-nums">{um ? `ID ${um.id} · ${dataEvento(um)} · ${linhaSessoes}` : linhaSessoes}</span>
+            </span>
+            <Button size="sm" color="secondary" className="shrink-0" onClick={onAlterar}>
+                {TXT.contexto.acao}
+            </Button>
+        </div>
+    );
+}
+
+function Resultados({
+    consulta,
+    buscado,
+    total,
+    filtrados,
+    status,
+    onStatus,
+    onTentar,
+    onAlterar,
+    children,
+}: {
+    consulta: Consulta;
+    buscado: string;
+    total: number;
+    filtrados: number;
+    status: FiltroStatus;
+    onStatus: (s: FiltroStatus) => void;
+    onTentar: () => void;
+    onAlterar: () => void;
+    children: ReactNode;
+}) {
+    if (!buscado || consulta === "ociosa") return null;
+    if (consulta === "carregando")
+        return (
+            <div className="flex flex-col gap-3" role="status" aria-label="Buscando ingressos…">
+                <span className="h-5 w-48 animate-pulse rounded bg-tertiary" />
+                {Array.from({ length: 3 }, (_, i) => (
+                    <LinhaCarregando key={i} />
+                ))}
+            </div>
+        );
+    if (consulta === "erro")
+        return <Vazio icone={AlertCircle} cor="error" titulo={TXT.erro.titulo} descricao={TXT.erro.descricao} acao={{ label: TXT.erro.acao, icone: RefreshCw01, onClick: onTentar }} />;
+    if (total === 0) return <Vazio icone={SearchLg} titulo={TXT.semResultados.titulo} descricao={TXT.semResultados.descricao} acao={{ label: TXT.contexto.acao, onClick: onAlterar }} />;
+    return (
+        <div className="flex flex-col gap-3">
+            <p className="text-md font-semibold text-primary" aria-live="polite">
+                {TXT.resultados(total)}
+            </p>
+            {filtrados === 0 && (
+                <Vazio
+                    icone={status === "validados" ? Ticket02 : CheckCircle}
+                    titulo={status === "validados" ? TXT_VAZIO.validados.titulo : TXT_VAZIO.naoValidados.titulo}
+                    descricao={status === "validados" ? TXT_VAZIO.validados.descricao : TXT_VAZIO.naoValidados.descricao}
+                    acao={{ label: TXT_VAZIO.acao, onClick: () => onStatus("todos") }}
+                />
+            )}
+            {children}
+        </div>
+    );
+}

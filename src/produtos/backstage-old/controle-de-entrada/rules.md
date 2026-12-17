@@ -1,9 +1,10 @@
 # Controle de entrada: regras
 
 > **Rota:** `/backstage-old/controle-de-entrada`. Os links antigos (`…/v2`, `…/v2/evento`, `…/v3`) levam para ela.
+> **Nova V2 (17/12/2026):** `/backstage-old/controle-de-entrada-v2`, link próprio, fora do menu, para validar antes de substituir a versão em uso (regras CE2 no fim).
 > **No menu:** menu da organização › Entrada. O menu do evento voltou a ter só "Gerenciamento de cotas" (sem o grupo Operação).
 > **Versão em uso:** uma só, desde 14/12/2026: a antiga V3 (CEV3), que segue para validação e teste. A V1 e a V2 foram apagadas do código; as regras CEN e CEV2 abaixo ficam porque a tela atual herda delas tudo o que a V3 não muda.
-> **Revisado em:** 2026-12-16
+> **Revisado em:** 2026-12-17
 
 ## O que é
 
@@ -157,6 +158,37 @@ agente de Writing (ux-copy).
 - Hipóteses a validar com engenharia: existem logs de busca (termo, operador, canal, hora) e de validação, incluindo a catraca; a transferência expõe destinatário, data de envio e status do aceite; a transferência pendente não expira sozinha; a busca não acha o destinatário antes do aceite.
 
 - **CEV3-20 · Muitas sessões no card e na faixa (16/12/2026).** Os horários ficam em fila, em ordem, numa linha só, até onde a largura deixa (medida na tela, recalcula ao redimensionar). Quando não cabem todos, o último espaço vira "+N" (aria "Ver mais N sessões", tooltip "Ver todas as sessões"), que abre um menu do DS (Dropdown) com título "Todas as sessões" e todas as sessões, escolha única com check. Sessão ainda fechada aparece desabilitada no menu com "Abre às 16h". A sessão escolhida nunca some: entra no lugar do último horário à vista. O menu é estreito (só horários). No celular, dentro do evento, vale a mesma fila com "+N" (no lugar da faixa de rolagem lateral); tocar numa sessão fechada abre o modal que explica quando ela abre. Cenários: "Evento com 12 sessões" e "12 sessões, escolhida pela lista". Exceção nos dados: as sessões do Planetário abrem a entrada juntas (campo `abre` da sessão); os outros eventos seguem a regra das 2 h antes.
+
+## Nova V2: seleção de eventos obrigatória e busca centralizada (17/12/2026)
+
+Feedback da review de 17/12/2026 com Viviane Ferreira e Jeferson Assis: buscar em todos os eventos sem escolher antes
+deixa o operador validar, sem querer, um ingresso de um evento em que não devia estar operando. A V2 vive ao lado da
+versão em uso (`pages/controle-de-entrada-v2.tsx`), com dados próprios em `data/entrada-nova.ts`; a versão em uso não muda.
+
+- **CE2-01** Duas etapas, sem stepper: escolher os eventos e depois buscar. A etapa vem da URL (`ev`; com `ss`, `q` e `st`), então o link volta para o mesmo ponto. Troca de etapa com fade e deslocamento de 8 px (240 ms; instantânea com "reduzir movimento"). Entrar pela URL reinicia validações, histórico e impedimentos. _(pages/controle-de-entrada-v2.tsx)_
+- **CE2-02** Etapa 1 centralizada, coluna de 720 px: "Quais eventos você vai operar?" e "Escolha um ou mais eventos para começar a buscar ingressos.", busca de eventos pelo nome ou ID (X e Esc limpam) e período Hoje, Próximos e Anteriores. Abre em Hoje. Nada vem marcado. _(components/selecao-eventos-v2.tsx)_
+- **CE2-03** Período pela data, não pelo horário: Hoje é o evento com alguma sessão na data de hoje, a qualquer hora; Próximos começam depois de hoje (do mais perto ao mais longe); Anteriores têm todas as sessões antes de hoje (do mais recente ao mais antigo) e levam a badge "Já aconteceu". Operar evento anterior é exploração: regra a validar. _(data/entrada-nova.ts `periodoDoEvento`)_
+- **CE2-04** Cada evento é um card com caixa de seleção: capa, nome, "ID · data" e "N sessões · horários". O card inteiro marca e desmarca (role checkbox). Eventos marcados que saem do período ou da busca continuam no topo da lista.
+- **CE2-05** Rodapé preso embaixo da coluna: "Nenhum evento selecionado" ou "N eventos selecionados" com "Limpar seleção", e "Iniciar operação" (primário, lg), desabilitado até marcar pelo menos um evento. Iniciar leva todas as sessões dos eventos marcados.
+- **CE2-06** Etapa 2 antes da busca: coluna de 640 px a 10% do topo, "Encontre um ingresso", "Busque pelo nome, CPF ou código do ingresso." e o campo grande (lg, com foco ao abrir) "Nome, CPF ou código". Nenhuma lista antes da busca. Abaixo, a faixa de contexto (CE2-08).
+- **CE2-07** Com termo no campo, o título some e o campo sobe para o topo (o mesmo elemento, sem perder o foco); a área cresce para 1200 px e fica com os resultados. Na linha abaixo do campo: a faixa de contexto à esquerda e o filtro Todos, Não validados e Validados à direita. X e Esc limpam e voltam ao estado centralizado. Busca a partir de 3 caracteres ("Digite pelo menos 3 caracteres"), 350 ms depois de parar de digitar; contador "N ingressos encontrados"; mesma linha de resultado, paginação e retenção do filtro da versão em uso.
+- **CE2-08** Faixa de contexto compacta: capas (até 3, sobrepostas), "Buscando em", o nome ("Festival de Verão" ou "Festival de Verão e mais N") e as sessões ("Todas as sessões" ou "N sessões · 15h, 17h"); com um evento só, "ID · data · sessões". Botão "Alterar eventos". Os cards não voltam para a tela de busca.
+- **CE2-09** "Alterar eventos" abre uma meia tela à direita (640 px), não modal: a lista cabe com as sessões e a busca continua atrás. Mesma lista da etapa 1 (busca, período, Já aconteceu), com os eventos em operação marcados: adicionar, remover e trocar tudo ("Limpar seleção"). Nos marcados com mais de uma sessão, chips "Todas as sessões" e os horários (vários ao mesmo tempo; nenhum = todas). Rodapé: contador, "Cancelar" e "Aplicar alterações" (desabilitado sem evento ou sem mudança; sem evento, "Selecione pelo menos um evento para continuar."). Nada muda antes de aplicar; fechar ou cancelar descarta. Aplicar mostra o toast "Eventos atualizados". _(components/alterar-eventos-v2.tsx)_
+- **CE2-10** A busca vale só nos eventos e sessões escolhidos, em todas as sessões deles, inclusive futuras e passadas. Sem resultado: "Nenhum ingresso encontrado", "Buscamos só nos eventos selecionados. Confira os dados ou altere os eventos." e "Alterar eventos". _(data/entrada-nova.ts `buscarNova`)_
+- **CE2-11** Sem bloqueio de horário: evento futuro escolhido de propósito valida normalmente (sem "Entrada ainda fechada" nem a janela de 2 h antes). Validar e desfazer mantêm a confirmação da versão em uso e ganham o toast "Entrada de {nome} validada" e "Validação de {nome} desfeita".
+- **CE2-12** Sem transferência pendente: no AWA a transferência não depende de aceite e não há integração com os ingressos do legado. O estado e o bloco da transferência saem da linha e da meia tela.
+- **CE2-13** Impedimentos, no lugar de "Validar entrada" (o mesmo desenho da antiga transferência pendente: badge e, agora, uma legenda curta): "Em revenda" (badge warning, "Peça ao titular para retirar o ingresso da revenda") e "Bloqueado" pelo antifraude (badge error, "Oriente a pessoa a falar com o atendimento", sem detalhes da análise). O texto para leitor de tela diz o motivo. Ingresso impedido nunca aparece validado. _(components/linha-ingresso.tsx, prop `impedimento`)_
+- **CE2-14** Detalhes abrem por um botão com texto "Detalhes" (terciário) depois da ação, e não mais pelo ícone sozinho. Meia tela com Status (Não validado, Validado, Em revenda, Bloqueado; nos impedimentos, a legenda com o que fazer), Titular, Ingresso e Evento e sessão. Validado: Origem, Data e hora e Responsável (na catraca, "Ponto de entrada"; sem dado, "Não informado"). Sem QR Code. _(components/detalhes-ingresso-v2.tsx)_
+- **CE2-15** Aba "Histórico de validação": só validações e validações desfeitas, da mais recente para a mais antiga, com o responsável (ou o ponto de entrada) e a origem: Backstage, app de validação ou integrador (catraca). Sem os registros de busca por nome, CPF ou código (fica para depois, com Operações) e sem transferência. Vazio: "Nenhuma validação ainda".
+- **CE2-16** Cenários (Shift+D › Cenários da V2): acesso inicial; um evento (Festival de Verão); duplicados (Sunset Festival e "Sunset Festival · Lista de convidados", ID 48214, só na V2); sessão escolhida; evento futuro (Paulo Rezende na Cantata de Natal); revenda (Thiago Moura, Sunset; também um ingresso da Cantata); antifraude (ingresso 52110-7 do Festival de Verão e 48214-4 da lista); históricos (Camila Brandão: catraca e desfeita; Otávio Lemos: app); busca sem resultados; e "Titular tira Thiago Moura da revenda", que libera a validação. Eventos anteriores: Feira do Livro Independente e Virada Cultural no Centro (só na V2).
+- **CE2-17** Notebook e tablet primeiro. Abaixo de 1280 px o menu do Backstage vira o compacto, como na versão em uso; a coluna de 720/640 px ocupa a largura disponível; os períodos e o rodapé quebram em linhas no celular.
+
+### Em aberto (V2)
+- Operar e validar evento anterior: regra a validar com produto e Operações.
+- Antifraude: que motivo a operação pode ver (hoje só "Bloqueado" e procurar o atendimento) e se há canal de desbloqueio na portaria.
+- Revenda: o anúncio retirado libera a validação na hora? (simulado assim.)
+- Logs de busca por nome, CPF e código: fora do escopo, a aprofundar com Operações.
+- Quando a V2 substituir a versão em uso: menu, links antigos e regras CEV3 que deixam de valer.
 
 ## Hipóteses do experimento
 
