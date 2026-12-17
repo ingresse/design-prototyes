@@ -14,9 +14,8 @@ import { ModalEntrada, type AcaoEntrada } from "../components/modal-entrada";
 import { DetalhesIngressoV2 } from "../components/detalhes-ingresso-v2";
 import { PainelSimulacao, type Simulacao } from "../components/painel-simulacao";
 import { CabecalhoEntrada, TemaEntrada } from "../components/ui-entrada";
-import { LinhaSessoes, STATUS, TXT_VAZIO, Vazio, type Consulta, type FiltroStatus } from "../components/eventos-entrada";
+import { CardEvento, LinhaSessoes, STATUS, TXT_VAZIO, Vazio, type Consulta, type FiltroStatus } from "../components/eventos-entrada";
 import { SelecaoEventosV2, TXT_SELECAO_V2 } from "../components/selecao-eventos-v2";
-import { AlterarEventosV2, TXT_ALTERAR } from "../components/alterar-eventos-v2";
 import { registrar } from "../data/historico-entrada";
 import { MIN_BUSCA, atualizarIngressos, dataEvento, reiniciarIngressos, rotuloChipSessao, rotuloSessaoV2, useVersaoIngressos, type EventoV2 } from "../data/entrada-v2";
 import {
@@ -111,10 +110,40 @@ export function ControleDeEntradaV2() {
     const [buscaEvento, setBuscaEvento] = useState("");
     const etapa = emOperacao.length ? "busca" : "selecao";
 
-    const iniciar = () => {
-        setEmOperacao(marcados);
-        setSessoes([]);
+    /**
+     * "Alterar eventos" volta para a etapa 1 com os eventos em operação já marcados (17/12/2026, pedido da designer):
+     * a pessoa marca outros ou desmarca e confirma em "Iniciar operação". "Cancelar" volta como estava.
+     */
+    const [anterior, setAnterior] = useState<{ ev: string[]; ss: string[] } | null>(null);
+    /**
+     * Vários eventos (17/12/2026, pedido da designer): os cards da versão em uso, com as sessões. Escolher um card (ou um
+     * horário) busca só nele; tocar de novo volta para todos. Focar a busca ou escolher recolhe os cards numa faixa.
+     */
+    const [foco, setFoco] = useState<string | null>(() => params.get("fe"));
+    const [recolhido, setRecolhido] = useState(() => Boolean(params.get("q") || params.get("fe")));
+    const alterarEventos = () => {
+        setAnterior({ ev: emOperacao, ss: sessoes });
+        setFoco(null);
+        setRecolhido(false);
+        setMarcados(emOperacao);
+        setBuscaEvento("");
+        setEmOperacao([]);
+    };
+    const cancelarAlteracao = () => {
+        if (!anterior) return;
+        setEmOperacao(anterior.ev);
+        setSessoes(anterior.ss);
         setMarcados([]);
+        setAnterior(null);
+    };
+    const iniciar = () => {
+        // Sessões escolhidas continuam valendo nos eventos que ficaram.
+        setSessoes(anterior ? anterior.ss.filter((k) => marcados.includes(k.split(":")[0])) : []);
+        setEmOperacao(marcados);
+        setMarcados([]);
+        setAnterior(null);
+        setFoco(null);
+        setRecolhido(false);
     };
 
     /* ------------------------------ Etapa 2: busca ------------------------------ */
@@ -126,7 +155,6 @@ export function ControleDeEntradaV2() {
     const [rodada, setRodada] = useState(0);
     const [page, setPage] = useState(0);
     const [pageSize, setPageSize] = useState(25);
-    const [alterando, setAlterando] = useState(false);
 
     const [estados, setEstados] = useState<Record<string, EstadoLinha>>({});
     const [destaques, setDestaques] = useState<Set<string>>(new Set());
@@ -150,13 +178,14 @@ export function ControleDeEntradaV2() {
         const p: Record<string, string> = {};
         if (chaveEv) p.ev = chaveEv;
         if (chaveSs) p.ss = chaveSs;
+        if (foco) p.fe = foco;
         if (termo.trim()) p.q = termo.trim();
         if (status !== "todos") p.st = status;
         setParams(p, { replace: true });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [chaveEv, chaveSs, buscado, status]);
+    }, [chaveEv, chaveSs, buscado, status, foco]);
 
-    useEffect(() => setRetidos(new Set()), [buscado, chaveEv, chaveSs, status, page, pageSize]);
+    useEffect(() => setRetidos(new Set()), [buscado, chaveEv, chaveSs, foco, status, page, pageSize]);
 
     useEffect(() => {
         setPage(0);
@@ -167,11 +196,11 @@ export function ControleDeEntradaV2() {
         setConsulta("carregando");
         const t = window.setTimeout(() => setConsulta(simRef.current.falharCarregamento ? "erro" : "ok"), ATRASO_BUSCA);
         return () => window.clearTimeout(t);
-    }, [buscado, chaveEv, chaveSs, rodada]);
+    }, [buscado, chaveEv, chaveSs, foco, rodada]);
 
     const versaoStore = useVersaoIngressos();
     const versaoImp = useVersaoImpedimentos();
-    const resultados = useMemo(() => buscarNova(buscado, emOperacao, sessoes), [buscado, chaveEv, chaveSs, versaoStore, versaoImp]);
+    const resultados = useMemo(() => buscarNova(buscado, foco ? [foco] : emOperacao, sessoes), [buscado, chaveEv, chaveSs, foco, versaoStore, versaoImp]);
     const filtrados = useMemo(
         () => (status === "todos" ? resultados : resultados.filter((r) => retidos.has(r.ingresso.id) || (status === "validados") === Boolean(r.ingresso.validacao))),
         [resultados, status, retidos],
@@ -186,7 +215,7 @@ export function ControleDeEntradaV2() {
     const limparBusca = () => {
         setTermo("");
         setBuscado("");
-        document.querySelector<HTMLInputElement>('input[aria-label="Buscar ingresso"]')?.focus();
+        document.querySelector<HTMLInputElement>("#campo-busca input")?.focus();
     };
 
     /* --------------------------- Validar / desfazer --------------------------- */
@@ -242,7 +271,9 @@ export function ControleDeEntradaV2() {
         { rotulo: "Busca sem resultados", ev: ["51027"], q: "Zuleica Andrade" },
     ];
     const aplicarCenario = (c: (typeof cenarios)[number]) => {
-        setAlterando(false);
+        setAnterior(null);
+        setFoco(null);
+        setRecolhido(Boolean(c.q));
         setMarcados([]);
         setEmOperacao(c.ev);
         setSessoes(c.ss ?? []);
@@ -267,6 +298,11 @@ export function ControleDeEntradaV2() {
                                 <span className={cx("hidden text-sm tabular-nums md:inline", marcados.length ? "font-medium text-secondary" : "text-tertiary")} role="status">
                                     {TXT_SELECAO_V2.contador(marcados.length)}
                                 </span>
+                                {anterior && (
+                                    <Button size="md" color="secondary" onClick={cancelarAlteracao}>
+                                        Cancelar
+                                    </Button>
+                                )}
                                 <Button size="md" color="primary" isDisabled={marcados.length === 0} onClick={iniciar}>
                                     {TXT_SELECAO_V2.cta}
                                 </Button>
@@ -313,7 +349,28 @@ export function ControleDeEntradaV2() {
                                 transition={transicao}
                             >
                                 {/* Como na versão em uso: a faixa do evento no topo, a busca à esquerda e os resultados abaixo (17/12/2026, pedido da designer). */}
-                                <ContextoOperacao eventos={eventosOp} sessoes={sessoes} onSessoes={setSessoes} onAlterar={() => setAlterando(true)} />
+                                {eventosOp.length > 1 ? (
+                                    <AreaEventosV2
+                                        eventos={eventosOp}
+                                        foco={foco}
+                                        sessoes={sessoes}
+                                        recolhido={recolhido}
+                                        onExpandir={() => setRecolhido(false)}
+                                        onFoco={(id) => {
+                                            setSessoes([]);
+                                            setFoco(id);
+                                            if (id) setRecolhido(true);
+                                        }}
+                                        onSessao={(id, chave) => {
+                                            setSessoes(chave ? [chave] : []);
+                                            setFoco(id);
+                                            if (chave) setRecolhido(true);
+                                        }}
+                                        onAlterar={alterarEventos}
+                                    />
+                                ) : (
+                                    <ContextoOperacao eventos={eventosOp} sessoes={sessoes} onSessoes={setSessoes} onAlterar={alterarEventos} />
+                                )}
 
                                 {/* A busca nunca sai da tela: fica presa no topo ao rolar, abaixo do cabeçalho. */}
                                 <div className="flex flex-col gap-3 md:sticky md:top-[61px] md:z-20 md:-mx-6 md:-my-3 md:bg-[var(--entrada-fundo-pagina)] md:px-6 md:py-3 xl:top-[73px]">
@@ -321,7 +378,7 @@ export function ControleDeEntradaV2() {
                                         {TXT.titulo}
                                     </h2>
                                     <div className="flex w-full max-w-2xl flex-col gap-2">
-                                        <div className="relative" onKeyDown={(e) => e.key === "Escape" && termo && (e.preventDefault(), limparBusca())}>
+                                        <div id="campo-busca" className="relative" onKeyDown={(e) => e.key === "Escape" && termo && (e.preventDefault(), limparBusca())}>
                                             <Input
                                                 size="lg"
                                                 icon={SearchLg}
@@ -329,7 +386,8 @@ export function ControleDeEntradaV2() {
                                                 placeholder={TXT.placeholder}
                                                 value={termo}
                                                 onChange={setTermo}
-                                                autoFocus
+                                                autoFocus={eventosOp.length === 1}
+                                                onFocus={() => eventosOp.length > 1 && setRecolhido(true)}
                                                 wrapperClassName={cx("dark:bg-secondary", termo && "pr-10")}
                                             />
                                             {termo && (
@@ -361,7 +419,7 @@ export function ControleDeEntradaV2() {
                                         status={status}
                                         onStatus={setStatus}
                                         onTentar={() => setRodada((n) => n + 1)}
-                                        onAlterar={() => setAlterando(true)}
+                                        onAlterar={alterarEventos}
                                     >
                                         {visiveis.map((r) => {
                                             const imp = impedimentoDe(r.ingresso.id);
@@ -406,19 +464,6 @@ export function ControleDeEntradaV2() {
                     </AnimatePresence>
                 </main>
 
-                <AlterarEventosV2
-                    aberto={alterando}
-                    eventoIds={emOperacao}
-                    sessoes={sessoes}
-                    onFechar={() => setAlterando(false)}
-                    onAplicar={(ids) => {
-                        setEmOperacao(ids);
-                        // Sessões escolhidas de um evento que saiu deixam de valer.
-                        setSessoes((l) => l.filter((k) => ids.includes(k.split(":")[0])));
-                        setAlterando(false);
-                        toast.success(TXT_ALTERAR.toast);
-                    }}
-                />
                 <DetalhesIngressoV2
                     aberto={
                         resultadoDetalhe
@@ -559,6 +604,114 @@ function ContextoOperacao({
                     </div>
                 ))}
         </section>
+    );
+}
+
+const rotuloSecundario =
+    "inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-3.5 py-2.5 text-sm font-semibold text-secondary shadow-xs-skeuomorphic ring-1 ring-primary ring-inset transition duration-100 ease-linear md:min-h-0";
+
+/**
+ * Vários eventos em operação: os cards da versão em uso (capa, nome, ID, data e horários). Recolhidos, viram uma faixa
+ * que reabre os cards ao tocar; com um evento escolhido, a faixa mostra só ele (e o horário).
+ */
+function AreaEventosV2({
+    eventos,
+    foco,
+    sessoes,
+    recolhido,
+    onExpandir,
+    onFoco,
+    onSessao,
+    onAlterar,
+}: {
+    eventos: EventoV2[];
+    foco: string | null;
+    sessoes: string[];
+    recolhido: boolean;
+    onExpandir: () => void;
+    onFoco: (id: string | null) => void;
+    onSessao: (eventoId: string, chave: string | null) => void;
+    onAlterar: () => void;
+}) {
+    const reduzir = useReducedMotion();
+    const transicao = { duration: reduzir ? 0 : 0.22, ease: EASE };
+    const escolhido = foco ? eventos.find((e) => e.id === foco) : undefined;
+    const sessaoEscolhida = escolhido?.sessoes.find((s) => sessoes.includes(`${escolhido.id}:${s.id}`));
+    const nomes = eventos.map((e) => e.nome);
+    const listaNomes = nomes.length > 3 ? `${nomes.slice(0, 3).join(", ")} e mais ${nomes.length - 3}` : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
+    const alterar = (
+        <Button size="md" color="secondary" onClick={onAlterar} className="min-h-11 shrink-0 md:min-h-0">
+            {TXT.contexto.acao}
+        </Button>
+    );
+    return (
+        <AnimatePresence mode="wait" initial={false}>
+            {recolhido ? (
+                <motion.section
+                    key="faixa"
+                    aria-label="Eventos em operação"
+                    className="flex min-h-[72px] items-center gap-3 rounded-xl bg-primary p-3 ring-1 ring-border-secondary ring-inset"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={transicao}
+                >
+                    <button
+                        type="button"
+                        aria-expanded={false}
+                        onClick={onExpandir}
+                        aria-label={`Mostrar eventos. ${escolhido ? `Busca só em ${escolhido.nome}` : `${TXT_SELECAO_V2.contador(eventos.length)}: ${listaNomes}`}`}
+                        className="group flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg text-left outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                        <span aria-hidden="true" className="mr-1 flex shrink-0 -space-x-2">
+                            {(escolhido ? [escolhido] : eventos.slice(0, 5)).map((e, i) => (
+                                <img key={e.id} src={e.capa} alt="" style={{ zIndex: 5 - i }} className="relative aspect-[3/4] w-9 rounded-md object-cover ring-2 ring-bg-primary" />
+                            ))}
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="flex min-w-0 text-sm font-semibold text-primary">
+                                <span className="truncate">{escolhido ? escolhido.nome : TXT_SELECAO_V2.contador(eventos.length)}</span>
+                                {sessaoEscolhida && <span className="shrink-0 whitespace-pre"> · {rotuloChipSessao(sessaoEscolhida)}</span>}
+                            </span>
+                            <span className="truncate text-sm text-tertiary tabular-nums">{escolhido ? `ID ${escolhido.id} · ${dataEvento(escolhido)}` : listaNomes}</span>
+                        </span>
+                        <span aria-hidden="true" className={cx(rotuloSecundario, "shrink-0 group-hover:bg-secondary_hover")}>
+                            Mostrar eventos
+                        </span>
+                    </button>
+                    {alterar}
+                </motion.section>
+            ) : (
+                <motion.section
+                    key="cards"
+                    aria-label="Eventos em operação"
+                    className="flex flex-col gap-3"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={transicao}
+                >
+                    <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-semibold text-primary">{TXT_SELECAO_V2.contador(eventos.length)}</p>
+                        {alterar}
+                    </div>
+                    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                        {eventos.map((e) => (
+                            <li key={e.id}>
+                                <CardEvento
+                                    livre
+                                    evento={e}
+                                    selecionado={foco === e.id}
+                                    sessao={sessoes.find((k) => k.startsWith(`${e.id}:`)) ?? null}
+                                    onClick={() => onFoco(foco === e.id ? null : e.id)}
+                                    onEscolherSessao={(chave) => onSessao(e.id, chave)}
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                </motion.section>
+            )}
+        </AnimatePresence>
     );
 }
 

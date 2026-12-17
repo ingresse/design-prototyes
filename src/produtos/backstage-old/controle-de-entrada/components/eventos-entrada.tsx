@@ -303,7 +303,10 @@ export function CardEvento({
     marcavel = false,
     marcado = false,
     onMarcar,
+    livre = false,
 }: {
+    /** Nova V2 (17/12/2026): todas as sessões do evento, todas escolhíveis (sem janela de horário). */
+    livre?: boolean;
     /** Modo de seleção de vários eventos: caixa de seleção no card, sem os horários (a busca vale para todas as sessões). */
     marcavel?: boolean;
     marcado?: boolean;
@@ -314,7 +317,7 @@ export function CardEvento({
     onClick: () => void;
     onEscolherSessao: (chave: string | null) => void;
 }) {
-    const doCard = sessoesDoCard(evento);
+    const doCard = livre ? [...evento.sessoes].sort((a, b) => a.inicio.localeCompare(b.inicio)) : sessoesDoCard(evento);
     const varias = doCard.length > 1;
     const base = `${evento.nome}, ID ${evento.id}, ${dataPorExtenso(evento)}.`;
     if (marcavel) {
@@ -376,6 +379,7 @@ export function CardEvento({
                         sessoes={doCard}
                         sessao={sessao}
                         onEscolherSessao={onEscolherSessao}
+                        livre={livre}
                         className="pointer-events-none z-10 pt-2 *:pointer-events-auto"
                     />
                 )}
