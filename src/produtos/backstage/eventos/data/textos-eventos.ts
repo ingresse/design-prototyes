@@ -12,7 +12,7 @@ import { formatar } from "./textos-criar-evento";
 /* ------------------------------------------------------------------ */
 
 const PT_BR = {
-    titulo: "Eventoss",
+    titulo: "Eventos",
     eventosAtivos: { one: "{n} evento ativo", other: "{n} eventos ativos" },
     criarEvento: "Criar evento",
     tipoDoEvento: "Tipo do evento",
