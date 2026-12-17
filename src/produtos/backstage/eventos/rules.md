@@ -223,7 +223,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     - **Classificação**: a resposta do modelo continua preenchendo categoria, categoria secundária, gênero e o que o público vai viver pela regra de dono de EVT-189, só no show ou festa, onde esses campos existem. A leitura automática (EVT-97) passa a ler a descrição escrita, junto com o nome e a capa.
     - **Diferenças com o Backstage**: lá o botão flutua no canto de dentro da caixa, e aqui ele fica embaixo dela, onde não cobre a última linha nem a alça de redimensionar (EVT-196 já tinha mudado isso); e o "Escreva a descrição e a gente aprimora." é dito à vista, em vez de num balão de ajuda que só aparece no hover de um botão desabilitado. _(components/modelo-da-descricao.tsx, ../components/descricao-rica.tsx, pages/CriarEvento.tsx)_
 
-### Ajustes de 17/12/2026 (EVT-205 a EVT-210)
+### Ajustes de 17/12/2026 (EVT-205 a EVT-211)
 
 - **EVT-205** **Enquadrar o mapa, e perguntar antes de remover** (pedido do Victor, 17/12/2026; no Backstage o mapa usa a mesma `ImageUploadRow` da capa, com `aspectRatio` indefinido).
     - **Enquadrar**: escolhida a imagem, abre o modal "Enquadrar o mapa" ("Recorte livre, do tamanho que o mapa pedir."), a mesma casca do enquadrar da capa (EVT-191), com Cancelar e Concluir. O recorte é **livre**, sem proporção travada: planta de arena não tem formato, e o corte serve para tirar borda branca e legenda de fora. Nasce com a imagem inteira selecionada, então Concluir sem mexer entrega o que foi enviado. Cancelar não deixa mapa nenhum: o mapa do evento só existe depois de Concluir.
@@ -251,6 +251,20 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     minutos depois: na tela ficou pesada e disputando com as duas opções, e o Victor mandou tirar. O quadro vazio
     do mapa não tem partículas; o banner continua com as dele. A faixa de partículas que falta portar é a do topo
     da página, do Backstage (ver Em aberto). _(components/campo-do-mapa.tsx)_
+- **EVT-211** **A faixa da capa no topo da criação** (17/12/2026, porte do `heroBand` do Backstage, item 16 da
+    reunião de 16/12). Atrás da primeira linha da grade, o nome e o Quando e Onde, e não atrás da página inteira:
+    embaixo ficam os campos, e poeira atrás deles atrapalha a leitura. A altura sai da grade (a faixa se ancora em
+    `row-start-1 row-end-2` e cresce com o cabeçalho, que no futebol é mais alto), com teto de `max-h-99`; por isso
+    as duas linhas são declaradas e as três peças dizem onde moram, senão a colocação automática embaralha as
+    colunas. Sangra de ponta a ponta (`left-1/2 w-screen -translate-x-1/2`) e quem corta é o `overflow-x-clip` do
+    pai, não `hidden`, que criaria contexto de rolagem e soltaria o pôster grudado. Três camadas: as partículas
+    (padrões do componente, branco a 15%, densidade 1, escala 1, parada 0,72), o véu
+    `linear-gradient(to right, var(--color-bg-primary), transparent)` que apaga a figura à esquerda, onde se lê, e
+    o degrau, que no claro é `bg-alpha-black/2` e no escuro `bg-black/15`, um cinza um pouco mais escuro que a
+    página. A faixa toda se dissolve para baixo numa máscara (`linear-gradient(to bottom, black 55%, transparent)`),
+    em vez de cortar reto no teto da altura, e começa 16 px abaixo do título da tela, sem encostar nele. Só no desktop, e montada por media query em JS
+    (`useBannerNaColuna`): a contagem de partículas se faz uma vez, no tamanho do canvas, e escondida por CSS ela
+    nasceria no piso e ficaria rala pelo resto da sessão. _(pages/CriarEvento.tsx, components/campo-de-particulas.tsx)_
 
 ### Editar evento (Informações do evento, `/backstage/informacoes-evento`)
 - **EVT-120** Informações do evento é o formulário da criação (os mesmos blocos e campos do tipo do evento), preenchido com o evento em contexto, dentro do evento (rail à esquerda), com "Visão geral" para voltar desde 22/11/2026 (a tela saiu do menu, BKS-07; antes não tinha voltar). O link de compra saiu desta tela em 20/11/2026 (EVT-21 e EVT-22 ficam sem lugar na tela). O banner, fixo ao rolar, gruda abaixo da barra do topo (antes o topo dele sumia sob ela). Título da primeira seção na edição: EVT-156. _(pages/InformacoesEvento.tsx, pages/CriarEvento.tsx, `EditarEvento`)_

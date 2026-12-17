@@ -35,6 +35,7 @@ import { BackstageLayout, prepararGuiaDoEventoNovo } from "../../components/Back
 import { DescricaoRica, paragrafosDoHtml } from "../../components/descricao-rica";
 import { useOrganizacaoAtual } from "../../organizacoes/data/organizacao-atual";
 import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
+import { CampoDeParticulas } from "../../components/campo-de-particulas";
 import { AccordionDasAvancadas } from "../components/configuracoes-avancadas-do-evento";
 import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
 import { fimEfetivo, horaFimSugerida, PeriodoDoEvento } from "../components/periodo-do-evento";
@@ -1338,7 +1339,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
 
     return (
         <BackstageLayout {...conteudoDoLayout}>
-            <div className="flex w-full min-w-0 flex-1 flex-col gap-8">
+            <div className="flex w-full min-w-0 flex-1 flex-col gap-8 overflow-x-clip">
                 {/* Criar: "Eventos" para voltar e, embaixo, o título da tela, no cabeçalho compacto: o título da página é o
                     nome do evento (EVT-85, EVT-182). Editar: "Visão geral" para voltar, de onde a tela abre (EVT-120, BKS-07). */}
                 <div className="flex flex-col gap-4">
@@ -1366,8 +1367,30 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
 
                 {/* Layout da criação de 14/12/2026 (EVT-85): o formulário à esquerda, em seções com o título fora do
                     cartão; à direita, o banner fixo ao rolar e, embaixo dele, o Instagram do evento. */}
-                <div className="grid items-start gap-8 lg:max-w-[1736px] lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-9">
-                    <div className="flex min-w-0 flex-col gap-8">
+                <div className="relative grid items-start gap-8 lg:max-w-[1736px] lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[auto_auto] lg:gap-x-9 lg:gap-y-8">
+                    {/* A faixa da capa (EVT-211, porte do `heroBand` do Backstage): textura atrás da primeira linha da
+                        grade, o nome e o Quando e Onde, e não fundo da página — embaixo ficam os campos, e poeira atrás
+                        deles atrapalha a leitura. A altura sai da grade: a faixa se ancora em `row-start-1 row-end-2` e
+                        cresce com o cabeçalho (no futebol ele é mais alto, com o confronto), até o teto de `max-h-99`.
+                        Por isso as duas linhas são declaradas: linha implícita não pode ser referenciada por filho
+                        posicionado, e a faixa voltaria a medir a grade inteira. Sangra de ponta a ponta (`w-screen`
+                        centrado), e quem corta é o `overflow-x-clip` do pai, não `hidden`, que criaria contexto de
+                        rolagem e soltaria o pôster grudado. Três camadas: as partículas, o véu que apaga a figura à
+                        esquerda e o degrau que a separa da página.
+                        Só no desktop, e montada por media query em JS: a contagem de partículas se faz uma vez, no
+                        tamanho do canvas, e escondida por CSS ela nasceria no piso e ficaria rala pelo resto da sessão. */}
+                    {bannerNaColuna && (
+                        <div className="pointer-events-none absolute -top-4 -bottom-6 left-1/2 col-span-full row-start-1 row-end-2 max-h-99 w-screen -translate-x-1/2 self-stretch overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_55%,transparent_100%)]">
+                            <CampoDeParticulas className="pointer-events-none absolute inset-0 size-full" />
+                            <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,var(--color-bg-primary),transparent)]" />
+                            <div className="absolute inset-0 bg-alpha-black/2 dark:bg-black/15" />
+                        </div>
+                    )}
+
+                    {/* Primeira linha da grade: o nome e os campos do cabeçalho, que é o que a faixa mede. As três
+                        peças dizem onde moram, em vez de deixar a grade colocar: com duas linhas declaradas, a
+                        colocação automática punha a segunda coluna da primeira linha antes da segunda linha. */}
+                    <div className="relative flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-start-1">
                         {/* Abaixo do desktop, o pôster vem antes do nome, pequeno e centralizado; a galeria embaixo dele (EVT-80, EVT-185, EVT-191). */}
                         {!bannerNaColuna && <CampoBanner {...propsDoBanner} compacto />}
 
@@ -1600,7 +1623,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 somenteLeitura={editando && !!inicial.codigoSefaz}
                             />
                         </section>
+                    </div>
 
+                    {/* Segunda linha: o resto do formulário, já fora da faixa. */}
+                    <div className="relative flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-start-2">
                         <Secao titulo="Sobre o evento">
                             <CampoSelect label="Idade mínima" opcoes={IDADES} valor={f.idadeMinima} onChange={(v) => set("idadeMinima", v)} />
 
@@ -1870,7 +1896,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         <aside
                             aria-label="Banner e Instagram do evento"
                             className={cx(
-                                "sticky top-[calc(var(--bs-header-offset,0px)+1.5rem)] flex flex-col gap-6",
+                                "sticky top-[calc(var(--bs-header-offset,0px)+1.5rem)] flex flex-col gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-1",
                                 // Em Informações do evento a imagem tem largura fixa de 340 px (EVT-131); na criação, a largura sai
                                 // da altura da tela, para o endereço, o pôster 3:4, a galeria e o Instagram caberem acima da barra de ações.
                                 editando ? "w-[340px]" : "min-w-64",
