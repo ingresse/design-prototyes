@@ -43,6 +43,10 @@ export function Inscricoes() {
 
     useEffect(() => {
         tick();
+        // Teste só pela URL: ?simular=em-troca faz o Trocar responder como a API quando o item já está em troca (BFSU005).
+        const sim = params.get("simular");
+        if (sim === "em-troca") sessionStorage.setItem("troca.simular", "em-troca");
+        if (sim === "nada") sessionStorage.removeItem("troca.simular");
     }, []);
 
     return (

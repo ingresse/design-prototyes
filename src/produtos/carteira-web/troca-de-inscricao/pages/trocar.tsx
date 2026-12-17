@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
-import { BankNote01, Calendar, ChevronDown, InfoCircle, SearchLg } from "@untitledui/icons";
+import { BankNote01, Calendar, ChevronDown, Clock, InfoCircle, SearchLg } from "@untitledui/icons";
 import { Radio as AriaRadio, RadioGroup as AriaRadioGroup } from "react-aria-components";
 import { toast } from "sonner";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
+import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { InputBase } from "@/components/base/input/input";
 import { RadioButtonBase } from "@/components/base/radio-buttons/radio-buttons";
 import { cx } from "@/utils/cx";
@@ -27,6 +28,8 @@ export function Trocar() {
     const [busca, setBusca] = useState("");
 
     if (!x || !podeTrocar(x.p, x.it).ok) return <Navigate to="/carteira-web/inscricoes" replace />;
+    // A lista não sabe se a inscrição está em troca: a API só avisa ao abrir esta tela (BFSU005).
+    if (sessionStorage.getItem("troca.simular") === "em-troca") return <EmTroca onVoltar={() => navigate("/carteira-web/inscricoes")} />;
     if (W.item !== itemId) {
         W.item = itemId;
         W.dest = null;
@@ -209,6 +212,29 @@ export function Trocar() {
                     </Button>
                 </div>
             )}
+            <ControlesCarteira />
+        </div>
+    );
+}
+
+/** Resposta BFSU005: a inscrição já tem uma troca com pagamento em aberto (sessão do checkout ainda aberta). */
+function EmTroca({ onVoltar }: { onVoltar: () => void }) {
+    return (
+        <div className="min-h-dvh bg-secondary text-primary">
+            <TopoCompra />
+            <BarraVoltar grande titulo="Trocar inscrição" onVoltar={onVoltar} />
+            <div className="flex justify-center px-4 pt-16 pb-16">
+                <div role="status" className="flex max-w-md flex-col items-center gap-4 text-center">
+                    <FeaturedIcon icon={Clock} color="warning" theme="light" size="lg" />
+                    <div className="flex flex-col gap-2">
+                        <p className="text-lg font-semibold text-primary">Esta inscrição já está em troca</p>
+                        <p className="text-md text-tertiary">Há um pagamento de troca em aberto para ela. Finalize o pagamento ou tente novamente em alguns instantes.</p>
+                    </div>
+                    <Button size="lg" color="primary" onClick={onVoltar}>
+                        Voltar para a carteira
+                    </Button>
+                </div>
+            </div>
             <ControlesCarteira />
         </div>
     );
