@@ -6,7 +6,7 @@ import { BottomSheet } from "../../components/BottomSheet";
 /** Copy do agente de Writing (ux-copy), 17/12/2026. */
 const TXT = {
     titulo: "Transferir este ingresso com Bolso Protegido?",
-    descricao: "Assim que a outra pessoa receber o ingresso, seu seguro de celular é cancelado. Ela pode contratar a própria proteção.",
+    descricao: "Este ingresso tem um seguro de celular no seu nome. Ao concluir a transferência, o seguro deste ingresso é cancelado. Quem receber pode contratar a própria proteção.",
     continuar: "Transferir mesmo assim",
     voltar: "Manter ingresso",
 };
