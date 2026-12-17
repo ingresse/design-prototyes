@@ -349,6 +349,54 @@ const esperar = (ms: number) => new Promise<void>((resolve) => window.setTimeout
 /** Times: a lista abre com 2 letras e mostra até 10; texto solto não vale (EVT-176, CEV-05). */
 const BUSCA_DE_TIME = { minimo: 2, maximo: 10 };
 
+/*
+ * TEXTO DA DESCRIÇÃO MONTADO NA PRÓPRIA PÁGINA (EVT-177), COMENTADO DESDE 17/12/2026.
+ *
+ * A reunião de 16/12 com a Viviane tirou a geração do nada: se o modelo não responde, o texto do produtor
+ * fica como está (EVT-204). No Backstage a função equivalente foi apagada; aqui ela fica comentada, e não
+ * apagada, porque o Victor não fechou a escolha entre a direção dele de 14/12 e a reunião. Ver "Em aberto"
+ * no rules.md da feature.
+ */
+// const diaPorExtenso = (iso: string) => new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" }).format(new Date(`${iso.slice(0, 10)}T12:00`));
+//
+// /**
+//  * Rascunho da descrição montado na própria página (EVT-177): quem, quando e onde na primeira linha; a categoria e
+//  * o gênero na segunda; o que a pessoa escreveu; e "Para quem é", "Por que ir" e "Como participar".
+//  *
+//  * FORA DE USO desde 17/12/2026 (EVT-204): montar um texto a partir dos campos é escrever a descrição, e escrever
+//  * a descrição não é mais o que este campo faz — se o modelo não responde, o texto do produtor fica como está. No
+//  * Backstage a função equivalente foi apagada; aqui ela fica parada até o Victor confirmar que a reunião de 16/12
+//  * substitui mesmo a direção dele de 14/12 (ver "Em aberto" no rules.md). Nada chama esta função.
+//  */
+// function montarDescricao(f: Formulario, categoria?: string, escrito = "") {
+//     const nome = f.nome.trim();
+//     if (!nome) return "";
+//     const recorrente = ehRecorrente(f);
+//     const d1 = recorrente ? f.periodoInicio : f.inicio.slice(0, 10);
+//     const d2 = recorrente ? f.periodoFim : f.fim.slice(0, 10);
+//     const primeiraSessao = [...f.sessoesExtras].sort((a, b) => a.valor.localeCompare(b.valor))[0];
+//     const hora = f.formato === "sessoes" ? primeiraSessao?.valor.slice(11, 16) : recorrente ? "" : f.inicio.slice(11, 16);
+//     // No mesmo mês, "de 19 a 20 de dezembro".
+//     const quando = d1 ? (d2 && d2 !== d1 ? ` de ${d1.slice(0, 7) === d2.slice(0, 7) ? Number(d1.slice(8, 10)) : diaPorExtenso(d1)} a ${diaPorExtenso(d2)}` : ` em ${diaPorExtenso(d1)}`) : "";
+//     const local = f.local ? ` no ${escaparHtml(f.local.apelido?.trim() || f.local.nome)}` : "";
+//     const linha1 = quando || local ? `<strong>${escaparHtml(nome)}</strong> acontece${quando}${hora ? `, a partir das ${hora}` : ""}${local}.` : `<strong>${escaparHtml(nome)}</strong>.`;
+//     const generos = f.tagsEscolhidas.map((id) => TAG_POR_ID.get(id)).filter((t) => t?.grupo === "genero").map((t) => t!.nome);
+//     const genero = generos.length > 1 ? `${generos.slice(0, -1).join(", ")} e ${generos.at(-1)}` : generos[0];
+//     const linha2 = categoria ? `Evento de ${escaparHtml(categoria)}${genero ? ` com ${escaparHtml(genero)}` : ""}.` : "";
+//     const publico = f.tagsEscolhidas.map((id) => TAG_POR_ID.get(id)).filter((t) => t && t.grupo !== "genero");
+//     const classificacao = IDADES.find((i) => i.id === f.idadeMinima)?.label ?? "Livre";
+//     return [
+//         `<p>${linha1}</p>`,
+//         linha2 && `<p>${linha2}</p>`,
+//         ...escrito.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${escaparHtml(p)}</p>`),
+//         `<h2>Para quem é</h2><p>Classificação: ${classificacao}.</p>`,
+//         publico.length > 0 && `<h2>Por que ir</h2><ul>${publico.map((t) => `<li><p>${escaparHtml(t!.nome)}</p></li>`).join("")}</ul>`,
+//         `<h2>Como participar</h2><p>Ingressos por esta página.</p>`,
+//     ]
+//         .filter(Boolean)
+//         .join("");
+// }
+
 const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 /**
