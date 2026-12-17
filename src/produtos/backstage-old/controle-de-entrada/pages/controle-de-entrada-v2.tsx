@@ -293,7 +293,12 @@ export function ControleDeEntradaV2() {
                 <CabecalhoEntrada
                     titulo="Controle de entrada"
                     acoes={
-                        etapa === "selecao" && (
+                        etapa === "busca" ? (
+                            /* Trocar os eventos é a ação principal da etapa 2: fica fixa no canto superior direito (17/12/2026, pedido da designer). */
+                            <Button size="md" color="primary" onClick={alterarEventos}>
+                                {TXT.contexto.acao}
+                            </Button>
+                        ) : (
                             <>
                                 <span className={cx("hidden text-sm tabular-nums md:inline", marcados.length ? "font-medium text-secondary" : "text-tertiary")} role="status">
                                     {TXT_SELECAO_V2.contador(marcados.length)}
@@ -366,10 +371,9 @@ export function ControleDeEntradaV2() {
                                             setFoco(id);
                                             if (chave) setRecolhido(true);
                                         }}
-                                        onAlterar={alterarEventos}
-                                    />
+                                            />
                                 ) : (
-                                    <ContextoOperacao eventos={eventosOp} sessoes={sessoes} onSessoes={setSessoes} onAlterar={alterarEventos} />
+                                    <ContextoOperacao eventos={eventosOp} sessoes={sessoes} onSessoes={setSessoes} />
                                 )}
 
                                 {/* A busca nunca sai da tela: fica presa no topo ao rolar, abaixo do cabeçalho. */}
@@ -521,19 +525,17 @@ export function ControleDeEntradaV2() {
 
 /**
  * Faixa dos eventos em operação, no formato da versão em uso: um evento mostra capa, nome (com a sessão escolhida),
- * "ID · data", os horários à direita e "Alterar eventos"; vários mostram as capas, "N eventos selecionados" e os nomes,
+ * "ID · data" e os horários à direita; vários mostram as capas, "N eventos selecionados" e os nomes,
  * com os horários de cada evento de várias sessões numa linha abaixo. Nenhum horário marcado = todas as sessões.
  */
 function ContextoOperacao({
     eventos,
     sessoes,
     onSessoes,
-    onAlterar,
 }: {
     eventos: EventoV2[];
     sessoes: string[];
     onSessoes: (s: string[]) => void;
-    onAlterar: () => void;
 }) {
     if (!eventos.length) return null;
     const um = eventos.length === 1 ? eventos[0] : null;
@@ -552,14 +554,6 @@ function ContextoOperacao({
     const nomes = eventos.map((e) => e.nome);
     const listaNomes = nomes.length > 3 ? `${nomes.slice(0, 3).join(", ")} e mais ${nomes.length - 3}` : nomes.length > 1 ? `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}` : nomes[0];
     const escolhidasUm = um ? um.sessoes.filter((s) => sessoes.includes(`${um.id}:${s.id}`)).map(rotuloChipSessao) : [];
-    const acao = (
-        <div className="flex shrink-0 items-center gap-3">
-            {um && comSessoes.length > 0 && <span aria-hidden="true" className="h-6 w-px bg-border-secondary" />}
-            <Button size="md" color="secondary" onClick={onAlterar} className="min-h-11 md:min-h-0">
-                {TXT.contexto.acao}
-            </Button>
-        </div>
-    );
     return (
         <section aria-label="Eventos em operação" className="flex flex-col gap-3 rounded-xl bg-primary p-3 ring-1 ring-border-secondary ring-inset">
             <div className="flex min-h-12 flex-wrap items-center gap-x-4 gap-y-3">
@@ -592,7 +586,6 @@ function ContextoOperacao({
                 </div>
                 {/* Horários numa linha só; o que não cabe vai para o "+N", que abre a lista. */}
                 {um && comSessoes.length > 0 && linha(um, "flex-1 basis-0 justify-end")}
-                {acao}
             </div>
             {!um &&
                 comSessoes.map((e) => (
@@ -622,7 +615,6 @@ function AreaEventosV2({
     onExpandir,
     onFoco,
     onSessao,
-    onAlterar,
 }: {
     eventos: EventoV2[];
     foco: string | null;
@@ -631,7 +623,6 @@ function AreaEventosV2({
     onExpandir: () => void;
     onFoco: (id: string | null) => void;
     onSessao: (eventoId: string, chave: string | null) => void;
-    onAlterar: () => void;
 }) {
     const reduzir = useReducedMotion();
     const transicao = { duration: reduzir ? 0 : 0.22, ease: EASE };
@@ -639,11 +630,6 @@ function AreaEventosV2({
     const sessaoEscolhida = escolhido?.sessoes.find((s) => sessoes.includes(`${escolhido.id}:${s.id}`));
     const nomes = eventos.map((e) => e.nome);
     const listaNomes = nomes.length > 3 ? `${nomes.slice(0, 3).join(", ")} e mais ${nomes.length - 3}` : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
-    const alterar = (
-        <Button size="md" color="secondary" onClick={onAlterar} className="min-h-11 shrink-0 md:min-h-0">
-            {TXT.contexto.acao}
-        </Button>
-    );
     return (
         <AnimatePresence mode="wait" initial={false}>
             {recolhido ? (
@@ -679,7 +665,6 @@ function AreaEventosV2({
                             Mostrar eventos
                         </span>
                     </button>
-                    {alterar}
                 </motion.section>
             ) : (
                 <motion.section
@@ -691,10 +676,7 @@ function AreaEventosV2({
                     exit={{ opacity: 0, height: 0 }}
                     transition={transicao}
                 >
-                    <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-semibold text-primary">{TXT_SELECAO_V2.contador(eventos.length)}</p>
-                        {alterar}
-                    </div>
+                    <p className="text-sm font-semibold text-primary">{TXT_SELECAO_V2.contador(eventos.length)}</p>
                     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                         {eventos.map((e) => (
                             <li key={e.id}>
