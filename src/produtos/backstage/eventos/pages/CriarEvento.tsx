@@ -1,38 +1,54 @@
-import { useEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
 import { useMapasDaOrganizacao } from "../../components/mapas-da-organizacao";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "motion/react";
-import { Button as AriaButton, ComboBox as AriaComboBox, Input as AriaInput, ListBox as AriaListBox } from "react-aria-components";
-import { AtSign, ChevronDown, PlayCircle, Plus, RefreshCw01, Tag01, Trash01, XClose } from "@untitledui/icons";
+import {
+    Button as AriaButton,
+    ButtonContext as AriaButtonContext,
+    ComboBox as AriaComboBox,
+    Input as AriaInput,
+    ListBox as AriaListBox,
+    TextArea as AriaTextArea,
+    TextField as AriaTextField,
+} from "react-aria-components";
+import { AtSign, CheckCircle, ChevronDown, ChevronRight, LinkExternal01, Loading01, MagicWand02, MarkerPin02, XClose } from "@untitledui/icons";
 import { AlertFloating } from "@/components/application/alerts/alerts";
+import { Tab, TabList, Tabs } from "@/components/application/tabs/tabs";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
-import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
+import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
-import { HintText } from "@/components/base/input/hint-text";
-import { Input } from "@/components/base/input/input";
-import { Label } from "@/components/base/input/label";
+import { Input, InputBase } from "@/components/base/input/input";
+import { InputGroup } from "@/components/base/input/input-group";
 import { ComboBox } from "@/components/base/select/combobox";
+import { MultiSelect } from "@/components/base/select/multi-select";
 import { Select } from "@/components/base/select/select";
-import { Tag, TagGroup, TagList } from "@/components/base/tags/tags";
+import { TagCloseX } from "@/components/base/tags/base-components/tag-close-x";
 import { Popover } from "@/components/base/select/popover";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { Surgir, useTransicao } from "@/components/foundations/transicao";
-import { atualizarEvento, useColecao, useDoc, type ConfiguracoesAvancadas, type EntradaDoLocal, type Evento as EventoDoBanco, type Modalidade, type TipoEvento } from "@/plataforma";
-import { categoriaDoEvento, categoriasDoTipo, doMapa, GRUPO_POR_ID, registrarCriacao, TAG_POR_ID, TAGS, tagsValidas, type ContextoDasTags } from "@/plataforma/categorias";
+import { atualizarEvento, useColecao, useDoc, type CategoriaLimite, type ConfiguracoesAvancadas, type EntradaDoLocal, type Evento as EventoDoBanco, type Modalidade, type TipoEvento } from "@/plataforma";
+import { categoriaDoEvento, doMapa, registrarCriacao, TAG_POR_ID, TAGS, tagsValidas } from "@/plataforma/categorias";
 import { cx } from "@/utils/cx";
 import { BackstageLayout, prepararGuiaDoEventoNovo } from "../../components/Backstage";
 import { DescricaoRica, paragrafosDoHtml } from "../../components/descricao-rica";
 import { useOrganizacaoAtual } from "../../organizacoes/data/organizacao-atual";
 import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
-import { CronogramaDeSessoes, temCronograma, type SessaoExtra } from "../components/cronograma-de-sessoes";
-import { fimEfetivo, PeriodoDoEvento } from "../components/periodo-do-evento";
+import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
+import { fimEfetivo, horaFimSugerida, PeriodoDoEvento } from "../components/periodo-do-evento";
 import { IDADES_COM_CLASSIFICACAO } from "../components/classificacao-indicativa";
 import { criarEvento, useEventoAtual } from "../data/eventos";
 import { useTagsDoEvento } from "../data/tags-do-evento";
-import { CaixaDeEnvio, CampoBanner, CampoBannerCompacto, exportarRecorte, useBannerNaColuna, type BannerDoEvento, type ImagemDoBanner, type Recorte } from "../components/campo-banner";
-import { CampoEntradas, entradasParaGravar, entradasRepetidas } from "../components/campo-entradas";
+import { pedirRascunhoAoModelo, type CamposDoRascunho, type RascunhoDoModelo } from "../data/descricao-do-modelo";
+import { CATEGORIAS_DO_FORMULARIO, GRUPO_DA_TAG, iconeDaTag, NENHUMA_SUBCATEGORIA, TAGS_SO_DE_ESPORTE } from "../data/icones-do-evento";
+import { CampoSugerindo } from "../components/campo-sugerindo";
+import { CampoDeBrasas } from "../components/campo-de-brasas";
+import { ModeloDaDescricao } from "../components/modelo-da-descricao";
+import { CampoBanner, exportarRecorte, FORMATOS_DE_IMAGEM, MAXIMO_DA_FOTO_MB, MAXIMO_NA_GALERIA, SAIDA_DA_GALERIA, TIPOS_DE_IMAGEM, useBannerNaColuna, type BannerDoEvento, type ImagemDoBanner, type Recorte } from "../components/campo-banner";
+import { CampoDoMapa } from "../components/campo-do-mapa";
+import { CampoSefaz, localEmSalvador } from "../components/campo-sefaz";
+import { entradasParaGravar } from "../components/campo-entradas";
 import { lerVideo } from "../data/video-do-evento";
 import { lerInstagram } from "../data/instagram-do-evento";
 import { buscarLocais, useOpcoesEvento, type LocalEncontrado, type Opcao } from "../data/opcoes-evento";
@@ -42,6 +58,19 @@ import { formatar, useTextos, vocabularioDe } from "../data/textos-criar-evento"
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
 import { protegerTrocaDeEvento } from "../../components/troca-de-evento";
 import { vendasDoEvento } from "../data/vendas";
+import {
+    avisoDosDiasDaRegra,
+    CampoRecorrencia,
+    diasDaRegraMudados,
+    erroDoFormulario,
+    formularioDaRegra,
+    REGRA_INICIAL,
+    regraDoFormulario,
+    type RegraNoFormulario,
+} from "../../evento-recorrente/components/campo-recorrencia";
+import { contarSessoes, novaTarefa, pontasDaAgenda } from "../../evento-recorrente/data/recorrencia";
+import { PainelDeHorarios, ResumoDosHorarios } from "../../evento-recorrente/components/painel-de-horarios";
+import { formatarDiaLongo } from "../../evento-recorrente/data/textos";
 
 /* ------------------------------------------------------------------ */
 /*  Criar evento por tipo (EVT-50 a EVT-66)                            */
@@ -72,15 +101,23 @@ interface Imagem {
     dataUrl: string;
 }
 
-interface Formulario {
+/** Evento recorrente (REC-10): período, horários de cada dia da semana, duração da sessão e datas especiais (não usam `inicio` e `fim`). */
+interface Formulario extends RegraNoFormulario {
+    /** Recorrente: os horários já passaram pelo painel. Depois dos dias, configurar é obrigatório (REC-18). */
+    horariosConfigurados: boolean;
     tipo: TipoEvento;
     campeonatoId: string;
     mandanteId: string;
     visitanteId: string;
-    programaMembrosId: string;
+    /** Programas de membros, vários (EVT-188). */
+    programasMembrosIds: string[];
     modalidade: Modalidade | "";
     /** Show ou festa: categoria escolhida no dropdown (EVT-97). */
     categoriaId: string;
+    /** Show ou festa: subcategoria opcional, da mesma lista e diferente da principal (EVT-172). */
+    subcategoriaId: string;
+    /** Código SEFAZ, só para quem vende em Salvador (EVT-202). */
+    codigoSefaz: string;
     /** Show ou festa: o que a pessoa escreveu sobre o evento, no campo aberto. As tags saem daqui (EVT-97). */
     categoriaEscrito: string;
     /** Tags tiradas pelo X no campo: somem até a próxima busca e, sem busca nova, não são gravadas. */
@@ -92,31 +129,40 @@ interface Formulario {
     nome: string;
     /** O nome foi digitado: para de seguir a sugestão "Mandante x Visitante". */
     nomeEditado: boolean;
-    /** Local escolhido na busca de endereço (nome e cidade vêm da API). */
-    local: LocalEncontrado | null;
+    /** Local escolhido na busca de endereço (nome e cidade vêm da API) e o nome que a pessoa deu a ele (Renomear, EVT-179). */
+    local: (LocalEncontrado & { apelido?: string }) | null;
     /** ISO local `AAAA-MM-DDTHH:mm`. */
     inicio: string;
     fim: string;
-    /** O fim foi preenchido pela sugestão (início + 4 h) e ainda segue o início. */
+    /** O fim ainda é a sugestão (início + 4 h, ou 2 h no futebol) e segue o início. A primeira vez que a pessoa escreve o fim, deixa de ser (EVT-174). */
     fimSugerido: boolean;
     /** Sessões além da primeira (a primeira é o início). O id dá a cada linha uma chave estável para animar a saída. */
     /** Sessões criadas pela pessoa (dia, início e fim); vazio = uma sessão só, no início do evento (EVT-89). */
     sessoesExtras: SessaoExtra[];
-    /** Com mais de um dia: direto, com início e fim gerais, ou em sessões, só com os horários delas (EVT-98). */
-    formato: "continuo" | "sessoes";
+    /**
+     * Como o evento acontece (EVT-98): um período (início e fim gerais), várias sessões (só os horários delas) ou,
+     * no show ou festa, recorrente (a regra do calendário, EVT-171). O futebol é sempre um período.
+     */
+    formato: "continuo" | "sessoes" | "recorrente";
     moeda: string;
     idadeMinima: string;
     descricao: string;
+    /** Ingressos colocados à venda e meias (Decreto 13.108), como digitados. Só show ou festa (EVT-173). */
+    quantidadeTotal: string;
+    quantidadeMeias: string;
+    /** Limite de itens por comprador, obrigatório (EVT-178), e os limites por tipo de ingresso de "Mais opções". */
+    limitePorUsuario: string;
+    limitesPorTipo: Partial<Record<CategoriaLimite, string>>;
     banner: ImagemDoBanner | null;
     /** Parte da imagem que vira o banner (EVT-81). */
     recorteBanner: Recorte | null;
-    /** Banners depois do principal, na ordem (EVT-164). O principal são `banner` e `recorteBanner`, que a leitura das tags usa. */
+    /** Galeria "Fotos e vídeos" depois da capa, na ordem (EVT-191). A capa são `banner` e `recorteBanner`, que a leitura das tags usa. */
     bannersExtras: BannerDoEvento[];
     /** Link do vídeo opcional, como a pessoa colou (EVT-165). */
     video: string;
     /** Instagram do evento, como a pessoa escreveu (@perfil ou link), opcional (EVT-168). */
     instagram: string;
-    /** Entradas (portões) do local, opcionais (EVT-166). */
+    /** Entradas (portões) do local (EVT-166). Saíram do formulário em 14/12/2026: só passam adiante as que o evento já tinha. */
     entradas: EntradaDoLocal[];
     mapaTipo: "imagem" | "assentos";
     mapaImagem: Imagem | null;
@@ -128,9 +174,11 @@ const INICIAL: Omit<Formulario, "tipo"> = {
     campeonatoId: "",
     mandanteId: "",
     visitanteId: "",
-    programaMembrosId: "",
+    programasMembrosIds: [],
     modalidade: "",
     categoriaId: "",
+    subcategoriaId: "",
+    codigoSefaz: "",
     categoriaEscrito: "",
     tagsRemovidas: [],
     tagsEscolhidas: [],
@@ -140,12 +188,16 @@ const INICIAL: Omit<Formulario, "tipo"> = {
     local: null,
     inicio: "",
     fim: "",
-    fimSugerido: false,
+    fimSugerido: true,
     sessoesExtras: [],
     formato: "continuo",
     moeda: "BRL",
     idadeMinima: "0",
     descricao: "",
+    quantidadeTotal: "",
+    quantidadeMeias: "",
+    limitePorUsuario: "",
+    limitesPorTipo: {},
     banner: null,
     recorteBanner: null,
     bannersExtras: [],
@@ -156,21 +208,40 @@ const INICIAL: Omit<Formulario, "tipo"> = {
     mapaImagem: null,
     mapaId: "",
     avancado: AVANCADO_PADRAO,
+    ...REGRA_INICIAL,
+    horariosConfigurados: false,
+};
+
+/** Tipo com Categoria no dropdown (EVT-97): show ou festa, inclusive o recorrente (exposição, parque, passeio). */
+const comCategoria = (tipo: TipoEvento) => tipo === "show";
+/** Show ou festa recorrente: a agenda sai da regra do calendário (EVT-171, REC-10 a REC-13). */
+const ehRecorrente = (f: Pick<Formulario, "tipo" | "formato">) => f.tipo === "show" && f.formato === "recorrente";
+/** Quantidade de ingressos do Decreto 13.108: show ou festa (EVT-173). */
+const comQuantidade = (tipo: TipoEvento) => tipo === "show";
+/** Limite por comprador na criação: show ou festa e futebol (EVT-178). O esportivo segue como antes (EVT-57). */
+const comLimite = (tipo: TipoEvento) => tipo === "show" || tipo === "futebol";
+/** Limites por tipo de ingresso em "Mais opções" (EVT-178). Sócio-torcedor só no futebol. */
+const TIPOS_DE_LIMITE: { id: CategoriaLimite; label: string; soFutebol?: boolean }[] = [
+    { id: "inteira", label: "Inteira" },
+    { id: "meia-entrada", label: "Meia-entrada" },
+    { id: "gratuidade", label: "Gratuidade" },
+    { id: "socio-torcedor", label: "Sócio-torcedor", soFutebol: true },
+];
+const horaDe = (iso: string) => iso.slice(11, 16);
+const inteiroPositivo = (v: string) => /^\d+$/.test(v.trim()) && Number(v) > 0;
+const hojeLocal = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
 
-const lerComoDataUrl = (file: File) =>
-    new Promise<string>((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(String(r.result));
-        r.onerror = reject;
-        r.readAsDataURL(file);
-    });
 
-type Erros = Partial<Record<"mandante" | "visitante" | "modalidade" | "categoria" | "nome" | "local" | "entradas" | "inicio" | "fim" | "descricao" | "video" | "instagram" | "sessoes" | "mapa", string>>;
+type Erros = Partial<
+    Record<"mandante" | "visitante" | "campeonato" | "programa" | "modalidade" | "categoria" | "nome" | "local" | "inicio" | "fim" | "descricao" | "quantidade" | "meias" | "limite" | "video" | "instagram" | "sessoes" | "mapa" | "recorrencia", string>
+>;
 
 /** Evento em sessões (num dia só ou em vários): vale o horário das sessões, não o geral (EVT-98). */
-const emSessoes = (f: Formulario) => !!f.inicio && !!f.fim && f.formato === "sessoes";
+const emSessoes = (f: Formulario) => !!f.inicio && !!f.fim && f.formato === "sessoes" && f.tipo !== "futebol";
 
 /** Índices das sessões com problema (vazia ou fora dos dias do evento). */
 const sessoesInvalidas = (f: Formulario) =>
@@ -189,7 +260,11 @@ const fimDaSessao = (s: SessaoExtra) => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T${s.fim}`;
 };
 
-function validar(f: Formulario): Erros {
+/**
+ * Validação da criação e da edição (EVT-60, EVT-61). Na edição, data e hora no passado só contam se a pessoa
+ * mexeu nelas: evento antigo não fica refém da própria data (CEV-16).
+ */
+function validar(f: Formulario, inicial?: Formulario): Erros {
     const e: Erros = {};
     if (f.tipo === "futebol") {
         if (!f.mandanteId) e.mandante = "Escolha o time mandante.";
@@ -197,19 +272,48 @@ function validar(f: Formulario): Erros {
         else if (f.visitanteId === f.mandanteId) e.visitante = "Escolha outro time: o visitante não pode ser o mandante.";
     }
     if (f.tipo === "esportivo" && !f.modalidade) e.modalidade = "Escolha a modalidade.";
-    if (f.tipo === "show" && !f.categoriaId) e.categoria = "Escolha a categoria.";
-    if (!f.nome.trim()) e.nome = "Dê um nome ao evento.";
+    if (comCategoria(f.tipo) && !f.categoriaId) e.categoria = "Escolha a categoria do evento.";
+    // No futebol o nome chega escrito pelo confronto (EVT-200); sem time escolhido ainda, quem falta são os times,
+    // e cobrar o nome ali seria cobrar o que o formulário mesmo vai preencher.
+    if (!f.nome.trim() && (f.tipo !== "futebol" || (f.mandanteId && f.visitanteId))) e.nome = "Dê um nome ao evento.";
     if (!f.local) e.local = "Busque e escolha o local do evento.";
-    if (entradasRepetidas(f.entradas).size > 0) e.entradas = "Dê um nome diferente a cada entrada do local.";
-    if (f.video.trim() && !lerVideo(f.video)) e.video = "Cole um link do YouTube ou do Vimeo.";
     if (f.instagram.trim() && !lerInstagram(f.instagram)) e.instagram = "Use o @ do perfil ou o link do Instagram.";
     if (!paragrafosDoHtml(f.descricao).length) e.descricao = "Conte o que vai acontecer no evento.";
-    if (!f.inicio) e.inicio = "Escolha quando o evento acontece.";
+    if (f.mapaTipo === "assentos" && !f.mapaId) e.mapa = "Escolha o mapa de assentos ou envie uma imagem.";
+    // Decreto 13.108 (EVT-173): quantos foram colocados à venda e quantos são meia; meias não passam do total.
+    if (comQuantidade(f.tipo)) {
+        if (!f.quantidadeTotal.trim()) e.quantidade = "Informe quantos ingressos serão colocados à venda.";
+        else if (!inteiroPositivo(f.quantidadeTotal)) e.quantidade = "Use um número inteiro maior que zero.";
+        if (!f.quantidadeMeias.trim()) e.meias = "Informe quantos são meia-entrada. Sem meias, use 0.";
+        else if (!/^\d+$/.test(f.quantidadeMeias.trim())) e.meias = "Use um número inteiro.";
+        else if (inteiroPositivo(f.quantidadeTotal) && Number(f.quantidadeMeias) > Number(f.quantidadeTotal)) e.meias = "As meias não podem passar do total.";
+    }
+    // Sem limite, um robô leva o lote inteiro na abertura de vendas (EVT-178).
+    if (comLimite(f.tipo)) {
+        if (!f.limitePorUsuario.trim()) e.limite = "Defina o limite de itens por comprador.";
+        else if (!inteiroPositivo(f.limitePorUsuario)) e.limite = "Use um limite maior que zero.";
+        else if (Object.values(f.limitesPorTipo).some((v) => v?.trim() && !inteiroPositivo(v))) e.limite = "Os limites por tipo de ingresso precisam ser maiores que zero.";
+    }
+    // Recorrente: a agenda sai da regra (período, dias, horários), não do início e fim gerais (REC-10 a REC-13).
+    if (ehRecorrente(f)) {
+        // Primeiro os dias; com eles, os horários são obrigatórios antes de qualquer outro problema da regra.
+        const problema = erroDoFormulario(f);
+        if (problema?.campo === "periodo") e.recorrencia = problema.texto;
+        else if (!f.horariosConfigurados) e.recorrencia = "Configure os horários das sessões.";
+        else if (problema) e.recorrencia = problema.texto;
+        return e;
+    }
+    if (!f.inicio) e.inicio = f.tipo === "futebol" ? "Escolha o dia do jogo." : "Escolha quando o evento começa.";
     // Em sessões não há horário geral: o que vale é ter ao menos uma sessão (EVT-98).
-    if (!emSessoes(f)) {
-        if (!f.fim) e.fim = "Informe quando o evento termina.";
+    if (f.inicio && !emSessoes(f)) {
+        const mexeu = !inicial || f.inicio !== inicial.inicio;
+        if (!horaDe(f.inicio)) e.inicio = "Escolha quando o evento começa.";
+        // Data ou hora que já passou, cada uma com a sua mensagem (CEV-16).
+        else if (mexeu && f.inicio.slice(0, 10) < hojeLocal().slice(0, 10)) e.inicio = "A data de início já passou.";
+        else if (mexeu && f.inicio < hojeLocal()) e.inicio = "O horário de início já passou.";
+        if (!horaDe(f.fim)) e.fim = "Informe quando o evento termina.";
         // Num dia só, fim antes do início termina no dia seguinte (EVT-129); igual ao início, não.
-        else if (f.inicio && fimEfetivo(f.inicio, f.fim) <= f.inicio) e.fim = "Escolha um fim depois do início.";
+        else if (horaDe(f.inicio) && fimEfetivo(f.inicio, f.fim) <= f.inicio) e.fim = "Escolha um fim depois do início.";
     }
     const ruins = sessoesInvalidas(f);
     if (emSessoes(f) && f.sessoesExtras.length === 0) e.sessoes = f.tipo === "esportivo" ? "Adicione ao menos uma largada." : "Adicione ao menos uma sessão.";
@@ -218,9 +322,111 @@ function validar(f: Formulario): Erros {
             ? "Preencha a data das sessões destacadas ou remova as vazias."
             : "Mova as sessões destacadas para dentro do período do evento.";
     }
-    if (f.mapaTipo === "assentos" && !f.mapaId) e.mapa = "Escolha o mapa de assentos ou envie uma imagem.";
     return e;
 }
+
+/**
+ * As etapas do aprimoramento da descrição, com o texto e o tempo do Backstage (EVT-190). A primeira é sempre o
+ * texto do produtor, porque é dele que tudo parte: aqui não se escreve descrição do nada, só se melhora a que já
+ * existe (EVT-204). Sem banner não há cartaz de onde extrair texto. Depois da última, "Tudo pronto!" por 0,9 s e o
+ * texto novo entra. Com o Claude ainda escrevendo (EVT-194), as etapas dão a volta a partir de "Destacando
+ * diferenciais", como no Backstage: parada, a última etapa vira texto fixo numa espera longa, e texto fixo diz
+ * "travou".
+ */
+const ETAPAS_DO_RASCUNHO: { texto: string; ms: number; comBanner?: boolean }[] = [
+    { texto: "Lendo o que você escreveu…", ms: 1100 },
+    { texto: "Extraindo texto da imagem do evento…", ms: 1200, comBanner: true },
+    { texto: "Lendo as tags…", ms: 1100 },
+    { texto: "Lendo o local e a data do evento…", ms: 1800 },
+    { texto: "Destacando diferenciais do evento…", ms: 1300 },
+    { texto: "Aprimorando a descrição…", ms: 1100 },
+    { texto: "Otimizando para busca e IA…", ms: 1600 },
+];
+const VOLTA_DO_RASCUNHO = "Destacando diferenciais do evento…";
+const RASCUNHO_PRONTO = "Tudo pronto!";
+const esperar = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+
+/** Times: a lista abre com 2 letras e mostra até 10; texto solto não vale (EVT-176, CEV-05). */
+const BUSCA_DE_TIME = { minimo: 2, maximo: 10 };
+
+const diaPorExtenso = (iso: string) => new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" }).format(new Date(`${iso.slice(0, 10)}T12:00`));
+
+/**
+ * Rascunho da descrição montado na própria página (EVT-177): quem, quando e onde na primeira linha; a categoria e
+ * o gênero na segunda; o que a pessoa escreveu; e "Para quem é", "Por que ir" e "Como participar".
+ *
+ * FORA DE USO desde 17/12/2026 (EVT-204): montar um texto a partir dos campos é escrever a descrição, e escrever
+ * a descrição não é mais o que este campo faz — se o modelo não responde, o texto do produtor fica como está. No
+ * Backstage a função equivalente foi apagada; aqui ela fica parada até o Victor confirmar que a reunião de 16/12
+ * substitui mesmo a direção dele de 14/12 (ver "Em aberto" no rules.md). Nada chama esta função.
+ */
+function montarDescricao(f: Formulario, categoria?: string, escrito = "") {
+    const nome = f.nome.trim();
+    if (!nome) return "";
+    const recorrente = ehRecorrente(f);
+    const d1 = recorrente ? f.periodoInicio : f.inicio.slice(0, 10);
+    const d2 = recorrente ? f.periodoFim : f.fim.slice(0, 10);
+    const primeiraSessao = [...f.sessoesExtras].sort((a, b) => a.valor.localeCompare(b.valor))[0];
+    const hora = f.formato === "sessoes" ? primeiraSessao?.valor.slice(11, 16) : recorrente ? "" : f.inicio.slice(11, 16);
+    // No mesmo mês, "de 19 a 20 de dezembro".
+    const quando = d1 ? (d2 && d2 !== d1 ? ` de ${d1.slice(0, 7) === d2.slice(0, 7) ? Number(d1.slice(8, 10)) : diaPorExtenso(d1)} a ${diaPorExtenso(d2)}` : ` em ${diaPorExtenso(d1)}`) : "";
+    const local = f.local ? ` no ${escaparHtml(f.local.apelido?.trim() || f.local.nome)}` : "";
+    const linha1 = quando || local ? `<strong>${escaparHtml(nome)}</strong> acontece${quando}${hora ? `, a partir das ${hora}` : ""}${local}.` : `<strong>${escaparHtml(nome)}</strong>.`;
+    const generos = f.tagsEscolhidas.map((id) => TAG_POR_ID.get(id)).filter((t) => t?.grupo === "genero").map((t) => t!.nome);
+    const genero = generos.length > 1 ? `${generos.slice(0, -1).join(", ")} e ${generos.at(-1)}` : generos[0];
+    const linha2 = categoria ? `Evento de ${escaparHtml(categoria)}${genero ? ` com ${escaparHtml(genero)}` : ""}.` : "";
+    const publico = f.tagsEscolhidas.map((id) => TAG_POR_ID.get(id)).filter((t) => t && t.grupo !== "genero");
+    const classificacao = IDADES.find((i) => i.id === f.idadeMinima)?.label ?? "Livre";
+    return [
+        `<p>${linha1}</p>`,
+        linha2 && `<p>${linha2}</p>`,
+        ...escrito.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${escaparHtml(p)}</p>`),
+        `<h2>Para quem é</h2><p>Classificação: ${classificacao}.</p>`,
+        publico.length > 0 && `<h2>Por que ir</h2><ul>${publico.map((t) => `<li><p>${escaparHtml(t!.nome)}</p></li>`).join("")}</ul>`,
+        `<h2>Como participar</h2><p>Ingressos por esta página.</p>`,
+    ]
+        .filter(Boolean)
+        .join("");
+}
+
+const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+/**
+ * O que o Claude lê do formulário para escrever o rascunho (EVT-194), com os nomes do Backstage: só o que está
+ * preenchido chega ao prompt. A data vai como está; o prompt manda não escrevê-la, ela já está no cabeçalho.
+ */
+function camposDoRascunho(f: Formulario, categoria: string | undefined, escrito: string): CamposDoRascunho {
+    const recorrente = ehRecorrente(f);
+    const d1 = recorrente ? f.periodoInicio : f.inicio.slice(0, 10);
+    const d2 = recorrente ? f.periodoFim : f.fim.slice(0, 10);
+    const primeiraSessao = [...f.sessoesExtras].sort((a, b) => a.valor.localeCompare(b.valor))[0];
+    const tags = f.tagsEscolhidas.map((id) => TAG_POR_ID.get(id)).filter((t) => !!t);
+    return {
+        nome: f.nome.trim(),
+        onde: f.local ? [f.local.apelido?.trim() || f.local.nome, f.local.cidade].filter(Boolean).join(", ") : undefined,
+        quando: d1 ? (d2 && d2 !== d1 ? `${dataCurta(d1)} a ${dataCurta(d2)}` : dataCurta(d1)) : undefined,
+        começa_às: (f.formato === "sessoes" ? primeiraSessao?.valor.slice(11, 16) : recorrente ? undefined : f.inicio.slice(11, 16)) || undefined,
+        termina_às: (f.formato === "continuo" ? f.fim.slice(11, 16) : undefined) || undefined,
+        sessões: f.formato === "sessoes" && f.sessoesExtras.length ? f.sessoesExtras.length : undefined,
+        categoria,
+        classificação: IDADES.find((i) => i.id === f.idadeMinima)?.label,
+        gêneros: tags.filter((t) => t.grupo === "genero").map((t) => t.nome),
+        o_evento_tem: tags.filter((t) => t.grupo !== "genero").map((t) => t.nome),
+        instagram: lerInstagram(f.instagram) ?? undefined,
+        o_que_o_produtor_escreveu: escrito.trim() || undefined,
+    };
+}
+
+/** Fim do evento em sessões: o fim da última; sessão nova grava só o início e conta a duração sugerida, 4 h (CEV-18). */
+const fimDoCronograma = (ordenadas: SessaoExtra[]) =>
+    ordenadas
+        .map((s) => {
+            if (s.fim) return fimDaSessao(s);
+            const fim = horaFimSugerida(s.valor.slice(11, 16), 4);
+            return fimEfetivo(s.valor, `${s.valor.slice(0, 10)}T${fim}`);
+        })
+        .sort()
+        .at(-1)!;
 
 export function CriarEvento() {
     const [params] = useSearchParams();
@@ -236,9 +442,29 @@ export function CriarEvento() {
 /*  preenchido com o evento em contexto, em Informações do evento.     */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Largura da coluna do pôster na criação (EVT-185, EVT-191), como a coluna do Backstage local se mede: o pôster 3:4
+ * e as linhas da galeria crescem com a largura (cada linha, um quarto dela), o resto (endereço, rodapé, títulos,
+ * Instagram e a barra de ações) não. Sem capa não há galeria. `pecas` conta a capa e a galeria.
+ */
+function larguraDaColuna(pecas: number): string {
+    const alturaUtil = "100dvh - var(--bs-header-offset, 0px)";
+    if (pecas === 0) return `min(24vw, calc((${alturaUtil} - 15rem) * 0.75))`;
+    const linhas = Math.ceil((pecas + (pecas - 1 < MAXIMO_NA_GALERIA ? 1 : 0)) / 4);
+    return `min(24vw, calc((${alturaUtil} - 22rem) / ${(4 / 3 + linhas / 4).toFixed(4)}))`;
+}
+
+/** Programas de membros gravados: a lista de hoje ou, num evento de antes de 14/12/2026, o único que havia (EVT-188). */
+function programasDoEvento(e: EventoDoBanco): string[] {
+    const lista = e.partida ? e.partida.programasMembrosIds ?? (e.partida.programaMembrosId ? [e.partida.programaMembrosId] : undefined) : undefined;
+    return lista ?? e.programasMembrosIds ?? (e.programaMembrosId ? [e.programaMembrosId] : []);
+}
+
 /** Recorte da imagem inteira: a capa gravada já é o recorte 4:5 (EVT-81). */
 const RECORTE_INTEIRO: Recorte = { unit: "%", x: 0, y: 0, width: 100, height: 100 };
 
+/** O texto de um HTML sem espaço nenhum: compara o que se lê, não a marcação (o editor põe `<p>` dentro de `<li>`). */
+const textoCorrido = (html: string) => (new DOMParser().parseFromString(html, "text/html").body.textContent ?? "").replace(/\s+/g, "");
 const escaparHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /**
@@ -259,11 +485,22 @@ function formularioDoEvento(e: EventoDoBanco): Formulario {
     const ultimaFim = sessoes.at(-1)?.fim;
     return {
         ...INICIAL,
+        // Recorrente: a regra gravada volta para o formulário, só para leitura (REC-14).
+        ...(e.recorrencia ? { ...formularioDaRegra(e.recorrencia), horariosConfigurados: true } : {}),
         tipo: e.tipo ?? "show",
+        subcategoriaId: e.subcategoria ?? "",
+        codigoSefaz: e.codigoSefaz ?? "",
+        quantidadeTotal: e.quantidadeDeIngressos ? String(e.quantidadeDeIngressos.total) : "",
+        quantidadeMeias: e.quantidadeDeIngressos ? String(e.quantidadeDeIngressos.meias) : "",
+        limitePorUsuario: e.limites?.geral ? String(e.limites.geral) : "",
+        limitesPorTipo: Object.fromEntries(Object.entries(e.limites?.porCategoria ?? {}).flatMap(([k, v]) => (v ? [[k, String(v)]] : []))),
+        // Gravado, o fim e a descrição são da pessoa: nada segue sugestão nem rascunho.
+        fimSugerido: false,
         campeonatoId: e.partida?.campeonatoId ?? "",
         mandanteId: e.partida?.mandanteId ?? "",
         visitanteId: e.partida?.visitanteId ?? "",
-        programaMembrosId: e.partida?.programaMembrosId ?? "",
+        // Evento gravado antes de 14/12/2026 tem um programa só (EVT-188).
+        programasMembrosIds: programasDoEvento(e),
         modalidade: e.modalidade ?? "",
         categoriaId: e.categoria ?? "",
         categoriaEscrito: e.categoriaTexto ?? "",
@@ -273,7 +510,7 @@ function formularioDoEvento(e: EventoDoBanco): Formulario {
         local: { id: `local-${e.id}`, nome: e.local, cidade: e.cidade ?? "" },
         inicio: primeira?.inicio ?? e.data.slice(0, 16),
         fim: fimNoFormulario(primeira?.inicio ?? e.data.slice(0, 16), (e.fim ?? ultimaFim ?? primeira?.fim ?? "").slice(0, 16), varias),
-        formato: varias ? "sessoes" : "continuo",
+        formato: e.recorrencia ? "recorrente" : varias ? "sessoes" : "continuo",
         sessoesExtras: varias ? sessoes.map((s, i) => ({ id: i + 1, valor: s.inicio.slice(0, 16), fim: s.fim?.slice(11, 16) ?? "" })) : [],
         moeda: e.moeda ?? "BRL",
         idadeMinima: String(e.idadeMinima ?? 0),
@@ -315,10 +552,13 @@ async function salvarEdicao({
     tagsDoEvento?: string[];
     inicial: Formulario;
 }) {
-    const horarios = ordenadas.length ? ordenadas.map((s) => ({ inicio: s.valor, fim: fimDaSessao(s) })) : [{ inicio: f.inicio, fim: fimEfetivo(f.inicio, f.fim) }];
+    // Recorrente: as sessões saem da regra, que não muda por aqui (REC-14); datas e sessões ficam como estão.
+    const recorrente = !!evento.recorrencia;
+    // Sessão nova grava só o início (EVT-175); a gravada antes com fim continua com ele.
+    const horarios = ordenadas.length ? ordenadas.map((s) => ({ inicio: s.valor, fim: s.fim ? fimDaSessao(s) : undefined })) : [{ inicio: f.inicio, fim: fimEfetivo(f.inicio, f.fim) }];
     const gravadas = [...evento.sessoes].sort((a, b) => a.inicio.localeCompare(b.inicio));
     const sobrando = gravadas.slice(horarios.length);
-    if (sobrando.some((s) => s.grupos.some((g) => g.ingressos.length > 0))) {
+    if (!recorrente && sobrando.some((s) => s.grupos.some((g) => g.ingressos.length > 0))) {
         toast.error("Não dá para tirar uma sessão que já tem ingressos. Mude o horário dela em vez de removê-la.");
         throw new Error("sessao-com-ingressos");
     }
@@ -332,35 +572,49 @@ async function salvarEdicao({
     // Banners já gravados (imagem inteira, sem novo recorte) voltam como estão; os outros viram o recorte (EVT-164).
     const gravados = new Set([evento.capa, ...(evento.bannersAdicionais ?? [])]);
     const bannersAdicionais = await Promise.all(
-        f.bannersExtras.map((b) => (gravados.has(b.imagem.url) && JSON.stringify(b.recorte) === JSON.stringify(RECORTE_INTEIRO) ? b.imagem.url : exportarRecorte(b.imagem, b.recorte))),
+        // Os vídeos da galeria não gravam: o banco do protótipo vive no navegador (EVT-191).
+        f.bannersExtras
+            .filter((b) => !b.video)
+            .map((b) => (gravados.has(b.imagem.url) && JSON.stringify(b.recorte) === JSON.stringify(RECORTE_INTEIRO) ? b.imagem.url : exportarRecorte(b.imagem, b.recorte, SAIDA_DA_GALERIA))),
     );
     await atualizarEvento(evento.id, {
         nome: f.nome.trim(),
-        local: f.local!.nome,
+        local: f.local!.apelido?.trim() || f.local!.nome,
         cidade: f.local!.cidade || undefined,
         capa,
         bannersAdicionais: bannersAdicionais.length ? bannersAdicionais : undefined,
         video: lerVideo(f.video) ?? undefined,
         instagram: lerInstagram(f.instagram) ?? undefined,
         entradas: entradasParaGravar(f.entradas).length ? entradasParaGravar(f.entradas) : undefined,
-        sessoes,
+        ...(recorrente ? {} : { sessoes, fim: fimDoEvento, data: inicioDoEvento.slice(0, 16) }),
         modalidade: f.tipo === "esportivo" ? (f.modalidade as Modalidade) : undefined,
         categoria: categoriaId,
+        subcategoria: comCategoria(f.tipo) ? f.subcategoriaId || undefined : undefined,
+        // O código só é gravado onde a pergunta existe: fora de Salvador o campo nem aparece (EVT-202).
+        codigoSefaz: localEmSalvador(f.local) ? f.codigoSefaz.trim() || undefined : undefined,
         // As tags da edição são as do campo Tags (EVT-127).
         tags: f.tipo === "show" ? f.tagsEscolhidas : tagsDoEvento,
-        fim: fimDoEvento,
-        data: inicioDoEvento.slice(0, 16),
+        quantidadeDeIngressos: comQuantidade(f.tipo) ? { total: Number(f.quantidadeTotal), meias: Number(f.quantidadeMeias) } : evento.quantidadeDeIngressos,
+        programaMembrosId: undefined,
+        programasMembrosIds: f.tipo !== "futebol" && f.programasMembrosIds.length ? f.programasMembrosIds : undefined,
+        limites: comLimite(f.tipo) ? limitesDoFormulario(f) : evento.limites,
         moeda: f.moeda,
         idadeMinima: Number(f.idadeMinima),
         mapa: f.mapaTipo === "assentos" ? { tipo: "assentos", mapaId: f.mapaId } : { tipo: "imagem", url: f.mapaImagem?.dataUrl },
         partida:
             f.tipo === "futebol"
-                ? { campeonatoId: f.campeonatoId || undefined, mandanteId: f.mandanteId, visitanteId: f.visitanteId, programaMembrosId: f.programaMembrosId || undefined }
+                ? { campeonatoId: f.campeonatoId || undefined, mandanteId: f.mandanteId, visitanteId: f.visitanteId, programasMembrosIds: f.programasMembrosIds.length ? f.programasMembrosIds : undefined }
                 : undefined,
         avancado: f.avancado,
         vitrine: { ...evento.vitrine, descricao: paragrafosDoHtml(f.descricao), descricaoHtml: f.descricao },
     });
 }
+
+/** Limite por comprador e por tipo de ingresso, como o banco guarda (EVT-178). */
+const limitesDoFormulario = (f: Formulario) => ({
+    geral: inteiroPositivo(f.limitePorUsuario) ? Number(f.limitePorUsuario) : null,
+    porCategoria: Object.fromEntries(Object.entries(f.limitesPorTipo).flatMap(([k, v]) => (v && inteiroPositivo(v) ? [[k, Number(v)]] : []))) as Partial<Record<CategoriaLimite, number | null>>,
+});
 
 /** Informações do evento: edita as informações básicas do evento em contexto (EVT-120). */
 export function EditarEvento({ cabecalho }: { cabecalho?: ReactNode }) {
@@ -394,57 +648,142 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const [confirmarSalvar, setConfirmarSalvar] = useState(false);
     // Cronograma fechado até a pessoa pedir; com sessões já marcadas, fica aberto (EVT-89).
     const set = <K extends keyof Formulario>(k: K, v: Formulario[K]) => setF((atual) => ({ ...atual, [k]: v }));
-    const setAvancado = <K extends keyof ConfiguracoesAvancadas>(k: K, v: ConfiguracoesAvancadas[K]) => setF((a) => ({ ...a, avancado: { ...a.avancado, [k]: v } }));
 
     const { t, locale } = useTextos();
     // Vocabulário por tipo (Ingresse Sports: "largada" e "participante"; ver domain-context).
     const voc = vocabularioDe(t, f.tipo);
     const itemDoCronograma = f.tipo === "esportivo" ? "largada" : "sessão";
-    const erros = useMemo(() => (tentou ? validar(f) : {}), [f, tentou]);
-    // Show ou festa: categoria no dropdown, com as do mapa do Grupo que o banco tem (EVT-97).
+    // Campeonato digitado e não escolhido da lista (EVT-187): o campo é opcional, mas texto solto não vira opção
+    // nem passa em branco; segura a criação como um erro. O programa de membros é seleção de vários, sem texto (EVT-188).
+    const [campeonatoSolto, setCampeonatoSolto] = useState(false);
+    // "Sobre o evento" (EVT-204, reunião de 16/12): o campo é o editor rico em todo tipo de evento, com o modelo
+    // do que se espera desenhado em cinza na caixa vazia. Quem escreve a descrição é o produtor; o aprimorar só
+    // melhora o que já está escrito.
+    // A etapa do aviso enquanto a descrição é aprimorada (EVT-190); `null` fora dela.
+    const [etapaDoRascunho, setEtapaDoRascunho] = useState<string | null>(null);
+    const validarTudo = (x: Formulario): Erros => ({
+        ...validar(x, editando ? inicial : undefined),
+        ...(x.tipo === "futebol" && campeonatoSolto ? { campeonato: "Escolha um campeonato da lista." } : {}),
+    });
+    const erros = useMemo(() => (tentou ? validarTudo(f) : {}), [f, tentou, campeonatoSolto]);
+    // Show ou festa: as 10 categorias do mapa do Grupo que o banco tem, na ordem dele, com o nome e o ícone do
+    // Backstage (EVT-97, EVT-189).
     const todasAsCategorias = useColecao("categorias");
-    const opcoesDeCategoria = useMemo(() => categoriasDoTipo(doMapa(todasAsCategorias), "show").map((c) => ({ id: c.id, label: c.nome })), [todasAsCategorias]);
+    const opcoesDeCategoria = useMemo<Opcao[]>(
+        () =>
+            [...doMapa(todasAsCategorias)]
+                .sort((a, b) => a.ordem - b.ordem)
+                .map((c) => {
+                    const doFormulario = CATEGORIAS_DO_FORMULARIO.find((x) => x.id === c.id);
+                    return { id: c.id, label: doFormulario?.label ?? c.nome, icon: doFormulario?.icon };
+                }),
+        [todasAsCategorias],
+    );
+    // Subcategoria: "Nenhuma" para voltar atrás e a mesma lista, sem a principal (EVT-172, EVT-189).
+    const opcoesDeSubcategoria: Opcao[] = [NENHUMA_SUBCATEGORIA, ...opcoesDeCategoria.filter((c) => c.id !== f.categoriaId)];
+    const [maisLimites, setMaisLimites] = useState(() => Object.values(inicial.limitesPorTipo).some(Boolean));
+    const meiasAcimaDoTotal = inteiroPositivo(f.quantidadeTotal) && /^\d+$/.test(f.quantidadeMeias) && Number(f.quantidadeMeias) > Number(f.quantidadeTotal);
+    // Trocar o formato leva os dias escolhidos junto: do período para o recorrente e de volta (EVT-171).
+    const trocarFormato = (formato: Formulario["formato"]) =>
+        setF((a) => {
+            if (formato === a.formato) return a;
+            if (formato === "recorrente" && a.inicio && !a.periodoInicio) return diasDaRegraMudados({ ...a, formato }, a.inicio.slice(0, 10), (a.fim || a.inicio).slice(0, 10));
+            if (a.formato === "recorrente" && a.periodoInicio && !a.inicio) return { ...a, formato, inicio: a.periodoInicio, fim: a.periodoFim || a.periodoInicio };
+            return { ...a, formato };
+        });
     const descricaoEmTexto = useMemo(() => paragrafosDoHtml(f.descricao).join("\n\n"), [f.descricao]);
-    // Tags do show ou festa, na criação e na edição (EVT-97, EVT-127): sem campo aberto, a leitura usa nome,
-    // descrição e banner e só adiciona tags ao campo Tags (EVT-128).
+    // Categoria, subcategoria, gênero e o que o público vai viver se preenchem sozinhos a partir do nome e do
+    // banner, como no Backstage (EVT-189). A leitura é a do show ou festa (EVT-97), sem campo aberto.
     const tags = useTagsDoEvento({
         ativo: f.tipo === "show",
         texto: "",
         nome: f.nome,
+        // A descrição que o produtor escreveu (EVT-204): entra na próxima leitura, junto com o nome e a capa.
         descricao: descricaoEmTexto,
         banner: f.banner,
         recorte: f.recorteBanner,
         semTextoAberto: true,
     });
-    const lerTags = () => void tags.ler();
-    // Lê ao abrir a tela e 1,2 s depois de parar de mexer no nome, na descrição ou no banner, sem esperar
-    // sair do campo (EVT-128). O texto vai pela ref do hook, então só o atraso depende disto.
+    // O nome espera a pessoa parar de digitar (0,9 s) e só lê com 3 letras ou mais: "Fe" não é evento nenhum
+    // ainda. O banner não espera: o hook lê assim que ele muda. O texto vai pela ref do hook.
     const lerTagsRef = useRef(tags.ler);
     lerTagsRef.current = tags.ler;
     useEffect(() => {
-        if (f.tipo !== "show") return;
-        const espera = window.setTimeout(() => void lerTagsRef.current(), 1200);
+        if (f.tipo !== "show" || f.nome.trim().length < 3) return;
+        const espera = window.setTimeout(() => void lerTagsRef.current(), 900);
         return () => window.clearTimeout(espera);
-    }, [f.tipo, f.nome, descricaoEmTexto, f.banner?.url, f.recorteBanner]);
-    const procurandoTags = tags.estado.status === "lendo";
-    // Categoria que a leitura sugere porque o texto a cita ("balada"): só com o dropdown vazio, e a pessoa troca.
-    const [categoriaSugerida, setCategoriaSugerida] = useState<string | null>(null);
+    }, [f.tipo, f.nome]);
+    // O que a leitura escreveu da última vez, por campo. Enquanto a tela mostra isso, o campo ainda é dela e
+    // pode receber um palpite melhor; a pessoa mexeu, o campo é da pessoa e não recebe mais nada (EVT-189).
+    const sugeridos = useRef({ categorias: [] as string[], genero: [] as string[], vivido: [] as string[] });
+    const ehGenero = (id: string) => TAG_POR_ID.get(id)?.grupo === "genero";
+    const generoNaTela = f.tagsEscolhidas.filter(ehGenero);
+    const vividoNaTela = f.tagsEscolhidas.filter((id) => !ehGenero(id));
+    // Enquanto a descrição é escrita, os campos que ainda são da leitura também esperam: a resposta pode mudá-los (EVT-196).
+    const lendo = tags.estado.status === "lendo" || etapaDoRascunho !== null;
+    // Quais campos vão mudar com a leitura em curso: campo que a pessoa mexeu não espera nada.
+    const esperando = {
+        categoria: lendo && (!f.categoriaId || f.categoriaId === sugeridos.current.categorias[0]),
+        subcategoria: lendo && (!f.subcategoriaId || f.subcategoriaId === sugeridos.current.categorias[1]),
+        genero: lendo && (generoNaTela.length === 0 || mesmoConjunto(generoNaTela, sugeridos.current.genero)),
+        vivido: lendo && (vividoNaTela.length === 0 || mesmoConjunto(vividoNaTela, sugeridos.current.vivido)),
+    };
+    // O que os dois campos de tags do show ou festa dividem: a lista de escolhidas é uma só (EVT-180).
+    const propsDasTags = {
+        escolhidas: f.tagsEscolhidas,
+        // Sazonais só na janela da data do evento (CAT-18); a categoria não filtra, como no Backstage (EVT-189).
+        datas: { inicio: (ehRecorrente(f) ? f.periodoInicio : f.inicio) || undefined, fim: (ehRecorrente(f) ? f.periodoFim : f.fim) || undefined },
+        onMudar: (tagsEscolhidas: string[]) => setF((a) => ({ ...a, tagsEscolhidas, tagsAutomaticas: a.tagsAutomaticas.filter((id) => tagsEscolhidas.includes(id)) })),
+    };
+    // Sugestão para os campos que a leitura preenche, venha ela da leitura das tags (EVT-97) ou do rascunho do
+    // Claude (EVT-194): a regra de quem é dono de cada campo mora aqui só. Cada campo é julgado por conta própria.
+    // A categoria principal e a subcategoria são duas posições; o gênero e o que o público vai viver, dois campos.
+    // Grupo que a sugestão cobre e não preenche fica vazio, se o campo ainda for dela: o palpite de um nome velho
+    // não sobrevive ao nome novo. Grupo que ela não cobre (`undefined`) fica como está. Devolve o formulário com
+    // a sugestão aplicada.
+    const fRef = useRef(f);
+    fRef.current = f;
+    const aplicarSugestao = (s: { categorias?: string[]; tags?: string[] }): Formulario => {
+        const a = fRef.current;
+        const meus = sugeridos.current;
+        let { categoriaId, subcategoriaId, tagsEscolhidas } = a;
+        if (s.categorias) {
+            const naTela = [a.categoriaId, a.subcategoriaId];
+            const categorias: string[] = [];
+            for (const id of [0, 1].map((i) => (!naTela[i] || naTela[i] === meus.categorias[i] ? s.categorias![i] : naTela[i]))) if (id && !categorias.includes(id)) categorias.push(id);
+            meus.categorias = categorias;
+            categoriaId = categorias[0] ?? "";
+            subcategoriaId = categorias[1] ?? "";
+        }
+        if (s.tags) {
+            const genero = a.tagsEscolhidas.filter(ehGenero);
+            const vivido = a.tagsEscolhidas.filter((id) => !ehGenero(id));
+            const leva = (naTela: string[], deles: string[]) => naTela.length === 0 || mesmoConjunto(naTela, deles);
+            tagsEscolhidas = [
+                ...(leva(genero, meus.genero) ? (meus.genero = s.tags.filter(ehGenero)) : genero),
+                ...(leva(vivido, meus.vivido) ? (meus.vivido = s.tags.filter((id) => !ehGenero(id))) : vivido),
+            ];
+        }
+        const tagsAutomaticas = [...meus.genero, ...meus.vivido];
+        setF((x) => ({ ...x, categoriaId, subcategoriaId, tagsEscolhidas, tagsAutomaticas }));
+        return { ...a, categoriaId, subcategoriaId, tagsEscolhidas, tagsAutomaticas };
+    };
+    // A leitura das tags chegou: ela cobre os quatro campos.
     useEffect(() => {
         if (tags.estado.status !== "pronto") return;
         const resultado = tags.estado.resultado;
-        // A leitura só acrescenta tags válidas que ainda não estão no campo e que a pessoa não tirou (EVT-128).
-        setF((a) => {
-            const categoriaId = !a.categoriaId && resultado.categoriaSugerida ? resultado.categoriaSugerida : a.categoriaId;
-            if (categoriaId !== a.categoriaId) setCategoriaSugerida(categoriaId);
-            const contexto = { categoriaId: categoriaId || undefined, inicio: a.inicio || undefined, fim: a.fim || undefined, removidas: a.tagsRemovidas };
-            const novas = tagsValidas(resultado.tags, contexto)
+        aplicarSugestao({
+            categorias: resultado.categoriasSugeridas ?? (resultado.categoriaSugerida ? [resultado.categoriaSugerida] : []),
+            // Só tags que valem na data do evento (CAT-18); a categoria não filtra, como no Backstage.
+            tags: tagsValidas(resultado.tags, propsDasTags.datas)
                 .map((t) => t.id)
-                .filter((id) => !a.tagsEscolhidas.includes(id));
-            if (!novas.length && categoriaId === a.categoriaId) return a;
-            return { ...a, categoriaId, tagsEscolhidas: [...a.tagsEscolhidas, ...novas], tagsAutomaticas: [...a.tagsAutomaticas, ...novas] };
+                .filter((id) => !TAGS_SO_DE_ESPORTE.has(id)),
         });
     }, [tags.estado]);
     const [criando, setCriando] = useState(false);
+    // Recorrente: o painel de horários com a prévia da semana (REC-18).
+    // O painel de horários: aberto pelo botão ou por um dia do calendário do resumo (abre nesse dia).
+    const [horariosAbertos, setHorariosAbertos] = useState<{ dia?: string } | null>(null);
     const ruins = useMemo(() => (tentou ? sessoesInvalidas(f) : new Set<number>()), [f, tentou]);
     const times = opcoes.dados?.times ?? [];
     const nomeDoTime = (id: string) => times.find((t) => t.id === id)?.label;
@@ -454,11 +793,16 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // EVT-163: o tipo é o primeiro campo da criação e se troca sem perder o que é comum. Os campos que só
     // existem num tipo ficam guardados no formulário (voltar ao tipo os traz de volta) e só o que vale para o
     // tipo escolhido é gravado. A URL acompanha (`?tipo=`), sem entrar no histórico.
-    const [trocaDeTipo, setTrocaDeTipo] = useState<{ de: TipoEvento; para: TipoEvento } | null>(null);
     const trocarTipo = (para: TipoEvento) => {
         if (editando || para === f.tipo) return;
-        setTrocaDeTipo({ de: f.tipo, para });
-        setF((a) => ({ ...a, tipo: para }));
+        setF((a) => {
+            let b: Formulario = { ...a, tipo: para };
+            // Recorrente é formato só do show ou festa: os dias voltam para um período.
+            if (para !== "show" && a.formato === "recorrente") b = { ...b, formato: "continuo", inicio: a.inicio || a.periodoInicio, fim: a.fim || a.periodoFim };
+            // Futebol é um dia só (EVT-174): fica o primeiro dia, com os horários que já havia.
+            if (para === "futebol") b = { ...b, formato: "continuo", fim: b.inicio && b.fim ? `${b.inicio.slice(0, 10)}${b.fim.slice(10)}` : b.fim };
+            return b;
+        });
         setParams({ tipo: para }, { replace: true });
     };
     // Tipo trocado pela URL (outro item do menu "Criar evento") segue o mesmo caminho, sem remontar.
@@ -466,39 +810,211 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         if (!editando && tipo !== f.tipo) trocarTipo(tipo);
     }, [tipo]);
     const tituloDaTela = editando ? titulo : (tipoDeEvento(f.tipo)?.titulo ?? titulo);
-    const temDadosDoTipo = (tipoAnterior: TipoEvento) =>
-        tipoAnterior === "futebol"
-            ? !!(f.mandanteId || f.visitanteId || f.campeonatoId || f.programaMembrosId)
-            : tipoAnterior === "show"
-              ? !!(f.categoriaId || f.tagsEscolhidas.length)
-              : !!f.modalidade;
-    const avisoDoTipo = editando
-        ? t.trocaDeTipo.soNaCriacao
-        : trocaDeTipo && trocaDeTipo.para === f.tipo
-          ? [t.trocaDeTipo.pede[f.tipo], temDadosDoTipo(trocaDeTipo.de) && t.trocaDeTipo.guarda[trocaDeTipo.de], t.trocaDeTipo.continua].filter(Boolean).join(" ")
-          : undefined;
-
     // Próximo obrigatório que falta, na ordem em que aparece na tela (EVT-93). Calculado sempre, sem esperar o clique em Criar.
-    const pendencias = validar(f);
-    const ORDEM: (keyof Erros)[] = ["nome", "mandante", "visitante", "modalidade", "categoria", "inicio", "fim", "sessoes", "local", "entradas", "descricao", "video", "instagram", "mapa"];
+    const pendencias = validarTudo(f);
+    // A ordem da tela (EVT-93, CEV-41): nome ou times, quando, local, sobre o evento, venda.
+    // O programa de membros fica com os times no futebol e no fim da Venda nos outros tipos.
+    const ORDEM: (keyof Erros)[] = [
+        "nome", "mandante", "visitante", "campeonato", "modalidade", "inicio", "fim", "sessoes", "recorrencia",
+        "local", "categoria", "descricao", "instagram", "quantidade", "meias", "limite", "mapa",
+    ];
     const campoPendente = ORDEM.find((k) => pendencias[k]);
-    const proximaPendencia = campoPendente ? { campo: campoPendente, texto: pendencias[campoPendente]! } : null;
+    const proximaPendencia = campoPendente
+        ? {
+              campo: campoPendente,
+              // Futebol sem nenhum time: uma instrução só, como no Backstage real.
+              texto: f.tipo === "futebol" && !f.mandanteId && !f.visitanteId && campoPendente === "mandante" ? "Escolha os times da partida." : pendencias[campoPendente]!,
+          }
+        : null;
     const irParaCampo = (campo: keyof Erros) => {
-        const alvo: Partial<Record<keyof Erros, string>> = { nome: "nome-do-evento", categoria: "campo-categoria", inicio: "campo-quando", fim: "campo-quando", local: "campo-local", entradas: "campo-entradas", descricao: "campo-sobre", video: "campo-video", instagram: "campo-instagram", sessoes: "campo-quando" };
+        const alvo: Partial<Record<keyof Erros, string>> = {
+            nome: "nome-do-evento",
+            mandante: "campo-mandante",
+            visitante: "campo-visitante",
+            campeonato: "campo-campeonato",
+            categoria: "campo-categoria",
+            inicio: "campo-quando",
+            fim: "campo-quando",
+            local: "campo-local",
+            descricao: "campo-sobre",
+            instagram: "campo-instagram",
+            sessoes: "campo-quando",
+            recorrencia: "campo-quando",
+            quantidade: "campo-quantidade",
+            meias: "campo-meias",
+            limite: "campo-limite",
+        };
         const el = alvo[campo] ? document.getElementById(alvo[campo]!) : null;
         el?.scrollIntoView({ behavior: "smooth", block: "center" });
-        (el?.matches("input, textarea, button") ? el : el?.querySelector<HTMLElement>("input, button"))?.focus({ preventScroll: true });
+        (el?.matches("input, textarea, button") ? el : el?.querySelector<HTMLElement>("input, textarea, button"))?.focus({ preventScroll: true });
     };
     const transicao = useTransicao();
 
-    // EVT-54: no futebol, o nome segue "Mandante x Visitante" até a pessoa digitar outro.
+    /**
+     * O cursor está dentro do nome?
+     *
+     * Enquanto está, o campo vazio é alguém no meio de trocar o nome, e não um pedido de volta ao confronto:
+     * reescrever ali apagaria o que a pessoa ainda nem terminou de digitar. Ela apagava "Palmeiras x Flamengo",
+     * o confronto devolvia na mesma tecla e o que ela escrevia saía grudado no fim ("Palmeiras x FlamengoCamarote").
+     * A composição volta quando ela sai deixando o campo vazio — por isso isto é estado, e não ref: a saída tem
+     * de refazer a conta (reunião de 16/12 com a Viviane, EVT-200).
+     */
+    const [nomeFocado, setNomeFocado] = useState(false);
+    /** O último nome que o confronto escreveu, para saber se o que está no campo ainda é dele. */
+    const nomeComposto = useRef<string | null>(null);
+
+    // EVT-200: no futebol o nome chega escrito pelo confronto ("Mandante x Visitante" e, com campeonato,
+    // "Mandante x Visitante - Campeonato"), mas é um campo de digitar como o dos outros tipos: o mesmo confronto
+    // pode ser o jogo, o feminino dele e o estacionamento, e a partir do instante em que alguém escreve ali o
+    // confronto para de reescrever. Na edição, só recompõe se a pessoa trocar time ou campeonato.
+    const campeonatos = opcoes.dados?.campeonatos ?? [];
     useEffect(() => {
-        if (f.tipo !== "futebol" || f.nomeEditado) return;
+        if (f.tipo !== "futebol") return;
+        if (editando && f.mandanteId === inicial.mandanteId && f.visitanteId === inicial.visitanteId && f.campeonatoId === inicial.campeonatoId) return;
         const m = nomeDoTime(f.mandanteId);
         const v = nomeDoTime(f.visitanteId);
-        const sugestao = m && v ? formatar(t.sugestaoDeNome, { mandante: m, visitante: v }) : "";
-        if (sugestao !== f.nome) set("nome", sugestao);
-    }, [f.tipo, f.mandanteId, f.visitanteId, f.nomeEditado, times.length]);
+        // Com um time só não há confronto, e o nome que já estava fica: apagá-lo enquanto o outro time é
+        // escolhido seria piscar o título por nada.
+        if (!m || !v) return;
+        const c = campeonatos.find((x) => x.id === f.campeonatoId)?.label;
+        const nome = formatar(c ? t.nomeComCampeonato : t.sugestaoDeNome, { mandante: m, visitante: v, campeonato: c ?? "" });
+        if (nome === f.nome) {
+            nomeComposto.current = nome;
+            return;
+        }
+        const atual = f.nome.trim();
+        // Apagar tudo com o cursor ainda no campo é o começo de outro nome.
+        if (!atual && nomeFocado) return;
+        // Um nome que não é o que a composição deixou ali foi escrito por alguém: trocar de time muda o
+        // confronto, não o nome do evento.
+        if (atual && atual !== nomeComposto.current) return;
+        nomeComposto.current = nome;
+        set("nome", nome);
+    }, [f.tipo, f.mandanteId, f.visitanteId, f.campeonatoId, f.nome, nomeFocado, times.length, campeonatos.length]);
+
+    // Futebol: o nome já chega do confronto, então o cursor começa no time mandante, assim que a lista carrega (EVT-87).
+    const focouNoMandante = useRef(false);
+    useEffect(() => {
+        if (editando || f.tipo !== "futebol" || opcoes.status !== "pronto" || focouNoMandante.current) return;
+        focouNoMandante.current = true;
+        requestAnimationFrame(() => document.querySelector<HTMLInputElement>("#campo-mandante input")?.focus());
+    }, [opcoes.status, f.tipo]);
+
+    // EVT-204 (reunião de 16/12): a ferramenta não escreve descrição do nada. Com texto escrito, o aprimorar
+    // melhora o que está ali, cruzando com a capa e com o resto do formulário (EVT-194); as etapas contam o que
+    // está sendo lido (EVT-190) e o texto novo entra revelado. O editor do DS não segue o conteúdo de fora:
+    // cada texto novo remonta o editor.
+    const [versaoDoRascunho, setVersaoDoRascunho] = useState(0);
+    // O último texto que saiu daqui e o que havia antes dele: um diz se o que está na tela ainda é nosso, o outro
+    // é o caminho de volta.
+    const ultimoRascunho = useRef<string | null>(null);
+    const antesDoRascunho = useRef<string | null>(null);
+    // Aprimorado agora, ainda sem mexida da pessoa: a linha de baixo diz de onde o texto veio.
+    const [textoGerado, setTextoGerado] = useState(false);
+    // O aprimorar não deu em nada: o texto continua o dela, e a tela tem de dizer por que nada mudou.
+    const [aprimorarFalhou, setAprimorarFalhou] = useState(false);
+    // O que o Claude pode marcar: gênero, ocasião, sazonal da janela da data e comodidade, sem as de jogo.
+    const marcacoesDoEvento = useMemo(
+        () =>
+            TAGS.filter((t) => ["genero", "ocasiao", "sazonal", "comodidade"].includes(t.grupo) && !TAGS_SO_DE_ESPORTE.has(t.id))
+                .filter((t) => tagsValidas([{ id: t.id }], propsDasTags.datas).length > 0)
+                .map((t) => ({ id: t.id, nome: t.nome })),
+        [propsDasTags.datas.inicio, propsDasTags.datas.fim],
+    );
+    const rotuloDaCategoria = (id: string) => opcoesDeCategoria.find((c) => c.id === id)?.label;
+    const pedidoDoRascunho = useRef<AbortController | null>(null);
+    useEffect(() => () => pedidoDoRascunho.current?.abort(), []);
+    const rodadaDoRascunho = useRef(0);
+    /** O texto novo entra no lugar do dela, guardando o caminho de volta. */
+    const entrarNoEditor = (html: string, antes: string) => {
+        antesDoRascunho.current = antes;
+        ultimoRascunho.current = html;
+        setF((a) => ({ ...a, descricao: html }));
+        setVersaoDoRascunho((n) => n + 1);
+        setTextoGerado(true);
+    };
+    /**
+     * "Aprimorar descrição": melhora o que já está escrito. Sem texto não há o que aprimorar, e o botão fica
+     * desabilitado dizendo isso. O texto do produtor é o ponto de partida, e aprimorar o que já foi aprimorado
+     * parte do texto aprimorado: é o que ela está lendo, e é sobre ele que ela clicou de novo.
+     */
+    const aprimorarDescricao = async () => {
+        const texto = descricaoEmTexto.trim();
+        if (!texto || etapaDoRascunho) return;
+        const rodada = ++rodadaDoRascunho.current;
+        const valendo = () => rodada === rodadaDoRascunho.current;
+        pedidoDoRascunho.current?.abort();
+        const pedido = new AbortController();
+        pedidoDoRascunho.current = pedido;
+        setAprimorarFalhou(false);
+        const x = fRef.current;
+        // O que estava escrito quando o aprimorar começou: é o caminho de volta, e é o que diz se a pessoa
+        // escreveu no meio do caminho.
+        const comecouCom = x.descricao;
+        // O Claude começa a ler antes das etapas aparecerem: elas contam o que está sendo feito, não fazem a
+        // espera durar. `undefined` é "ainda não respondeu"; `null`, "não vai responder" (sem ponte, erro, 2 min).
+        let resposta: RascunhoDoModelo | null | undefined;
+        void (async () => {
+            const cartaz = x.banner && x.recorteBanner ? await exportarRecorte(x.banner, x.recorteBanner).catch(() => undefined) : undefined;
+            const campos = camposDoRascunho(x, rotuloDaCategoria(x.categoriaId), texto);
+            return pedirRascunhoAoModelo({ campos, cartaz, marcacoes: marcacoesDoEvento, categorias: opcoesDeCategoria.map((c) => c.id) }, pedido.signal);
+        })().then(
+            (r) => (resposta = r),
+            () => (resposta = null),
+        );
+        const etapas = ETAPAS_DO_RASCUNHO.filter((e) => !e.comBanner || x.banner);
+        const volta = Math.max(0, etapas.findIndex((e) => e.texto === VOLTA_DO_RASCUNHO));
+        for (let i = 0; ; i++) {
+            if (!valendo()) return;
+            const etapa = etapas[i < etapas.length ? i : volta + ((i - etapas.length) % (etapas.length - volta))];
+            setEtapaDoRascunho(etapa.texto);
+            await esperar(etapa.ms);
+            if (resposta === undefined) continue;
+            // Sem resposta do modelo não vem texto novo, e seguir mostrando etapas seria teatro: o fim desta
+            // etapa já conta o que houve.
+            if (resposta === null) break;
+            // Com texto a caminho, a sequência vai até o fim: ela explica o texto que vai entrar.
+            if (i >= etapas.length - 1) break;
+        }
+        if (!valendo()) return;
+        // Sem modelo (fora do ar, sem ponte, demora), o texto na tela continua o dela, intacto: montar um texto
+        // a partir dos campos é escrever a descrição, e isso não é mais o que este campo faz (EVT-204).
+        if (!resposta) {
+            setEtapaDoRascunho(null);
+            setAprimorarFalhou(true);
+            return;
+        }
+        setEtapaDoRascunho(RASCUNHO_PRONTO);
+        await esperar(900);
+        if (!valendo()) return;
+        setEtapaDoRascunho(null);
+        // Escreveu enquanto o modelo lia? Então o texto na tela é dela, e um texto que chega atrasado por cima
+        // disso apaga trabalho feito.
+        if (fRef.current.descricao !== comecouCom) return;
+        entrarNoEditor(resposta.html, comecouCom);
+        // A resposta também classifica, a partir do texto dela e da capa, pela regra de dono de cada campo
+        // (EVT-189): campo mexido à mão não muda. Grupo que veio vazio não mexe no campo. Só no show ou festa,
+        // onde esses campos existem na tela.
+        if (fRef.current.tipo === "show")
+            aplicarSugestao({
+                categorias: resposta.categorias.length ? resposta.categorias : undefined,
+                tags: resposta.tags.length ? resposta.tags : undefined,
+            });
+    };
+    /**
+     * "Voltar ao que escrevi": substituir o texto da pessoa é o gesto mais destrutivo deste campo, e ele acontece
+     * a pedido dela — mas "a pedido" não é "sem arrependimento". Enquanto o texto na tela for o que saiu daqui,
+     * voltar devolve as palavras dela intactas.
+     */
+    const voltarAoQueEscrevi = () => {
+        const antes = antesDoRascunho.current;
+        if (antes === null) return;
+        antesDoRascunho.current = null;
+        ultimoRascunho.current = null;
+        setF((a) => ({ ...a, descricao: antes }));
+        setVersaoDoRascunho((n) => n + 1);
+        setTextoGerado(false);
+    };
 
     // EVT-64: com algo preenchido, sair pede confirmação. Na edição, "Descartar alterações" volta ao gravado (EVT-123).
     const sair = () => {
@@ -589,22 +1105,48 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
 
     // Banner: sem limite de tamanho (o que vai para o evento é o recorte em 1080 × 1350, EVT-81). O recorte se faz no modal do DS.
     const bannerNaColuna = useBannerNaColuna();
-    // Vários banners (EVT-164): o primeiro é o principal, guardado em `banner` e `recorteBanner` (a capa e a leitura das tags).
-    const banners: BannerDoEvento[] = [...(f.banner && f.recorteBanner ? [{ imagem: f.banner, recorte: f.recorteBanner }] : []), ...f.bannersExtras];
+    // Altura do nome (EVT-186): o navegador cresce o campo sozinho com `field-sizing: content`; onde ele não sabe
+    // (Safari e Firefox), a altura acompanha o texto e a largura da tela.
+    const campoDoNome = useRef<HTMLTextAreaElement>(null);
+    useLayoutEffect(() => {
+        const el = campoDoNome.current;
+        if (!el || CSS.supports("field-sizing", "content")) return;
+        const ajustar = () => {
+            el.style.height = "auto";
+            el.style.height = `${el.scrollHeight}px`;
+        };
+        ajustar();
+        window.addEventListener("resize", ajustar);
+        return () => window.removeEventListener("resize", ajustar);
+    }, [f.nome, f.tipo]);
+    // Endereço da página (CEV-07): ingresse.com/<categoria>/<apelido>, assim que há nome e categoria. No futebol a
+    // categoria é "futebol"; no show ou festa, a categoria principal. O esportivo ainda não tem (segue como estava).
+    const categoriaDoEndereco = f.tipo === "futebol" ? "futebol" : f.tipo === "show" ? opcoesDeCategoria.find((c) => c.id === f.categoriaId)?.label : undefined;
+    const enderecoDaPagina = f.nome.trim() && categoriaDoEndereco ? `ingresse.com/${emSlug(categoriaDoEndereco)}/${emSlug(f.nome)}` : undefined;
+    // A capa fica em `banner` e `recorteBanner` (a leitura das tags olha para ela); a galeria, em `bannersExtras` (EVT-191).
     const propsDoBanner = {
-        banners,
+        capa: f.banner && f.recorteBanner ? { imagem: f.banner, recorte: f.recorteBanner } : null,
+        onCapa: (capa: BannerDoEvento | null) => setF((a) => ({ ...a, banner: capa?.imagem ?? null, recorteBanner: capa?.recorte ?? null })),
+        galeria: f.bannersExtras,
+        onGaleria: (galeria: BannerDoEvento[]) => setF((a) => ({ ...a, bannersExtras: galeria })),
+        endereco: enderecoDaPagina,
         validar: (file: File) => {
-            const ok = ["image/png", "image/jpeg"].includes(file.type);
-            if (!ok) toast.error("Escolha uma imagem PNG ou JPG para o banner.");
-            return ok;
+            if (!TIPOS_DE_IMAGEM.includes(file.type)) {
+                toast.error(`Escolha uma imagem ${FORMATOS_DE_IMAGEM} para o banner.`);
+                return false;
+            }
+            // O quadro vazio promete "até 10 MB": o mesmo teto das fotos da galeria, e agora ele é verdade.
+            if (file.size > MAXIMO_DA_FOTO_MB * 1024 * 1024) {
+                toast.error(`${file.name} passou do tamanho máximo.`);
+                return false;
+            }
+            return true;
         },
-        onChange: (lista: BannerDoEvento[]) =>
-            setF((a) => ({ ...a, banner: lista[0]?.imagem ?? null, recorteBanner: lista[0]?.recorte ?? null, bannersExtras: lista.slice(1) })),
     };
 
     const criar = async (efeitoConfirmado = false) => {
         setTentou(true);
-        const e = validar(f);
+        const e = validarTudo(f);
         if (Object.keys(e).length > 0) {
             // Sem toast: os campos marcados e a instrução da barra já dizem o que falta (EVT-60, EVT-93).
             requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-erro]")?.scrollIntoView({ behavior: "smooth", block: "center" }));
@@ -621,11 +1163,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         // evento (registro para recalibrar as tags); ela não muda o que vai gravado.
         const leitura = f.tipo === "show" && !evento ? await tags.garantir() : null;
         // Futebol e esportivo nascem com a categoria deles; show ou festa vale a do dropdown.
-        const categoriaId = f.tipo === "show" ? f.categoriaId : categoriaDoEvento({ tipo: f.tipo });
+        const categoriaId = comCategoria(f.tipo) ? f.categoriaId : categoriaDoEvento({ tipo: f.tipo });
         // Em sessões, o evento começa na primeira e termina no fim da última; direto, uma sessão só, no início (EVT-89, EVT-98).
         const ordenadas = emSessoes(f) ? [...f.sessoesExtras].sort((a, b) => a.valor.localeCompare(b.valor)) : [];
         const inicioDoEvento = ordenadas[0]?.valor ?? f.inicio;
-        const fimDoEvento = ordenadas.length ? ordenadas.map(fimDaSessao).sort().at(-1)! : fimEfetivo(f.inicio, f.fim);
+        const fimDoEvento = ordenadas.length ? fimDoCronograma(ordenadas) : fimEfetivo(f.inicio, f.fim);
         const tagsDoEvento = f.tipo === "show" ? f.tagsEscolhidas : undefined;
 
         if (evento) {
@@ -641,13 +1183,33 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             }
             return;
         }
+        // Recorrente (REC-15): grava a regra, o modelo vazio e a tarefa que gera as sessões em segundo plano.
+        // O evento começa na primeira sessão da agenda e termina no fim da última.
+        const regra = regraDoFormulario(f);
+        const pontas = ehRecorrente(f) ? pontasDaAgenda(regra) : null;
+        const totalDeSessoes = pontas ? contarSessoes(regra) : 0;
+        const recorrencia = pontas
+            ? {
+                  ...regra,
+                  modelo: [],
+                  ajustes: {},
+                  tarefas: [
+                      novaTarefa(
+                          "gerar-sessoes",
+                          totalDeSessoes,
+                          `${totalDeSessoes.toLocaleString("pt-BR")} sessões geradas, de ${formatarDiaLongo(regra.inicio)} a ${formatarDiaLongo(regra.fim)}. Agora crie o modelo de ingressos.`,
+                      ),
+                  ],
+              }
+            : undefined;
         const novo = criarEvento({
             nome: f.nome.trim(),
-            data: new Date(inicioDoEvento).toISOString(),
-            sessoes: (ordenadas.length ? ordenadas.map((s) => s.valor) : [f.inicio]).map((v) => new Date(v).toISOString()),
-            // O fim de cada sessão fica gravado: a lista de ingressos mostra "das 22:00 às 04:00" (ITM-81).
-            fimDasSessoes: Object.fromEntries(ordenadas.length ? ordenadas.map((s) => [s.valor, fimDaSessao(s)]) : [[f.inicio, fimEfetivo(f.inicio, f.fim)]]),
-            local: f.local!.nome,
+            data: new Date(pontas?.inicio ?? inicioDoEvento).toISOString(),
+            sessoes: pontas ? undefined : (ordenadas.length ? ordenadas.map((s) => s.valor) : [f.inicio]).map((v) => new Date(v).toISOString()),
+            // Um período grava o fim da sessão ("das 22:00 às 04:00", ITM-81); a sessão do cronograma grava só o início (EVT-175).
+            fimDasSessoes: pontas ? undefined : ordenadas.length ? undefined : { [f.inicio]: fimEfetivo(f.inicio, f.fim) },
+            // O nome que a pessoa deu ao local é o que fica gravado (EVT-179).
+            local: f.local!.apelido?.trim() || f.local!.nome,
             cidade: f.local!.cidade,
             produtor: organizacao?.nome ?? "",
             // Texto puro em parágrafos para quem só lê `vitrine.descricao`; o rich text vai junto (EVT-86).
@@ -657,22 +1219,31 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             extras: {
                 tipo: f.tipo,
                 // Os outros banners, recortados como o principal, na ordem (EVT-164).
-                bannersAdicionais: f.bannersExtras.length ? await Promise.all(f.bannersExtras.map((b) => exportarRecorte(b.imagem, b.recorte))) : undefined,
+                // Só as fotos: os vídeos da galeria não gravam no banco do protótipo (EVT-191).
+                bannersAdicionais: f.bannersExtras.some((b) => !b.video)
+                    ? await Promise.all(f.bannersExtras.filter((b) => !b.video).map((b) => exportarRecorte(b.imagem, b.recorte, SAIDA_DA_GALERIA)))
+                    : undefined,
                 video: lerVideo(f.video) ?? undefined,
                 instagram: lerInstagram(f.instagram) ?? undefined,
                 entradas: entradasParaGravar(f.entradas).length ? entradasParaGravar(f.entradas) : undefined,
                 modalidade: f.tipo === "esportivo" ? (f.modalidade as Modalidade) : undefined,
                 categoria: categoriaId,
+                subcategoria: comCategoria(f.tipo) ? f.subcategoriaId || undefined : undefined,
+        // O código só é gravado onde a pergunta existe: fora de Salvador o campo nem aparece (EVT-202).
+        codigoSefaz: localEmSalvador(f.local) ? f.codigoSefaz.trim() || undefined : undefined,
                 tags: tagsDoEvento,
-                fim: fimDoEvento,
+                quantidadeDeIngressos: comQuantidade(f.tipo) ? { total: Number(f.quantidadeTotal), meias: Number(f.quantidadeMeias) } : undefined,
+                programasMembrosIds: f.tipo !== "futebol" && f.programasMembrosIds.length ? f.programasMembrosIds : undefined,
+                fim: pontas?.fim ?? fimDoEvento,
+                recorrencia,
                 moeda: f.moeda,
-                // Limites não se definem na criação: nasce ilimitado e se ajusta em Itens › Configurações de ingressos (EVT-57).
-                limites: { geral: null, porCategoria: {} },
+                // Limite por comprador na criação (EVT-178); o esportivo segue nascendo ilimitado (EVT-57).
+                limites: comLimite(f.tipo) ? limitesDoFormulario(f) : { geral: null, porCategoria: {} },
                 idadeMinima: Number(f.idadeMinima),
                 mapa: f.mapaTipo === "assentos" ? { tipo: "assentos", mapaId: f.mapaId } : { tipo: "imagem", url: f.mapaImagem?.dataUrl },
                 partida:
                     f.tipo === "futebol"
-                        ? { campeonatoId: f.campeonatoId || undefined, mandanteId: f.mandanteId, visitanteId: f.visitanteId, programaMembrosId: f.programaMembrosId || undefined }
+                        ? { campeonatoId: f.campeonatoId || undefined, mandanteId: f.mandanteId, visitanteId: f.visitanteId, programasMembrosIds: f.programasMembrosIds.length ? f.programasMembrosIds : undefined }
                         : undefined,
                 avancado: f.avancado,
                 ...(f.descricao ? { vitrine: { descricao: paragrafosDoHtml(f.descricao), descricaoHtml: f.descricao } } : {}),
@@ -689,10 +1260,61 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         navigate("/backstage/catalogo/ingressos");
     };
 
+    // Recorrente: o problema da regra, para marcar o campo de dias quando é o período (REC-16).
+    const erroDaRegra = ehRecorrente(f) ? erroDoFormulario(f) : null;
+
+    // Instagram do evento, opcional (EVT-168): embaixo do banner no desktop; no fim de "Sobre o evento" abaixo dele.
+    const campoInstagram = (
+        <div id="campo-instagram" data-erro={erros.instagram ? "" : undefined}>
+            <Input
+                label="Instagram do evento (Opcional)"
+                icon={AtSign}
+                autoComplete="off"
+                value={f.instagram}
+                onChange={(v) => set("instagram", v)}
+                placeholder="@perfil ou link do Instagram"
+                isInvalid={!!erros.instagram}
+                hint={erros.instagram ?? (lerInstagram(f.instagram) ? `@${lerInstagram(f.instagram)}. A página do evento no site convida a seguir esse perfil.` : undefined)}
+            />
+        </div>
+    );
+
     const carregando = opcoes.status === "carregando";
     const listaVazia = carregando ? "Carregando…" : "Selecione";
     // Listas da organização aceitam opção nova digitada (EVT-132).
-    const listaDaOrganizacao = carregando ? "Carregando…" : "Selecione ou digite para adicionar";
+    // Placeholder das listas da organização enquanto carregam; carregadas, cada campo diz o que buscar.
+    const listaDaOrganizacao = "Carregando…";
+    // Programa de membros: vem do back-end, seleção de vários como no Backstage local (EVT-188). No futebol fica
+    // com os times; nos outros, na Venda. O campo diz a escolha: o nome de um, ou quantos.
+    const programas = opcoes.dados?.programasMembros ?? [];
+    const textoDosProgramas = carregando
+        ? listaDaOrganizacao
+        : f.programasMembrosIds.length === 0
+          ? "Selecione um ou mais"
+          : f.programasMembrosIds.length === 1
+            ? (programas.find((p) => p.id === f.programasMembrosIds[0])?.label ?? f.programasMembrosIds[0])
+            : `${f.programasMembrosIds.length} selecionados`;
+    const campoProgramaDeMembros = (
+        <div id="campo-programa">
+            <MultiSelect
+                label="Programa de membros (Opcional)"
+                tooltip="Ao selecioná-los, os planos de cada programa poderão ser usados para configurar a visibilidade dos ingressos."
+                placeholder={textoDosProgramas}
+                items={programas.map((p) => ({ id: p.id, label: p.label }))}
+                selectedKeys={new Set(f.programasMembrosIds)}
+                onSelectionChange={(chaves) =>
+                    set("programasMembrosIds", chaves === "all" ? programas.map((p) => p.id) : programas.map((p) => p.id).filter((id) => chaves.has(id)))
+                }
+                showFooter={false}
+                showSearch={programas.length > 7}
+                emptyStateTitle="Nenhum provedor de membros disponível"
+                selectedCountFormatter={() => textoDosProgramas}
+                isDisabled={carregando}
+            >
+                {(item) => <MultiSelect.Item id={item.id} label={item.label} />}
+            </MultiSelect>
+        </div>
+    );
 
     const conteudoDoLayout = editando
         ? { activeSection: "informacoes-evento" as const, activeItem: "informacoes-gerais" as const }
@@ -701,9 +1323,15 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     return (
         <BackstageLayout {...conteudoDoLayout}>
             <div className="flex w-full min-w-0 flex-1 flex-col gap-8">
-                {/* Criar: "Eventos" para voltar e, embaixo, o título da tela (EVT-85). Editar: "Visão geral" para voltar, de onde a tela abre (EVT-120, BKS-07). */}
+                {/* Criar: "Eventos" para voltar e, embaixo, o título da tela, no cabeçalho compacto: o título da página é o
+                    nome do evento (EVT-85, EVT-182). Editar: "Visão geral" para voltar, de onde a tela abre (EVT-120, BKS-07). */}
                 <div className="flex flex-col gap-4">
-                    <CabecalhoDaPagina voltar={editando ? { rotulo: "Visão geral", href: "/backstage/evento/visao-geral" } : { rotulo: "Eventos", onClick: sair }} titulo={tituloDaTela} />
+                    <CabecalhoDaPagina
+                        voltar={editando ? { rotulo: "Visão geral", href: "/backstage/evento/visao-geral" } : { rotulo: "Eventos", onClick: sair }}
+                        // Na criação o título é o menu dos tipos (EVT-201); na edição o tipo não muda e ele é texto (EVT-163).
+                        titulo={editando ? tituloDaTela : <TituloDoTipo titulo={tituloDaTela} tipo={f.tipo} onTrocar={trocarTipo} />}
+                        compacto={!editando}
+                    />
                     {cabecalho}
                 </div>
 
@@ -720,425 +1348,528 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     </div>
                 </Surgir>
 
-                {/* Banner à esquerda, fixo ao rolar; à direita, os blocos do formulário empilhados em cartões (EVT-85). */}
-                <div className="grid items-start gap-8 lg:max-w-[1736px] lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-9">
-                    {bannerNaColuna && (
-                        // Gruda abaixo da barra do topo, quando ela existe (`--bs-header-offset`); antes o topo do banner sumia sob ela.
-                        <div
-                            className={cx(
-                                "lg:sticky lg:top-[calc(var(--bs-header-offset,0px)+1.5rem)]",
-                                // Em Informações do evento a imagem tem largura fixa de 340 px (EVT-131); na criação, a largura sai da altura da tela.
-                                editando ? "lg:w-[340px]" : "lg:w-[min(34vw,calc((100dvh-var(--bs-header-offset,0px)-23.5rem)*0.8))]",
-                            )}
-                        >
-                            {/* A largura sai da altura: banner e as opções embaixo dele cabem na tela, acima da barra de Criar evento.
-                                O formulário estica até 1920 px de tela e fica à mesma distância do banner que a margem da direita. */}
-                            <CampoBanner {...propsDoBanner} />
-                        </div>
-                    )}
-
-                    <div className="flex min-w-0 flex-col gap-6">
-                    {/* Abaixo do desktop, o banner vem antes, como no desktop, numa caixa enxuta (EVT-80). */}
-                    {!bannerNaColuna && <CampoBannerCompacto {...propsDoBanner} />}
-
-                    {/* O que aparece na página do evento, num cartão só (EVT-85). */}
-                    {/* Na edição, o h1 já diz "Informações do evento": a seção vira "Página do evento", o que ela edita (UI-VIS-014). */}
-                    <Secao titulo={editando ? "Página do evento" : "Informações do evento"}>
+                {/* Layout da criação de 14/12/2026 (EVT-85): o formulário à esquerda, em seções com o título fora do
+                    cartão; à direita, o banner fixo ao rolar e, embaixo dele, o Instagram do evento. */}
+                <div className="grid items-start gap-8 lg:max-w-[1736px] lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-9">
                     <div className="flex min-w-0 flex-col gap-8">
-                        {/* Tipo de evento, antes do nome (EVT-163): veio do menu "Criar evento" e se troca aqui se a pessoa
-                            escolheu errado. Na edição, aparece travado: trocar o tipo de um evento criado fica em aberto. */}
-                        <div className="flex flex-col gap-1.5">
-                            <CampoSelect
-                                label="Tipo de evento"
-                                isRequired
-                                opcoes={TIPOS_DE_EVENTO.map((x) => ({ id: x.id, label: x.label }))}
-                                valor={f.tipo}
-                                onChange={(v) => trocarTipo(v as TipoEvento)}
-                                isDisabled={editando}
-                                className="sm:max-w-xs"
-                            />
-                            {/* O aviso da troca ocupa a largura do cartão, não só a do campo, para não virar um bloco de quatro linhas. */}
-                            <p aria-live="polite" className="max-w-[65ch] text-sm text-tertiary empty:hidden">
-                                {avisoDoTipo}
-                            </p>
-                        </div>
+                        {/* Abaixo do desktop, o pôster vem antes do nome, pequeno e centralizado; a galeria embaixo dele (EVT-80, EVT-185, EVT-191). */}
+                        {!bannerNaColuna && <CampoBanner {...propsDoBanner} compacto />}
 
-                        {/* Nome num campo do DS. */}
-                        <div className="flex gap-4" data-erro={erros.nome ? "" : undefined}>
-                            <div className="min-w-0 flex-1" onBlur={lerTags}>
-                                <Input
+                        {/* O nome é o título da página: um campo sem caixa, no tamanho de título, 48 px no desktop largo (EVT-85, EVT-87, EVT-182).
+                            Uma caixa de digitar em todo tipo de evento: no futebol ela já chega escrita pelo confronto, e a dica diz isso
+                            enquanto os times não foram escolhidos, mas quem precisar renomear escreve por cima (EVT-200). */}
+                        <div className="flex flex-col gap-1.5" data-erro={erros.nome ? "" : undefined}>
+                            {/* Nome comprido quebra em quantas linhas precisar, inteiro, sem reticências (EVT-186). O nome continua
+                                sendo uma linha só: Enter não quebra e quebra colada vira espaço (CEV-04). */}
+                            <AriaTextField
+                                aria-label="Nome do evento"
+                                // Ao abrir a tela, o cursor já está no nome — no futebol ele começa no mandante (EVT-87).
+                                autoFocus={f.tipo !== "futebol"}
+                                value={f.nome}
+                                onChange={(v) => {
+                                    const nome = v.replace(/\s*[\r\n]+\s*/g, " ");
+                                    setF((a) => ({ ...a, nome, nomeEditado: nome.length > 0 }));
+                                }}
+                                isInvalid={!!erros.nome}
+                            >
+                                <AriaTextArea
+                                    ref={campoDoNome}
                                     id="nome-do-evento"
-                                    label="Nome do evento"
-                                    isRequired
-                                    // Ao abrir a tela, o cursor já está no nome (EVT-87).
-                                    autoFocus
-                                    value={f.nome}
-                                    onChange={(v) => setF((a) => ({ ...a, nome: v, nomeEditado: v.length > 0 }))}
-                                    placeholder={f.tipo === "futebol" ? "Mandante x Visitante" : f.tipo === "esportivo" ? "Ex.: Corrida Noturna 10K" : "Ex.: Festa de Réveillon"}
-                                    isInvalid={!!erros.nome}
-                                    hint={
-                                        erros.nome ??
-                                        // Evento com vendas: o nome troca o link de compra já divulgado (EVT-150, EVT-122).
-                                        (nomeMudou && vendidos > 0
-                                            ? "O link de compra muda com o nome, e o link já divulgado para de funcionar."
-                                            : f.tipo === "futebol" && !f.nomeEditado
-                                              ? "Preenchido com os times; dá para editar."
-                                              : undefined)
-                                    }
+                                    rows={1}
+                                    // No futebol a dica diz de onde o nome vem, enquanto ele ainda não pode vir dali;
+                                    // com os dois times escolhidos, o campo vazio é um nome a escrever como qualquer outro.
+                                    placeholder={f.tipo === "futebol" && !(f.mandanteId && f.visitanteId) ? "Escolha o time mandante e o visitante" : "Nome do evento"}
+                                    // No próprio campo, e não no TextField: é o foco do elemento que diz se o vazio é
+                                    // alguém digitando ou um pedido de volta ao confronto (EVT-200).
+                                    onFocus={() => setNomeFocado(true)}
+                                    onBlur={() => setNomeFocado(false)}
+                                    onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+                                    className="block w-full resize-none overflow-hidden bg-transparent text-display-xs font-semibold text-primary caret-fg-brand-primary outline-hidden [field-sizing:content] placeholder:text-placeholder md:text-display-md lg:text-display-lg"
                                 />
-                            </div>
+                            </AriaTextField>
+                            {(() => {
+                                // Evento com vendas: o nome troca o link de compra já divulgado (EVT-150, EVT-122).
+                                const dica = erros.nome ?? (nomeMudou && vendidos > 0 ? "O link de compra muda com o nome, e o link já divulgado para de funcionar." : undefined);
+                                return dica ? <p className={cx("text-sm", erros.nome ? "text-error-primary" : "text-tertiary")}>{dica}</p> : null;
+                            })()}
                         </div>
 
-                        {/* Futebol: a partida vem depois do nome, uma linha por campo; mandante e visitante lado a lado. */}
+                        {/* Futebol: os times logo abaixo do nome, lado a lado; campeonato e programa de membros embaixo. */}
                         {f.tipo === "futebol" && (
-                            <>
-                                <div className="flex gap-4">
-                                    <div className="min-w-0 flex-1">
-                                        <Grade>
-                                            {/* Times da organização: a própria, os que os eventos dela usam e os que ela acrescentar (EVT-132). */}
-                                            <CampoOpcaoDaOrganizacao
-                                                label="Time mandante"
-                                                isRequired
-                                                opcoes={times}
-                                                valor={f.mandanteId}
-                                                onChange={(v) => set("mandanteId", v)}
-                                                onAdicionar={(nome) => opcoes.adicionar("times", nome)}
-                                                placeholder={listaDaOrganizacao}
-                                                isDisabled={carregando}
-                                                erro={erros.mandante}
-                                            />
-                                            <CampoOpcaoDaOrganizacao
-                                                label="Time visitante"
-                                                isRequired
-                                                opcoes={times.filter((t) => t.id !== f.mandanteId)}
-                                                valor={f.visitanteId}
-                                                onChange={(v) => set("visitanteId", v)}
-                                                onAdicionar={(nome) => opcoes.adicionar("times", nome)}
-                                                placeholder={listaDaOrganizacao}
-                                                isDisabled={carregando}
-                                                erro={erros.visitante}
-                                            />
-                                        </Grade>
-                                    </div>
-                                </div>
-                                <div className="flex gap-4">
-                                    <div className="min-w-0 flex-1 sm:max-w-xs">
-                                        <CampoOpcaoDaOrganizacao
-                                            label="Campeonato"
-                                            hint="Opcional"
-                                            opcoes={opcoes.dados?.campeonatos ?? []}
-                                            valor={f.campeonatoId}
-                                            onChange={(v) => set("campeonatoId", v)}
-                                            onAdicionar={(nome) => opcoes.adicionar("campeonatos", nome)}
-                                            placeholder={listaDaOrganizacao}
-                                            isDisabled={carregando}
-                                        />
-                                    </div>
-                                </div>
-                                <div className="flex gap-4">
-                                    <div className="min-w-0 flex-1 sm:max-w-xs">
-                                        <CampoOpcaoDaOrganizacao
-                                            label="Programa de membros"
-                                            hint="Opcional"
-                                            opcoes={opcoes.dados?.programasMembros ?? []}
-                                            valor={f.programaMembrosId}
-                                            onChange={(v) => set("programaMembrosId", v)}
-                                            onAdicionar={(nome) => opcoes.adicionar("programasMembros", nome)}
-                                            placeholder={listaDaOrganizacao}
-                                            isDisabled={carregando}
-                                        />
-                                    </div>
-                                </div>
-                            </>
-                        )}
-
-                        {/* Esportivo: modalidade logo depois do nome, como as outras linhas. */}
-                        {f.tipo === "esportivo" && (
-                            <div className="flex gap-4">
-                                <div className="min-w-0 flex-1 sm:max-w-xs">
-                                    <CampoSelect
-                                        label="Modalidade"
-                                        isRequired
-                                        opcoes={MODALIDADES}
-                                        valor={f.modalidade}
-                                        onChange={(v) => set("modalidade", v as Modalidade)}
-                                        placeholder="Selecione"
-                                        erro={erros.modalidade}
+                            <div className="flex flex-col gap-4">
+                                <Grade>
+                                    {/* Times: a própria organização e os clubes do ranking da CBF, que vêm do back-end; só vale escolher da
+                                        lista, sem "Adicionar" (EVT-187). */}
+                                    <CampoOpcaoDaOrganizacao
+                                        id="campo-mandante"
+                                        label="Time mandante"
+                                        busca={BUSCA_DE_TIME}
+                                        opcoes={times}
+                                        valor={f.mandanteId}
+                                        onChange={(v) => set("mandanteId", v)}
+                                        nada="Nenhum time com esse nome."
+                                        erroSolto="Escolha um time da lista."
+                                        placeholder={carregando ? listaDaOrganizacao : "Busque o time"}
+                                        isDisabled={carregando}
+                                        erro={erros.mandante}
                                     />
-                                </div>
+                                    <CampoOpcaoDaOrganizacao
+                                        id="campo-visitante"
+                                        label="Time visitante"
+                                        busca={BUSCA_DE_TIME}
+                                        opcoes={times.filter((t) => t.id !== f.mandanteId)}
+                                        valor={f.visitanteId}
+                                        onChange={(v) => set("visitanteId", v)}
+                                        nada="Nenhum time com esse nome."
+                                        erroSolto="Escolha um time da lista."
+                                        placeholder={carregando ? listaDaOrganizacao : "Busque o time"}
+                                        isDisabled={carregando}
+                                        erro={erros.visitante}
+                                    />
+                                </Grade>
+                                <Grade>
+                                    <CampoOpcaoDaOrganizacao
+                                        id="campo-campeonato"
+                                        label="Campeonato (Opcional)"
+                                        opcoes={opcoes.dados?.campeonatos ?? []}
+                                        valor={f.campeonatoId}
+                                        onChange={(v) => set("campeonatoId", v)}
+                                        nada="Nenhum campeonato com esse nome."
+                                        erroSolto="Escolha um campeonato da lista."
+                                        onSolto={setCampeonatoSolto}
+                                        erro={erros.campeonato}
+                                        placeholder={carregando ? listaDaOrganizacao : "Busque o campeonato"}
+                                        isDisabled={carregando}
+                                    />
+                                    {campoProgramaDeMembros}
+                                </Grade>
                             </div>
                         )}
 
-                        {/* Show ou festa: logo depois do nome, a categoria (dropdown) e, com as próprias palavras, como é o
-                            evento. As tags saem desse texto, do nome, da descrição e do banner (EVT-97). */}
-                        {f.tipo === "show" && (
-                            <>
-                                <div className="flex gap-4">
-                                    <div id="campo-categoria" className="min-w-0 flex-1 sm:max-w-xs">
-                                        <CampoSelect
-                                            label="Categoria"
-                                            isRequired
-                                            opcoes={opcoesDeCategoria}
-                                            valor={f.categoriaId}
-                                            onChange={(v) => {
-                                                setCategoriaSugerida(null);
-                                                set("categoriaId", v);
-                                            }}
-                                            placeholder="Selecione"
-                                            hint={categoriaSugerida && f.categoriaId === categoriaSugerida ? "Sugerida pelo nome ou pela descrição. Pode trocar." : undefined}
-                                            erro={erros.categoria}
-                                        />
-                                    </div>
-                                </div>
-                                {/* O campo aberto "Como é o evento" saiu: as tags ficam no campo Tags, abaixo de Sobre o evento (EVT-127). */}
-                            </>
+                        {/* Esportivo: modalidade logo abaixo do nome. */}
+                        {f.tipo === "esportivo" && (
+                            <div className="sm:max-w-xs">
+                                <CampoSelect label="Modalidade" opcoes={MODALIDADES} valor={f.modalidade} onChange={(v) => set("modalidade", v as Modalidade)} placeholder="Selecione" erro={erros.modalidade} />
+                            </div>
                         )}
 
-                        {/* Quando e onde, como na página: ícone e informação. */}
-                        <dl className="flex flex-col gap-5">
-                            <LinhaDaPagina titulo="Quando">
-                                {/* Dias como passagem de ida e volta, depois os horários (EVT-88). */}
-                                <div id="campo-quando" data-erro={erros.inicio || erros.fim || erros.sessoes ? "" : undefined}>
+                        {/* Programa de membros logo abaixo do nome, fora do futebol (nele já fica com os times): é o que
+                            decide quais planos enxergam os ingressos, não como o evento vende, e na Venda ele ficava
+                            longe da pergunta que o explica (reunião de 16/12 com a Viviane, EVT-198). */}
+                        {f.tipo !== "futebol" && <Grade>{campoProgramaDeMembros}</Grade>}
+
+                        <Secao titulo="Quando">
+                            <div id="campo-quando" className="flex flex-col gap-4" data-erro={erros.inicio || erros.fim || erros.sessoes || erros.recorrencia ? "" : undefined}>
+                                {/* Como o evento acontece, antes dos dias: um período, várias sessões ou, no show ou festa,
+                                    recorrente (EVT-98, EVT-171). O futebol é um dia só, sem abas (EVT-174). Na edição, o
+                                    recorrente não troca de formato nem vira recorrente. */}
+                                {f.tipo !== "futebol" && !(editando && ehRecorrente(f)) && (
+                                    <div className="flex flex-col gap-3">
+                                        <span className="text-sm font-medium text-secondary">Como o evento acontece</span>
+                                        <Tabs selectedKey={f.formato} onSelectionChange={(k) => trocarFormato(k as Formulario["formato"])}>
+                                            <TabList type="underline" size="sm" aria-label="Como o evento acontece">
+                                                <Tab id="continuo">Um período</Tab>
+                                                <Tab id="sessoes">{f.tipo === "esportivo" ? "Várias largadas" : "Várias sessões"}</Tab>
+                                                {f.tipo === "show" && !editando && <Tab id="recorrente">Recorrente</Tab>}
+                                            </TabList>
+                                        </Tabs>
+                                        <p className="text-sm text-tertiary">
+                                            {f.formato === "continuo"
+                                                ? "Acontece uma vez, com um começo e um fim. Quem compra vê um horário só."
+                                                : f.formato === "recorrente"
+                                                  ? "Abre todo dia ou em dias da semana, com os mesmos horários. Quem compra escolhe o dia e o horário."
+                                                  : f.tipo === "esportivo"
+                                                    ? "Cada largada tem o seu horário e as suas inscrições. Quem se inscreve escolhe a largada."
+                                                    : "Cada sessão tem o seu horário e os seus ingressos. Quem compra escolhe a sessão."}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {ehRecorrente(f) ? (
+                                    // Recorrente: o mesmo campo de dias e, depois, horários por dia da semana, duração e datas especiais (REC-10 a REC-13).
+                                    editando ? (
+                                        <CampoRecorrencia valor={f} onChange={(regra) => setF((a) => ({ ...a, ...regra }))} mostrarErros={tentou} somenteLeitura />
+                                    ) : (
+                                        <>
+                                            <div data-erro={erroDaRegra?.campo === "periodo" && tentou ? "" : undefined}>
+                                                <PeriodoDoEvento
+                                                    inicio={f.periodoInicio}
+                                                    fim={f.periodoFim}
+                                                    onChange={(inicio, fim) => {
+                                                        setF((a) => diasDaRegraMudados(a, inicio.slice(0, 10), fim.slice(0, 10)));
+                                                        // Com os dias, os horários são obrigatórios: o painel abre sozinho até a primeira configuração.
+                                                        if (!f.horariosConfigurados) setHorariosAbertos({});
+                                                    }}
+                                                    // Já configurados, mudar os dias avisa antes de confirmar: o novo total e as datas especiais que saem.
+                                                    avisoAoAplicar={(d1, d2) => (f.horariosConfigurados ? avisoDosDiasDaRegra(f, d1, d2) : null)}
+                                                    semHorarios
+                                                    erroInicio={tentou && erroDaRegra?.campo === "periodo" ? erroDaRegra.texto : undefined}
+                                                />
+                                            </div>
+                                            {/* Os horários se editam no painel (REC-18); aqui fica o resumo, com o calendário do mês, só depois dos dias. */}
+                                            <ResumoDosHorarios valor={f} configurado={f.horariosConfigurados} mostrarErros={tentou} onEditar={(dia) => setHorariosAbertos({ dia })} />
+                                            <PainelDeHorarios
+                                                aberto={!!horariosAbertos}
+                                                valor={f}
+                                                diaInicial={horariosAbertos?.dia}
+                                                onConcluir={(horarios) => {
+                                                    setF((a) => ({ ...a, ...horarios, horariosConfigurados: true }));
+                                                    setHorariosAbertos(null);
+                                                }}
+                                                onFechar={() => setHorariosAbertos(null)}
+                                            />
+                                        </>
+                                    )
+                                ) : (
+                                    // Dias como passagem de ida e volta, depois os horários (EVT-88); no futebol, um dia só (EVT-174).
                                     <PeriodoDoEvento
                                         inicio={f.inicio}
                                         fim={f.fim}
+                                        umDia={f.tipo === "futebol"}
+                                        horasSugeridas={f.tipo === "futebol" ? 2 : 4}
+                                        fimSegueInicio={f.fimSugerido}
+                                        onFimAjustado={() => set("fimSugerido", false)}
                                         onChange={(inicio, fim) =>
                                             // Sessões fora do novo período saem junto.
-                                            setF((a) => ({ ...a, inicio, fim, fimSugerido: false, sessoesExtras: a.sessoesExtras.filter((x) => x.valor.slice(0, 10) >= inicio.slice(0, 10) && x.valor.slice(0, 10) <= fim.slice(0, 10)) }))
+                                            setF((a) => ({ ...a, inicio, fim, sessoesExtras: a.sessoesExtras.filter((x) => x.valor.slice(0, 10) >= inicio.slice(0, 10) && x.valor.slice(0, 10) <= fim.slice(0, 10)) }))
                                         }
                                         erroInicio={erros.inicio}
                                         erroFim={erros.fim}
-                                        semHorarios={emSessoes(f)}
+                                        semHorarios={f.formato === "sessoes" && f.tipo !== "futebol"}
                                         avisoAoAplicar={(d1, d2) => {
-                                            // Encurtar os dias tira as sessões que ficam fora: avisa antes do Aplicar.
+                                            // Encurtar os dias tira as sessões que ficam fora: avisa antes de confirmar.
                                             if (f.formato !== "sessoes") return null;
                                             const fora = f.sessoesExtras.filter((x) => x.valor.slice(0, 10) < d1 || x.valor.slice(0, 10) > d2).length;
                                             if (!fora) return null;
                                             const nome = f.tipo === "esportivo" ? (fora === 1 ? "largada fica" : "largadas ficam") : fora === 1 ? "sessão fica" : "sessões ficam";
-                                            return `${fora} ${nome} fora destes dias e ${fora === 1 ? "sai" : "saem"} ao aplicar.`;
+                                            return `${fora} ${nome} fora destes dias e ${fora === 1 ? "sai" : "saem"} ao confirmar.`;
                                         }}
-                                        escolhaDeFormato={
-                                            // Com os dias escolhidos (um ou vários): um horário geral ou sessões, cada um com os horários que fazem sentido (EVT-98).
-                                            !!f.inicio && (
-                                                <div className="flex flex-col gap-1.5">
-                                                    <span className="text-sm font-medium text-secondary">Como o evento acontece</span>
-                                                    <Escolha
-                                                        rotulo="Como o evento acontece"
-                                                        valor={f.formato}
-                                                        opcoes={[
-                                                            { id: "continuo", label: temCronograma(f.inicio, f.fim) ? "Direto, do início ao fim" : "Um horário" },
-                                                            { id: "sessoes", label: f.tipo === "esportivo" ? "Em largadas" : "Em sessões" },
-                                                        ]}
-                                                        onChange={(v) => set("formato", v as Formulario["formato"])}
-                                                    />
-                                                </div>
-                                            )
-                                        }
                                         complemento={
-                                        <Surgir visivel={emSessoes(f)} gap={16}>
-                                            <div className="flex flex-col gap-3">
-                                                <CronogramaDeSessoes
-                                                    inicio={f.inicio}
-                                                    fim={f.fim}
-                                                    sessoes={f.sessoesExtras}
-                                                    onChange={(sessoesExtras) => set("sessoesExtras", sessoesExtras)}
-                                                    item={itemDoCronograma}
-                                                />
-                                                {erros.sessoes && <p className="text-sm text-error-primary">{erros.sessoes}</p>}
-                                            </div>
-                                        </Surgir>
+                                            <Surgir visivel={emSessoes(f)} gap={16}>
+                                                <div className="flex flex-col gap-3">
+                                                    <CronogramaDeSessoes
+                                                        inicio={f.inicio}
+                                                        fim={f.fim}
+                                                        sessoes={f.sessoesExtras}
+                                                        onChange={(sessoesExtras) => set("sessoesExtras", sessoesExtras)}
+                                                        item={itemDoCronograma}
+                                                        erro={erros.sessoes}
+                                                    />
+                                                    {/* Sem sessão, o convite do cronograma já vira o erro. */}
+                                                    {erros.sessoes && f.sessoesExtras.length > 0 && <p className="text-sm text-error-primary">{erros.sessoes}</p>}
+                                                </div>
+                                            </Surgir>
                                         }
                                     />
-                                </div>
-                            </LinhaDaPagina>
-                            <LinhaDaPagina titulo="Onde">
+                                )}
+                            </div>
+                        </Secao>
+
+                        {/* Onde: um campo só, sem cartão, como no layout novo. As entradas do local saíram do cadastro (EVT-166).
+                            O código SEFAZ mora aqui dentro, na mesma linha do endereço a partir do md: é o local que faz a
+                            pergunta existir, e na mesma linha os dois são lidos como uma pergunta só (EVT-202). O título "Onde"
+                            fica dentro da coluna do endereço, e não acima da linha: é isso que o põe na altura do rótulo ao lado. */}
+                        <section className="flex w-full flex-col gap-4 md:flex-row md:items-start md:gap-0">
+                            <div className="flex min-w-0 flex-1 flex-col gap-3">
+                                <h2 className="text-lg font-semibold text-primary">Onde</h2>
                                 <div id="campo-local" data-erro={erros.local ? "" : undefined}>
                                     <CampoLocal valor={f.local} onChange={(v) => set("local", v)} erro={erros.local} />
                                 </div>
-                            </LinhaDaPagina>
-                            {/* Entradas do local, opcionais, logo depois dele (EVT-166). */}
-                            <LinhaDaPagina titulo="Entradas">
-                                <CampoEntradas entradas={f.entradas} onChange={(v) => set("entradas", v)} mostrarErros={tentou} />
-                            </LinhaDaPagina>
-                        </dl>
-
-
-                        {/* Sobre o evento: rótulo do mesmo tamanho e a formatação dentro da caixa (EVT-86). */}
-                        <div
-                            id="campo-sobre"
-                            className="flex gap-4"
-                            data-erro={erros.descricao ? "" : undefined}
-                            // A barra de formatação e o texto ficam no mesmo bloco: só conta sair do bloco inteiro.
-                            onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && lerTags()}
-                        >
-                            <DescricaoRica
-                                label="Sobre o evento"
-                                isRequired
-                                valor={f.descricao}
-                                onChange={(html) => set("descricao", html)}
-                                placeholder="Conte o que vai acontecer, a programação e o que está incluso."
-                                erro={erros.descricao}
+                            </div>
+                            <CampoSefaz
+                                valor={f.codigoSefaz}
+                                onChange={(v) => set("codigoSefaz", v)}
+                                local={f.local}
+                                // Gravado uma vez, o código não muda: a API só sabe criar (EVT-202).
+                                somenteLeitura={editando && !!inicial.codigoSefaz}
                             />
-                        </div>
+                        </section>
 
-                        {/* Tags logo abaixo de Sobre o evento, na criação e na edição (EVT-127). */}
-                        {f.tipo === "show" && (
-                            <CampoDeTags
-                                // O catálogo da busca depende da categoria e da data: mudar uma delas remonta o campo.
-                                key={`${f.categoriaId}|${f.inicio}|${f.fim}`}
-                                escolhidas={f.tagsEscolhidas}
-                                automaticas={f.tagsAutomaticas}
-                                contexto={{ categoriaId: f.categoriaId || undefined, inicio: f.inicio || undefined, fim: f.fim || undefined }}
-                                buscando={procurandoTags}
-                                onAdicionar={(id) => setF((a) => ({ ...a, tagsEscolhidas: [...a.tagsEscolhidas, id], tagsRemovidas: a.tagsRemovidas.filter((x) => x !== id) }))}
-                                onRemover={(id) =>
-                                    setF((a) => ({
-                                        ...a,
-                                        tagsEscolhidas: a.tagsEscolhidas.filter((x) => x !== id),
-                                        tagsAutomaticas: a.tagsAutomaticas.filter((x) => x !== id),
-                                        // Tirada não volta pela leitura automática (EVT-128).
-                                        tagsRemovidas: [...new Set([...a.tagsRemovidas, id])],
-                                    }))
-                                }
-                            />
-                        )}
+                        <Secao titulo="Sobre o evento">
+                            <CampoSelect label="Idade mínima" opcoes={IDADES} valor={f.idadeMinima} onChange={(v) => set("idadeMinima", v)} />
 
-                        {/* Vídeo opcional, por link do YouTube ou do Vimeo (EVT-165). */}
-                        <div id="campo-video" className="sm:max-w-md" data-erro={erros.video ? "" : undefined}>
-                            <Input
-                                label="Vídeo"
-                                icon={PlayCircle}
-                                type="url"
-                                inputMode="url"
-                                autoComplete="off"
-                                value={f.video}
-                                onChange={(v) => set("video", v)}
-                                placeholder="Link do YouTube ou do Vimeo"
-                                isInvalid={!!erros.video}
-                                hint={
-                                    erros.video ??
-                                    (lerVideo(f.video)
-                                        ? `Vídeo do ${lerVideo(f.video)!.origem === "youtube" ? "YouTube" : "Vimeo"}. Aparece na página do evento, depois dos banners.`
-                                        : "Opcional. Cole o link de um vídeo do YouTube ou do Vimeo.")
-                                }
-                            />
-                        </div>
+                            {/* Show ou festa: a categoria do evento (EVT-97) e a subcategoria opcional (EVT-172), lado a lado e com
+                                ícone. Enquanto a leitura procura, o campo que vai mudar fica bloqueado, diz o que procura e a borda
+                                anda (EVT-189). */}
+                            {comCategoria(f.tipo) && (
+                                <Grade>
+                                    <CampoSugerindo id="campo-categoria" rotulo="Categoria principal" texto="Encontrando a categoria ideal…" sugerindo={esperando.categoria}>
+                                        <CampoSelect
+                                            label="Categoria principal"
+                                            ocultarLabel
+                                            opcoes={opcoesDeCategoria}
+                                            valor={f.categoriaId}
+                                            // Trocar a principal pela que estava embaixo deixaria a mesma categoria duas vezes: a subcategoria sai.
+                                            onChange={(v) => setF((a) => ({ ...a, categoriaId: v, subcategoriaId: a.subcategoriaId === v ? "" : a.subcategoriaId }))}
+                                            placeholder={esperando.categoria ? "Encontrando a categoria ideal…" : "Escolha a categoria"}
+                                            isDisabled={esperando.categoria}
+                                            erro={esperando.categoria ? undefined : erros.categoria}
+                                        />
+                                    </CampoSugerindo>
+                                    <CampoSugerindo rotulo="Categoria secundária (Opcional)" texto="Vendo se cabe uma segunda categoria…" sugerindo={esperando.subcategoria}>
+                                        <CampoSelect
+                                            label="Categoria secundária (Opcional)"
+                                            ocultarLabel
+                                            opcoes={opcoesDeSubcategoria}
+                                            valor={f.subcategoriaId}
+                                            onChange={(v) => set("subcategoriaId", v === NENHUMA_SUBCATEGORIA.id ? "" : v)}
+                                            placeholder={
+                                                esperando.subcategoria ? "Vendo se cabe uma segunda categoria…" : f.categoriaId ? "Escolha a categoria secundária" : "Escolha a principal primeiro"
+                                            }
+                                            isDisabled={!f.categoriaId || esperando.subcategoria}
+                                        />
+                                    </CampoSugerindo>
+                                </Grade>
+                            )}
 
-                        {/* Instagram do evento, opcional (EVT-168): a página do evento no site convida a seguir o perfil. */}
-                        <div id="campo-instagram" className="sm:max-w-md" data-erro={erros.instagram ? "" : undefined}>
-                            <Input
-                                label="Instagram do evento"
-                                icon={AtSign}
-                                autoComplete="off"
-                                value={f.instagram}
-                                onChange={(v) => set("instagram", v)}
-                                placeholder="@perfil ou link do Instagram"
-                                isInvalid={!!erros.instagram}
-                                hint={
-                                    erros.instagram ??
-                                    (lerInstagram(f.instagram)
-                                        ? `@${lerInstagram(f.instagram)}. A página do evento no site convida a seguir esse perfil.`
-                                        : "Opcional. O perfil do evento ou da produtora no Instagram.")
-                                }
-                            />
-                        </div>
-                    </div>
-                    </Secao>
+                            {/* Gênero e o que o público vai viver, antes da descrição (EVT-127, EVT-180), cada um na largura inteira:
+                                os dois enchem de fichas conforme se escolhe. O gênero aparece em qualquer categoria (EVT-189). */}
+                            {f.tipo === "show" && (
+                                <>
+                                    <CampoSugerindo rotulo="Gênero musical (Opcional)" texto="Descobrindo o que vai tocar…" sugerindo={esperando.genero}>
+                                        <CampoDeTags
+                                            rotulo="Gênero musical (Opcional)"
+                                            grupos={["genero"]}
+                                            placeholder={esperando.genero ? "Descobrindo o que vai tocar…" : "Busque ou escolha o gênero"}
+                                            vazio="Nenhum gênero com esse nome."
+                                            isDisabled={esperando.genero}
+                                            {...propsDasTags}
+                                        />
+                                    </CampoSugerindo>
+                                    <CampoSugerindo rotulo="O que o público vai viver (Opcional)" texto="Vendo o que o público vai viver…" sugerindo={esperando.vivido}>
+                                        <CampoDeTags
+                                            rotulo="O que o público vai viver (Opcional)"
+                                            grupos={["ocasiao", "sazonal", "comodidade"]}
+                                            placeholder={esperando.vivido ? "Vendo o que o público vai viver…" : "Busque ou escolha o que o evento tem"}
+                                            vazio="Nada com esse nome."
+                                            isDisabled={esperando.vivido}
+                                            {...propsDasTags}
+                                        />
+                                    </CampoSugerindo>
+                                </>
+                            )}
 
-                {/* O que não aparece na página, mas define como o evento vende (EVT-85). */}
-                <section aria-labelledby="detalhes-do-evento" className="flex flex-col gap-6 pt-4 pb-6">
-                    <div className="flex flex-col gap-1">
-                        <h2 id="detalhes-do-evento" className="text-lg font-semibold text-primary">
-                            Detalhes do evento
-                        </h2>
-                    </div>
-
-                    {/* Empilhados, um embaixo do outro. */}
-                    <div className="flex flex-col gap-6">
-                        <Secao titulo="Venda">
-                            <Grade>
-                                <CampoSelect
-                                    label="Moeda"
-                                    isRequired
-                                    opcoes={opcoes.dados?.moedas ?? []}
-                                    valor={f.moeda}
-                                    onChange={(v) => set("moeda", v)}
-                                    placeholder={listaVazia}
-                                    isDisabled={carregando}
+                            {/* "Sobre o evento" (EVT-204): o editor rico em todo tipo de evento, com a barra de formatação dentro
+                                da caixa (EVT-86) e o modelo do que se espera desenhado em cinza enquanto ela está vazia. Quem
+                                escreve é o produtor; embaixo, o aprimorar melhora o que já está escrito. */}
+                            <div id="campo-sobre" className="flex flex-col gap-1.5" data-erro={erros.descricao ? "" : undefined}>
+                                <DescricaoRica
+                                    key={versaoDoRascunho}
+                                    label="Como você descreveria seu evento?"
+                                    valor={f.descricao}
+                                    onChange={(html) => {
+                                        setF((a) => ({ ...a, descricao: html }));
+                                        // O editor avisa ao montar de novo, com o mesmo texto normalizado: só mexida de verdade apaga a dica.
+                                        if (textoCorrido(html) !== textoCorrido(ultimoRascunho.current ?? "")) setTextoGerado(false);
+                                        // Texto novo é outro assunto: o aviso de que o aprimorar falhou não fica pendurado nele.
+                                        if (aprimorarFalhou) setAprimorarFalhou(false);
+                                    }}
+                                    modelo={<ModeloDaDescricao tipo={f.tipo} />}
+                                    erro={erros.descricao}
+                                    ocupado={!!etapaDoRascunho}
+                                    sobreACaixa={<AvisoDoRascunho etapa={etapaDoRascunho} />}
+                                    revelar={versaoDoRascunho > 0}
                                 />
-                                <CampoSelect label="Idade mínima" opcoes={IDADES} valor={f.idadeMinima} onChange={(v) => set("idadeMinima", v)} />
-                            </Grade>
-                            {/* Das configurações avançadas, só a política fica na criação; o resto está em Itens › Configurações de ingressos (EVT-84). */}
-                            <CampoOpcaoDaOrganizacao
-                                label="Política"
-                                opcoes={opcoes.dados?.politicas ?? []}
-                                valor={f.avancado.politicaId ?? ""}
-                                onChange={(v) => setAvancado("politicaId", v)}
-                                onAdicionar={(nome) => opcoes.adicionar("politicas", nome)}
-                                permiteVazio={false}
-                                placeholder={listaDaOrganizacao}
-                                isDisabled={carregando}
-                            />
+                                {/* Embaixo da caixa, fora do texto: no canto de dentro o botão cobriria a última linha e a alça
+                                    de redimensionar. À esquerda, o que aconteceu com o texto; à direita, o botão. */}
+                                <div className="flex items-start justify-between gap-3">
+                                    <p className="text-sm text-tertiary">
+                                        {aprimorarFalhou
+                                            ? "Não deu para aprimorar agora. Seu texto continua como estava."
+                                            : textoGerado && !erros.descricao
+                                              ? "Aprimorado com o que você escreveu. Edite à vontade."
+                                              : // Dito à vista, e não num balão de ajuda: é a explicação de um botão desabilitado,
+                                                // e quem usa toque ou teclado não tem como passar o mouse nele.
+                                                !descricaoEmTexto.trim() && !etapaDoRascunho
+                                                ? "Escreva a descrição e a gente aprimora."
+                                                : null}
+                                    </p>
+                                    <div className="flex shrink-0 items-center gap-1">
+                                        {textoGerado && !aprimorarFalhou && antesDoRascunho.current !== null && (
+                                            <Button size="sm" color="link-gray" onClick={voltarAoQueEscrevi}>
+                                                Voltar ao que escrevi
+                                            </Button>
+                                        )}
+                                        <Button
+                                            size="sm"
+                                            color="link-gray"
+                                            iconLeading={MagicWand02}
+                                            onClick={() => void aprimorarDescricao()}
+                                            isDisabled={!descricaoEmTexto.trim() || !!etapaDoRascunho}
+                                        >
+                                            {textoGerado ? "Aprimorar de novo" : "Aprimorar descrição"}
+                                        </Button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Abaixo do desktop não há coluna do banner: o Instagram fecha o cartão (EVT-168). */}
+                            {!bannerNaColuna && campoInstagram}
                         </Secao>
 
-                        <Secao titulo="Mapa">
-                            <div className="flex flex-col gap-3" data-erro={erros.mapa ? "" : undefined}>
-                                <Escolha
-                                    rotulo="Origem do mapa"
-                                    valor={f.mapaTipo}
-                                    opcoes={[
-                                        { id: "imagem", label: "Enviar imagem" },
-                                        { id: "assentos", label: "Mapa de assentos" },
-                                    ]}
-                                    onChange={(v) => set("mapaTipo", v as Formulario["mapaTipo"])}
-                                />
-                                {/* Troca deslizando: um encolhe enquanto o outro cresce (UI-VIS-008). */}
-                                <div className="flex flex-col">
-                                    <Surgir visivel={f.mapaTipo === "imagem"}>
-                                        <CampoImagem
-                                            rotulo="Mapa"
-                                            hint="PNG ou JPG, com setores e acessos."
-                                            arquivo={f.mapaImagem}
-                                            onEscolher={(img) => set("mapaImagem", img)}
-                                            onRemover={() => set("mapaImagem", null)}
-                                        />
-                                    </Surgir>
-                                    <Surgir visivel={f.mapaTipo === "assentos"}>
+                        {/* Venda (EVT-183, invertida em 17/12/2026 por EVT-199): Moeda e Limite por usuário em cima, lado a lado,
+                            com "Mais opções" grudado no limite; depois da linha, o que o Decreto 13.108 manda declarar. O programa de
+                            membros subiu para debaixo do nome (EVT-198) e as configurações avançadas, a Política inclusive, ficam em Itens (EVT-84). */}
+                        <Secao titulo="Venda">
+                            <div className="flex flex-col gap-8">
+                                <div className="flex flex-col gap-4">
+                                    <Grade>
+                                        {/* Moeda com o nome em português e sem a sigla ao lado (CEV-36). */}
                                         <CampoSelect
-                                            label="Mapa de assentos"
-                                            isRequired
-                                            hint="Mapas cadastrados para a organização."
-                                            opcoes={mapasDaOrg}
-                                            valor={f.mapaId}
-                                            onChange={(v) => set("mapaId", v)}
+                                            label="Moeda"
+                                            opcoes={(opcoes.dados?.moedas ?? []).map(({ id, label }) => ({ id, label }))}
+                                            valor={f.moeda}
+                                            onChange={(v) => set("moeda", v)}
                                             placeholder={listaVazia}
                                             isDisabled={carregando}
-                                            erro={erros.mapa}
                                         />
-                                    </Surgir>
+                                        {comLimite(f.tipo) && (
+                                            <div id="campo-limite" data-erro={erros.limite ? "" : undefined}>
+                                                <InputGroup
+                                                    label="Limite por usuário"
+                                                    value={f.limitePorUsuario}
+                                                    onChange={(v) => set("limitePorUsuario", v.replace(/\D/g, ""))}
+                                                    isInvalid={!!erros.limite}
+                                                    hint={erros.limite}
+                                                    trailingAddon={
+                                                        <Button color="secondary" size="md" aria-expanded={maisLimites} onClick={() => setMaisLimites((v) => !v)}>
+                                                            Mais opções
+                                                        </Button>
+                                                    }
+                                                >
+                                                    <InputBase
+                                                        placeholder="Defina um limite"
+                                                        inputMode="numeric"
+                                                        autoComplete="off"
+                                                        tooltip="Quantos itens uma pessoa pode comprar neste evento."
+                                                    />
+                                                </InputGroup>
+                                            </div>
+                                        )}
+                                    </Grade>
+
+                                    {/* "Mais opções": os limites por tipo de ingresso, no lugar; vazio segue o limite geral (EVT-178). */}
+                                    {comLimite(f.tipo) && (
+                                        <Surgir visivel={maisLimites}>
+                                            <div className="flex flex-col gap-2">
+                                                <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
+                                                    {TIPOS_DE_LIMITE.filter((x) => !x.soFutebol || f.tipo === "futebol").map((x) => (
+                                                        <Input
+                                                            key={x.id}
+                                                            label={`${x.label} (Opcional)`}
+                                                            inputMode="numeric"
+                                                            autoComplete="off"
+                                                            value={f.limitesPorTipo[x.id] ?? ""}
+                                                            onChange={(v) => setF((a) => ({ ...a, limitesPorTipo: { ...a.limitesPorTipo, [x.id]: v.replace(/\D/g, "") } }))}
+                                                            placeholder={f.limitePorUsuario || "Geral"}
+                                                        />
+                                                    ))}
+                                                </div>
+                                                <p className="text-sm text-tertiary">Vazio segue o limite por usuário.</p>
+                                            </div>
+                                        </Surgir>
+                                    )}
                                 </div>
+
+                                {/* O Decreto 13.108 fecha a Venda, apartado por uma linha: o que a lei manda declarar
+                                    não é o que o produtor decide sobre a venda, e em cima ele empurrava para baixo a moeda
+                                    e o limite, que são a pergunta de todo evento (reunião de 16/12 com a Viviane, EVT-199). */}
+                                {comQuantidade(f.tipo) && (
+                                    <>
+                                        <hr className="border-secondary" />
+                                        <div className="flex flex-col gap-4">
+                                            <div className="flex flex-col gap-0.5">
+                                                <h3 className="text-md font-semibold text-primary">Quantidade de ingressos</h3>
+                                                <p className="text-sm text-tertiary">
+                                                    O Decreto 13.108 obriga a mostrar na página do evento quantos ingressos foram colocados à venda e quantos são meia-entrada.
+                                                </p>
+                                            </div>
+                                            <Grade>
+                                                <div id="campo-quantidade" data-erro={erros.quantidade ? "" : undefined}>
+                                                    <Input
+                                                        label="Total de ingressos (inclusive meias-entradas)"
+                                                        inputMode="numeric"
+                                                        autoComplete="off"
+                                                        value={f.quantidadeTotal}
+                                                        onChange={(v) => set("quantidadeTotal", v.replace(/\D/g, ""))}
+                                                        placeholder="0"
+                                                        isInvalid={!!erros.quantidade}
+                                                        hint={erros.quantidade}
+                                                    />
+                                                </div>
+                                                <div id="campo-meias" data-erro={erros.meias ? "" : undefined}>
+                                                    <Input
+                                                        label="Quantidade de meias-entradas"
+                                                        inputMode="numeric"
+                                                        autoComplete="off"
+                                                        value={f.quantidadeMeias}
+                                                        onChange={(v) => set("quantidadeMeias", v.replace(/\D/g, ""))}
+                                                        placeholder="0"
+                                                        // Meias acima do total acusa na hora, sem esperar o Criar.
+                                                        isInvalid={!!erros.meias || meiasAcimaDoTotal}
+                                                        hint={erros.meias ?? (meiasAcimaDoTotal ? "As meias não podem passar do total." : undefined)}
+                                                    />
+                                                </div>
+                                            </Grade>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </Secao>
+
+                        {/* Mapa opcional num quadro só, cheio ou vazio (EVT-184, EVT-203). Com mapa dentro, o quadro toma o
+                            cartão inteiro: o `data-map-filled` dele faz o cartão abrir mão do padding, e os 24 px que saem
+                            viram altura e largura, com o raio passando a ser o do cartão. */}
+                        <Secao titulo="Mapa (Opcional)" classeDoCartao="has-[[data-map-filled]]:p-0 md:has-[[data-map-filled]]:p-0 transition-[padding] duration-200 motion-reduce:transition-none">
+                            <div id="campo-mapa" data-erro={erros.mapa ? "" : undefined}>
+                                <CampoDoMapa
+                                    tipo={f.mapaTipo}
+                                    imagem={f.mapaImagem}
+                                    mapaId={f.mapaId}
+                                    mapas={mapasDaOrg}
+                                    carregando={carregando}
+                                    erro={erros.mapa}
+                                    onTipo={(v) => set("mapaTipo", v)}
+                                    onImagem={(img) => set("mapaImagem", img)}
+                                    onMapa={(v) => set("mapaId", v)}
+                                />
                             </div>
                         </Secao>
                     </div>
-                </section>
-                    </div>
+
+                    {bannerNaColuna && (
+                        // Gruda abaixo da barra do topo, quando ela existe (`--bs-header-offset`).
+                        <aside
+                            aria-label="Banner e Instagram do evento"
+                            className={cx(
+                                "sticky top-[calc(var(--bs-header-offset,0px)+1.5rem)] flex flex-col gap-6",
+                                // Em Informações do evento a imagem tem largura fixa de 340 px (EVT-131); na criação, a largura sai
+                                // da altura da tela, para o endereço, o pôster 3:4, a galeria e o Instagram caberem acima da barra de ações.
+                                editando ? "w-[340px]" : "min-w-64",
+                            )}
+                            style={editando ? undefined : { width: larguraDaColuna(f.banner ? 1 + f.bannersExtras.length : 0) }}
+                        >
+                            <CampoBanner {...propsDoBanner} />
+                            {campoInstagram}
+                        </aside>
+                    )}
                 </div>
 
                 {/* Mesmo fundo da página (UI-VIS-013); a borda separa do conteúdo que rola por baixo. */}
                 <footer data-barra-fixa className="sticky bottom-0 z-20 mt-auto border-t border-secondary bg-primary_alt">
                     {/* No celular, a instrução numa linha e os dois botões lado a lado, na largura toda; a partir de sm,
-                        tudo numa linha, com os botões à direita (EVT-139). Antes, em 390 px, a barra quebrava em três
-                        linhas desalinhadas. */}
+                        tudo numa linha, com os botões à direita (EVT-139). */}
                     <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-3">
-                        {/* Uma instrução por vez: o próximo campo obrigatório que falta, na ordem da tela (EVT-93). */}
-                        <p aria-live="polite" className="min-w-0 truncate text-sm text-tertiary sm:mr-auto sm:whitespace-normal">
+                        {/* Uma instrução por vez: o próximo campo obrigatório que falta, na ordem da tela, com a seta de ir até ele (EVT-93). */}
+                        <p aria-live="polite" className="flex min-w-0 text-sm text-tertiary sm:mr-auto">
                             {proximaPendencia ? (
                                 <button
                                     type="button"
                                     onClick={() => irParaCampo(proximaPendencia.campo)}
-                                    className="cursor-pointer text-left font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                                    className="inline-flex min-w-0 cursor-pointer items-center gap-1 text-left font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
                                 >
-                                    {proximaPendencia.texto}
+                                    <span className="truncate sm:whitespace-normal">{proximaPendencia.texto}</span>
+                                    <ChevronRight className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
                                 </button>
                             ) : editando ? (
                                 preenchido ? "Alterações prontas para salvar." : "Nenhuma alteração."
@@ -1242,17 +1973,6 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
 /* ---------------- peças ---------------- */
 
 
-/** Linha de informação da página do evento: ícone, título curto e o campo que edita a informação. */
-/* O título fica só para leitor de tela: o rótulo do campo já diz o que é, e o ícone desce até a altura do campo (abaixo do rótulo). */
-const LinhaDaPagina = ({ icone, titulo, children }: { icone: FC<{ className?: string }>; titulo: string; children: ReactNode }) => (
-    <div className="flex gap-4">
-        <div className="min-w-0 flex-1">
-            <dt className="sr-only">{titulo}</dt>
-            <dd className="min-w-0">{children}</dd>
-        </div>
-    </div>
-);
-
 /** Data e hora por extenso no idioma da pessoa. */
 const formatarDataHora = (v: string, locale: string) => {
     const d = new Date(v);
@@ -1261,155 +1981,277 @@ const formatarDataHora = (v: string, locale: string) => {
 
 const semAcento = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
 
+/** As mesmas ids, em qualquer ordem. */
+const mesmoConjunto = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+
 /**
- * Tags do evento na edição (EVT-127): as escolhidas ficam dentro do campo, como selos só com o nome e o
- * X, e a busca no catálogo de tags (nome e termos) segue ao lado delas. Clicar no campo (ou na seta) abre a
- * lista com todas as tags que valem para o evento, para escolher sem digitar; digitar filtra a lista
- * (EVT-160). Escolher adiciona e limpa a busca. Durante a leitura automática, o texto de apoio mostra só o spin e "Buscando…" (EVT-128).
- * Montado com peças do DS (Label, Tag, Popover, Select.Item, HintText): o TagSelect do DS repassa `ref`
- * como prop, o que não funciona no React 18 deste projeto (a lista abria no canto da tela).
+ * Gênero musical e o que o público vai viver (EVT-127, EVT-180), como o campo de fichas do Backstage (EVT-189):
+ * as escolhidas ficam dentro da caixa, cada uma com o ícone, o nome e o X, e a busca segue ao lado delas.
+ * Clicar no campo abre a lista inteira, para escolher sem digitar (EVT-160); digitar filtra pelo nome e pelos
+ * termos, sem acento; sem resultado, a lista diz que não achou. Sem limite de quantas: a ficha descreve, e
+ * descrever demais não tira o evento de onde ele mora. Apagar com a busca vazia tira a última ficha.
+ * Sem rótulo próprio: quem o desenha é o `CampoSugerindo` em volta.
  */
+/**
+ * O aviso das etapas por cima da caixa do "Sobre" enquanto a descrição é escrita (EVT-190): brasas na cor da marca
+ * subindo do pé da caixa e, no centro, a etapa da vez, trocando no lugar da anterior.
+ */
+function AvisoDoRascunho({ etapa }: { etapa: string | null }) {
+    return (
+        <AnimatePresence>
+            {etapa && (
+                <motion.div
+                    key="rascunho"
+                    className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.4 }}
+                >
+                    {/* As brasas moram atrás do aviso: nascem no pé da caixa, sobem e se apagam. */}
+                    <CampoDeBrasas className="absolute inset-0 -z-10 size-full rounded-lg [mask-image:linear-gradient(to_top,rgba(0,0,0,0.55),rgba(0,0,0,0.3)_40%,transparent_88%)]" />
+                    {/* Cada etapa entra no lugar da anterior: a troca é o que mostra que a coisa anda. */}
+                    <AnimatePresence initial={false} mode="wait">
+                        <motion.span
+                            key={etapa}
+                            aria-live="polite"
+                            className="flex items-center gap-2 rounded-full bg-secondary px-3 py-1.5 text-sm text-secondary shadow-xs ring-1 ring-secondary ring-inset"
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -6 }}
+                            transition={{ duration: 0.45, ease: "easeOut" }}
+                        >
+                            {etapa === RASCUNHO_PRONTO ? (
+                                <CheckCircle aria-hidden="true" className="size-4 shrink-0 text-fg-success-primary" />
+                            ) : (
+                                <Loading01 aria-hidden="true" className="size-4 shrink-0 animate-spin text-fg-brand-secondary motion-reduce:animate-none" />
+                            )}
+                            {etapa}
+                        </motion.span>
+                    </AnimatePresence>
+                </motion.div>
+            )}
+        </AnimatePresence>
+    );
+}
+
 function CampoDeTags({
-    escolhidas,
-    automaticas,
-    contexto,
-    buscando,
-    onAdicionar,
-    onRemover,
+    rotulo,
+    grupos,
+    placeholder,
+    vazio,
+    isDisabled = false,
+    escolhidas: todas,
+    datas,
+    onMudar,
 }: {
+    rotulo: string;
+    /** Os grupos do catálogo que este campo mostra. */
+    grupos: string[];
+    placeholder: string;
+    /** O que a lista diz quando a busca não acha nada. */
+    vazio: string;
+    isDisabled?: boolean;
+    /** As escolhidas dos dois campos: a lista é uma só, com o gênero na frente. */
     escolhidas: string[];
-    automaticas: string[];
-    contexto: ContextoDasTags;
-    buscando: boolean;
-    onAdicionar: (id: string) => void;
-    onRemover: (id: string) => void;
+    /** O período do evento, para as sazonais (CAT-18). */
+    datas: { inicio?: string; fim?: string };
+    onMudar: (escolhidas: string[]) => void;
 }) {
+    const doCampo = (id: string) => grupos.includes(TAG_POR_ID.get(id)?.grupo ?? "");
+    const escolhidas = todas.filter(doCampo);
+    const dosOutros = todas.filter((id) => !doCampo(id));
+    const mudar = (deste: string[]) => onMudar(grupos.includes("genero") ? [...deste, ...dosOutros] : [...dosOutros, ...deste]);
     const [texto, setTexto] = useState("");
     // A caixa é a âncora da lista: a lista abre logo abaixo do campo, na largura dele.
     const caixaRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const busca = semAcento(texto.trim());
-    // Só as tags que valem para a categoria e a data do evento (CAT-18), pelo nome ou pelos termos, sem acento.
+    // O que um show ou festa pode dizer: todos os gêneros; do resto, o que não é só de jogo (como no Backstage)
+    // e, nas sazonais, só as da data do evento (CAT-18).
     const sugestoes = useMemo(
         () =>
-            TAGS.filter((t) => !escolhidas.includes(t.id))
-                .filter((t) => tagsValidas([{ id: t.id }], { ...contexto, removidas: [] }).length > 0)
+            TAGS.filter((t) => grupos.includes(t.grupo) && !escolhidas.includes(t.id) && !TAGS_SO_DE_ESPORTE.has(t.id))
+                .filter((t) => tagsValidas([{ id: t.id }], datas).length > 0)
                 .filter((t) => !busca || semAcento(t.nome).includes(busca) || t.termos.some((x) => semAcento(x).includes(busca)))
-                .map((t) => ({ id: t.id, label: t.nome, supportingText: GRUPO_POR_ID.get(t.grupo)?.nome })),
-        [escolhidas, contexto.categoriaId, contexto.inicio, contexto.fim, busca],
+                .map((t) => ({ id: t.id, label: t.nome, icon: iconeDaTag(t.id, t.grupo), supportingText: grupos.length > 1 ? GRUPO_DA_TAG[t.grupo] : undefined })),
+        [escolhidas.join(), busca, datas.inicio, datas.fim],
     );
-    const selos = escolhidas.map((id) => ({ id, nome: TAG_POR_ID.get(id)?.nome ?? id }));
+    const fichas = escolhidas.map((id) => {
+        const t = TAG_POR_ID.get(id);
+        return { id, nome: t?.nome ?? id, Icone: iconeDaTag(id, t?.grupo ?? "") };
+    });
 
     return (
-        // As tags ficam dentro da caixa do campo, como selos só com o nome e o X, e a busca segue ao lado delas.
-        // A lista de selos fica fora do ComboBox: duas coleções no mesmo ComboBox quebram o react-aria.
-        <div className="flex flex-col gap-1.5">
-            <Label>Tags</Label>
+        <AriaComboBox
+            aria-label={rotulo}
+            allowsEmptyCollection
+            // Abre ao focar ou clicar no campo, sem precisar digitar (EVT-160).
+            menuTrigger="focus"
+            inputValue={texto}
+            onInputChange={setTexto}
+            selectedKey={null}
+            defaultFilter={() => true}
+            isDisabled={isDisabled}
+            onSelectionChange={(k) => {
+                if (k == null) return;
+                mudar([...escolhidas, String(k)]);
+                setTexto("");
+            }}
+        >
             <div
                 ref={caixaRef}
-                onClick={() => inputRef.current?.focus()}
-                className="relative flex min-h-11 w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg bg-primary py-2 pr-11 pl-3 shadow-xs ring-1 ring-primary ring-inset transition duration-100 ease-linear focus-within:ring-2 focus-within:ring-brand"
-            >
-                {selos.length > 0 && (
-                    <TagGroup label="Tags do evento" size="md" onRemove={(keys) => [...keys].forEach((k) => onRemover(String(k)))} className="contents">
-                        <TagList className="contents" items={selos}>
-                            {(t) => (
-                                <Tag id={t.id} textValue={t.nome}>
-                                    {t.nome}
-                                </Tag>
-                            )}
-                        </TagList>
-                    </TagGroup>
+                onClick={() => !isDisabled && inputRef.current?.focus()}
+                className={cx(
+                    "relative flex min-h-11 w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg bg-primary px-3 py-2 shadow-xs ring-1 ring-primary transition duration-100 ease-linear ring-inset focus-within:ring-2 focus-within:ring-brand",
+                    isDisabled && "cursor-not-allowed opacity-50",
                 )}
-                <AriaComboBox
-                    aria-label="Buscar tag"
-                    allowsEmptyCollection
-                    // Abre ao focar ou clicar no campo, sem precisar digitar (EVT-160).
-                    menuTrigger="focus"
-                    inputValue={texto}
-                    onInputChange={setTexto}
-                    selectedKey={null}
-                    defaultFilter={() => true}
-                    onSelectionChange={(k) => {
-                        if (k == null) return;
-                        onAdicionar(String(k));
-                        setTexto("");
+            >
+                {/* O contexto zerado não é detalhe: sem ele o X de cada ficha herda o papel de abrir a lista. */}
+                <AriaButtonContext.Provider value={{}}>
+                    {fichas.map((t) => (
+                        <span key={t.id} className="flex min-w-0 items-center gap-1 rounded-md bg-primary py-0.5 pr-1 pl-1.5 ring-1 ring-primary ring-inset">
+                            <t.Icone aria-hidden="true" className="size-4 shrink-0 text-fg-quaternary" />
+                            <span className="truncate text-sm font-medium whitespace-nowrap text-secondary select-none">{t.nome}</span>
+                            <TagCloseX size="md" isDisabled={isDisabled} aria-label={`Tirar ${t.nome}`} onPress={() => mudar(escolhidas.filter((id) => id !== t.id))} />
+                        </span>
+                    ))}
+                </AriaButtonContext.Provider>
+                <AriaInput
+                    ref={inputRef}
+                    // Com fichas na caixa, o convite já foi atendido: repeti-lo ao lado delas só enche a linha.
+                    placeholder={fichas.length ? "" : placeholder}
+                    onKeyDown={(e) => {
+                        if (e.key === "Backspace" && !texto && escolhidas.length) mudar(escolhidas.slice(0, -1));
                     }}
-                    className="min-w-32 flex-1"
-                >
-                    <AriaInput
-                        ref={inputRef}
-                        placeholder={selos.length ? "Adicionar tag" : "Busque uma tag"}
-                        // Apagar com o campo vazio tira a última tag, como num campo de selos comum.
-                        onKeyDown={(e) => {
-                            if (e.key === "Backspace" && !texto && escolhidas.length) onRemover(escolhidas[escolhidas.length - 1]);
-                        }}
-                        className="w-full bg-transparent text-md text-primary outline-hidden placeholder:text-placeholder"
-                    />
-                    {/* Seta do ComboBox do DS: abre e fecha a lista de tags. */}
-                    <AriaButton
-                        aria-label="Ver tags"
-                        className="absolute top-1/2 right-2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-fg-quaternary outline-focus-ring hover:bg-primary_hover hover:text-fg-quaternary_hover focus-visible:outline-2"
-                    >
-                        <ChevronDown className="size-5" aria-hidden="true" />
-                    </AriaButton>
-                    {/* Como no ComboBox do DS: a lista recebe os itens direto e só abre com resultado; rola quando são muitas. */}
-                    {sugestoes.length > 0 && (
-                        <Popover size="md" triggerRef={caixaRef} placement="bottom start">
-                            <AriaListBox items={sugestoes} className="size-full outline-hidden">
-                                {(item) => (
-                                    <Select.Item id={item.id} supportingText={item.supportingText}>
-                                        {item.label}
-                                    </Select.Item>
-                                )}
-                            </AriaListBox>
-                        </Popover>
-                    )}
-                </AriaComboBox>
+                    className="min-w-24 flex-1 appearance-none bg-transparent text-md text-primary outline-hidden placeholder:text-placeholder disabled:cursor-not-allowed"
+                />
             </div>
-            {/* Só durante a leitura automática: spin e "Buscando…"; fora dela, sem texto de apoio. */}
-            {buscando && (
-                <HintText className="flex items-center gap-1.5">
-                    <span aria-hidden="true" className="size-3.5 animate-spin rounded-full border-2 border-secondary border-t-fg-brand-primary motion-reduce:animate-none" />
-                    Buscando…
-                </HintText>
-            )}
-        </div>
+            <Popover size="md" triggerRef={caixaRef} placement="bottom start">
+                <AriaListBox
+                    items={sugestoes}
+                    className="size-full outline-hidden"
+                    renderEmptyState={() => <p className="px-3 py-2 text-sm text-tertiary">{vazio}</p>}
+                >
+                    {(item) => (
+                        <Select.Item id={item.id} supportingText={item.supportingText} icon={item.icon}>
+                            {item.label}
+                        </Select.Item>
+                    )}
+                </AriaListBox>
+            </Popover>
+        </AriaComboBox>
     );
 }
 
 
-/** Seção do formulário: título e, se precisar, subtítulo (UI-VIS-014). */
-const Secao = ({ titulo, descricao, children }: { titulo: string; descricao?: string; children: ReactNode }) => (
-    <section className="flex flex-col gap-5 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
+/**
+ * O título da tela, que diz o tipo do evento e deixa trocá-lo (EVT-201, reunião de 16/12 com a Viviane).
+ *
+ * Dois problemas de uma vez. A tela não dizia qual tipo estava sendo criado — a pessoa escolhia no menu
+ * "Criar evento" e, três campos depois, não tinha mais como conferir. E, escolhido o tipo errado, trocar era
+ * sair, perder o que já havia sido preenchido e começar de novo.
+ *
+ * Por isso o controle é o próprio título, e não um campo a mais: o tipo não é uma resposta do formulário, é o
+ * que diz quais perguntas ele faz. Trocar aqui troca as perguntas e mantém as respostas que continuam
+ * valendo — nome, datas, local, capa, descrição (EVT-163).
+ */
+function TituloDoTipo({ titulo, tipo, onTrocar }: { titulo: string; tipo: TipoEvento; onTrocar: (tipo: TipoEvento) => void }) {
+    return (
+        <Dropdown.Root>
+            <AriaButton
+                aria-label="Trocar o tipo de evento"
+                className={cx(
+                    // O botão é o título: herda a tipografia do h1 em vez de voltar ao corpo do texto.
+                    "-mx-2 block cursor-pointer rounded-lg px-2 py-0.5 text-left [font:inherit] tracking-[inherit]",
+                    "transition duration-100 ease-linear hover:bg-primary_hover",
+                    "outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+                )}
+            >
+                {/* A seta corre com a última palavra, em vez de ser uma coluna ao lado: assim o título quebra
+                    linha como qualquer texto, sem um `max-width` em porcentagem que estragaria a medida do h1. */}
+                <span className="break-words">{titulo}</span>
+                <ChevronDown className="ml-1.5 inline size-5 align-[-0.15em] text-fg-quaternary" aria-hidden="true" />
+            </AriaButton>
+            <Dropdown.Popover className="w-56" placement="bottom start">
+                <Dropdown.Menu aria-label="Tipo do evento" selectionMode="single" selectedKeys={[tipo]} onAction={(k) => onTrocar(k as TipoEvento)}>
+                    {TIPOS_DE_EVENTO.map((x) => (
+                        <Dropdown.Item key={x.id} id={x.id} label={x.label} icon={x.icon} />
+                    ))}
+                </Dropdown.Menu>
+            </Dropdown.Popover>
+        </Dropdown.Root>
+    );
+}
+
+/**
+ * Seção do formulário no layout de 14/12/2026 (EVT-85): o título fica fora, acima do cartão. Seção de um
+ * campo só (Onde) vem sem cartão.
+ */
+const Secao = ({
+    titulo,
+    descricao,
+    cartao = true,
+    classeDoCartao,
+    children,
+}: {
+    titulo: string;
+    descricao?: string;
+    cartao?: boolean;
+    /** Ajuste do cartão desta seção; hoje só o Mapa, que abre mão do padding quando o quadro o preenche (EVT-203). */
+    classeDoCartao?: string;
+    children: ReactNode;
+}) => (
+    <section className="flex flex-col gap-3">
         <div className="flex flex-col gap-0.5">
             <h2 className="text-lg font-semibold text-primary">{titulo}</h2>
             {descricao && <p className="max-w-[65ch] text-sm text-tertiary">{descricao}</p>}
         </div>
-        {children}
+        <div className={cx("flex flex-col", cartao ? "gap-5 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6" : "gap-4", classeDoCartao)}>{children}</div>
     </section>
 );
-
 const Grade = ({ children }: { children: ReactNode }) => <div className="grid gap-4 md:grid-cols-2">{children}</div>;
 
+/** Trecho de endereço: sem acento, minúsculo, com hífen no lugar de espaço e pontuação ("Noite Coral - Edição" vira "noite-coral-edicao"). */
+const emSlug = (texto: string) =>
+    texto
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+
+/** Nome do local cortado em 30 letras no cartão; o inteiro fica no title (CEV-26). */
+const cortarNome = (nome: string) => (nome.length > 30 ? `${nome.slice(0, 30).trimEnd()}…` : nome);
+
 /**
- * Local com a busca de endereço (API; no protótipo, simulada). Um campo só: o resultado já traz o
- * nome do local e a cidade (EVT-65). Busca com resultados dinâmicos (UI-FRM-004): a lista abre só
- * com resultados; "Buscando…" e "Nenhum local encontrado" ficam dentro do campo; escolher um local
- * leva a linha inteira para o campo ("Allianz Parque, São Paulo, SP"), sem nada no hint.
+ * Local com a busca de endereço (API; no protótipo, simulada). Busca a partir de 3 letras (CEV-25); a lista
+ * abre só com resultados; "Buscando…" e "Nenhum local encontrado" ficam dentro do campo. Escolhido, o local
+ * vira um cartão com o nome, a cidade, Renomear e o X para trocar, e embaixo "Ver no mapa" (EVT-179). Sair do
+ * campo com texto que não virou local limpa o campo: local só vale escolhido da lista.
  */
-const CampoLocal = ({ valor, onChange, erro }: { valor: LocalEncontrado | null; onChange: (v: LocalEncontrado | null) => void; erro?: string }) => {
+const CampoLocal = ({
+    valor,
+    onChange,
+    erro,
+}: {
+    valor: (LocalEncontrado & { apelido?: string }) | null;
+    onChange: (v: (LocalEncontrado & { apelido?: string }) | null) => void;
+    erro?: string;
+}) => {
     const { t } = useTextos();
-    const textoDe = (l: LocalEncontrado) => formatar(t.localECidade, { local: l.nome, cidade: l.cidade });
-    const [texto, setTexto] = useState(valor ? textoDe(valor) : "");
-    const [resultados, setResultados] = useState<LocalEncontrado[]>(valor ? [valor] : []);
+    const [texto, setTexto] = useState("");
+    const [resultados, setResultados] = useState<LocalEncontrado[]>([]);
     const [buscando, setBuscando] = useState(false);
-    const escolhido = valor && texto === textoDe(valor);
+    const [renomeando, setRenomeando] = useState<string | null>(null);
+    const caixaRef = useRef<HTMLDivElement>(null);
+    const escolhidoRef = useRef(!!valor);
+    escolhidoRef.current = !!valor;
 
     useEffect(() => {
-        if (escolhido) return;
+        if (valor) return;
         let ativo = true;
-        if (texto.trim().length < 2) {
+        if (texto.trim().length < 3) {
             setResultados([]);
             setBuscando(false);
             return;
@@ -1426,58 +2268,111 @@ const CampoLocal = ({ valor, onChange, erro }: { valor: LocalEncontrado | null; 
             ativo = false;
             clearTimeout(tempo);
         };
-    }, [texto]);
+    }, [texto, !!valor]);
 
-    const vazio = !escolhido && texto.trim().length >= 2 && !buscando && resultados.length === 0;
+    if (valor) {
+        const nome = valor.apelido?.trim() || valor.nome;
+        const salvarNome = () => {
+            if (renomeando === null) return;
+            const novo = renomeando.trim();
+            // Vazio ou igual ao da busca volta ao nome original.
+            onChange({ ...valor, apelido: novo && novo !== valor.nome ? novo : undefined });
+            setRenomeando(null);
+        };
+        const mapa = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${valor.nome}, ${valor.cidade}`)}`;
+        return (
+            <div className="flex flex-col items-start gap-2">
+                <div className="flex w-full items-center gap-3 rounded-xl bg-primary py-3 pr-2 pl-4 ring-1 ring-secondary">
+                    <MarkerPin02 className="size-5 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                    {renomeando !== null ? (
+                        <div
+                            className="min-w-0 flex-1"
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") salvarNome();
+                                if (e.key === "Escape") setRenomeando(null);
+                            }}
+                        >
+                            <Input aria-label="Nome do local" size="sm" autoFocus value={renomeando} onChange={setRenomeando} onBlur={salvarNome} hint={`Na busca: ${valor.nome}`} />
+                        </div>
+                    ) : (
+                        <div className="min-w-0 flex-1">
+                            <p className="truncate text-md font-medium text-primary" title={nome.length > 30 ? nome : undefined}>
+                                {cortarNome(nome)}
+                            </p>
+                            <p className="truncate text-sm text-tertiary">{valor.cidade}</p>
+                        </div>
+                    )}
+                    {renomeando === null && (
+                        <Button size="sm" color="link-gray" onClick={() => setRenomeando(nome)}>
+                            Renomear
+                        </Button>
+                    )}
+                    <ButtonUtility
+                        icon={XClose}
+                        size="sm"
+                        color="tertiary"
+                        tooltip="Trocar o local"
+                        onClick={() => {
+                            onChange(null);
+                            setTexto("");
+                            setRenomeando(null);
+                            // A busca volta com o cursor nela.
+                            requestAnimationFrame(() => caixaRef.current?.querySelector<HTMLInputElement>("input")?.focus());
+                        }}
+                    />
+                </div>
+                <Button href={mapa} target="_blank" rel="noreferrer" size="sm" color="link-color" iconTrailing={LinkExternal01}>
+                    Ver no mapa
+                </Button>
+            </div>
+        );
+    }
+
+    const vazio = texto.trim().length >= 3 && !buscando && resultados.length === 0;
     return (
         // Com erro, o contorno do campo fica como o do Input (o ComboBox do DS só pinta o texto de apoio).
-        <div className={erro ? CONTORNO_DE_ERRO : undefined}>
-        <ComboBox
-            label="Local"
-            isRequired
-            placeholder="Busque pelo nome do local ou endereço"
-            shortcut={false}
-            // Com resultados vindos da API, o ComboBox abre quando a lista chega; sem resultado, não abre.
-            allowsEmptyCollection
-            // Quem filtra é a API: o ComboBox mostra os resultados como vieram.
-            defaultFilter={() => true}
-            inputValue={texto}
-            onInputChange={(v) => {
-                // Ao escolher, o ComboBox escreve o nome do item no campo: isso não desfaz a escolha (EVT-83).
-                if (valor && (v === valor.nome || v === textoDe(valor))) return setTexto(textoDe(valor));
-                setTexto(v);
-                if (valor) onChange(null);
-            }}
-            selectedKey={valor?.id ?? null}
-            onSelectionChange={(k) => {
-                // `null` vem do próprio ComboBox quando a lista muda; limpar é só apagando o texto.
-                if (k == null) return;
-                const l = resultados.find((r) => r.id === k) ?? (valor?.id === k ? valor : null);
-                if (!l) return;
-                onChange(l);
-                setTexto(textoDe(l));
-            }}
-            // O local escolhido continua na lista: tirar o item selecionado da coleção fazia o ComboBox apagar a escolha (EVT-83).
-            items={(escolhido && valor ? [valor] : resultados).map((r) => ({ id: r.id, label: r.nome, supportingText: r.cidade }))}
-            status={
-                buscando ? (
-                    <>
-                        <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-secondary border-t-fg-brand-primary motion-reduce:animate-none" />
-                        {t.buscando}
-                    </>
-                ) : vazio ? (
-                    t.nenhumLocal
-                ) : undefined
-            }
-            isInvalid={!!erro}
-            hint={erro}
+        <div
+            ref={caixaRef}
+            className={erro ? CONTORNO_DE_ERRO : undefined}
+            // Texto solto não é local: ao sair do campo sem escolher, ele some (CEV-25).
+            onBlur={() => setTimeout(() => !escolhidoRef.current && !caixaRef.current?.contains(document.activeElement) && setTexto(""), 150)}
         >
-            {(item) => (
-                <Select.Item id={item.id} supportingText={item.supportingText} icon={item.icon}>
-                    {item.label}
-                </Select.Item>
-            )}
-        </ComboBox>
+            <ComboBox
+                aria-label="Local do evento"
+                placeholder="Busque um estabelecimento ou cidade"
+                shortcut={false}
+                // Com resultados vindos da API, o ComboBox abre quando a lista chega; sem resultado, não abre.
+                allowsEmptyCollection
+                // Quem filtra é a API: o ComboBox mostra os resultados como vieram.
+                defaultFilter={() => true}
+                inputValue={texto}
+                onInputChange={setTexto}
+                selectedKey={null}
+                onSelectionChange={(k) => {
+                    if (k == null) return;
+                    const l = resultados.find((r) => r.id === k);
+                    if (l) onChange(l);
+                }}
+                items={resultados.map((r) => ({ id: r.id, label: r.nome, supportingText: r.cidade }))}
+                status={
+                    buscando ? (
+                        <>
+                            <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-secondary border-t-fg-brand-primary motion-reduce:animate-none" />
+                            {t.buscando}
+                        </>
+                    ) : vazio ? (
+                        t.nenhumLocal
+                    ) : undefined
+                }
+                isInvalid={!!erro}
+                hint={erro ?? (texto.trim() && texto.trim().length < 3 ? "Digite ao menos 3 letras." : undefined)}
+            >
+                {(item) => (
+                    <Select.Item id={item.id} supportingText={item.supportingText} icon={item.icon}>
+                        {item.label}
+                    </Select.Item>
+                )}
+            </ComboBox>
         </div>
     );
 };
@@ -1542,92 +2437,4 @@ const CampoSelect = ({ label, opcoes, valor, onChange, placeholder, hint, erro, 
     );
 };
 
-/** Escolha entre poucas opções (ButtonGroup do DS). */
-const Escolha = ({ rotulo, valor, opcoes, onChange }: { rotulo: string; valor: string; opcoes: Opcao[]; onChange: (v: string) => void }) => (
-    <ButtonGroup
-        size="sm"
-        aria-label={rotulo}
-        selectedKeys={new Set([valor])}
-        onSelectionChange={(keys) => {
-            const v = [...keys][0];
-            if (v) onChange(String(v));
-        }}
-        disallowEmptySelection
-    >
-        {opcoes.map((o) => (
-            <ButtonGroupItem key={o.id} id={o.id}>
-                {o.label}
-            </ButtonGroupItem>
-        ))}
-    </ButtonGroup>
-);
 
-/**
- * Envio de imagem com pré-visualização, como o banner: a imagem inteira, sem corte, e embaixo o nome,
- * trocar e remover. Sem limite de tamanho (EVT-63).
- */
-const CampoImagem = ({
-    label,
-    rotulo,
-    hint,
-    arquivo,
-    onEscolher,
-    onRemover,
-}: {
-    label?: string;
-    /** Nome usado nos avisos quando não há label visível. */
-    rotulo?: string;
-    hint: string;
-    arquivo: Imagem | null;
-    onEscolher: (img: Imagem) => void;
-    onRemover: () => void;
-}) => {
-    const { t } = useTextos();
-    const nome = label ?? rotulo ?? "";
-    const entrada = useRef<HTMLInputElement>(null);
-    const escolher = async (file: File) => {
-        // Só PNG ou JPG, como o banner (EVT-63).
-        if (!["image/png", "image/jpeg"].includes(file.type)) {
-            toast.error(`Escolha uma imagem PNG ou JPG para o ${nome.toLowerCase() || "campo"}.`);
-            return;
-        }
-        onEscolher({ nome: file.name, url: URL.createObjectURL(file), dataUrl: await lerComoDataUrl(file) });
-    };
-    return (
-        <div className="flex flex-col gap-1.5">
-            {label && <span className="text-sm font-medium text-secondary">{label}</span>}
-            <input
-                ref={entrada}
-                type="file"
-                accept="image/png,image/jpeg"
-                className="sr-only"
-                tabIndex={-1}
-                aria-hidden="true"
-                onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (file) void escolher(file);
-                }}
-            />
-            <Surgir visivel={!!arquivo}>
-                <div className="flex flex-col gap-3">
-                    {/* A imagem inteira, sem corte: o mapa precisa mostrar todos os setores. */}
-                    <div className="flex justify-center overflow-hidden rounded-2xl bg-primary_alt ring-1 ring-secondary ring-inset">
-                        <img src={arquivo?.url} alt={nome ? `Pré-visualização: ${nome}` : ""} className="max-h-96 w-auto max-w-full object-contain" />
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="min-w-0 truncate text-sm text-tertiary">{arquivo?.nome}</span>
-                        <div className="flex shrink-0 items-center gap-1">
-                            <ButtonUtility icon={RefreshCw01} color="tertiary" size="sm" tooltip="Trocar imagem" onClick={() => entrada.current?.click()} />
-                            <ButtonUtility icon={Trash01} color="tertiary" size="sm" tooltip={formatar(t.removerCampo, { campo: nome })} onClick={onRemover} />
-                        </div>
-                    </div>
-                </div>
-            </Surgir>
-            {/* Vazio: a mesma caixa de envio do banner, o único desenho de envio de imagem da criação (EVT-140). */}
-            <Surgir visivel={!arquivo}>
-                <CaixaDeEnvio titulo={`Enviar o ${nome.toLowerCase()}`} dica={hint} onClique={() => entrada.current?.click()} onSoltar={(file) => void escolher(file)} />
-            </Surgir>
-        </div>
-    );
-};

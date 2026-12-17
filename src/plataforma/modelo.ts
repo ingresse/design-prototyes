@@ -191,8 +191,120 @@ export interface Vitrine {
     descricaoHtml?: string;
 }
 
-/** Tipo escolhido ao criar o evento. Muda os campos e o vocabulário (esportivo: inscrição, largada). */
+/**
+ * Tipo escolhido ao criar o evento. Muda os campos e o vocabulário (esportivo: inscrição, largada). O evento
+ * recorrente não é tipo desde 14/12/2026: é um show ou festa com `recorrencia` (EVT-171). Eventos gravados antes
+ * com `tipo: "recorrente"` são lidos como show (db/index.ts).
+ */
 export type TipoEvento = "futebol" | "show" | "esportivo";
+
+/* ---------------- evento recorrente (POR-383, backstage/evento-recorrente/rules.md) ---------------- */
+
+/** Dia da semana como `Date.getDay()`: 0 é domingo, 6 é sábado. */
+export type DiaDaSemana = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+/** Um horário de funcionamento num dia da agenda. Vira uma sessão ou, com `Recorrencia.duracao`, várias. */
+export interface HorarioDaRecorrencia {
+    id: string;
+    /** `HH:mm`. */
+    inicio: string;
+    /** `HH:mm`. Antes do início, a sessão termina no dia seguinte. */
+    fim: string;
+}
+
+/** Ingresso do modelo: entra em toda sessão, com o próprio estoque em cada uma. */
+export interface IngressoDoModelo {
+    id: string;
+    nome: string;
+    beneficio?: Beneficio;
+    descricao?: string;
+    /** Preço de face em reais. */
+    preco: number;
+    /** Estoque de cada sessão. */
+    estoque: number;
+    /** Máximo por pedido. `null` ou ausente: sem limite. */
+    limitePorPedido?: number | null;
+    /** Desligado: não vende em nenhuma sessão (sessão com ajuste próprio segue o ajuste). */
+    ativo: boolean;
+}
+
+export interface GrupoDoModelo {
+    id: string;
+    nome: string;
+    acesso?: string;
+    ingressos: IngressoDoModelo[];
+}
+
+/** O que uma sessão tem de diferente do modelo. Sem ajuste, a sessão é igual ao modelo. */
+export interface AjusteDaSessao {
+    /** Vendas pausadas só nesta sessão. */
+    pausada?: boolean;
+    /** Por id de ingresso do modelo: preço, estoque ou venda próprios desta sessão. */
+    ingressos?: Record<string, AjusteDoIngresso>;
+}
+
+export interface AjusteDoIngresso {
+    preco?: number;
+    estoque?: number;
+    ativo?: boolean;
+    /** "sessao": o produtor ajustou esta sessão. "modelo-anterior": a sessão tinha vendas e ficou com o modelo de antes. Ausente: "sessao". */
+    origem?: "sessao" | "modelo-anterior";
+}
+
+export type TipoDeTarefa = "gerar-sessoes" | "aplicar-modelo" | "editar-em-massa" | "abrir-vendas";
+
+/** Operação de alto volume que roda em background (gerar, aplicar o modelo, editar em massa, abrir vendas). */
+export interface TarefaDaRecorrencia {
+    id: string;
+    tipo: TipoDeTarefa;
+    /** Quantas sessões a tarefa processa. */
+    total: number;
+    /** ISO. */
+    iniciadaEm: string;
+    /** Duração no protótipo; no produto, o back-end informa o progresso. */
+    duracaoMs: number;
+    /** Frase do resultado, no aviso de conclusão. */
+    resumo: string;
+    /** Ids das sessões, na ordem em que a tarefa passa por elas. Ausente: todas, na ordem da agenda. */
+    sessoes?: string[];
+    /** O aviso de conclusão já saiu. */
+    avisada?: boolean;
+}
+
+/** Quando as sessões entram à venda: uma data para todas e, se o produtor quiser, a janela móvel. */
+export interface VendaDaRecorrencia {
+    /** `AAAA-MM-DDTHH:mm`: a partir de quando as sessões vendem. */
+    inicio: string;
+    /** Janela móvel: cada sessão só abre N dias antes dela. `null` ou ausente: todas abrem no início. */
+    diasAntes?: number | null;
+    /** Até quando cada sessão vende. */
+    ate: "inicio" | "fim";
+}
+
+/** Regra do evento recorrente: as sessões saem daqui, não de `Evento.sessoes` (que fica vazio). */
+export interface Recorrencia {
+    /** `AAAA-MM-DD`: primeiro e último dia da agenda. */
+    inicio: string;
+    fim: string;
+    /** Horários de cada dia da semana (0 = domingo). Dia sem horário fica fechado. */
+    semana: Partial<Record<DiaDaSemana, HorarioDaRecorrencia[]>>;
+    /** Minutos de cada sessão dentro de um horário. Sem valor, cada horário é uma sessão inteira. */
+    duracao?: number;
+    /** Datas (`AAAA-MM-DD`) com horário diferente da semana. Lista vazia = fechado no dia. */
+    excecoes?: Record<string, HorarioDaRecorrencia[]>;
+    /** Duração própria de uma data especial, em minutos (0 = cada horário é uma sessão). Sem a data aqui, vale `duracao`. */
+    duracoesDasExcecoes?: Record<string, number>;
+    /** @deprecated Formato de antes de 14/12/2026 (os mesmos horários nos dias marcados). Só leitura: `semanaDaRegra`. */
+    diasDaSemana?: DiaDaSemana[];
+    /** @deprecated Ver `diasDaSemana`. */
+    horarios?: HorarioDaRecorrencia[];
+    modelo: GrupoDoModelo[];
+    /** Por id de sessão (`<evento>-AAAAMMDD-HHmm`). */
+    ajustes: Record<string, AjusteDaSessao>;
+    venda?: VendaDaRecorrencia;
+    /** Da mais antiga para a mais recente. */
+    tarefas: TarefaDaRecorrencia[];
+}
 export type Modalidade = "corrida" | "natacao" | "trilha" | "ciclismo";
 export type CategoriaLimite = "inteira" | "meia-entrada" | "gratuidade" | "convidado" | "socio-torcedor" | "ingresso" | "combo" | "produto";
 
@@ -207,7 +319,10 @@ export interface Partida {
     campeonatoId?: string;
     mandanteId: string;
     visitanteId: string;
+    /** Até 14/12/2026 a partida tinha um programa só; hoje vale `programasMembrosIds` (EVT-188). */
     programaMembrosId?: string;
+    /** Programas de membros da partida, vários (EVT-188, desde 14/12/2026). */
+    programasMembrosIds?: string[];
 }
 
 export type MapaDoEvento = { tipo: "imagem"; url?: string } | { tipo: "assentos"; mapaId: string };
@@ -698,9 +813,27 @@ export interface Evento {
     taxaServico: number;
     /* Campos da criação por tipo. Opcionais: eventos antigos e da seed não têm. */
     tipo?: TipoEvento;
+    /** Só no evento recorrente: agenda, modelo de ingressos, ajustes por sessão e tarefas em background. */
+    recorrencia?: Recorrencia;
     modalidade?: Modalidade;
     /** Categoria do evento (id da coleção `categorias`). Show ou festa escolhe no dropdown; futebol e esportivo nascem com a sua. */
     categoria?: string;
+    /** Subcategoria opcional do show ou festa: da mesma lista, sem repetir a principal (EVT-172). */
+    subcategoria?: string;
+    /**
+     * Código da SEFAZ do evento, perguntado só quando o local é em Salvador (EVT-202). No produto real a API
+     * só sabe criar (`POST /events/{id}/sefaz`), não trocar: gravado uma vez, o código fica só para leitura.
+     */
+    codigoSefaz?: string;
+    /**
+     * Ingressos colocados à venda, no total e quantos são meia-entrada (Decreto 13.108, EVT-173). Só show ou festa
+     * e esportivo. No produto real ainda não tem destino na API.
+     */
+    quantidadeDeIngressos?: { total: number; meias: number };
+    /** Programa de membros fora do futebol, escolhido na Venda (EVT-183, CEV). No futebol ele fica em `partida`. Até 14/12/2026 era um só. */
+    programaMembrosId?: string;
+    /** Programas de membros fora do futebol, vários (EVT-188, desde 14/12/2026). No futebol ficam em `partida`. */
+    programasMembrosIds?: string[];
     /** Tags do evento (ids do catálogo em categorias-catalogo.ts), achadas por embedding na criação do show ou festa. */
     tags?: string[];
     /** O que a pessoa escreveu sobre o show ou festa, no campo aberto da criação. */

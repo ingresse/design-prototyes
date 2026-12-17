@@ -1,32 +1,31 @@
-import { useState } from "react";
-import { CalendarPlus01, Plus, XClose } from "@untitledui/icons";
-import { Heading as AriaHeading } from "react-aria-components";
+import { useEffect, useRef, useState } from "react";
+import { Check, Plus, XClose } from "@untitledui/icons";
+import { Dialog as AriaDialog, DialogTrigger as AriaDialogTrigger, Popover as AriaPopover } from "react-aria-components";
 import { parseDate } from "@internationalized/date";
 import { Calendar } from "@/components/application/date-picker/calendar";
-import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
-import { CloseButton } from "@/components/base/buttons/close-button";
-import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
-import { Input } from "@/components/base/input/input";
+import { Tag, TagGroup, TagList } from "@/components/base/tags/tags";
+import { Surgir } from "@/components/foundations/transicao";
 import { cx } from "@/utils/cx";
-import { HORA_COM_CONTRASTE } from "./periodo-do-evento";
+import { SeletorDeHora } from "../../components/campos-de-data-e-hora";
 
 /*
- * Cronograma de sessões (EVT-89). Nada é criado sozinho: cada sessão é adicionada pela pessoa, com
- * dia, horário de início e de fim, e um dia pode ter mais de uma. As sessões aparecem em cartões
- * por dia (dia da semana e data), com os horários embaixo. Só existe com o evento em mais de um
- * dia (EVT-88).
+ * Cronograma de sessões, no desenho do Backstage real (EVT-89, desde 14/12/2026 EVT-175): uma linha por dia,
+ * com a folhinha deitada à esquerda (dia da semana, número, mês e ano) e os horários de início em etiquetas
+ * ao lado, cada uma com o X para remover, mais "Adicionar horário" na própria linha. "Adicionar sessão" abre
+ * um calendário limitado aos dias do evento; escolhido o dia, o campo de horário nasce no lugar, com o
+ * cursor nele, e se confirma ou descarta ali. A sessão grava só o início.
  */
 
-/** A partir de quantos dias o dia da sessão se escolhe num calendário, em vez de cartões (EVT-89). */
-const DIAS_PARA_CALENDARIO = 10;
+/** Quantos dias o cronograma mostra antes do "Carregar mais" (EVT-175). */
+const DIAS_POR_VEZ = 10;
 
 export interface SessaoExtra {
     id: number;
     /** Início, ISO local `AAAA-MM-DDTHH:mm`. */
     valor: string;
-    /** Horário de fim `HH:mm`, no mesmo dia (ou no dia seguinte, se for antes do início). */
+    /** Horário de fim `HH:mm` das sessões gravadas antes de 14/12/2026. As novas não têm (só o início, EVT-175). */
     fim: string;
 }
 
@@ -41,23 +40,24 @@ const diasEntre = (inicio: string, fim: string) => {
     return dias;
 };
 
-const semana = (d: string) => new Intl.DateTimeFormat("pt-BR", { weekday: "short" }).format(new Date(`${d}T12:00`)).replace(".", "");
-/** "13 Nov". */
-const diaMes = (d: string) => {
-    const [dia, , mes] = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" }).format(new Date(`${d}T12:00`)).replace(/\./g, "").split(" ");
-    return `${dia} ${mes.charAt(0).toUpperCase()}${mes.slice(1)}`;
+const partes = (d: string) => {
+    const data = new Date(`${d}T12:00`);
+    const semana = new Intl.DateTimeFormat("pt-BR", { weekday: "short" }).format(data).replace(".", "");
+    const mes = new Intl.DateTimeFormat("pt-BR", { month: "short" }).format(data).replace(".", "");
+    return { semana: semana.charAt(0).toUpperCase() + semana.slice(1), numero: data.getDate(), mes: mes.charAt(0).toUpperCase() + mes.slice(1), ano: data.getFullYear() };
 };
+const porExtenso = (d: string) => new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${d}T12:00`));
 
-/** O evento tem mais de um dia: só então existe cronograma (EVT-88). */
-export const temCronograma = (inicio: string, fim: string) => !!inicio && !!fim && inicio.slice(0, 10) !== fim.slice(0, 10);
-
-/** Cartão de dia no formato do anexo: dia da semana em cima, data em destaque. */
-function CabecaDoDia({ d }: { d: string }) {
+/** A folhinha deitada: dia da semana, o número em destaque, o mês e o ano. */
+function Folhinha({ d }: { d: string }) {
+    const p = partes(d);
     return (
-        <>
-            <span className="text-sm text-tertiary first-letter:uppercase">{semana(d)}</span>
-            <span className="text-lg font-semibold text-primary">{diaMes(d)}</span>
-        </>
+        <span className="inline-flex w-36 shrink-0 items-baseline gap-1.5 tabular-nums" aria-hidden="true">
+            <span className="text-sm text-tertiary">{p.semana}</span>
+            <span className="text-xl font-semibold text-primary">{p.numero}</span>
+            <span className="text-sm font-medium text-secondary">{p.mes}</span>
+            <span className="text-sm text-tertiary">{p.ano}</span>
+        </span>
     );
 }
 
@@ -68,189 +68,197 @@ interface CronogramaProps {
     onChange: (sessoes: SessaoExtra[]) => void;
     /** Vocabulário: "sessão" ou "largada" (evento esportivo). */
     item: string;
+    /** Sem sessão depois de tentar criar: o convite vira o erro. */
+    erro?: string;
 }
 
-export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item }: CronogramaProps) {
+export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item, erro }: CronogramaProps) {
     const dias = diasEntre(inicio, fim);
-    const [adicionando, setAdicionando] = useState(false);
+    const umDiaSo = dias.length === 1;
     const plural = item === "sessão" ? "sessões" : "largadas";
-    const porDia = dias.map((d) => ({ d, lista: sessoes.filter((s) => s.valor.slice(0, 10) === d).sort((a, b) => a.valor.localeCompare(b.valor)) })).filter((x) => x.lista.length > 0);
+    // O horário que está nascendo: o dia e o que já foi digitado. Some ao confirmar ou descartar.
+    const [rascunho, setRascunho] = useState<{ dia: string; hora: string; tentou: boolean } | null>(null);
+    const [limite, setLimite] = useState(DIAS_POR_VEZ);
+    const comSessao = [...new Set(sessoes.map((s) => s.valor.slice(0, 10)))].filter((d) => dias.includes(d));
+    // O dia do rascunho entra na lista mesmo sem sessão, para o campo nascer no lugar dele.
+    const linhas = [...new Set([...comSessao, ...(rascunho ? [rascunho.dia] : [])])].sort();
+    const visiveis = linhas.slice(0, Math.max(limite, rascunho ? linhas.indexOf(rascunho.dia) + 1 : 0));
+    const horariosDe = (d: string) => sessoes.filter((s) => s.valor.slice(0, 10) === d).sort((a, b) => a.valor.localeCompare(b.valor));
+
+    const repetida = !!rascunho?.hora && sessoes.some((s) => s.valor === `${rascunho.dia}T${rascunho.hora}`);
+    const confirmar = () => {
+        if (!rascunho) return;
+        if (!rascunho.hora || repetida) return setRascunho({ ...rascunho, tentou: true });
+        onChange([...sessoes, { id: Date.now(), valor: `${rascunho.dia}T${rascunho.hora}`, fim: "" }]);
+        setRascunho(null);
+    };
+    const novaNoDia = (d: string) => setRascunho({ dia: d, hora: "", tentou: false });
+
+    // Num evento de um dia, "Adicionar sessão" some depois da primeira linha: dali em diante só se somam horários (CEV-20).
+    const podeAdicionarDia = !(umDiaSo && linhas.length > 0);
+    // O convite some enquanto o rascunho está aberto e não volta enquanto ele estiver (CEV-21).
+    const convite = linhas.length === 0 && !rascunho;
+    const titulo = `Cronograma de ${plural}`;
 
     return (
-        <div className="flex flex-col gap-4">
-            <ul className="flex flex-wrap gap-3" aria-label={`${plural.charAt(0).toUpperCase()}${plural.slice(1)} por dia`}>
-                    {porDia.map(({ d, lista }) => (
-                        <li key={d} className="flex min-w-32 flex-col items-center gap-2 rounded-xl bg-primary px-3 py-3 text-center ring-1 ring-secondary ring-inset">
-                            <CabecaDoDia d={d} />
-                            {/* Horários embaixo da data; um dia pode ter mais de uma. */}
-                            <ul className="flex w-full flex-col gap-1">
-                                {lista.map((s) => (
-                                    <li key={s.id} className="flex items-center justify-center gap-1 rounded-md bg-secondary py-0.5 pr-0.5 pl-2 text-sm font-medium text-secondary tabular-nums">
-                                        <span className="flex-1">
-                                            {s.valor.slice(11, 16)} às {s.fim}
-                                        </span>
-                                        <ButtonUtility
-                                            icon={XClose}
-                                            size="xs"
-                                            color="tertiary"
-                                            tooltip={`Remover ${item} das ${s.valor.slice(11, 16)}`}
-                                            onClick={() => onChange(sessoes.filter((x) => x.id !== s.id))}
-                                        />
-                                    </li>
-                                ))}
-                            </ul>
-                        </li>
-                    ))}
-                    {/* Adicionar no mesmo formato dos cartões de dia, no fim da lista (EVT-89). */}
-                    <li className="flex">
-                        <button
-                            type="button"
-                            onClick={() => setAdicionando(true)}
-                            className="flex min-h-24 min-w-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-primary bg-primary px-3 py-3 text-center transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-                        >
-                            <Plus className="size-5 text-fg-quaternary" aria-hidden="true" />
-                            <span className="text-sm font-semibold text-secondary">{`Adicionar ${item}`}</span>
-                        </button>
-                    </li>
-                </ul>
+        <div className="flex flex-col gap-3">
+            <h3 className="text-sm font-medium text-secondary">{titulo}</h3>
+            <Surgir visivel={convite}>
+                <p className={cx("text-sm", erro ? "text-error-primary" : "text-tertiary")}>{`Sem pelo menos uma ${item}, o evento não pode ser criado. Adicione a primeira.`}</p>
+            </Surgir>
 
-            {/* Criar a sessão abre um modal (EVT-89). */}
-            {adicionando && (
-                <NovaSessao
-                    dias={dias}
-                    item={item}
-                    horaPadrao={inicio.slice(11, 16)}
-                    existentes={sessoes}
-                    onCancelar={() => setAdicionando(false)}
-                    onAdicionar={(s) => {
-                        onChange([...sessoes, s]);
-                        setAdicionando(false);
-                    }}
-                />
+            {visiveis.length > 0 && (
+                <ul className="flex flex-col gap-4" aria-label={`${plural.charAt(0).toUpperCase()}${plural.slice(1)} por dia`}>
+                    {visiveis.map((d) => (
+                        <LinhaDoDia
+                            key={d}
+                            d={d}
+                            item={item}
+                            horarios={horariosDe(d)}
+                            rascunho={rascunho?.dia === d ? rascunho : null}
+                            repetida={rascunho?.dia === d && repetida}
+                            onRemover={(id) => onChange(sessoes.filter((s) => s.id !== id))}
+                            onNovoHorario={() => novaNoDia(d)}
+                            onRascunho={(hora) => setRascunho((r) => (r ? { ...r, hora, tentou: false } : r))}
+                            onConfirmar={confirmar}
+                            onDescartar={() => setRascunho(null)}
+                        />
+                    ))}
+                </ul>
             )}
+
+            {linhas.length > visiveis.length && (
+                <Button size="sm" color="link-gray" className="self-start" onClick={() => setLimite((n) => n + DIAS_POR_VEZ)}>
+                    {`Carregar mais (${linhas.length - visiveis.length} ${linhas.length - visiveis.length === 1 ? "dia" : "dias"})`}
+                </Button>
+            )}
+
+            {podeAdicionarDia &&
+                (umDiaSo ? (
+                    // Um dia só: o dia já está escolhido, o horário nasce direto na linha.
+                    <Button size="md" color="secondary" iconLeading={Plus} className="w-full" onClick={() => novaNoDia(dias[0])}>
+                        {`Adicionar ${item}`}
+                    </Button>
+                ) : (
+                    <EscolherDia dias={dias} comSessao={comSessao} item={item} onEscolher={novaNoDia} />
+                ))}
         </div>
     );
 }
 
-/** Uma sessão nova: escolhe o dia (cartões), depois o horário de início e de fim. */
-function NovaSessao({
-    dias,
+/** Uma linha por dia: a folhinha, os horários em etiquetas e "Adicionar horário" (ou o horário nascendo). */
+function LinhaDoDia({
+    d,
     item,
-    horaPadrao,
-    existentes,
-    onCancelar,
-    onAdicionar,
+    horarios,
+    rascunho,
+    repetida,
+    onRemover,
+    onNovoHorario,
+    onRascunho,
+    onConfirmar,
+    onDescartar,
 }: {
-    dias: string[];
+    d: string;
     item: string;
-    horaPadrao: string;
-    existentes: SessaoExtra[];
-    onCancelar: () => void;
-    onAdicionar: (s: SessaoExtra) => void;
+    horarios: SessaoExtra[];
+    rascunho: { hora: string; tentou: boolean } | null;
+    repetida: boolean;
+    onRemover: (id: number) => void;
+    onNovoHorario: () => void;
+    onRascunho: (hora: string) => void;
+    onConfirmar: () => void;
+    onDescartar: () => void;
 }) {
-    // Evento de um dia: o dia já vem escolhido e a escolha some (EVT-89).
-    const umDia = dias.length === 1;
-    const [dia, setDia] = useState<string | null>(umDia ? dias[0] : null);
-    const [comeca, setComeca] = useState(horaPadrao || "20:00");
-    const [termina, setTermina] = useState("");
-    const [tentou, setTentou] = useState(false);
-    const repetida = !!dia && existentes.some((s) => s.valor === `${dia}T${comeca}`);
-    const erro = !dia ? "Escolha o dia." : !comeca || !termina ? "Informe o horário de início e de fim." : termina === comeca ? "O fim precisa ser diferente do início." : repetida ? `Já existe uma ${item} nesse dia e horário.` : null;
-
-    const adicionar = () => {
-        setTentou(true);
-        if (erro || !dia) return;
-        onAdicionar({ id: Date.now(), valor: `${dia}T${comeca}`, fim: termina });
-    };
-
-    // Com algo escolhido, clicar fora não fecha: só Cancelar, X ou Esc (EVT-141, T6).
-    const alterada = (!umDia && dia !== null) || comeca !== (horaPadrao || "20:00") || termina !== "";
+    const campo = useRef<HTMLDivElement>(null);
+    // O campo nasce com o cursor nele, um quadro depois de aparecer (CEV-20).
+    useEffect(() => {
+        if (!rascunho) return;
+        const id = requestAnimationFrame(() => campo.current?.querySelector<HTMLElement>('[role="spinbutton"]')?.focus());
+        return () => cancelAnimationFrame(id);
+    }, [!!rascunho]);
+    const erro = rascunho?.tentou ? (repetida ? `Já existe uma ${item} nesse dia e horário.` : "Escolha o horário.") : repetida ? `Já existe uma ${item} nesse dia e horário.` : null;
 
     return (
-        <ModalOverlay isOpen onOpenChange={(aberto) => !aberto && onCancelar()} isDismissable={!alterada}>
-            <Modal className="sm:max-w-[560px]">
-                <Dialog>
-                    <div className="relative flex w-full flex-col gap-5 rounded-2xl bg-primary p-6 shadow-xl ring-1 ring-border-secondary">
-                        <CloseButton size="sm" label="Fechar" onPress={onCancelar} className="absolute top-4 right-4" />
-                        <div className="flex gap-4 pr-8">
-                            <FeaturedIcon icon={CalendarPlus01} color="gray" theme="modern" size="md" className="max-sm:hidden" />
-                            <div className="flex flex-col gap-0.5">
-                                <AriaHeading slot="title" className="text-lg font-semibold text-primary">
-                                    {`Nova ${item}`}
-                                </AriaHeading>
-                                <p className="text-sm text-tertiary">
-                                    {umDia ? `${semana(dias[0]).charAt(0).toUpperCase()}${semana(dias[0]).slice(1)}, ${diaMes(dias[0])}. Escolha os horários de início e de fim.` : "Escolha o dia e os horários de início e de fim."}
-                                </p>
-                            </div>
+        <li className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4" aria-label={porExtenso(d)}>
+            <span className="flex h-9 items-center">
+                <Folhinha d={d} />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                    {horarios.length > 0 && (
+                        <TagGroup label={`Horários de ${porExtenso(d)}`} size="md" onRemove={(keys) => [...keys].forEach((k) => onRemover(Number(k)))} className="contents">
+                            <TagList className="contents" items={horarios.map((s) => ({ id: s.id, hora: s.valor.slice(11, 16) }))}>
+                                {(s) => (
+                                    <Tag id={s.id} textValue={`${item} das ${s.hora}`}>
+                                        <span className="tabular-nums">{s.hora}</span>
+                                    </Tag>
+                                )}
+                            </TagList>
+                        </TagGroup>
+                    )}
+                    {rascunho ? (
+                        <div
+                            ref={campo}
+                            className="flex items-center gap-1"
+                            // Enter confirma (na captura: o campo de hora do react-aria segura o Enter); Esc com a lista
+                            // de horários fechada descarta.
+                            onKeyDownCapture={(e) => {
+                                if (e.key !== "Enter") return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                onConfirmar();
+                            }}
+                            onKeyDown={(e) => {
+                                if (e.key === "Escape" && !e.defaultPrevented) onDescartar();
+                            }}
+                        >
+                            <SeletorDeHora label={`Horário da nova ${item}`} rotuloOculto tamanho="sm" valor={rascunho.hora} onChange={onRascunho} isInvalid={!!erro} className="w-28" />
+                            <ButtonUtility icon={Check} size="sm" color="secondary" tooltip={`Confirmar ${item}`} onClick={onConfirmar} />
+                            <ButtonUtility icon={XClose} size="sm" color="tertiary" tooltip="Descartar" onClick={onDescartar} />
                         </div>
-                        <div className={cx("flex flex-col gap-2", umDia && "hidden")}>
-                            <span className="text-sm font-medium text-secondary" id="nova-sessao-dia">
-                                Dia
-                            </span>
-                            {dias.length >= DIAS_PARA_CALENDARIO ? (
-                                // Período longo: calendário do DS na largura toda, só com os dias do evento liberados; dias com sessão ficam marcados.
-                                <div className="w-full rounded-xl bg-primary p-4 ring-1 ring-secondary ring-inset [&_table]:w-full [&_table]:table-fixed [&_td>*]:mx-auto [&_th>div]:mx-auto">
-                                    <Calendar
-                                        aria-labelledby="nova-sessao-dia"
-                                        minValue={parseDate(dias[0])}
-                                        maxValue={parseDate(dias[dias.length - 1])}
-                                        value={dia ? parseDate(dia) : null}
-                                        defaultFocusedValue={parseDate(dias[0])}
-                                        onChange={(v) => v && setDia(v.toString())}
-                                        highlightedDates={[...new Set(existentes.map((x) => x.valor.slice(0, 10)))].map((d) => parseDate(d))}
-                                    >
-                                        <p className="text-sm text-tertiary" aria-live="polite">
-                                            {dia ? `${semana(dia).charAt(0).toUpperCase()}${semana(dia).slice(1)}, ${diaMes(dia)}` : "Escolha um dia do período do evento."}
-                                        </p>
-                                    </Calendar>
-                                </div>
-                            ) : (
-                            <div className="flex flex-wrap gap-3" role="radiogroup" aria-labelledby="nova-sessao-dia">
-                                    {dias.map((d) => {
-                                        const escolhido = dia === d;
-                                        return (
-                                            <button
-                                                key={d}
-                                                type="button"
-                                                role="radio"
-                                                aria-checked={escolhido}
-                                                onClick={() => setDia(d)}
-                                                className={cx(
-                                                    "flex w-28 cursor-pointer flex-col items-center rounded-xl px-3 py-3 ring-1 transition duration-100 ease-linear ring-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-                                                    escolhido ? "bg-active ring-2 ring-brand" : "bg-primary ring-secondary hover:bg-primary_hover",
-                                                )}
-                                            >
-                                                <CabecaDoDia d={d} />
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            )}
-                        </div>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <Input label="Começa às" type="time" isRequired value={comeca} onChange={setComeca} inputClassName={HORA_COM_CONTRASTE} />
-                            <Input
-                                label="Termina às"
-                                type="time"
-                                isRequired
-                                value={termina}
-                                onChange={setTermina}
-                                inputClassName={HORA_COM_CONTRASTE}
-                                hint={termina && comeca && termina < comeca ? "Termina no dia seguinte." : undefined}
-                            />
-                        </div>
-                        {tentou && erro && <p className="text-sm text-error-primary">{erro}</p>}
-                        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                            <Button color="secondary" size="md" onClick={onCancelar}>
-                                Cancelar
-                            </Button>
-                            <Button color="primary" size="md" onClick={adicionar}>
-                                {`Adicionar ${item}`}
-                            </Button>
-                        </div>
-                    </div>
-                </Dialog>
-            </Modal>
-        </ModalOverlay>
+                    ) : (
+                        <Button size="sm" color="tertiary" iconLeading={Plus} onClick={onNovoHorario}>
+                            Adicionar horário
+                        </Button>
+                    )}
+                </div>
+                {erro && <p className="text-sm text-error-primary">{erro}</p>}
+            </div>
+        </li>
+    );
+}
+
+/** "Adicionar sessão": um calendário só com os dias do evento; os que já têm sessão ficam marcados (CEV-20). */
+function EscolherDia({ dias, comSessao, item, onEscolher }: { dias: string[]; comSessao: string[]; item: string; onEscolher: (d: string) => void }) {
+    const [aberto, setAberto] = useState(false);
+    return (
+        <AriaDialogTrigger isOpen={aberto} onOpenChange={setAberto}>
+            <Button size="md" color="secondary" iconLeading={Plus} className="w-full">
+                {`Adicionar ${item}`}
+            </Button>
+            <AriaPopover
+                placement="bottom"
+                offset={8}
+                className={({ isEntering, isExiting }) => cx("z-50 will-change-transform", isEntering && "duration-150 ease-out animate-in fade-in", isExiting && "duration-100 ease-in animate-out fade-out")}
+            >
+                <AriaDialog aria-label={`Dia da nova ${item}`} className="rounded-2xl bg-primary px-6 py-5 shadow-xl ring ring-secondary_alt outline-hidden">
+                    <Calendar
+                        aria-label={`Dia da nova ${item}`}
+                        minValue={parseDate(dias[0])}
+                        maxValue={parseDate(dias[dias.length - 1])}
+                        defaultFocusedValue={parseDate(dias[0])}
+                        highlightedDates={comSessao.map((d) => parseDate(d))}
+                        onChange={(v) => {
+                            if (!v) return;
+                            onEscolher(v.toString());
+                            setAberto(false);
+                        }}
+                    >
+                        <p className="text-sm text-tertiary">{`Só os dias do evento. Os que já têm ${item === "sessão" ? "sessão" : "largada"} estão marcados.`}</p>
+                    </Calendar>
+                </AriaDialog>
+            </AriaPopover>
+        </AriaDialogTrigger>
     );
 }

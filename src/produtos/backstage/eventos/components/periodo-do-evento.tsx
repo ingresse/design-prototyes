@@ -1,21 +1,22 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getLocalTimeZone, parseDate, today, type CalendarDate } from "@internationalized/date";
 import type { DateValue, RangeValue } from "react-aria-components";
-import { DateRangePicker as AriaDateRangePicker, Dialog as AriaDialog, Group as AriaGroup, Popover as AriaPopover } from "react-aria-components";
-import { Calendar } from "@untitledui/icons";
+import { DatePicker as AriaDatePicker, DateRangePicker as AriaDateRangePicker, Dialog as AriaDialog, Group as AriaGroup, Popover as AriaPopover } from "react-aria-components";
+import { Calendar as IconeCalendario } from "@untitledui/icons";
+import { Calendar } from "@/components/application/date-picker/calendar";
 import { RangeCalendar } from "@/components/application/date-picker/range-calendar";
 import { Button } from "@/components/base/buttons/button";
-import { Input } from "@/components/base/input/input";
 import { Surgir } from "@/components/foundations/transicao";
 import { cx } from "@/utils/cx";
+import { SeletorDeHora } from "../../components/campos-de-data-e-hora";
 
 /*
  * Quando o evento acontece, no jeito de passagem de ida e volta (EVT-88): primeiro o intervalo de
  * dias num calendário de dois meses (o RangeCalendar do DS), depois os horários de início e de fim.
- * Valores em ISO local `AAAA-MM-DDTHH:mm`, como o resto do formulário.
+ * Valores em ISO local `AAAA-MM-DDTHH:mm`; com o dia escolhido e o horário ainda não, só `AAAA-MM-DD`
+ * (desde 14/12/2026 o início não nasce com 20:00: a pessoa diz o horário, EVT-174).
+ * No futebol é um dia só (`umDia`): um calendário de um mês e "Confirmar dia".
  */
-
-const HORA_INICIO_PADRAO = "20:00";
 
 /** Distância mínima entre o fim do calendário (com o Aplicar) e a borda de baixo da tela, ou o topo da barra de ações fixa. */
 const MARGEM_DA_BORDA = 24;
@@ -35,24 +36,17 @@ function ocupadoEmbaixo() {
 /** Altura do calendário de dois meses com o rodapé, até a primeira abertura medir a real. */
 const ALTURA_ESTIMADA = 460;
 
-/**
- * O relógio do campo de hora é o ícone nativo do navegador: sem `color-scheme`, ele fica escuro
- * sobre o fundo escuro. Dizer o tema ao navegador deixa o ícone com contraste nos dois (EVT-88).
- */
-export const HORA_COM_CONTRASTE = "[color-scheme:light] dark:[color-scheme:dark]";
-
 const dia = (iso: string) => iso.slice(0, 10);
 const hora = (iso: string) => iso.slice(11, 16);
-const juntar = (d: string, h: string) => (d && h ? `${d}T${h}` : d ? `${d}T${h || HORA_INICIO_PADRAO}` : "");
+const juntar = (d: string, h: string) => (d ? (h ? `${d}T${h}` : d) : "");
 
 /**
- * Fim sugerido para um intervalo novo: num dia só, 4 h depois (passando da meia-noite, termina no dia
- * seguinte, EVT-129); em dias diferentes, o mesmo horário do início.
+ * Fim sugerido: `horas` depois do início (4 h; 2 h no futebol), virando a meia-noite quando precisa
+ * (22:00 vira 02:00). Num dia só, fim antes do início termina no dia seguinte (EVT-129, EVT-174).
  */
-function horaFimSugerida(inicioDia: string, fimDia: string, horaInicio: string) {
-    if (inicioDia !== fimDia) return horaInicio;
+export function horaFimSugerida(horaInicio: string, horas: number) {
     const [h, m] = horaInicio.split(":").map(Number);
-    const minutos = (h * 60 + m + 240) % (24 * 60);
+    const minutos = (h * 60 + m + horas * 60) % (24 * 60);
     return `${String(Math.floor(minutos / 60)).padStart(2, "0")}:${String(minutos % 60).padStart(2, "0")}`;
 }
 
@@ -66,6 +60,16 @@ const diaSeguinte = (d: string) => {
 export const terminaNoDiaSeguinte = (inicio: string, fim: string) => !!inicio && !!fim && dia(inicio) === dia(fim) && !!hora(fim) && hora(fim) < hora(inicio);
 
 /** Fim de verdade do evento: no dia seguinte quando termina depois da meia-noite (EVT-129). */
+/**
+ * Dica do fim que passa da meia-noite num dia só: diz em que parte do dia seguinte o evento termina
+ * (madrugada até 6 h, manhã até 12 h, tarde até 18 h, noite depois).
+ */
+export const dicaDaVirada = (fim: string) => {
+    const h = Number(hora(fim).slice(0, 2));
+    const parte = h < 6 ? "na madrugada" : h < 12 ? "na manhã" : h < 18 ? "na tarde" : "na noite";
+    return `Termina ${parte} do dia seguinte.`;
+};
+
 export const fimEfetivo = (inicio: string, fim: string) => (terminaNoDiaSeguinte(inicio, fim) ? `${diaSeguinte(dia(fim))}T${hora(fim)}` : fim);
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -90,17 +94,107 @@ interface PeriodoDoEventoProps {
     onChange: (inicio: string, fim: string) => void;
     erroInicio?: string;
     erroFim?: string;
-    /** Entre os dias e os horários: a escolha entre evento direto e em sessões, quando há mais de um dia (EVT-98). */
-    escolhaDeFormato?: ReactNode;
     /** Evento em sessões: sem horário geral, só os das sessões (EVT-98). */
     semHorarios?: boolean;
-    /** Depois dos horários, no mesmo fundo: as sessões, no evento em sessões (EVT-98). */
+    /** Depois dos horários: as sessões, no evento em sessões (EVT-98). */
     complemento?: ReactNode;
     /** Aviso antes de aplicar outros dias: o que fica fora deles e sai (ex.: sessões). */
     avisoAoAplicar?: (primeiroDia: string, ultimoDia: string) => string | null;
+    /** Um dia só (futebol): calendário de um mês e "Confirmar dia" (EVT-174). */
+    umDia?: boolean;
+    /** Horas da sugestão de fim: 4, ou 2 no futebol (EVT-174). */
+    horasSugeridas?: number;
+    /** O fim ainda é a sugestão e acompanha o início. A primeira vez que a pessoa escreve o fim, deixa de ser (EVT-174). */
+    fimSegueInicio?: boolean;
+    /** A pessoa escreveu o fim: a sugestão para de acontecer neste formulário. */
+    onFimAjustado?: () => void;
 }
 
-export function PeriodoDoEvento({ inicio, fim, onChange, erroInicio, erroFim, escolhaDeFormato, semHorarios = false, avisoAoAplicar, complemento }: PeriodoDoEventoProps) {
+export function PeriodoDoEvento(props: PeriodoDoEventoProps) {
+    return props.umDia ? <DiaDoEvento {...props} /> : <IntervaloDoEvento {...props} />;
+}
+
+/**
+ * Abre o calendário sempre abaixo do campo e inteiro na tela: se não cabe o calendário mais a margem,
+ * a página rola suave antes de abrir (com ele aberto, a rolagem fica travada) e o campo sobe.
+ */
+function useAberturaInteira() {
+    const [aberto, setAberto] = useState(false);
+    const campoRef = useRef<HTMLDivElement>(null);
+    const popoverRef = useRef<HTMLElement>(null);
+    const alturaDoCalendario = useRef(ALTURA_ESTIMADA);
+    // Aberto, mede a altura real do calendário para as próximas aberturas.
+    useEffect(() => {
+        if (!aberto) return;
+        const id = requestAnimationFrame(() => {
+            const h = popoverRef.current?.getBoundingClientRect().height;
+            if (h) alturaDoCalendario.current = h;
+        });
+        return () => cancelAnimationFrame(id);
+    }, [aberto]);
+    const abrir = () => {
+        const campo = campoRef.current;
+        if (!campo) return setAberto(true);
+        const falta = campo.getBoundingClientRect().bottom + 8 + alturaDoCalendario.current + MARGEM_DA_BORDA + ocupadoEmbaixo() - window.innerHeight;
+        if (falta <= 0) return setAberto(true);
+        // Rola o contêiner que de fato rola (a página ou a área de conteúdo do Backstage).
+        let alvo: HTMLElement | null = campo.parentElement;
+        while (alvo && !(alvo.scrollHeight > alvo.clientHeight && /(auto|scroll)/.test(getComputedStyle(alvo).overflowY))) alvo = alvo.parentElement;
+        const rolavel = (alvo ?? document.scrollingElement ?? document.documentElement) as HTMLElement;
+        // Rolagem suave (sem movimento para quem pediu menos animação); o calendário abre quando ela termina.
+        const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        let aberta = false;
+        const abrirUmaVez = () => {
+            if (aberta) return;
+            aberta = true;
+            requestAnimationFrame(() => setAberto(true));
+        };
+        (rolavel === document.documentElement ? window : rolavel).addEventListener("scrollend", abrirUmaVez, { once: true });
+        // Sem o evento "scrollend" (navegador antigo) ou sem ter o que rolar, abre mesmo assim.
+        setTimeout(abrirUmaVez, reduzir ? 0 : 600);
+        rolavel.scrollBy({ top: falta, behavior: reduzir ? "auto" : "smooth" });
+    };
+    return { aberto, setAberto, abrir, campoRef, popoverRef };
+}
+
+/** Fim depois de escolher os dias: o que a pessoa já escreveu continua; senão, a sugestão a partir do início. */
+function fimAoAplicar(p: PeriodoDoEventoProps, d1: string, d2: string) {
+    const h1 = hora(p.inicio);
+    const mesmosDias = d1 === dia(p.inicio) && d2 === dia(p.fim);
+    const h2 = hora(p.fim) && (mesmosDias || p.fimSegueInicio === false) ? hora(p.fim) : h1 && p.fimSegueInicio !== false ? horaFimSugerida(h1, p.horasSugeridas ?? 4) : hora(p.fim);
+    return juntar(d2, h2);
+}
+
+/** Os horários, depois dos dias: o seletor de hora padrão, e o fim sugerido enquanto a pessoa não o escreve (EVT-174). */
+function Horarios({ inicio, fim, onChange, erroInicio, erroFim, horasSugeridas = 4, fimSegueInicio = true, onFimAjustado }: PeriodoDoEventoProps) {
+    const sugerido = fimSegueInicio && !!hora(fim);
+    const virada = terminaNoDiaSeguinte(inicio, fim) ? dicaDaVirada(fim) : null;
+    return (
+        <div className="grid gap-4 sm:grid-cols-2">
+            <SeletorDeHora
+                label="Começa às"
+                valor={hora(inicio)}
+                onChange={(h) => onChange(juntar(dia(inicio), h), fimSegueInicio && h ? juntar(dia(fim) || dia(inicio), horaFimSugerida(h, horasSugeridas)) : fim)}
+                isInvalid={!!erroInicio && !!inicio}
+                hint={inicio ? erroInicio : undefined}
+            />
+            <SeletorDeHora
+                label="Termina às"
+                valor={hora(fim)}
+                onChange={(h) => {
+                    onFimAjustado?.();
+                    onChange(inicio, juntar(dia(fim) || dia(inicio), h));
+                }}
+                isInvalid={!!erroFim}
+                // Sugestão dita como sugestão; passando da meia-noite num dia só, em que parte do dia seguinte termina (EVT-129).
+                hint={erroFim ?? (sugerido ? [`Sugerida ${horasSugeridas} h depois do início. Ajuste se precisar.`, virada].filter(Boolean).join(" ") : (virada ?? undefined))}
+            />
+        </div>
+    );
+}
+
+function IntervaloDoEvento(props: PeriodoDoEventoProps) {
+    const { inicio, fim, onChange, erroInicio, semHorarios = false, avisoAoAplicar, complemento } = props;
     const valor: RangeValue<DateValue> | null = inicio && fim ? { start: parseDate(dia(inicio)), end: parseDate(dia(fim)) } : null;
     // Rascunho do calendário: só vale ao aplicar, como na escolha de ida e volta.
     const [rascunho, setRascunho] = useState<RangeValue<DateValue> | null>(valor);
@@ -128,57 +222,16 @@ export function PeriodoDoEvento({ inicio, fim, onChange, erroInicio, erroFim, es
         ancorado.current = true;
         setDiaUnico(data);
     };
-    const [aberto, setAberto] = useState(false);
-    // Campo e calendário, para garantir que o Aplicar nunca fique fora da tela.
-    const campoRef = useRef<HTMLDivElement>(null);
-    const popoverRef = useRef<HTMLElement>(null);
-    const alturaDoCalendario = useRef(ALTURA_ESTIMADA);
-    // Aberto, mede a altura real do calendário para as próximas aberturas.
-    useEffect(() => {
-        if (!aberto) return;
-        const id = requestAnimationFrame(() => {
-            const h = popoverRef.current?.getBoundingClientRect().height;
-            if (h) alturaDoCalendario.current = h;
-        });
-        return () => cancelAnimationFrame(id);
-    }, [aberto]);
-
-    /**
-     * Abre o calendário sempre abaixo do campo e inteiro na tela: se não cabe o calendário mais a margem,
-     * a página rola suave antes de abrir (com ele aberto, a rolagem fica travada) e o campo sobe.
-     */
-    const abrir = () => {
-        const campo = campoRef.current;
-        if (!campo) return setAberto(true);
-        const falta = campo.getBoundingClientRect().bottom + 8 + alturaDoCalendario.current + MARGEM_DA_BORDA + ocupadoEmbaixo() - window.innerHeight;
-        if (falta <= 0) return setAberto(true);
-        // Rola o contêiner que de fato rola (a página ou a área de conteúdo do Backstage).
-        let alvo: HTMLElement | null = campo.parentElement;
-        while (alvo && !(alvo.scrollHeight > alvo.clientHeight && /(auto|scroll)/.test(getComputedStyle(alvo).overflowY))) alvo = alvo.parentElement;
-        const rolavel = (alvo ?? document.scrollingElement ?? document.documentElement) as HTMLElement;
-        // Rolagem suave (sem movimento para quem pediu menos animação); o calendário abre quando ela termina.
-        const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        let aberta = false;
-        const abrirUmaVez = () => {
-            if (aberta) return;
-            aberta = true;
-            requestAnimationFrame(() => setAberto(true));
-        };
-        (rolavel === document.documentElement ? window : rolavel).addEventListener("scrollend", abrirUmaVez, { once: true });
-        // Sem o evento "scrollend" (navegador antigo) ou sem ter o que rolar, abre mesmo assim.
-        setTimeout(abrirUmaVez, reduzir ? 0 : 600);
-        rolavel.scrollBy({ top: falta, behavior: reduzir ? "auto" : "smooth" });
-    };
+    // Campo e calendário, para garantir que o Confirmar nunca fique fora da tela.
+    const { aberto, setAberto, abrir, campoRef, popoverRef } = useAberturaInteira();
 
     const aplicar = () => {
         const intervalo = diaUnico ? { start: diaUnico, end: diaUnico } : rascunho;
         if (!intervalo) return;
         const d1 = intervalo.start.toString();
         const d2 = intervalo.end.toString();
-        const h1 = hora(inicio) || HORA_INICIO_PADRAO;
-        // Horário de fim já escolhido continua; senão, a sugestão.
-        const h2 = hora(fim) && valor && d1 === dia(inicio) && d2 === dia(fim) ? hora(fim) : horaFimSugerida(d1, d2, h1);
-        onChange(juntar(d1, h1), juntar(d2, h2));
+        // O horário de início é da pessoa (não nasce com 20:00); o de fim continua ou vira a sugestão.
+        onChange(juntar(d1, hora(inicio)), fimAoAplicar(props, d1, d2));
         setAberto(false);
     };
 
@@ -226,14 +279,11 @@ export function PeriodoDoEvento({ inicio, fim, onChange, erroInicio, erroFim, es
                 isInvalid={!!erroInicio && !inicio}
                 className="flex flex-col gap-1.5"
             >
-                <span className="text-sm font-medium text-secondary">
-                    Dias do evento <span className="text-brand-tertiary">*</span>
-                </span>
                 <AriaGroup ref={campoRef}>
                     <Button
                         size="md"
                         color="secondary"
-                        iconLeading={Calendar}
+                        iconLeading={IconeCalendario}
                         className={cx("w-full justify-start", !!erroInicio && !inicio && "ring-error_subtle")}
                     >
                         {resumo ? <span className="inline-block first-letter:uppercase">{resumo}</span> : <span className="text-placeholder">Escolha o primeiro e o último dia</span>}
@@ -267,7 +317,7 @@ export function PeriodoDoEvento({ inicio, fim, onChange, erroInicio, erroFim, es
                                     Cancelar
                                 </Button>
                                 <Button size="sm" color="primary" isDisabled={!rascunho && !diaUnico} onClick={aplicar}>
-                                    Aplicar
+                                    Confirmar dias
                                 </Button>
                             </div>
                         </div>
@@ -275,40 +325,91 @@ export function PeriodoDoEvento({ inicio, fim, onChange, erroInicio, erroFim, es
                 </AriaPopover>
             </AriaDateRangePicker>
 
-            {/* Escolhidos os dias, o resto do período fica num fundo próprio: formato, horários ou sessões (EVT-98). */}
-            <Surgir visivel={!!valor} gap={16}>
-            <div className="flex flex-col gap-4 rounded-xl bg-secondary p-4">
-            {escolhaDeFormato}
-
-            {/* Os horários vêm depois dos dias, como na passagem; em sessões, saem deslizando (UI-VIS-008). */}
+            {/* Os horários vêm depois dos dias; em sessões, saem deslizando (UI-VIS-008). Sem fundo próprio:
+                o cartão "Quando" já é o contêiner (um nível só). */}
             <Surgir visivel={!!valor && !semHorarios} gap={16}>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <Input
-                        label={inicio ? `Começa às (${formatarDia(dia(inicio))})` : "Começa às"}
-                        type="time"
-                        inputClassName={HORA_COM_CONTRASTE}
-                        isRequired
-                        value={hora(inicio)}
-                        onChange={(h) => onChange(juntar(dia(inicio), h), fim)}
-                        isInvalid={!!erroInicio && !!inicio}
-                        hint={inicio ? erroInicio : undefined}
-                    />
-                    <Input
-                        // Passando da meia-noite num dia só, o rótulo já mostra o dia seguinte (EVT-129).
-                        label={fim ? `Termina às (${formatarDia(dia(fimEfetivo(inicio, fim)))})` : "Termina às"}
-                        type="time"
-                        inputClassName={HORA_COM_CONTRASTE}
-                        isRequired
-                        value={hora(fim)}
-                        onChange={(h) => onChange(inicio, juntar(dia(fim), h))}
-                        isInvalid={!!erroFim}
-                        hint={erroFim ?? (terminaNoDiaSeguinte(inicio, fim) ? "Termina no dia seguinte." : undefined)}
-                    />
-                </div>
+                <Horarios {...props} />
             </Surgir>
             {complemento}
-            </div>
+        </div>
+    );
+}
+
+/**
+ * Um dia só (futebol, EVT-174): o mesmo campo, um calendário de um mês e o rodapé "Escolha o dia do evento"
+ * com "Confirmar dia". O dia só vale ao confirmar, como no intervalo.
+ */
+function DiaDoEvento(props: PeriodoDoEventoProps) {
+    const { inicio, onChange, erroInicio, complemento } = props;
+    const valor = inicio ? parseDate(dia(inicio)) : null;
+    const [rascunho, setRascunho] = useState<DateValue | null>(valor);
+    const { aberto, setAberto, abrir, campoRef, popoverRef } = useAberturaInteira();
+    const aplicar = () => {
+        if (!rascunho) return;
+        const d = rascunho.toString();
+        onChange(juntar(d, hora(inicio)), fimAoAplicar(props, d, d));
+        setAberto(false);
+    };
+    return (
+        <div className="flex flex-col gap-4">
+            <AriaDatePicker
+                aria-label="Dia do evento"
+                shouldCloseOnSelect={false}
+                minValue={today(getLocalTimeZone())}
+                value={rascunho}
+                onChange={setRascunho}
+                isOpen={aberto}
+                onOpenChange={(a) => {
+                    if (a) {
+                        setRascunho(valor);
+                        abrir();
+                    } else setAberto(false);
+                }}
+                isInvalid={!!erroInicio && !inicio}
+                className="flex flex-col gap-1.5"
+            >
+                <AriaGroup ref={campoRef}>
+                    <Button size="md" color="secondary" iconLeading={IconeCalendario} className={cx("w-full justify-start", !!erroInicio && !inicio && "ring-error_subtle")}>
+                        {valor ? <span className="inline-block first-letter:uppercase">{formatarDia(dia(inicio))}</span> : <span className="text-placeholder">Escolha o dia</span>}
+                    </Button>
+                </AriaGroup>
+                {erroInicio && !inicio && <p className="text-sm text-error-primary">{erroInicio}</p>}
+                <AriaPopover
+                    ref={popoverRef}
+                    placement="bottom start"
+                    shouldFlip={false}
+                    offset={8}
+                    className={({ isEntering, isExiting }) =>
+                        cx("z-50 will-change-transform", isEntering && "duration-150 ease-out animate-in fade-in", isExiting && "duration-100 ease-in animate-out fade-out")
+                    }
+                >
+                    <AriaDialog aria-label="Escolher o dia do evento" className="flex max-w-[calc(100vw-1rem)] flex-col overflow-auto rounded-2xl bg-primary shadow-xl ring ring-secondary_alt focus:outline-hidden">
+                        <div className="px-6 py-5">
+                            {/* Sem o campo de data e o "Hoje" do DS: o dia se escolhe na grade e vale ao confirmar. */}
+                            <Calendar>
+                                <></>
+                            </Calendar>
+                        </div>
+                        <div className="flex items-center gap-3 border-t border-secondary p-4">
+                            <p className="min-w-0 flex-1 text-sm text-secondary first-letter:uppercase" aria-live="polite">
+                                {rascunho ? formatarDia(rascunho as CalendarDate) : "Escolha o dia do evento"}
+                            </p>
+                            <div className="flex shrink-0 gap-3">
+                                <Button size="sm" color="secondary" onClick={() => setAberto(false)}>
+                                    Cancelar
+                                </Button>
+                                <Button size="sm" color="primary" isDisabled={!rascunho} onClick={aplicar}>
+                                    Confirmar dia
+                                </Button>
+                            </div>
+                        </div>
+                    </AriaDialog>
+                </AriaPopover>
+            </AriaDatePicker>
+            <Surgir visivel={!!valor} gap={16}>
+                <Horarios {...props} />
             </Surgir>
+            {complemento}
         </div>
     );
 }

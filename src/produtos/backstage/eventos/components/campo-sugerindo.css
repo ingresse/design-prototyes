@@ -1,0 +1,11 @@
+/* O traço que dá a volta no campo enquanto a leitura o preenche (EVT-189). Animação de CSS, e não do
+   motion/react: é laço infinito de pintura, que o compositor resolve sem acordar o JavaScript. O
+   motion/react cuida só da entrada e da saída. Com pathLength 100, o deslocamento de 100 é uma volta. */
+@keyframes campo-sugerindo {
+    from {
+        stroke-dashoffset: 100;
+    }
+    to {
+        stroke-dashoffset: 0;
+    }
+}

@@ -31,7 +31,7 @@ const PT_BR = {
     listaDeEventos: "Lista de eventos",
     ordens: { data: "Data do evento", ocupacao: "Ocupação", faturamento: "Faturamento", ritmo: "Ritmo de vendas" },
     status: { rascunho: "Rascunho", privado: "Privado", publicado: "Publicado", encerrado: "Encerrado" },
-    tipos: { futebol: "Futebol", show: "Entretenimento", esportivo: "Evento esportivo" },
+    tipos: { futebol: "Futebol", show: "Show ou festa", esportivo: "Evento esportivo" },
     nenhumEvento: "Nenhum evento encontrado",
     nenhumEventoDica: "Tente outro nome, produtor ou local.",
     maisAcoes: "Mais ações para {evento}",

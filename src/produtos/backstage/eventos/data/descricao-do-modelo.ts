@@ -1,0 +1,55 @@
+/* ------------------------------------------------------------------ */
+/*  Rascunho da descrição escrito pelo Claude (EVT-194)                */
+/*                                                                     */
+/*  A página manda os campos preenchidos, o cartaz recortado e as      */
+/*  listas de marcações e categorias; o prompt é montado na ponte      */
+/*  local (ia-local/descricao-do-evento.ts). Só no `npm run dev`: na   */
+/*  Vercel não há ponte, a resposta é `null` e vale o rascunho montado */
+/*  na página (EVT-177). Erro e demora também dão `null`.              */
+/* ------------------------------------------------------------------ */
+
+export type CamposDoRascunho = Record<string, string | number | string[] | undefined>;
+
+export interface PedidoDoRascunho {
+    campos: CamposDoRascunho;
+    /** O banner recortado, em data URL. */
+    cartaz?: string;
+    /** As marcações que o evento pode ter: o modelo escolhe pelo nome, a página guarda o id. */
+    marcacoes: { id: string; nome: string }[];
+    /** Ids das categorias. */
+    categorias: string[];
+}
+
+export interface RascunhoDoModelo {
+    html: string;
+    /** Ids das marcações escolhidas, só das que estavam na lista. */
+    tags: string[];
+    /** Até duas, a principal primeiro, só das que estavam na lista. */
+    categorias: string[];
+}
+
+const comparavel = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
+
+export async function pedirRascunhoAoModelo({ campos, cartaz, marcacoes, categorias }: PedidoDoRascunho, sinal: AbortSignal): Promise<RascunhoDoModelo | null> {
+    if (!import.meta.env.DEV) return null;
+    try {
+        const res = await fetch("/api/ia-local", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ tipo: "descricao", campos, cartaz, marcacoes: marcacoes.map((m) => m.nome), categorias }),
+            signal: sinal,
+        });
+        if (!(res.headers.get("content-type") ?? "").includes("application/json")) return null;
+        const r = (await res.json()) as { ok: boolean; html?: string; tags?: string[]; categories?: string[]; erro?: string };
+        if (!r.ok || !r.html?.trim()) {
+            if (r.erro) console.warn(`Rascunho sem o Claude, vale o montado na página: ${r.erro}`);
+            return null;
+        }
+        const porNome = new Map(marcacoes.map((m) => [comparavel(m.nome), m.id]));
+        const tags = [...new Set((r.tags ?? []).map((n) => porNome.get(comparavel(n))).filter((id): id is string => !!id))];
+        const escolhidas = [...new Set((r.categories ?? []).filter((id) => categorias.includes(id)))].slice(0, 2);
+        return { html: r.html.trim(), tags, categorias: escolhidas };
+    } catch {
+        return null;
+    }
+}

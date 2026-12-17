@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { motion } from "motion/react";
 import { Image01 } from "@untitledui/icons";
 import { TextEditor, useEditorContext } from "@/components/base/text-editor/text-editor";
 import { EditorButton } from "@/components/base/text-editor/text-editor-button";
@@ -54,7 +55,7 @@ const InserirImagem = () => {
             <input
                 ref={arquivo}
                 type="file"
-                accept="image/png,image/jpeg"
+                accept="image/png,image/jpeg,image/webp"
                 className="hidden"
                 onChange={async (e) => {
                     const file = e.target.files?.[0];
@@ -111,9 +112,29 @@ interface DescricaoRicaProps {
     /** Texto de apoio abaixo do campo, quando não há erro. */
     hint?: string;
     className?: string;
+    /**
+     * Enquanto o texto é reescrito (EVT-190): a caixa recua, apagada e fora de foco, e não recebe clique nem
+     * foco. O texto de antes continua ali, só deixa de disputar a leitura com o aviso que vai por cima.
+     */
+    ocupado?: boolean;
+    /** O que fica por cima da caixa, dentro dela: o aviso do rascunho e o botão de refazer. */
+    sobreACaixa?: ReactNode;
+    /**
+     * O modelo do que se espera ali, desenhado em cinza na caixa vazia (EVT-204). Dica, e nunca texto: ele some
+     * na primeira letra e some de vez quando o `placeholder` de uma linha basta. A área de escrita ganha a altura
+     * dele — a mesma cheia e vazia, senão a caixa encolheria embaixo de quem acabou de digitar.
+     */
+    modelo?: ReactNode;
+    /** Ao montar, a caixa entra de apagada e fora de foco para nítida (texto novo chegando, EVT-190). */
+    revelar?: boolean;
 }
 
-export function DescricaoRica({ label, valor, onChange, placeholder, isRequired, erro, hint, className }: DescricaoRicaProps) {
+export function DescricaoRica({ label, valor, onChange, placeholder, isRequired, erro, hint, className, ocupado = false, sobreACaixa, modelo, revelar = false }: DescricaoRicaProps) {
+    // React 18 não tem a prop `inert`: vai por atributo. Bloqueia clique, foco e leitor de tela de uma vez.
+    const caixaRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        caixaRef.current?.toggleAttribute("inert", ocupado);
+    }, [ocupado]);
     return (
         <TextEditor.Root
             content={valor}
@@ -133,10 +154,23 @@ export function DescricaoRica({ label, valor, onChange, placeholder, isRequired,
                     resize: { enabled: true, alwaysPreserveAspectRatio: true, minWidth: 80, minHeight: 40, directions: ["top-left", "top-right", "bottom-left", "bottom-right"] },
                 });
             }}
-            placeholder={placeholder}
+            // Com o modelo desenhado na caixa, a dica de uma linha sairia por baixo dele.
+            placeholder={modelo ? "" : placeholder}
             className={cx("flex min-w-0 flex-1 flex-col gap-1.5", className)}
             inputClassName={cx(
                 "min-h-40 resize-y rounded-none rounded-b-lg bg-transparent px-3.5 pt-2 pb-3 shadow-none ring-0 focus:ring-0",
+                // A altura do modelo, cheia ou vazia: na altura de sempre ele aparecia pela metade, com barra de
+                // rolagem numa caixa onde ainda não há o que rolar.
+                modelo && "min-h-70",
+                // Só a área de texto tem teto, 400 px como no editor do Backstage local; passou disso, rola por dentro
+                // e a barra de formatação fica parada em cima. Puxar a alça também para nos 400 px.
+                "max-h-100 overflow-y-auto",
+                // A seleção do DS é 10% da cor de marca, que neste tema é neutra e some no fundo. Fica a do navegador,
+                // a mesma dos outros campos da página.
+                "selection:bg-[color:Highlight] selection:text-[color:HighlightText]",
+                // Parágrafo separado do seguinte por um respiro de 12 px; título de seção ("Para quem é") com mais
+                // espaço antes, para abrir um bloco novo; itens de lista mais juntos.
+                "[&>*+*]:mt-3 [&>*+h2]:mt-5 [&>*+h3]:mt-5 [&_li+li]:mt-1",
                 // Mesmo visual do recorte do banner (Cropper do DS): contorno de 2 px em utility-brand-600 e alças
                 // quadradas brancas de 12 px com borda de 2 px. Aparecem ao passar o mouse ou com a imagem selecionada.
                 "[&_[data-resize-container]]:my-3 [&_[data-resize-wrapper]]:max-w-full [&_[data-resize-wrapper]_img]:h-auto! [&_[data-resize-wrapper]_img]:max-w-full",
@@ -149,16 +183,38 @@ export function DescricaoRica({ label, valor, onChange, placeholder, isRequired,
             )}
         >
             <TextEditor.Label isRequired={isRequired}>{label}</TextEditor.Label>
-            <div
-                className={cx(
-                    "flex flex-col overflow-hidden rounded-lg bg-primary shadow-xs ring-1 ring-primary transition duration-100 ease-linear ring-inset focus-within:ring-2 focus-within:ring-brand",
-                    erro && "ring-error_subtle focus-within:ring-error",
-                )}
-            >
-                <div className="border-b border-secondary px-2 py-1.5">
-                    <Barra />
-                </div>
-                <TextEditor.Content />
+            {/* A revelação pega a caixa inteira, a barra junto; o rótulo fica de fora. */}
+            <div className="relative isolate">
+                <motion.div
+                    initial={revelar ? { opacity: 0.3, filter: "blur(8px)" } : false}
+                    animate={{ opacity: 1, filter: "blur(0px)" }}
+                    // Devagar de propósito: a troca rápida passa despercebida. Um segundo é o tempo de notar o texto novo.
+                    transition={{ duration: 1.1, ease: "easeOut" }}
+                >
+                    <div ref={caixaRef} className={cx("transition-[opacity,filter] duration-500 ease-out", ocupado && "opacity-30 blur-[4px]")}>
+                        <div
+                            className={cx(
+                                "flex flex-col overflow-hidden rounded-lg bg-primary shadow-xs ring-1 ring-primary transition duration-100 ease-linear ring-inset focus-within:ring-2 focus-within:ring-brand",
+                                erro && "ring-error_subtle focus-within:ring-error",
+                            )}
+                        >
+                            <div className="border-b border-secondary px-2 py-1.5">
+                                <Barra />
+                            </div>
+                            {/* O modelo é desenhado por baixo do texto, com o mesmo respiro da primeira linha:
+                                dica, e não conteúdo. Sem clique e fora do leitor de tela, como qualquer dica. */}
+                            <div className="relative">
+                                {modelo && (!valor.trim() || valor.trim() === "<p></p>") && (
+                                    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 px-3.5 pt-2 pb-3">
+                                        {modelo}
+                                    </div>
+                                )}
+                                <TextEditor.Content />
+                            </div>
+                        </div>
+                    </div>
+                </motion.div>
+                {sobreACaixa}
             </div>
             {erro ? <p className="text-sm text-error-primary">{erro}</p> : hint ? <p className="text-sm text-tertiary">{hint}</p> : null}
         </TextEditor.Root>

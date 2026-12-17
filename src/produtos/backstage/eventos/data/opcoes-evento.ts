@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { lerDoc, salvar, slugificar, type OpcaoDaOrganizacao, type OpcoesDeEventoDaOrganizacao, type Organizacao } from "@/plataforma";
 import { lerOrganizacoes, useOrganizacaoAtual, type OrganizacaoComEventos } from "../../organizacoes/data/organizacao-atual";
+import { CAMPEONATOS_DO_BRASIL, TIMES_DO_BRASIL } from "./futebol-do-brasil";
 
 /* ------------------------------------------------------------------ */
 /*  Listas da criação de evento                                        */
@@ -9,8 +10,9 @@ import { lerOrganizacoes, useOrganizacaoAtual, type OrganizacaoComEventos } from
 /*  atraso, para a tela tratar carregando e erro como fará de verdade. */
 /*                                                                     */
 /*  Times, campeonatos, programas de membros e políticas são da        */
-/*  organização em contexto (EVT-132): um conjunto neutro, sem nome de */
-/*  clube, mais o que os eventos dela já usam e o que ela acrescentou  */
+/*  organização em contexto (EVT-132): o padrão (times e campeonatos   */
+/*  do futebol brasileiro, EVT-187; programa e políticas neutros),     */
+/*  mais o que os eventos dela já usam e o que ela acrescentou         */
 /*  (gravado na organização, `opcoesDeEvento`).                        */
 /* ------------------------------------------------------------------ */
 
@@ -20,6 +22,8 @@ export interface Opcao {
     supportingText?: string;
     /** Ícone do item, mostrado na lista e no campo depois de escolher (ex.: classificação indicativa). */
     icon?: import("react").FC;
+    /** Outros nomes que a busca também acha, sem aparecer na lista (ex.: "Brasileirão"). */
+    termos?: string;
 }
 
 export interface OpcoesEvento {
@@ -35,21 +39,26 @@ export interface OpcoesEvento {
 /** Listas que a organização completa com as suas opções. */
 export type ListaDaOrganizacao = keyof OpcoesDeEventoDaOrganizacao;
 
-/** Padrão de toda organização, sem nome de clube nem de outra organização. */
+/** Padrão de toda organização: o futebol brasileiro inteiro (EVT-187) e o resto neutro, sem nome de outra organização. */
 const SIMULADO: OpcoesEvento = {
-    campeonatos: [
-        { id: "campeonato-estadual", label: "Campeonato estadual" },
-        { id: "campeonato-nacional", label: "Campeonato nacional" },
-        { id: "copa-nacional", label: "Copa nacional" },
-        { id: "amistoso", label: "Amistoso" },
+    campeonatos: CAMPEONATOS_DO_BRASIL,
+    // O time da casa é a própria organização (entra em `opcoesDaOrganizacao`), antes dos clubes do ranking da CBF.
+    times: [{ id: "a-definir", label: "A definir" }, ...TIMES_DO_BRASIL],
+    // Fictícios, sem nome de clube nem de organização (EVT-188). Em produção vêm do back-end.
+    programasMembros: [
+        { id: "socio-torcedor", label: "Sócio Torcedor" },
+        { id: "clube-de-vantagens", label: "Clube de Vantagens" },
+        { id: "assinatura-premium", label: "Assinatura Premium" },
+        { id: "fa-clube-oficial", label: "Fã-clube Oficial" },
     ],
-    // O time da casa é a própria organização (entra em `opcoesDaOrganizacao`); os adversários, ela acrescenta.
-    times: [{ id: "a-definir", label: "A definir" }],
-    programasMembros: [{ id: "programa-da-organizacao", label: "Programa de membros da organização" }],
     moedas: [
-        { id: "BRL", label: "Real (R$)", supportingText: "BRL" },
+        { id: "BRL", label: "Real brasileiro (R$)", supportingText: "BRL" },
         { id: "USD", label: "Dólar americano (US$)", supportingText: "USD" },
         { id: "EUR", label: "Euro (€)", supportingText: "EUR" },
+        // As outras três do Backstage local, na mesma ordem (EVT-192).
+        { id: "MXN", label: "Peso mexicano (MX$)", supportingText: "MXN" },
+        { id: "UYU", label: "Peso uruguaio ($U)", supportingText: "UYU" },
+        { id: "GBP", label: "Libra esterlina (£)", supportingText: "GBP" },
     ],
     politicas: [
         { id: "politica-padrao", label: "Política padrão da organização" },
@@ -70,7 +79,8 @@ const SIMULADO: OpcoesEvento = {
 
 /**
  * Nomes das opções da lista fixa de antes (até 21/11/2026). Só dão nome a um id que um evento da
- * própria organização já gravou; nunca entram como opção numa organização que não os usou.
+ * própria organização já gravou; nunca entram como opção numa organização que não os usou. Os times
+ * daqui que estão no ranking da CBF têm o mesmo id lá ("bahia", "botafogo") e não se repetem.
  */
 const ROTULOS_ANTIGOS: Record<string, string> = {
     "brasileirao-2026": "Brasileirão 2026",
@@ -86,6 +96,7 @@ const ROTULOS_ANTIGOS: Record<string, string> = {
     "socio-botafogo": "Sócio Botafogo",
     "socio-bahia": "Sócio Bahia",
     "programa-exemplo": "Programa de membros (exemplo)",
+    "programa-da-organizacao": "Programa de membros da organização",
 };
 
 /** Id sem nome conhecido vira um rótulo legível ("time-da-casa" → "Time da casa"). */
@@ -109,7 +120,10 @@ export function opcoesDaOrganizacao(org: OrganizacaoComEventos | undefined): Pic
             usadas.times.push(e.partida.mandanteId, e.partida.visitanteId);
             if (e.partida.campeonatoId) usadas.campeonatos.push(e.partida.campeonatoId);
             if (e.partida.programaMembrosId) usadas.programasMembros.push(e.partida.programaMembrosId);
+            usadas.programasMembros.push(...(e.partida.programasMembrosIds ?? []));
         }
+        if (e.programaMembrosId) usadas.programasMembros.push(e.programaMembrosId);
+        usadas.programasMembros.push(...(e.programasMembrosIds ?? []));
         if (e.avancado?.politicaId) usadas.politicas.push(e.avancado.politicaId);
     }
     const montar = (lista: ListaDaOrganizacao, extras: Opcao[] = []): Opcao[] => {
@@ -213,9 +227,9 @@ const LOCAIS_SIMULADOS: LocalEncontrado[] = [
 
 const semAcento = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-/** Chamada simulada à API de busca de endereço: a partir de 2 letras, por nome do local ou cidade. */
+/** Chamada simulada à API de busca de endereço: a partir de 3 letras (CEV-25), por nome do local ou cidade. */
 export const buscarLocais = (q: string) =>
     new Promise<LocalEncontrado[]>((resolve) => {
         const termo = semAcento(q.trim());
-        setTimeout(() => resolve(termo.length < 2 ? [] : LOCAIS_SIMULADOS.filter((l) => semAcento(`${l.nome} ${l.cidade}`).includes(termo)).slice(0, 6)), 300);
+        setTimeout(() => resolve(termo.length < 3 ? [] : LOCAIS_SIMULADOS.filter((l) => semAcento(`${l.nome} ${l.cidade}`).includes(termo)).slice(0, 6)), 300);
     });

@@ -97,8 +97,10 @@ export function useTagsDoEvento(entrada: EntradaDasTags) {
         }
         let valendo = true;
         const inicio = Date.now();
+        // Sem campo aberto (Criar e editar evento), capa nova é leitura nova: os campos que ainda são da leitura
+        // entram em "lendo" na hora, enquanto o Claude lê a imagem, e não só quando a busca começa (EVT-195).
         // Com o campo aberto ainda vazio, o banner é lido em silêncio e entra na busca quando ele for escrito.
-        if (atual.current.entrada.texto.trim()) setEstado({ status: "lendo", banner: true });
+        if (atual.current.entrada.texto.trim() || atual.current.entrada.semTextoAberto) setEstado({ status: "lendo", banner: true });
         const { banner, recorte } = atual.current.entrada;
         const leitura = exportarRecorte(banner!, recorte!).then(lerBanner, () => null);
         leituraDoBanner.current = leitura;

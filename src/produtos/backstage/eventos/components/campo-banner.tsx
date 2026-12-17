@@ -1,5 +1,6 @@
-import { useId, useRef, useState, useSyncExternalStore, type SyntheticEvent } from "react";
-import { Crop01, ImageUp, Plus, RefreshCw01, Star01, Trash01 } from "@untitledui/icons";
+import { useCallback, useRef, useState, useSyncExternalStore, type SyntheticEvent } from "react";
+import { ChevronLeft, ChevronRight, Copy01, Crop01, ImageUp, Lock01, PlayCircle, Plus, Trash01, XClose } from "@untitledui/icons";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Heading as AriaHeading } from "react-aria-components";
 import { centerCrop, makeAspectCrop, type PercentCrop } from "react-image-crop";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
@@ -7,19 +8,25 @@ import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { CloseButton } from "@/components/base/buttons/close-button";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
+import { Surgir } from "@/components/foundations/transicao";
 import { Cropper } from "@/components/shared-assets/image-cropper/cropper";
 import { cx } from "@/utils/cx";
+import { toast } from "sonner";
 import { CampoDeParticulas, useCorDeParticulas } from "../../components/campo-de-particulas";
+import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
 
 /*
- * Banners do evento (EVT-79 a EVT-82, EVT-164): vários, o primeiro é o principal (vira a capa). Enviar abre o modal de recorte do DS (o `Cropper` de
- * shared-assets/image-cropper, no layout do exemplo `image-crop-modal` do Untitled UI) com a
- * proporção fixa do banner, 4:5. A prévia mostra só a parte recortada; "Ajustar recorte" reabre.
+ * Banner e galeria "Fotos e vídeos" do evento (EVT-79 a EVT-82, EVT-185, EVT-191), copiados do Backstage local: a
+ * capa e até oito fotos ou vídeos. Foto passa pelo enquadrar (o `Cropper` de shared-assets/image-cropper, no layout
+ * do exemplo `image-crop-modal` do Untitled UI) com a proporção fixa do pôster, 3:4 (CEV-39); vídeo entra inteiro.
  */
 
-/** Proporção do banner: largura ÷ altura (1080 × 1350). */
-export const PROPORCAO_BANNER = 1080 / 1350;
-const SAIDA = { largura: 1080, altura: 1350, qualidade: 0.85 };
+/** Proporção do pôster: largura ÷ altura, 3:4 (1080 × 1440, CEV-39). Até 14/12/2026 era 4:5 (1080 × 1350). */
+export const PROPORCAO_BANNER = 3 / 4;
+const SAIDA = { largura: 1080, altura: 1440, qualidade: 0.85 };
+
+/** Recorte da imagem inteira: é como os banners já gravados voltam para a edição. */
+const ehInteiro = (r: Recorte) => r.x === 0 && r.y === 0 && r.width === 100 && r.height === 100;
 
 export interface ImagemDoBanner {
     nome: string;
@@ -43,26 +50,46 @@ export function useBannerNaColuna(): boolean {
     );
 }
 
-/** Gera o banner recortado (JPEG 1080 × 1350) para gravar no evento. */
-export async function exportarRecorte(img: ImagemDoBanner, r: Recorte): Promise<string> {
+/** Gera o banner recortado (JPEG 1080 × 1440; as fotos da galeria, 720 × 960) para gravar no evento. */
+export async function exportarRecorte(img: ImagemDoBanner, r: Recorte, saida: typeof SAIDA = SAIDA): Promise<string> {
     const imagem = new Image();
     imagem.src = img.url;
     await imagem.decode();
     const iw = imagem.naturalWidth;
     const ih = imagem.naturalHeight;
+    let sx = (r.x / 100) * iw;
+    let sy = (r.y / 100) * ih;
+    let sw = (r.width / 100) * iw;
+    let sh = (r.height / 100) * ih;
+    // Recorte fora de 3:4 (um banner 4:5 de antes, voltando inteiro): centraliza um 3:4 dentro dele, sem esticar.
+    if (Math.abs(sw / sh - PROPORCAO_BANNER) > 0.01) {
+        if (sw / sh > PROPORCAO_BANNER) {
+            const largura = sh * PROPORCAO_BANNER;
+            sx += (sw - largura) / 2;
+            sw = largura;
+        } else {
+            const altura = sw / PROPORCAO_BANNER;
+            sy += (sh - altura) / 2;
+            sh = altura;
+        }
+    }
     const canvas = document.createElement("canvas");
-    canvas.width = SAIDA.largura;
-    canvas.height = SAIDA.altura;
-    canvas
-        .getContext("2d")
-        ?.drawImage(imagem, (r.x / 100) * iw, (r.y / 100) * ih, (r.width / 100) * iw, (r.height / 100) * ih, 0, 0, SAIDA.largura, SAIDA.altura);
-    return canvas.toDataURL("image/jpeg", SAIDA.qualidade);
+    canvas.width = saida.largura;
+    canvas.height = saida.altura;
+    canvas.getContext("2d")?.drawImage(imagem, sx, sy, sw, sh, 0, 0, saida.largura, saida.altura);
+    return canvas.toDataURL("image/jpeg", saida.qualidade);
 }
 
-/** A parte recortada, preenchendo uma moldura 4:5 (a moldura e o recorte têm a mesma proporção). */
+/**
+ * A parte recortada, preenchendo uma moldura 3:4 (a moldura e o recorte têm a mesma proporção). A imagem
+ * inteira de um banner já gravado, que pode ser 4:5, preenche a moldura centralizada, sem esticar.
+ */
 function ImagemRecortada({ imagem, recorte, className }: { imagem: ImagemDoBanner; recorte: Recorte; className?: string }) {
     return (
-        <div className={cx("relative aspect-[4/5] overflow-hidden bg-primary_alt", className)}>
+        <div className={cx("relative aspect-[3/4] overflow-hidden bg-primary_alt", className)}>
+            {ehInteiro(recorte) ? (
+                <img src={imagem.url} alt="" draggable={false} className="absolute inset-0 size-full object-cover" />
+            ) : (
             <img
                 src={imagem.url}
                 alt=""
@@ -75,234 +102,449 @@ function ImagemRecortada({ imagem, recorte, className }: { imagem: ImagemDoBanne
                     top: `${(-recorte.y / recorte.height) * 100}%`,
                 }}
             />
+            )}
         </div>
     );
 }
 
-/** Um banner do evento: a imagem enviada e a parte dela que vale (EVT-81). */
+/**
+ * Uma peça do evento: a imagem enviada e a parte dela que vale (EVT-81). Na galeria "Fotos e vídeos" (EVT-191)
+ * a peça também pode ser um vídeo, que entra inteiro: `imagem` guarda o nome e o endereço do arquivo.
+ */
 export interface BannerDoEvento {
     imagem: ImagemDoBanner;
     recorte: Recorte;
+    video?: boolean;
 }
 
-/** Até 5 banners por evento (EVT-164): o banco do protótipo guarda as imagens no navegador. */
-export const MAXIMO_DE_BANNERS = 5;
+/** Até 8 peças na galeria, além da capa, como no Backstage local (EVT-191). */
+export const MAXIMO_NA_GALERIA = 8;
+export const MAXIMO_DA_FOTO_MB = 10;
+const MAXIMO_DO_VIDEO_MB = 100;
+
+/** Formatos aceitos no banner e no mapa (EVT-63): PNG, JPG e WebP. */
+export const TIPOS_DE_IMAGEM = ["image/png", "image/jpeg", "image/webp"];
+export const ACEITA_IMAGEM = TIPOS_DE_IMAGEM.join(",");
+export const FORMATOS_DE_IMAGEM = "PNG, JPG ou WebP";
+/** O que a capa precisa ser, dito na tela antes do seletor abrir (EVT-197). */
+export const REQUISITOS_DO_BANNER = `Proporção 3x4, a partir de 1080 × 1440 px. ${FORMATOS_DE_IMAGEM}, até ${MAXIMO_DA_FOTO_MB} MB.`;
+/** Vídeos da galeria: MP4, WebM e MOV, como no Backstage local (EVT-191). */
+const TIPOS_DE_VIDEO = ["video/mp4", "video/webm", "video/quicktime"];
+const ACEITA_NA_GALERIA = [...TIPOS_DE_IMAGEM, ...TIPOS_DE_VIDEO].join(",");
+
+/** O banco do protótipo vive no navegador: as fotos da galeria gravam menores que a capa (EVT-191). */
+export const SAIDA_DA_GALERIA = { largura: 720, altura: 960, qualidade: 0.8 };
+
+const RECORTE_INTEIRO: Recorte = { unit: "%", x: 0, y: 0, width: 100, height: 100 };
 
 interface CampoBannerProps {
-    /** Banners na ordem; o primeiro é o principal, que vira a capa (EVT-164). */
-    banners: BannerDoEvento[];
-    onChange: (banners: BannerDoEvento[]) => void;
-    /** Recusa formatos fora de PNG e JPG (EVT-63). */
+    /** O banner (capa) do evento: o que a leitura automática das tags olha. */
+    capa: BannerDoEvento | null;
+    onCapa: (capa: BannerDoEvento | null) => void;
+    /** Fotos e vídeos depois da capa, na ordem (EVT-191). */
+    galeria: BannerDoEvento[];
+    onGaleria: (galeria: BannerDoEvento[]) => void;
+    /** Recusa formatos fora de PNG, JPG e WebP na capa (EVT-63). */
     validar: (file: File) => boolean;
+    /** Endereço da página do evento, sem o https (CEV-07): aparece em cima do pôster quando há nome e categoria. */
+    endereco?: string;
+    /** Abaixo do desktop (EVT-80): o pôster pequeno e centralizado, com a galeria embaixo na largura da coluna. */
+    compacto?: boolean;
 }
 
-/** Imagem em edição no modal. Cancelar uma imagem nova descarta; cancelar um ajuste mantém o anterior. */
-interface Edicao {
+/** Peça escolhida e ainda não guardada: as fotos passam pelo enquadrar antes; vídeo entra direto. */
+interface PecaNova {
     imagem: ImagemDoBanner;
-    recorte?: Recorte;
-    /** Índice do banner que muda (ajuste ou troca) ou "novo", para acrescentar no fim. */
-    alvo: number | "novo";
+    video?: boolean;
+}
+interface Pendente {
+    destino: "capa" | "galeria";
+    /** Na galeria: a posição da peça trocada; sem ela, as novas entram no fim. */
+    troca?: number;
+    pecas: PecaNova[];
 }
 
-/** Nome do banner na tela e para leitor de tela: o primeiro é o principal. */
-const nomeDoBanner = (i: number) => (i === 0 ? "Banner principal" : `Banner ${i + 1}`);
+/** O quadro passa de uma peça para outra deslizando, como no Backstage; com "reduzir movimento", só esmaece. */
+const DESLIZE = {
+    entra: (direcao: number) => ({ x: direcao < 0 ? "-100%" : "100%" }),
+    centro: { x: "0%" },
+    sai: (direcao: number) => ({ x: direcao < 0 ? "100%" : "-100%" }),
+};
+const ESMAECE = { entra: { opacity: 0 }, centro: { opacity: 1 }, sai: { opacity: 0 } };
 
 /**
- * Lista de banners (EVT-164): qual está em foco, o seletor de arquivo, o modal de recorte e as ações
- * (acrescentar, trocar, ajustar, remover e tornar principal). O desktop e o celular usam o mesmo.
+ * O pôster do evento copiado do Backstage local (EVT-79, EVT-80, EVT-185, EVT-191): o endereço da página em cima,
+ * quando já existe (CEV-07), e o quadro 3:4. Vazio, o quadro inteiro é o botão de envio sobre as partículas.
+ * Com capa, o quadro é prévia (não controle) e passa pelas peças com as setas; embaixo, o nome do arquivo com
+ * trocar e remover, e a galeria "Fotos e vídeos", com a capa na frente.
  */
-function useBanners({ banners, onChange, validar }: CampoBannerProps) {
-    const [selecionado, setSelecionado] = useState(0);
-    const atual = Math.min(selecionado, Math.max(0, banners.length - 1));
-    const [edicao, setEdicao] = useState<Edicao | null>(null);
-    const entrada = useRef<HTMLInputElement>(null);
-    // Para onde vai o arquivo escolhido no seletor: o banner em foco (trocar) ou um novo.
-    const destino = useRef<number | "novo">("novo");
-    const podeAcrescentar = banners.length < MAXIMO_DE_BANNERS;
+export function CampoBanner({ capa, onCapa, galeria, onGaleria, validar, endereco, compacto = false }: CampoBannerProps) {
+    const reduzir = useReducedMotion();
+    const pecas = capa ? [capa, ...galeria] : [];
+    const [quadro, setQuadro] = useState(0);
+    const [direcao, setDirecao] = useState(1);
+    // Tirar a peça que estava no quadro volta para a última que sobrou.
+    const atual = Math.min(quadro, Math.max(0, pecas.length - 1));
+    const peca = pecas[atual];
+    const ehCapa = atual === 0;
+    const [pendente, setPendente] = useState<Pendente | null>(null);
+    const [recusa, setRecusa] = useState<string | null>(null);
+    const [removerCapa, setRemoverCapa] = useState(false);
+    const [sobreOQuadro, setSobreOQuadro] = useState(false);
+    const entradaDaCapa = useRef<HTMLInputElement>(null);
+    const entradaDaGaleria = useRef<HTMLInputElement>(null);
+    const trocando = useRef<number | undefined>(undefined);
 
-    const receber = (file: File, alvo: number | "novo") => {
+    const irPara = (i: number) => {
+        if (i === atual) return;
+        setDirecao(i > atual ? 1 : -1);
+        setQuadro(i);
+    };
+    const passar = (passo: number) => {
+        setDirecao(passo);
+        setQuadro(atual + passo);
+    };
+    // O vídeo no quadro toca mudo e em loop, com os controles do navegador; com "reduzir movimento", parado.
+    const tocar = useCallback(
+        (v: HTMLVideoElement | null) => {
+            if (!v) return;
+            v.muted = true;
+            if (!reduzir) void v.play().catch(() => {});
+        },
+        [reduzir],
+    );
+
+    const receberCapa = (file: File) => {
         if (!validar(file)) return;
-        setEdicao({ imagem: { nome: file.name, url: URL.createObjectURL(file) }, alvo });
+        setPendente({ destino: "capa", pecas: [{ imagem: { nome: file.name, url: URL.createObjectURL(file) } }] });
     };
-    const abrirSeletor = (alvo: number | "novo") => {
-        destino.current = alvo;
-        entrada.current?.click();
+    const guardarNaGaleria = (prontas: BannerDoEvento[], troca?: number) => {
+        if (troca !== undefined) {
+            onGaleria(galeria.map((g, i) => (i === troca ? prontas[0] : g)));
+            return;
+        }
+        onGaleria([...galeria, ...prontas]);
+        irPara(1 + galeria.length);
     };
-    const ajustar = () => {
-        const b = banners[atual];
-        if (b) setEdicao({ imagem: b.imagem, recorte: b.recorte, alvo: atual });
+    // Trocando, cabe uma; somando, o que falta para as oito. A primeira recusa vira a linha embaixo da galeria.
+    const receberNaGaleria = (files: FileList | File[]) => {
+        const troca = trocando.current;
+        trocando.current = undefined;
+        const espaco = troca !== undefined ? 1 : MAXIMO_NA_GALERIA - galeria.length;
+        const novas: PecaNova[] = [];
+        let primeiraRecusa: string | null = null;
+        for (const file of Array.from(files)) {
+            const foto = TIPOS_DE_IMAGEM.includes(file.type);
+            const video = TIPOS_DE_VIDEO.includes(file.type);
+            let motivo: string | null = null;
+            if (novas.length >= espaco) motivo = `Cabem oito peças. ${file.name} ficou de fora.`;
+            else if (!foto && !video) motivo = `${file.name} não é foto nem vídeo.`;
+            else if (file.size > (video ? MAXIMO_DO_VIDEO_MB : MAXIMO_DA_FOTO_MB) * 1024 * 1024) motivo = `${file.name} passou do tamanho máximo.`;
+            if (motivo) {
+                primeiraRecusa ??= motivo;
+                continue;
+            }
+            novas.push({ imagem: { nome: file.name, url: URL.createObjectURL(file) }, video: video || undefined });
+        }
+        setRecusa(primeiraRecusa);
+        if (novas.length === 0) return;
+        if (novas.some((n) => !n.video)) setPendente({ destino: "galeria", troca, pecas: novas });
+        else guardarNaGaleria(novas.map((n) => ({ ...n, recorte: RECORTE_INTEIRO })), troca);
     };
-    const remover = () => {
-        onChange(banners.filter((_, i) => i !== atual));
-        setSelecionado(Math.max(0, atual - 1));
+    const abrirGaleria = (troca?: number) => {
+        trocando.current = troca;
+        entradaDaGaleria.current?.click();
     };
-    // Tornar principal leva o banner para o primeiro lugar; os outros seguem na mesma ordem.
-    const tornarPrincipal = () => {
-        if (atual === 0) return;
-        onChange([banners[atual], ...banners.filter((_, i) => i !== atual)]);
-        setSelecionado(0);
+    const trocar = () => (ehCapa ? entradaDaCapa.current?.click() : abrirGaleria(atual - 1));
+    const remover = (i: number) => {
+        if (i === 0) {
+            setRemoverCapa(true);
+            return;
+        }
+        onGaleria(galeria.filter((_, k) => k !== i - 1));
+        setRecusa(null);
     };
 
-    const seletor = (
-        <input
-            ref={entrada}
-            type="file"
-            accept="image/png,image/jpeg"
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) receber(file, destino.current);
-                e.target.value = "";
+    const fotosPendentes = pendente?.pecas.filter((n) => !n.video) ?? [];
+    const modal = pendente && (
+        <ModalDeEnquadrar
+            key={fotosPendentes.map((n) => n.imagem.url).join()}
+            fotos={fotosPendentes.map((n) => n.imagem)}
+            titulo={pendente.destino === "capa" ? "Enquadrar o banner" : fotosPendentes.length > 1 ? "Enquadrar as fotos" : "Enquadrar a foto"}
+            onCancelar={() => setPendente(null)}
+            onConcluir={(recortes) => {
+                let k = 0;
+                const prontas = pendente.pecas.map((n) => ({ ...n, recorte: n.video ? RECORTE_INTEIRO : recortes[k++] }));
+                if (pendente.destino === "capa") {
+                    onCapa(prontas[0]);
+                    setDirecao(-1);
+                    setQuadro(0);
+                } else guardarNaGaleria(prontas, pendente.troca);
+                setPendente(null);
             }}
         />
     );
-    const modal = edicao && (
-        <ModalDeRecorte
-            key={edicao.imagem.url}
-            imagem={edicao.imagem}
-            recorteInicial={edicao.recorte}
-            onCancelar={() => setEdicao(null)}
-            onAplicar={(r) => {
-                const novo = { imagem: edicao.imagem, recorte: r };
-                if (edicao.alvo === "novo") {
-                    onChange([...banners, novo]);
-                    setSelecionado(banners.length);
-                } else {
-                    const alvo = edicao.alvo;
-                    onChange(banners.map((b, i) => (i === alvo ? novo : b)));
-                }
-                setEdicao(null);
-            }}
-        />
-    );
-    // Ações do banner em foco. "Tornar principal" só aparece fora do primeiro.
-    const acoes = (
-        <>
-            <ButtonUtility icon={Crop01} color="tertiary" size="sm" tooltip="Ajustar recorte" onClick={ajustar} />
-            {atual > 0 && <ButtonUtility icon={Star01} color="tertiary" size="sm" tooltip="Tornar principal" onClick={tornarPrincipal} />}
-            <ButtonUtility icon={RefreshCw01} color="tertiary" size="sm" tooltip="Trocar imagem" onClick={() => abrirSeletor(atual)} />
-            <ButtonUtility icon={Trash01} color="tertiary" size="sm" tooltip={`Remover ${nomeDoBanner(atual).toLowerCase()}`} onClick={remover} />
-        </>
-    );
-    const miniaturas = banners.length > 0 && (
-        <Miniaturas
-            banners={banners}
-            selecionado={atual}
-            onSelecionar={setSelecionado}
-            onAcrescentar={podeAcrescentar ? () => abrirSeletor("novo") : undefined}
-            onSoltar={podeAcrescentar ? (file) => receber(file, "novo") : undefined}
-        />
-    );
-    return { atual, banner: banners[atual], abrirSeletor, receber, ajustar, acoes, miniaturas, seletor, modal };
-}
 
-/**
- * Miniaturas dos banners, na ordem (EVT-164): clicar põe o banner em foco (na prévia e nas ações); o
- * primeiro é o principal. No fim, o quadro tracejado acrescenta outro banner, até o máximo.
- */
-function Miniaturas({
-    banners,
-    selecionado,
-    onSelecionar,
-    onAcrescentar,
-    onSoltar,
-}: {
-    banners: BannerDoEvento[];
-    selecionado: number;
-    onSelecionar: (i: number) => void;
-    onAcrescentar?: () => void;
-    onSoltar?: (file: File) => void;
-}) {
-    const [sobre, setSobre] = useState(false);
-    return (
-        <div role="group" aria-label="Banners do evento" className="flex flex-wrap gap-2">
-            {banners.map((b, i) => (
-                <button
-                    key={`${b.imagem.url}-${i}`}
-                    type="button"
-                    onClick={() => onSelecionar(i)}
-                    aria-label={nomeDoBanner(i)}
-                    aria-pressed={i === selecionado}
-                    className={cx(
-                        "w-12 shrink-0 cursor-pointer overflow-hidden rounded-lg ring-1 ring-secondary transition duration-100 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-                        i === selecionado ? "ring-2 ring-brand" : "opacity-70 hover:opacity-100",
-                    )}
-                >
-                    <ImagemRecortada imagem={b.imagem} recorte={b.recorte} />
-                </button>
-            ))}
-            {onAcrescentar && (
-                <button
-                    type="button"
-                    onClick={onAcrescentar}
-                    onDragOver={(e) => {
-                        e.preventDefault();
-                        setSobre(true);
-                    }}
-                    onDragLeave={() => setSobre(false)}
-                    onDrop={(e) => {
-                        e.preventDefault();
-                        setSobre(false);
-                        const file = e.dataTransfer.files[0];
-                        if (file) onSoltar?.(file);
-                    }}
-                    aria-label="Adicionar banner"
-                    title="Adicionar banner"
-                    className={cx(
-                        "flex aspect-[4/5] w-12 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-dashed border-primary text-fg-quaternary transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-                        sobre && "border-brand bg-primary_hover",
-                    )}
-                >
-                    <Plus className="size-5" aria-hidden="true" />
-                </button>
-            )}
-        </div>
-    );
-}
-
-/** Desktop: bloco 4:5 sem rótulo visível. Vazio, é o botão de envio sobre as partículas. */
-export function CampoBanner(props: CampoBannerProps) {
-    const { atual, banner, abrirSeletor, receber, ajustar, acoes, miniaturas, seletor, modal } = useBanners(props);
+    const nomeNoQuadro = ehCapa ? "Remover banner" : peca?.video ? "Remover vídeo" : "Remover imagem";
 
     return (
         <div className="flex flex-col gap-3">
-            {/* Sem rótulo visível na coluna: o bloco já diz o que é; o nome fica para leitor de tela. */}
+            {/* Sem rótulo visível na coluna: o quadro já diz o que é; o nome fica para leitor de tela. */}
             <span className="sr-only" id="banner-rotulo">
                 Banner
             </span>
-            {seletor}
-            {banner ? (
-                <>
-                    {/* A prévia também abre o ajuste: é o alvo maior. */}
-                    <button
-                        type="button"
-                        onClick={ajustar}
-                        aria-label={`Ajustar recorte do ${nomeDoBanner(atual).toLowerCase()}`}
-                        className="cursor-pointer overflow-hidden rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-                    >
-                        <ImagemRecortada imagem={banner.imagem} recorte={banner.recorte} />
-                    </button>
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="flex min-w-0 flex-col">
-                            <span className="text-sm font-semibold text-primary">{nomeDoBanner(atual)}</span>
-                            <span className="truncate text-sm text-tertiary">{banner.imagem.nome}</span>
+            <input
+                ref={entradaDaCapa}
+                type="file"
+                accept={ACEITA_IMAGEM}
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) receberCapa(file);
+                    e.target.value = "";
+                }}
+            />
+            <input
+                ref={entradaDaGaleria}
+                type="file"
+                multiple
+                accept={ACEITA_NA_GALERIA}
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(e) => {
+                    if (e.target.files?.length) receberNaGaleria(e.target.files);
+                    e.target.value = "";
+                }}
+            />
+            <div className={cx("flex flex-col gap-3", compacto && "mx-auto w-full max-w-45")}>
+                <div className="flex flex-col overflow-hidden rounded-2xl bg-primary_alt ring-1 ring-secondary ring-inset">
+                    <Surgir visivel={!!endereco}>{endereco && <EnderecoDaPagina endereco={endereco} />}</Surgir>
+                    {peca ? (
+                        // Soltar uma imagem no quadro troca o banner, como no Backstage.
+                        <div
+                            className={cx("relative aspect-[3/4] overflow-hidden", sobreOQuadro && "ring-2 ring-brand ring-inset")}
+                            onDragOver={(e) => {
+                                e.preventDefault();
+                                setSobreOQuadro(true);
+                            }}
+                            onDragLeave={() => setSobreOQuadro(false)}
+                            onDrop={(e) => {
+                                e.preventDefault();
+                                setSobreOQuadro(false);
+                                const file = e.dataTransfer.files[0];
+                                if (file) receberCapa(file);
+                            }}
+                        >
+                            <AnimatePresence initial={false} custom={direcao}>
+                                <motion.div
+                                    key={peca.imagem.url}
+                                    custom={direcao}
+                                    variants={reduzir ? ESMAECE : DESLIZE}
+                                    initial="entra"
+                                    animate="centro"
+                                    exit="sai"
+                                    transition={{ duration: 0.22, ease: [0.4, 0, 0.2, 1] }}
+                                    className="absolute inset-0"
+                                >
+                                    {peca.video ? (
+                                        <video ref={tocar} src={peca.imagem.url} className="size-full object-cover" controls loop muted playsInline />
+                                    ) : (
+                                        <ImagemRecortada imagem={peca.imagem} recorte={peca.recorte} />
+                                    )}
+                                </motion.div>
+                            </AnimatePresence>
+                            {pecas.length > 1 && (
+                                <>
+                                    <SetaDoQuadro lado="esquerda" onClick={() => passar(-1)} isDisabled={atual === 0} />
+                                    <SetaDoQuadro lado="direita" onClick={() => passar(1)} isDisabled={atual === pecas.length - 1} />
+                                    <span className="pointer-events-none absolute top-2 right-2 z-10 rounded-full bg-primary/80 px-2 py-0.5 text-sm font-medium text-secondary tabular-nums ring-1 ring-secondary backdrop-blur-sm">
+                                        {atual + 1} de {pecas.length}
+                                    </span>
+                                </>
+                            )}
+                        </div>
+                    ) : (
+                        <AreaDeEnvio compacto={compacto} onClique={() => entradaDaCapa.current?.click()} onSoltar={receberCapa} />
+                    )}
+                </div>
+                {/* Uma linha: o nome do arquivo e as duas ações da peça que está no quadro. */}
+                {peca && (
+                    <div className="flex min-w-0 items-center gap-1">
+                        <span className="min-w-0 flex-1 truncate text-sm text-tertiary" title={peca.imagem.nome}>
+                            {peca.imagem.nome}
                         </span>
-                        <div className="flex shrink-0 items-center gap-1">{acoes}</div>
+                        <div className="flex shrink-0 items-center">
+                            <ButtonUtility
+                                size="xs"
+                                color="tertiary"
+                                icon={ImageUp}
+                                tooltip={ehCapa ? "Trocar banner" : peca.video ? "Trocar vídeo" : "Trocar imagem"}
+                                onClick={trocar}
+                            />
+                            <ButtonUtility size="xs" color="tertiary" icon={Trash01} tooltip={nomeNoQuadro} onClick={() => remover(atual)} />
+                        </div>
                     </div>
-                    {miniaturas}
-                </>
-            ) : (
-                <AreaDeEnvio onClique={() => abrirSeletor("novo")} onSoltar={(file) => receber(file, "novo")} />
+                )}
+            </div>
+
+            {/* A galeria: o que vem depois da capa na página do evento. Só com capa, porque sem ela não há página a completar. */}
+            {capa && (
+                <section aria-labelledby="galeria-titulo" className="flex flex-col gap-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                        <h3 id="galeria-titulo" className="text-sm font-semibold text-primary">
+                            Fotos e vídeos
+                        </h3>
+                        <span className="text-sm text-quaternary tabular-nums">
+                            {galeria.length}/{MAXIMO_NA_GALERIA}
+                        </span>
+                    </div>
+                    <ul className="grid grid-cols-4 gap-2">
+                        {pecas.map((p, i) => (
+                            <li key={`${p.imagem.url}-${i}`} className="group/peca relative aspect-square min-w-0">
+                                <button
+                                    type="button"
+                                    onClick={() => irPara(i)}
+                                    aria-current={i === atual}
+                                    aria-label={`Ver ${p.imagem.nome} no quadro`}
+                                    className={cx(
+                                        "relative block size-full cursor-pointer overflow-hidden rounded-lg ring-1 ring-secondary transition-shadow duration-100 hover:ring-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+                                        i === atual && "ring-2 ring-brand",
+                                    )}
+                                >
+                                    {p.video ? (
+                                        <>
+                                            <video src={p.imagem.url} className="size-full object-cover" muted playsInline preload="metadata" />
+                                            <PlayCircle className="pointer-events-none absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-base-white drop-shadow-md" aria-hidden="true" />
+                                        </>
+                                    ) : (
+                                        <ImagemRecortada imagem={p.imagem} recorte={p.recorte} className="absolute inset-x-0 top-1/2 -translate-y-1/2" />
+                                    )}
+                                    {/* Qual delas é a capa: a única que não conta para as oito. */}
+                                    {i === 0 && (
+                                        <span className="absolute inset-x-0 bottom-0 bg-primary/80 text-center text-sm leading-5 font-medium text-secondary backdrop-blur-sm">
+                                            Capa
+                                        </span>
+                                    )}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => remover(i)}
+                                    aria-label={i === 0 ? "Remover banner" : `Remover ${p.imagem.nome}`}
+                                    className="absolute -top-1.5 -right-1.5 grid size-5 cursor-pointer place-items-center rounded-full bg-primary text-fg-secondary opacity-0 ring-1 ring-secondary transition-opacity duration-100 group-hover/peca:opacity-100 hover:text-fg-error-primary focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring [@media(hover:none)]:opacity-100"
+                                >
+                                    <XClose className="size-3" aria-hidden="true" />
+                                </button>
+                            </li>
+                        ))}
+                        {galeria.length < MAXIMO_NA_GALERIA && (
+                            <li className="aspect-square min-w-0">
+                                <BotaoDeSomar onClique={() => abrirGaleria()} onSoltar={receberNaGaleria} />
+                            </li>
+                        )}
+                    </ul>
+                    {/* Os tetos ficam numa linha (o mínimo de texto aqui é 14 px); uma recusa toma o lugar dela. */}
+                    <p id="galeria-dica" aria-live="polite" className={cx("text-sm", recusa ? "text-error-primary" : "text-tertiary")}>
+                        {recusa ?? `Fotos até ${MAXIMO_DA_FOTO_MB} MB e vídeos até ${MAXIMO_DO_VIDEO_MB} MB.`}
+                    </p>
+                </section>
             )}
             {modal}
+            <ModalDeConfirmacao
+                aberto={removerCapa}
+                titulo="Remover banner?"
+                descricao="O banner deixará de ser exibido neste evento. Você pode adicionar outro depois."
+                confirmar="Remover"
+                destrutiva
+                icone={Trash01}
+                onConfirmar={() => {
+                    onCapa(null);
+                    setQuadro(0);
+                    setRemoverCapa(false);
+                }}
+                onFechar={() => setRemoverCapa(false)}
+            />
         </div>
     );
 }
 
-/** Estado vazio: o bloco inteiro é o botão de envio, sobre o campo de partículas. Aceita arrastar. */
-function AreaDeEnvio({ onClique, onSoltar }: { onClique: () => void; onSoltar: (file: File) => void }) {
+/** As setas do quadro, sobre a imagem, como no Backstage; somem na primeira e na última peça. */
+function SetaDoQuadro({ lado, onClick, isDisabled }: { lado: "esquerda" | "direita"; onClick: () => void; isDisabled: boolean }) {
+    const Icone = lado === "esquerda" ? ChevronLeft : ChevronRight;
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            disabled={isDisabled}
+            aria-label={lado === "esquerda" ? "Imagem anterior" : "Próxima imagem"}
+            className={cx(
+                "absolute top-1/2 z-10 grid size-7 -translate-y-1/2 cursor-pointer place-items-center rounded-full bg-primary/80 text-fg-secondary ring-1 ring-secondary backdrop-blur-sm transition-opacity duration-100 hover:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:pointer-events-none disabled:opacity-0",
+                lado === "esquerda" ? "left-2" : "right-2",
+            )}
+        >
+            <Icone className="size-4" aria-hidden="true" />
+        </button>
+    );
+}
+
+/** A célula de somar da galeria: abre o seletor (várias de uma vez) e aceita arrastar. */
+function BotaoDeSomar({ onClique, onSoltar }: { onClique: () => void; onSoltar: (files: FileList) => void }) {
+    const [sobre, setSobre] = useState(false);
+    return (
+        <button
+            type="button"
+            onClick={onClique}
+            onDragOver={(e) => {
+                e.preventDefault();
+                setSobre(true);
+            }}
+            onDragLeave={() => setSobre(false)}
+            onDrop={(e) => {
+                e.preventDefault();
+                setSobre(false);
+                if (e.dataTransfer.files.length) onSoltar(e.dataTransfer.files);
+            }}
+            aria-label="Adicionar foto ou vídeo"
+            aria-describedby="galeria-dica"
+            className={cx(
+                "flex size-full cursor-pointer items-center justify-center rounded-lg border border-dashed border-secondary bg-secondary text-fg-quaternary transition-colors duration-100 hover:border-brand hover:bg-secondary_hover hover:text-fg-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+                sobre && "border-brand bg-secondary_hover text-fg-brand-primary",
+            )}
+        >
+            <Plus className="size-4" aria-hidden="true" />
+        </button>
+    );
+}
+
+/** O endereço que a pessoa vai divulgar, só leitura, com Copiar (CEV-07). */
+function EnderecoDaPagina({ endereco }: { endereco: string }) {
+    const corte = endereco.lastIndexOf("/") + 1;
+    const copiar = () => {
+        navigator.clipboard
+            .writeText(`https://${endereco}`)
+            .then(() => toast.success("Link copiado."))
+            .catch(() => toast.error("Não deu para copiar. Selecione o endereço e copie."));
+    };
+    return (
+        <div className="flex h-10 items-center gap-2 border-b border-secondary bg-primary pr-1 pl-3">
+            <Lock01 className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+            <p className="min-w-0 flex-1 truncate text-sm text-tertiary" title={`https://${endereco}`}>
+                <span className="sr-only">Endereço da página: </span>
+                {endereco.slice(0, corte)}
+                <span className="font-medium text-primary">{endereco.slice(corte)}</span>
+            </p>
+            <ButtonUtility icon={Copy01} color="tertiary" size="sm" tooltip="Copiar link" onClick={copiar} />
+        </div>
+    );
+}
+
+/**
+ * Estado vazio: o pôster inteiro é o botão de envio, sobre o campo de partículas, e aceita arrastar. No
+ * compacto, só o ícone e o convite, como no celular da especificação.
+ */
+function AreaDeEnvio({ compacto, onClique, onSoltar }: { compacto: boolean; onClique: () => void; onSoltar: (file: File) => void }) {
     const [sobre, setSobre] = useState(false);
     const [emFoco, setEmFoco] = useState(false);
     // 40% menos opacas que o valor anterior do banner (0,22 e 0,2), para o texto ler melhor.
@@ -331,148 +573,76 @@ function AreaDeEnvio({ onClique, onSoltar }: { onClique: () => void; onSoltar: (
             aria-labelledby="banner-rotulo"
             aria-describedby="banner-dica"
             className={cx(
-                "group relative isolate flex aspect-[4/5] w-full cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl bg-primary_alt p-6 text-center transition-colors duration-250 ease-out motion-reduce:transition-none",
-                "hover:bg-primary_hover/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
-                sobre && "bg-primary_hover/10 ring-2 ring-brand",
+                "group relative isolate flex aspect-[3/4] w-full cursor-pointer flex-col items-center justify-center overflow-hidden text-center transition-colors duration-250 ease-out motion-reduce:transition-none",
+                compacto ? "gap-2 p-4" : "gap-3 p-6",
+                "hover:bg-primary_hover/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring",
+                sobre && "bg-primary_hover/10 ring-2 ring-brand ring-inset",
             )}
         >
             <CampoDeParticulas cor={cor} densidade={1.5} escala={2} className="absolute inset-0 -z-10 size-full" />
-            <span className="flex size-12 items-center justify-center rounded-full bg-primary shadow-xs ring-1 ring-secondary ring-inset">
-                <ImageUp className="size-6 text-fg-secondary" aria-hidden="true" />
+            <span className="flex size-10 items-center justify-center rounded-full bg-primary shadow-xs ring-1 ring-secondary ring-inset">
+                <ImageUp className="size-5 text-fg-secondary" aria-hidden="true" />
             </span>
             <span className="flex flex-col gap-1">
-                <span className="text-sm font-semibold text-primary">Clique para enviar o banner</span>
-                <span className="text-sm text-tertiary">ou arraste a imagem para cá</span>
+                <span className="text-sm font-semibold text-primary">Clique para adicionar um banner</span>
+                {!compacto && <span className="text-sm text-tertiary">ou arraste a imagem para cá</span>}
             </span>
-            <span id="banner-dica" className="flex flex-col text-sm text-tertiary">
-                <span>PNG ou JPG</span>
-                <span>1080 × 1350 px</span>
-            </span>
-        </button>
-    );
-}
-
-/**
- * Celular e telas médias (EVT-80): a versão do desktop, enxuta. Uma caixa sem padding, com o banner
- * pequeno (4:5) à esquerda e o texto à direita, centralizado na altura. Vazia, a caixa inteira é o
- * botão de envio, sobre o mesmo campo de partículas do desktop.
- */
-export function CampoBannerCompacto(props: CampoBannerProps) {
-    const { atual, banner, abrirSeletor, receber, ajustar, acoes, miniaturas, seletor, modal } = useBanners(props);
-
-    return (
-        <div className="flex flex-col gap-3">
-            {seletor}
-            {banner ? (
-                <div className={CAIXA}>
-                    <button
-                        type="button"
-                        onClick={ajustar}
-                        aria-label={`Ajustar recorte do ${nomeDoBanner(atual).toLowerCase()}`}
-                        className="w-24 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring"
-                    >
-                        <ImagemRecortada imagem={banner.imagem} recorte={banner.recorte} />
-                    </button>
-                    <div className="flex min-w-0 flex-1 items-center gap-1 pr-2 pl-4">
-                        <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="text-sm font-semibold text-primary">{nomeDoBanner(atual)}</span>
-                            <span className="truncate text-sm text-tertiary">{banner.imagem.nome}</span>
-                        </span>
-                        {acoes}
-                    </div>
-                </div>
-            ) : (
-                <CaixaDeEnvio titulo="Enviar o banner" dica="PNG ou JPG, 1080 × 1350 px" onClique={() => abrirSeletor("novo")} onSoltar={(file) => receber(file, "novo")} />
-            )}
-            {miniaturas}
-            {modal}
-        </div>
-    );
-}
-
-/** Caixa enxuta do banner (EVT-80): sem padding, ícone num quadro 4:5 à esquerda e o texto à direita. */
-const CAIXA = "relative isolate flex w-full items-stretch overflow-hidden rounded-2xl bg-primary_alt ring-1 ring-secondary ring-inset";
-
-/**
- * Envio de imagem vazio, na caixa enxuta do banner (EVT-80): a caixa inteira é o botão, sobre o campo de
- * partículas, e aceita arrastar. É o único desenho de envio de imagem da criação: o banner no celular e o
- * mapa usam esta caixa (antes o mapa usava a área de envio genérica, com outro desenho).
- */
-export function CaixaDeEnvio({ titulo, dica, onClique, onSoltar }: { titulo: string; dica: string; onClique: () => void; onSoltar: (file: File) => void }) {
-    const id = useId();
-    const [sobre, setSobre] = useState(false);
-    const [emFoco, setEmFoco] = useState(false);
-    const corPadrao = useCorDeParticulas({ escuro: 0.132, claro: 0.12 });
-    // No hover, o vermelho da marca do AFTER DS, como no banner do desktop (EVT-79).
-    const cor = emFoco || sobre ? "#ff271a" : corPadrao;
-    return (
-        <button
-            type="button"
-            onClick={onClique}
-            onPointerEnter={() => setEmFoco(true)}
-            onPointerLeave={() => setEmFoco(false)}
-            onDragOver={(e) => {
-                e.preventDefault();
-                setSobre(true);
-            }}
-            onDragLeave={() => setSobre(false)}
-            onDrop={(e) => {
-                e.preventDefault();
-                setSobre(false);
-                const file = e.dataTransfer.files[0];
-                if (file) onSoltar(file);
-            }}
-            aria-labelledby={`${id}-titulo`}
-            aria-describedby={`${id}-dica`}
-            className={cx(
-                CAIXA,
-                "cursor-pointer text-left transition-colors duration-250 ease-out hover:bg-primary_hover/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring motion-reduce:transition-none",
-                sobre && "bg-primary_hover/10 ring-2 ring-brand",
-            )}
-        >
-            {/* Partículas na caixa toda, sumindo para a direita, onde fica o texto. */}
-            <CampoDeParticulas
-                cor={cor}
-                densidade={1.5}
-                escala={2}
-                className="absolute inset-0 -z-10 size-full [mask-image:linear-gradient(to_right,black_0%,black_25%,transparent_80%)]"
-            />
-            <span className="flex aspect-[4/5] w-24 shrink-0 items-center justify-center">
-                <span className="flex size-10 items-center justify-center rounded-full bg-primary shadow-xs ring-1 ring-secondary ring-inset">
-                    <ImageUp className="size-5 text-fg-secondary" aria-hidden="true" />
-                </span>
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-4 py-3">
-                <span id={`${id}-titulo`} className="text-sm font-semibold text-primary">
-                    {titulo}
-                </span>
-                <span id={`${id}-dica`} className="text-sm text-tertiary">
-                    {dica}
-                </span>
+            {/* O que o arquivo precisa ser, antes de abrir o seletor: é aqui que o produtor decide se o dele
+                serve (reunião de 16/12 com a Viviane). A medida mínima vem da capa gravada, 1080 × 1440. */}
+            <span id="banner-dica" className={cx("text-sm text-tertiary", compacto && "sr-only")}>
+                {REQUISITOS_DO_BANNER}
             </span>
         </button>
     );
 }
 
-/** Modal de recorte do DS (layout de `image-crop-modal`), com a proporção travada em 4:5. */
-function ModalDeRecorte({
-    imagem,
-    recorteInicial,
+/** O maior recorte 3:4 possível, centralizado: o ponto de partida de cada foto. */
+function recorteCentral(largura: number, altura: number): Recorte {
+    return centerCrop(makeAspectCrop({ unit: "%", width: 100 }, PROPORCAO_BANNER, largura, altura), largura, altura);
+}
+
+/**
+ * Enquadrar, com os textos do Backstage local (EVT-191): "Enquadrar o banner", "Enquadrar a foto" ou "Enquadrar as
+ * fotos" quando vêm várias de uma vez. Cada foto guarda o próprio recorte 3:4 (o recorte do DS, de arrastar a
+ * área; o zoom e o giro do Backstage ficaram de fora). Com várias, as setas e as miniaturas levam de uma à outra,
+ * e Concluir guarda todas; a que não foi aberta fica com o recorte central.
+ */
+function ModalDeEnquadrar({
+    fotos,
+    titulo,
     onCancelar,
-    onAplicar,
+    onConcluir,
 }: {
-    imagem: ImagemDoBanner;
-    recorteInicial?: Recorte;
+    fotos: ImagemDoBanner[];
+    titulo: string;
     onCancelar: () => void;
-    onAplicar: (r: Recorte) => void;
+    onConcluir: (recortes: Recorte[]) => void;
 }) {
-    const [recorte, setRecorte] = useState<Recorte | undefined>(recorteInicial);
+    const [recortes, setRecortes] = useState<(Recorte | undefined)[]>(() => fotos.map(() => undefined));
+    const [i, setI] = useState(0);
+    const [concluindo, setConcluindo] = useState(false);
+    const foto = fotos[i];
+    const varias = fotos.length > 1;
+    const mudar = (r: Recorte) => setRecortes((a) => a.map((x, k) => (k === i ? r : x)));
 
-    // Imagem nova: começa no maior recorte 4:5 possível, centralizado.
     const aoCarregar = (e: SyntheticEvent<HTMLImageElement>) => {
-        if (recorteInicial) return;
+        if (recortes[i]) return;
         const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-        setRecorte(centerCrop(makeAspectCrop({ unit: "%", width: 100 }, PROPORCAO_BANNER, w, h), w, h));
+        mudar(recorteCentral(w, h));
+    };
+    const concluir = async () => {
+        setConcluindo(true);
+        const prontos = await Promise.all(
+            fotos.map(async (f, k) => {
+                const r = recortes[k];
+                if (r) return r;
+                const img = new Image();
+                img.src = f.url;
+                await img.decode();
+                return recorteCentral(img.naturalWidth, img.naturalHeight);
+            }),
+        );
+        onConcluir(prontos);
     };
 
     return (
@@ -487,26 +657,56 @@ function ModalDeRecorte({
                             <FeaturedIcon color="gray" size="md" theme="modern" icon={Crop01} className="max-sm:hidden" />
                             <div className="z-10 flex flex-col gap-0.5 pr-8">
                                 <AriaHeading slot="title" className="text-md font-semibold text-primary">
-                                    Recortar banner
+                                    {titulo}
                                 </AriaHeading>
-                                <p className="text-sm text-tertiary">Arraste a área para escolher o que aparece. O banner fica em 1080 × 1350 px.</p>
+                                <p className="flex gap-3 text-sm text-tertiary">
+                                    <span>Proporção 3:4</span>
+                                    {varias && (
+                                        <span className="tabular-nums">
+                                            {i + 1} de {fotos.length}
+                                        </span>
+                                    )}
+                                </p>
                             </div>
                         </div>
                         <div className="h-5 w-full" />
-                        <div className="flex justify-center px-4 sm:px-6">
-                            <Cropper aspect={PROPORCAO_BANNER} crop={recorte} keepSelection minWidth={40} onChange={(_pixel, percent) => setRecorte(percent)}>
-                                <Cropper.Img src={imagem.url} alt={imagem.nome} onLoad={aoCarregar} className="max-h-[55vh] w-auto" />
+                        <div className="flex items-center justify-center gap-2 px-4 sm:px-6">
+                            {varias && <ButtonUtility icon={ChevronLeft} color="tertiary" size="sm" tooltip="Foto anterior" isDisabled={i === 0} onClick={() => setI(i - 1)} />}
+                            <Cropper key={foto.url} aspect={PROPORCAO_BANNER} crop={recortes[i]} keepSelection minWidth={40} onChange={(_pixel, percent) => mudar(percent)}>
+                                <Cropper.Img src={foto.url} alt={foto.nome} onLoad={aoCarregar} className="max-h-[50vh] w-auto" />
                             </Cropper>
+                            {varias && (
+                                <ButtonUtility icon={ChevronRight} color="tertiary" size="sm" tooltip="Próxima foto" isDisabled={i === fotos.length - 1} onClick={() => setI(i + 1)} />
+                            )}
                         </div>
+                        {varias && (
+                            <div className="flex flex-wrap justify-center gap-2 px-4 pt-4 sm:px-6">
+                                {fotos.map((f, k) => (
+                                    <button
+                                        key={f.url}
+                                        type="button"
+                                        onClick={() => setI(k)}
+                                        aria-label={`Ir para ${f.nome}`}
+                                        aria-current={k === i}
+                                        className={cx(
+                                            "w-10 shrink-0 cursor-pointer overflow-hidden rounded-md ring-1 ring-secondary transition-shadow duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring",
+                                            k === i ? "ring-2 ring-brand" : "opacity-70 hover:opacity-100",
+                                        )}
+                                    >
+                                        <img src={f.url} alt="" className="aspect-[3/4] size-full object-cover" />
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                         <div className="z-10 flex flex-col pt-6 pb-4 sm:pt-8 sm:pb-6">
                             <div className="w-full border-t border-secondary max-md:hidden" />
                             <div className="h-4 w-full max-md:hidden sm:h-6" />
                             <div className="flex flex-1 flex-col-reverse gap-3 px-4 sm:flex-row sm:justify-end sm:px-6">
-                                <Button color="secondary" size="md" onClick={onCancelar}>
+                                <Button color="secondary" size="md" onClick={onCancelar} isDisabled={concluindo}>
                                     Cancelar
                                 </Button>
-                                <Button color="primary" size="md" isDisabled={!recorte} onClick={() => recorte && onAplicar(recorte)}>
-                                    Aplicar recorte
+                                <Button color="primary" size="md" isLoading={concluindo} showTextWhileLoading onClick={concluir}>
+                                    Concluir
                                 </Button>
                             </div>
                         </div>

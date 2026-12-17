@@ -1,0 +1,133 @@
+import { useSyncExternalStore } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Input } from "@/components/base/input/input";
+import type { LocalEncontrado } from "../data/opcoes-evento";
+
+/*
+ * Código SEFAZ (EVT-202, reunião de 16/12 com a Viviane): o formulário antigo perguntava isto e o novo tinha
+ * deixado de perguntar. Sem o código, a venda do evento não é associada ao registro do estado — e quem descobre
+ * é o produtor, depois.
+ *
+ * A pergunta só aparece quando o local escolhido é em Salvador, porque só ali ela tem resposta. Perguntar sempre
+ * seria um campo em branco em todo evento do país, e um campo em branco que ninguém entende é um campo que
+ * ninguém preenche nem onde importa.
+ */
+
+/** A largura do campo ao lado do endereço, e o respiro entre os dois. */
+const LARGURA = "14rem";
+const RESPIRO = "1rem";
+
+/** A partir do `md` o campo cabe ao lado do endereço; abaixo disso ele desce. */
+const LADO_A_LADO = "(min-width: 48rem)";
+
+function assinar(aviso: () => void) {
+    const consulta = globalThis.matchMedia?.(LADO_A_LADO);
+    if (!consulta) return () => {};
+    consulta.addEventListener("change", aviso);
+    return () => consulta.removeEventListener("change", aviso);
+}
+
+/**
+ * Se o código cabe ao lado do endereço.
+ *
+ * É o `md` do Tailwind lido em JavaScript, e existe porque a animação precisa saber disso: ao lado, o campo entra
+ * abrindo a largura e empurrando o endereço; embaixo, abrindo a altura. Movimento se escreve em estilo inline,
+ * que não tem `md:`, então quem decide é daqui. `useSyncExternalStore`, e não um efeito: o valor certo já vale na
+ * primeira renderização, senão um evento que abre em Salvador nasceria com a medida errada e a corrigiria depois
+ * de pintar.
+ */
+export const useLadoALado = () => useSyncExternalStore(assinar, () => globalThis.matchMedia?.(LADO_A_LADO).matches ?? false, () => false);
+
+/** Regra do produto: a cidade do local é Salvador. A reunião falou em "Bahia"; ficou a cidade, como no Backstage. */
+export const localEmSalvador = (local: LocalEncontrado | null) => !!local && /(^|[\s,])salvador([\s,]|$)/i.test(local.cidade);
+
+/**
+ * O código da SEFAZ, para quem vende em Salvador.
+ *
+ * Entra em dois tempos: primeiro o endereço encolhe para o lado, abrindo espaço, e só depois o campo aparece
+ * nele. Os dois ao mesmo tempo seriam um campo caindo do nada em cima de um layout que ainda está se mexendo;
+ * em dois tempos vê-se de onde o espaço veio. Sair é o inverso. Empilhado, o que abre é a altura, porque é para
+ * baixo que o espaço existe. Quem pede menos movimento recebe só o aparecer.
+ */
+export function CampoSefaz({
+    valor,
+    onChange,
+    local,
+    isDisabled = false,
+    somenteLeitura = false,
+}: {
+    valor: string;
+    onChange: (valor: string) => void;
+    /** O local escolhido, que é quem decide se a pergunta existe. */
+    local: LocalEncontrado | null;
+    isDisabled?: boolean;
+    /**
+     * O evento já está registrado na SEFAZ: o código não muda, porque do outro lado existe uma venda registrada
+     * no estado. Fica à vista e selecionável — sumir seria esconder o que o produtor pode precisar copiar.
+     */
+    somenteLeitura?: boolean;
+}) {
+    const reduzir = useReducedMotion();
+    const ladoALado = useLadoALado();
+
+    /* As duas medidas vão nos dois casos: se a tela cruzar o `md` com o campo aberto, a que não vale é zerada
+       em vez de ficar presa no estilo inline. */
+    const aberto = ladoALado ? { width: LARGURA, marginLeft: RESPIRO, height: "auto", opacity: 1 } : { width: "100%", marginLeft: 0, height: "auto", opacity: 1 };
+    const fechado = ladoALado ? { width: 0, marginLeft: 0, height: "auto", opacity: 0 } : { width: "100%", marginLeft: 0, height: 0, opacity: 0 };
+    /* Sem movimento, o campo já nasce do tamanho final e só aparece. */
+    const de = reduzir ? { ...aberto, opacity: 0 } : fechado;
+
+    const entrar =
+        reduzir || !ladoALado
+            ? { duration: 0.2, ease: "easeOut" as const }
+            : {
+                  width: { duration: 0.2, ease: "easeOut" as const },
+                  marginLeft: { duration: 0.2, ease: "easeOut" as const },
+                  /* Só depois de o espaço existir. */
+                  opacity: { duration: 0.15, delay: 0.2 },
+              };
+    const sair =
+        reduzir || !ladoALado
+            ? { duration: 0.2, ease: "easeIn" as const }
+            : {
+                  opacity: { duration: 0.12 },
+                  width: { duration: 0.2, ease: "easeIn" as const, delay: 0.1 },
+                  marginLeft: { duration: 0.2, ease: "easeIn" as const, delay: 0.1 },
+              };
+
+    return (
+        /* `initial={false}`: um evento que abre já com local em Salvador mostra o campo pronto. A animação é
+           para quem acabou de escolher o endereço. */
+        <AnimatePresence initial={false}>
+            {localEmSalvador(local) && (
+                <motion.div
+                    /* `overflow-hidden` é o que faz a abertura recortar o campo em vez de deixá-lo vazar. */
+                    className="w-full max-w-xs overflow-hidden"
+                    initial={de}
+                    animate={{ ...aberto, transition: entrar }}
+                    exit={{ ...de, transition: sair }}
+                >
+                    <Input
+                        id="codigo-sefaz"
+                        /* O rótulo recebe a linha e o respiro do título "Onde" ao lado: é o que põe os dois
+                           rótulos na mesma altura e, por consequência, as duas caixas na altura do endereço. */
+                        className="w-full md:w-56 md:gap-3 md:**:data-label:leading-7"
+                        /* A caixa cresce até a altura do cartão do local, que tem nome e endereço em duas
+                           linhas cortadas — por isso essa altura não varia. */
+                        wrapperClassName="md:h-[4.25rem]"
+                        label="Código SEFAZ"
+                        placeholder="Associe o código aqui"
+                        value={valor}
+                        onChange={onChange}
+                        isDisabled={isDisabled}
+                        isReadOnly={somenteLeitura}
+                        /* O "não dá para alterar" só é dito quando é verdade: na criação o campo está vazio e
+                           esperando, e avisar ali seria avisar de uma trava que ainda não existe. */
+                        tooltip={somenteLeitura ? "O código SEFAZ não pode ser alterado." : undefined}
+                        autoComplete="off"
+                    />
+                </motion.div>
+            )}
+        </AnimatePresence>
+    );
+}

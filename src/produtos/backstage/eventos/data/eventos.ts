@@ -3,6 +3,7 @@ import eventCover from "@/assets/event-cover.png";
 import { alterarStatusEvento, montarEvento, organizacaoDoEvento, type Evento as EventoBanco, type NovoEvento } from "@/plataforma";
 import { assinarBanco, lerBanco, salvar } from "@/plataforma/db";
 import { assinarOrganizacao, definirPadrao, ORGANIZACAO_PADRAO, organizacaoAtualId } from "../../organizacoes/data/organizacao-atual";
+import { proximaSessao } from "../../evento-recorrente/data/recorrencia";
 
 /**
  * Eventos da organização.
@@ -142,7 +143,8 @@ const doBanco = (e: EventoBanco): Evento =>
         produtor: e.produtora,
         cover: e.capa || eventCover,
         status: e.status,
-        data: e.data,
+        // Recorrente: a data que aparece e ordena a lista é a da próxima sessão (REC-02).
+        data: e.recorrencia ? (proximaSessao(e)?.inicio ?? e.data) : e.data,
         // Local e cidade separados por vírgula, como numa frase (UI-TXT-010).
         local: e.cidade ? `${e.local}, ${e.cidade}` : e.local,
     });

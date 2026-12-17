@@ -19,6 +19,8 @@ const PT_BR = {
         "O evento nasce em rascunho na organização {organizacao}. Publique quando estiver pronto para vender.",
     subtituloSemOrganizacao: "O evento nasce em rascunho. Publique quando estiver pronto para vender.",
     sugestaoDeNome: "{mandante} x {visitante}",
+    /** Futebol com campeonato (EVT-54). */
+    nomeComCampeonato: "{mandante} x {visitante} - {campeonato}",
     limparCampo: "Limpar {campo}",
     quantidadeMaxima: "Quantidade máxima: {limite}",
     imagemGrande: "Escolha uma imagem de até {maximo} KB para {campo}. A escolhida tem {tamanho} KB.",
@@ -31,12 +33,12 @@ const PT_BR = {
     trocaDeTipo: {
         pede: {
             futebol: "Futebol pede os times da partida.",
-            show: "Entretenimento pede a categoria; as tags são opcionais.",
+            show: "Show ou festa pede a categoria; o gênero e o que o público vai viver são opcionais.",
             esportivo: "Evento esportivo pede a modalidade, e as sessões viram largadas.",
         },
         guarda: {
             futebol: "Os times ficam guardados se você voltar para Futebol.",
-            show: "A categoria e as tags ficam guardadas se você voltar para Entretenimento.",
+            show: "A categoria e as tags ficam guardadas se você voltar para Show ou festa.",
             esportivo: "A modalidade fica guardada se você voltar para Evento esportivo.",
         },
         continua: "Nome, datas, local, descrição e banners continuam.",

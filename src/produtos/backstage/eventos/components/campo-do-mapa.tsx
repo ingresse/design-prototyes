@@ -1,0 +1,353 @@
+import { Fragment, useEffect, useRef, useState, type DragEvent, type FC } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Grid01, LinkExternal01, RefreshCw01, Trash01, UploadCloud02, XClose } from "@untitledui/icons";
+import { toast } from "sonner";
+import { Button as AriaButton } from "react-aria-components";
+import { Button } from "@/components/base/buttons/button";
+import { ButtonUtility } from "@/components/base/buttons/button-utility";
+import { Select } from "@/components/base/select/select";
+import { Surgir } from "@/components/foundations/transicao";
+import { cx } from "@/utils/cx";
+import { ACEITA_IMAGEM, FORMATOS_DE_IMAGEM, TIPOS_DE_IMAGEM } from "./campo-banner";
+
+/*
+ * Mapa do evento (EVT-184; um quadro só desde 17/12/2026, EVT-203, reunião de 16/12 com a Viviane).
+ *
+ * Antes eram dois cartões soltos, de altura qualquer, e o produtor só descobria o tamanho do mapa depois de
+ * mandar um que não coube. Agora o campo é um quadro só nos dois estados — vazio ele oferece as duas opções,
+ * cheio ele mostra o mapa —, do mesmo tamanho, porque escolher não troca o quadro, só o que está dentro dele.
+ *
+ * Enviar uma imagem ("uma imagem, sem escolher lugar") ou escolher um mapa de assentos já publicado da
+ * organização ("quem compra escolhe área ou assento"). A escolha do mapa de assentos vai abrir um slideout; até
+ * ele existir, a opção fica bloqueada (14/12/2026, pedido do Victor). Evento que já tem mapa de assentos segue
+ * mostrando a lista, fora do quadro: sem a gaveta, o que há para mostrar ali é um campo de escolha, não um mapa.
+ */
+
+export interface ImagemDoMapa {
+    nome: string;
+    url: string;
+    dataUrl: string;
+}
+
+export interface MapaDeAssentos {
+    id: string;
+    label: string;
+    supportingText?: string;
+}
+
+/** Onde se cadastram os mapas de assentos da organização. */
+const ROTA_DOS_MAPAS = "/backstage/ajustes/mapas";
+
+/** O que o arquivo precisa ser, dito na opção que pede arquivo: é ali que o produtor decide se o dele serve. */
+const REQUISITOS_DO_MAPA = `Imagem a partir de 930 × 600 px. ${FORMATOS_DE_IMAGEM}.`;
+
+/** Some junto com a opção; a linha é que fica, correndo para o lado vazio. */
+const ESMAECER = { duration: 0.12 };
+/** O encolher da opção recusada, que é o que leva a linha para o lado. */
+const ENCOLHER = { duration: 0.22, ease: "easeInOut" as const };
+
+export const lerComoDataUrl = (file: File) =>
+    new Promise<string>((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result));
+        r.onerror = reject;
+        r.readAsDataURL(file);
+    });
+
+export function CampoDoMapa({
+    tipo,
+    imagem,
+    mapaId,
+    mapas,
+    carregando,
+    erro,
+    onTipo,
+    onImagem,
+    onMapa,
+}: {
+    tipo: "imagem" | "assentos";
+    imagem: ImagemDoMapa | null;
+    mapaId: string;
+    mapas: MapaDeAssentos[];
+    carregando: boolean;
+    erro?: string;
+    onTipo: (tipo: "imagem" | "assentos") => void;
+    onImagem: (imagem: ImagemDoMapa | null) => void;
+    onMapa: (id: string) => void;
+}) {
+    const entrada = useRef<HTMLInputElement>(null);
+    const lista = useRef<HTMLDivElement>(null);
+    // Só depois de clicar em "Escolha ou cadastre um mapa" o cursor vai para a lista; abrir a edição não rouba o foco.
+    const focarLista = useRef(false);
+    /**
+     * O lado escolhido nesta sessão. Guardado no clique, e não deduzido do mapa que entrou: é ele que diz para
+     * onde a linha corre enquanto as opções saem, e nessa hora o mapa ainda não chegou. Nulo num evento que já
+     * abre com mapa — lá não houve escolha para animar.
+     */
+    const [escolha, setEscolha] = useState<"imagem" | "assentos" | null>(null);
+    /**
+     * Verdadeiro entre escolher um lado e as opções terminarem de sair.
+     *
+     * O mapa espera esse tempo para entrar: é o que põe uma coisa depois da outra — a opção recusada encolhe, a
+     * linha corre para o lado dela e só então o mapa aparece no espaço aberto. Sem isso os dois acontecem juntos
+     * e o mapa entra por cima das opções ainda saindo.
+     */
+    const [saindo, setSaindo] = useState(false);
+    const [sobre, setSobre] = useState(false);
+
+    const semEscolha = tipo === "imagem" && !imagem;
+    /** O mapa na tela, já sem as opções saindo: é quando o quadro toma o cartão. */
+    const mostrarMapa = tipo === "imagem" && !!imagem && !saindo;
+
+    const escolher = async (file: File) => {
+        if (!TIPOS_DE_IMAGEM.includes(file.type)) {
+            toast.error(`Escolha uma imagem ${FORMATOS_DE_IMAGEM} para o mapa.`);
+            return;
+        }
+        onImagem({ nome: file.name, url: URL.createObjectURL(file), dataUrl: await lerComoDataUrl(file) });
+    };
+
+    const abrirSeletor = () => entrada.current?.click();
+
+    const aoEscolherLado = (lado: "imagem" | "assentos") => {
+        setEscolha(lado);
+        setSaindo(true);
+        if (lado === "assentos") {
+            focarLista.current = true;
+            onTipo("assentos");
+            return;
+        }
+        abrirSeletor();
+    };
+
+    /* Arrastar uma imagem por cima do quadro é escolher o lado da imagem — inclusive para trocar a que já está
+       lá. Com um mapa de assentos vinculado não há o que trocar por arraste. */
+    const soltar = (e: DragEvent) => {
+        e.preventDefault();
+        setSobre(false);
+        if (tipo === "assentos") return;
+        const file = e.dataTransfer.files[0];
+        if (!file) return;
+        setEscolha("imagem");
+        /* Arrastar por cima de um mapa que já está lá não tem opção saindo: ali a troca é direta, e esperar
+           uma saída que não vem prenderia o mapa. */
+        if (semEscolha) setSaindo(true);
+        void escolher(file);
+    };
+
+    useEffect(() => {
+        if (tipo !== "assentos" || !focarLista.current) return;
+        focarLista.current = false;
+        lista.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    }, [tipo]);
+
+    return (
+        <div className="flex flex-col">
+            <input
+                ref={entrada}
+                type="file"
+                accept={ACEITA_IMAGEM}
+                className="sr-only"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void escolher(file);
+                }}
+            />
+
+            {/* O quadro, o mesmo cheio ou vazio. No estreito as opções empilham e ele cresce com elas; a altura
+                fixa só vale onde elas ficam lado a lado. Com mapa dentro, o `data-map-filled` faz o cartão da
+                seção abrir mão do padding e os 24 px que saem viram altura e largura. */}
+            {tipo !== "assentos" && (
+                <div
+                    className={cx(
+                        "relative flex w-full items-center justify-center overflow-hidden",
+                        "min-h-56 rounded-xl border bg-secondary sm:h-44 sm:min-h-0",
+                        "transition-[height] duration-200 motion-reduce:transition-none",
+                        semEscolha ? "border-dashed border-primary" : "border-solid border-primary",
+                        mostrarMapa && "rounded-2xl sm:h-56",
+                        sobre && "ring-2 ring-brand ring-inset",
+                    )}
+                    data-map-filled={mostrarMapa || undefined}
+                    onDragOver={(e) => {
+                        e.preventDefault();
+                        setSobre(true);
+                    }}
+                    onDragLeave={() => setSobre(false)}
+                    onDrop={soltar}
+                >
+                    <AnimatePresence initial={false} onExitComplete={() => setSaindo(false)}>
+                        {semEscolha && <EscolhaDoMapa key="escolha" onEscolher={aoEscolherLado} escolha={escolha} />}
+                    </AnimatePresence>
+
+                    {mostrarMapa && (
+                        <MapaEscolhido
+                            imagem={imagem!}
+                            aparecer={escolha !== null}
+                            onTrocar={abrirSeletor}
+                            onRemover={() => {
+                                onImagem(null);
+                                setEscolha(null);
+                            }}
+                        />
+                    )}
+                </div>
+            )}
+
+            {/* Mapa de assentos: os publicados da organização; cadastrar abre Mapas numa aba nova. */}
+            <Surgir visivel={tipo === "assentos"}>
+                <div className="flex flex-col gap-3">
+                    <div className="flex items-start gap-2">
+                        <div ref={lista} className="min-w-0 flex-1">
+                            <Select
+                                label="Mapa de assentos"
+                                placeholder={carregando ? "Carregando…" : "Escolha o mapa"}
+                                items={mapas}
+                                selectedKey={mapaId || null}
+                                onSelectionChange={(k) => k != null && onMapa(String(k))}
+                                isDisabled={carregando}
+                                isInvalid={!!erro}
+                                hint={erro ?? (mapas.length === 0 && !carregando ? "A organização ainda não tem mapa publicado." : undefined)}
+                            >
+                                {(item) => (
+                                    <Select.Item id={item.id} supportingText={item.supportingText}>
+                                        {item.label}
+                                    </Select.Item>
+                                )}
+                            </Select>
+                        </div>
+                        {/* Alinhado ao campo, abaixo do rótulo. */}
+                        <ButtonUtility
+                            icon={XClose}
+                            color="tertiary"
+                            size="sm"
+                            tooltip="Voltar às opções do mapa"
+                            className="mt-7"
+                            onClick={() => {
+                                onMapa("");
+                                onTipo("imagem");
+                                setEscolha(null);
+                            }}
+                        />
+                    </div>
+                    <Button color="link-color" size="sm" className="self-start" href={ROTA_DOS_MAPAS} target="_blank" rel="noreferrer" iconTrailing={LinkExternal01}>
+                        Cadastrar um mapa
+                    </Button>
+                </div>
+            </Surgir>
+        </div>
+    );
+}
+
+const OPCOES = [
+    { lado: "imagem" as const, icone: UploadCloud02, titulo: "Clique para enviar uma imagem", apoio: "Uma imagem, sem escolher lugar", medida: REQUISITOS_DO_MAPA },
+    { lado: "assentos" as const, icone: Grid01, titulo: "Escolha ou cadastre um mapa", apoio: "Quem compra escolhe área ou assento", medida: null, bloqueada: true },
+];
+
+/**
+ * O quadro vazio: a escolha entre uma imagem do espaço e um mapa com assentos, partida ao meio por um "ou".
+ *
+ * As duas à vista, do mesmo tamanho, porque a decisão não é de formato de arquivo — é decidir se quem compra vai
+ * só olhar o espaço ou apontar onde quer sentar, e isso muda o que o evento vende. Cada lado tem ícone, o que
+ * fazer e o que isso muda para quem compra; a segunda linha é a diferença de verdade entre as duas.
+ *
+ * Sair daqui é a primeira metade da troca: a opção recusada encolhe até sumir, a linha do meio corre para o lado
+ * dela e só então o mapa aparece no quadro. É o caminho da escolha desenhado.
+ */
+function EscolhaDoMapa({ onEscolher, escolha }: { onEscolher: (lado: "imagem" | "assentos") => void; escolha: "imagem" | "assentos" | null }) {
+    return (
+        <div className="flex size-full flex-col items-center justify-center p-2">
+            {/* Sem caixa nem contorno em cada opção: elas moram direto dentro do quadro, e o "ou" no meio já diz
+                que são duas, sem precisar de moldura (UI-VIS-019). */}
+            <div className="flex w-full flex-1 flex-col gap-2 sm:flex-row sm:items-stretch sm:gap-0">
+                {OPCOES.map(({ lado, icone: Icone, titulo, apoio, medida, bloqueada }, i) => (
+                    <Fragment key={lado}>
+                        {/* Deitado enquanto as duas estão empilhadas; em pé quando ficam lado a lado. Na saída
+                            ele é o último a sumir: a viagem dele é o que mostra qual lado ganhou. */}
+                        {i > 0 && (
+                            <motion.div
+                                aria-hidden="true"
+                                className="flex shrink-0 items-center justify-center gap-3 sm:flex-col sm:px-2"
+                                exit={{ opacity: 0, transition: { duration: 0.1, delay: escolha ? 0.16 : 0 } }}
+                            >
+                                <span className="h-px flex-1 bg-border-secondary sm:h-auto sm:w-px" />
+                                <span className="text-sm text-tertiary">ou</span>
+                                <span className="h-px flex-1 bg-border-secondary sm:h-auto sm:w-px" />
+                            </motion.div>
+                        )}
+
+                        {/* A vaga de cada opção, que é o que encolhe na saída: o `flexGrow` vai de 1 a 0 no lado
+                            recusado, e é assim que a linha do meio corre para o lado dele — sem saber se está
+                            deitada ou em pé, porque `grow` vale no eixo que o flex estiver usando. */}
+                        <motion.div
+                            className="flex min-h-0 min-w-0 flex-1 overflow-hidden"
+                            exit={
+                                escolha && escolha !== lado
+                                    ? { opacity: 0, flexGrow: 0, transition: { opacity: ESMAECER, flexGrow: ENCOLHER } }
+                                    : { opacity: 0, transition: ESMAECER }
+                            }
+                        >
+                            <AriaButton
+                                isDisabled={bloqueada}
+                                onPress={() => onEscolher(lado)}
+                                className={cx(
+                                    "flex size-full cursor-pointer flex-col items-center justify-center gap-3 rounded-lg px-4 py-4 text-center sm:py-6",
+                                    "outline-hidden transition-colors duration-100",
+                                    // O cartão da seção é claro; o passo de hover aqui é o da superfície de baixo.
+                                    "hover:bg-secondary_hover focus-visible:ring-2 focus-visible:ring-focus-ring",
+                                    "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent",
+                                )}
+                            >
+                                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary shadow-xs ring-1 ring-secondary ring-inset">
+                                    <Icone className="size-5 text-fg-secondary" aria-hidden="true" />
+                                </span>
+                                {/* Só um dos dois diz o que o arquivo precisa ser; sem essa reserva o lado mais
+                                    curto subiria e os dois ícones ficariam em alturas diferentes. */}
+                                <span className="flex flex-col gap-1 sm:min-h-16">
+                                    <span className="text-sm font-semibold text-primary">{titulo}</span>
+                                    <span className="text-sm text-tertiary">{apoio}</span>
+                                    {medida && <span className="text-sm text-quaternary">{medida}</span>}
+                                </span>
+                            </AriaButton>
+                        </motion.div>
+                    </Fragment>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+/**
+ * O mapa escolhido, dentro do mesmo quadro.
+ *
+ * O mapa ocupa a altura toda e guarda a proporção dele — recorte livre, sem travar proporção: travar obrigaria a
+ * cortar um mapa pronto. Encostado nas bordas, sem respiro e sem raio próprio: quem arredonda o canto é o
+ * `overflow-hidden` do quadro, e assim ele fica igual ao mapa da tela de compra, que também vai de ponta a ponta.
+ *
+ * Deitado, o nome e as ações ficam ao lado. Em pé não cabem: a imagem comeria a linha toda e sobraria uma tira
+ * para o nome — então o mapa fica em cima, da largura toda, e as informações embaixo. Por isso esta camada é
+ * absoluta só no largo; em pé fica em fluxo e o quadro cresce com ela.
+ */
+function MapaEscolhido({ imagem, aparecer, onTrocar, onRemover }: { imagem: ImagemDoMapa; aparecer: boolean; onTrocar: () => void; onRemover: () => void }) {
+    return (
+        <div
+            className={cx(
+                "flex w-full flex-col items-stretch sm:absolute sm:inset-0 sm:flex-row sm:items-center",
+                // O fade só roda quando o mapa acabou de ser escolhido: um evento que já abre com mapa mostra o
+                // quadro pronto, sem nada piscando no carregamento.
+                aparecer && "animate-in fade-in duration-200",
+            )}
+        >
+            <img src={imagem.url} alt="Pré-visualização do mapa" className="w-full object-contain sm:h-full sm:w-auto sm:max-w-full" />
+            <div className="flex w-full min-w-0 items-center gap-3 border-t border-secondary px-3 py-2 sm:w-auto sm:flex-1 sm:border-t-0 sm:px-4 sm:py-0">
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-primary">{imagem.nome}</span>
+                <span className="flex shrink-0 items-center gap-1 sm:pr-2">
+                    <ButtonUtility icon={RefreshCw01} color="tertiary" size="sm" tooltip="Trocar mapa" onClick={onTrocar} />
+                    <ButtonUtility icon={Trash01} color="tertiary" size="sm" tooltip="Remover mapa" onClick={onRemover} />
+                </span>
+            </div>
+        </div>
+    );
+}

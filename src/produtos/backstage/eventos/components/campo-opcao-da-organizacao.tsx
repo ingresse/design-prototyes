@@ -8,11 +8,15 @@ import type { Opcao } from "../data/opcoes-evento";
 /*  Campo de lista da organização (EVT-132)                            */
 /*                                                                     */
 /*  Escolhe numa lista (times, campeonatos, programas, políticas) e,   */
-/*  quando o que a pessoa digitou não está nela, oferece "Adicionar".  */
-/*  A opção nova é gravada na organização e volta nas próximas vezes.  */
+/*  com `onAdicionar`, quando o que a pessoa digitou não está nela,    */
+/*  oferece "Adicionar": a opção nova é gravada na organização e volta */
+/*  nas próximas vezes. Sem `onAdicionar`, só vale o que está na lista */
+/*  (times e campeonatos, que vêm do back-end, EVT-187).               */
 /* ------------------------------------------------------------------ */
 
 const NOVA = "__nova__";
+/** Linha "nada encontrado" da lista que não aceita opção nova: aparece, mas não se escolhe. */
+const NADA = "__nada__";
 
 /**
  * Erro no ComboBox e no Select do DS com o mesmo desenho do Input do DS: contorno `error_subtle` e, com foco,
@@ -24,13 +28,40 @@ export const CONTORNO_DE_ERRO =
 
 const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+/**
+ * Ordem da busca (EVT-187): primeiro o nome que começa com o que foi digitado, depois o que tem uma palavra
+ * começando assim, depois o resto (o apelido de `termos` conta como palavra). Dentro de cada grupo, a ordem
+ * da lista, que nos times é o ranking da CBF: "bot" traz Botafogo antes de Botafogo-SP.
+ */
+function buscar(opcoes: Opcao[], digitado: string): Opcao[] {
+    const q = semAcento(digitado);
+    const grau = (o: Opcao) => {
+        const nome = semAcento(o.label);
+        if (nome.startsWith(q)) return 0;
+        const palavras = `${nome} ${semAcento(o.termos ?? "")}`.split(/[\s-]+/);
+        if (palavras.some((p) => p.startsWith(q))) return 1;
+        return nome.includes(q) || semAcento(o.termos ?? "").includes(q) ? 2 : -1;
+    };
+    return opcoes
+        .map((o, i) => ({ o, i, g: grau(o) }))
+        .filter((x) => x.g >= 0)
+        .sort((a, b) => a.g - b.g || a.i - b.i)
+        .map((x) => x.o);
+}
+
 interface CampoOpcaoDaOrganizacaoProps {
     label: string;
     opcoes: Opcao[];
     valor: string;
     onChange: (id: string) => void;
-    /** Grava a opção nova na organização e devolve o id (ou `null` se não gravou). */
-    onAdicionar: (nome: string) => Promise<string | null>;
+    /** Grava a opção nova na organização e devolve o id (ou `null` se não gravou). Sem ele, só vale o que está na lista. */
+    onAdicionar?: (nome: string) => Promise<string | null>;
+    /** Lista fechada: a linha que aparece quando a busca não acha nada (ex.: "Nenhum time com esse nome."). */
+    nada?: string;
+    /** Sair do campo com texto que não virou opção acusa este erro na linha de apoio (EVT-176). */
+    erroSolto?: string;
+    /** Avisa a tela quando há texto que não virou opção, para ela segurar o envio (EVT-187). */
+    onSolto?: (solto: boolean) => void;
     placeholder?: string;
     hint?: string;
     erro?: string;
@@ -38,12 +69,17 @@ interface CampoOpcaoDaOrganizacaoProps {
     isDisabled?: boolean;
     /** Apagar o texto volta ao vazio (campo opcional). `false` em campo com padrão, como a política (EVT-68). */
     permiteVazio?: boolean;
+    /** Busca de time (EVT-176): a lista abre a partir de `minimo` letras e mostra até `maximo` opções. */
+    busca?: { minimo: number; maximo: number };
+    id?: string;
 }
 
-export function CampoOpcaoDaOrganizacao({ label, opcoes, valor, onChange, onAdicionar, placeholder, hint, erro, isRequired, isDisabled, permiteVazio = true }: CampoOpcaoDaOrganizacaoProps) {
+export function CampoOpcaoDaOrganizacao({ label, opcoes, valor, onChange, onAdicionar, nada, erroSolto: avisoSolto, onSolto, placeholder, hint, erro, isRequired, isDisabled, permiteVazio = true, busca, id }: CampoOpcaoDaOrganizacaoProps) {
     const selecionada = opcoes.find((o) => o.id === valor);
     const [texto, setTexto] = useState(selecionada?.label ?? "");
     const [gravando, setGravando] = useState(false);
+    // Saiu do campo com texto solto: só vale o que foi escolhido da lista (EVT-176).
+    const [solto, setSolto] = useState(false);
 
     // Valor trocado de fora (descartar, sugestão) ou opção recém-gravada que chegou do banco: o campo mostra o nome.
     useEffect(() => {
@@ -55,17 +91,35 @@ export function CampoOpcaoDaOrganizacao({ label, opcoes, valor, onChange, onAdic
     const mostrandoEscolhida = !!selecionada && texto === selecionada.label;
     const rotuloNovo = `Adicionar “${digitado}”`;
     const itens = useMemo(() => {
-        const filtradas = mostrandoEscolhida || !digitado ? opcoes : opcoes.filter((o) => semAcento(o.label).includes(semAcento(digitado)));
+        // Na busca de time, a lista só abre a partir de duas letras e mostra no máximo dez (EVT-176).
+        const curto = !!busca && !mostrandoEscolhida && digitado.length < busca.minimo;
+        const filtradas = curto ? [] : (mostrandoEscolhida || !digitado ? opcoes : buscar(opcoes, digitado)).slice(0, busca?.maximo ?? Infinity);
         // A escolhida fica na coleção: sem ela, o ComboBox apagaria a escolha (mesmo cuidado do campo Local, EVT-83).
         const comEscolhida = selecionada && !filtradas.includes(selecionada) ? [selecionada, ...filtradas] : filtradas;
         const existe = opcoes.some((o) => semAcento(o.label) === semAcento(digitado));
         const lista: Opcao[] = comEscolhida.map((o) => ({ id: o.id, label: o.label, supportingText: o.supportingText }));
-        if (digitado && !existe && !mostrandoEscolhida) lista.push({ id: NOVA, label: rotuloNovo, icon: Plus });
+        if (digitado && !existe && !mostrandoEscolhida && !curto) {
+            if (onAdicionar) lista.push({ id: NOVA, label: rotuloNovo, icon: Plus });
+            else if (!lista.length && nada) lista.push({ id: NADA, label: nada });
+        }
         return lista;
-    }, [opcoes, digitado, mostrandoEscolhida, selecionada, rotuloNovo]);
+    }, [opcoes, digitado, mostrandoEscolhida, selecionada, rotuloNovo, busca, onAdicionar, nada]);
+    const erroSolto = avisoSolto && solto && digitado && !mostrandoEscolhida ? avisoSolto : undefined;
+    const textoSolto = !!digitado && !mostrandoEscolhida;
+    useEffect(() => onSolto?.(textoSolto), [textoSolto]);
+    // Campo que sai da tela (troca de tipo) não deixa a criação presa num texto que ninguém vê.
+    useEffect(() => () => onSolto?.(false), []);
+    const erroMostrado = erroSolto ?? erro;
 
     return (
-        <div className={erro ? CONTORNO_DE_ERRO : undefined}>
+        <div
+            id={id}
+            data-erro={erroMostrado ? "" : undefined}
+            className={erroMostrado ? CONTORNO_DE_ERRO : undefined}
+            onBlur={(e) => {
+                if (avisoSolto && !e.currentTarget.contains(e.relatedTarget as Node | null)) setSolto(true);
+            }}
+        >
         <ComboBox
             label={label}
             isRequired={isRequired}
@@ -84,8 +138,8 @@ export function CampoOpcaoDaOrganizacao({ label, opcoes, valor, onChange, onAdic
             }}
             selectedKey={valor || null}
             onSelectionChange={(k) => {
-                if (k == null) return;
-                if (k === NOVA) {
+                if (k == null || k === NADA) return;
+                if (k === NOVA && onAdicionar) {
                     const nome = digitado;
                     setTexto(nome);
                     setGravando(true);
@@ -100,11 +154,11 @@ export function CampoOpcaoDaOrganizacao({ label, opcoes, valor, onChange, onAdic
                 setTexto(o.label);
             }}
             items={itens}
-            isInvalid={!!erro}
-            hint={erro ?? hint}
+            isInvalid={!!erroMostrado}
+            hint={erroMostrado ?? hint}
         >
             {(item) => (
-                <Select.Item id={item.id} supportingText={item.supportingText} icon={item.icon}>
+                <Select.Item id={item.id} supportingText={item.supportingText} icon={item.icon} isDisabled={item.id === NADA}>
                     {item.label}
                 </Select.Item>
             )}
