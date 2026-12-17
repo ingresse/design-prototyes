@@ -143,7 +143,6 @@ function CardSelecao({
 }) {
     const ordenadas = [...evento.sessoes].sort((a, b) => a.inicio.localeCompare(b.inicio));
     const passado = jaAconteceu(evento);
-    const horarios = ordenadas.map(rotuloChipSessao).join(", ");
     const escolhidas = (sessoes ?? []).filter((k) => k.startsWith(`${evento.id}:`));
     const comChips = marcado && onSessoes && ordenadas.length > 1;
     const alternarSessao = (chave: string) =>
@@ -165,16 +164,13 @@ function CardSelecao({
                         role="checkbox"
                         aria-checked={marcado}
                         onClick={onMarcar}
-                        aria-label={`${evento.nome}, ID ${evento.id}, ${dataEvento(evento)}, ${TXT_SELECAO_V2.sessoes(ordenadas.length)}${passado ? `, ${TXT_SELECAO_V2.jaAconteceu}` : ""}`}
+                        aria-label={`${evento.nome}, ID ${evento.id}, ${dataEvento(evento)}${passado ? `, ${TXT_SELECAO_V2.jaAconteceu}` : ""}`}
                         className="cursor-pointer truncate text-left text-sm font-semibold text-primary outline-none after:absolute after:inset-0 after:rounded-xl"
                     >
                         {evento.nome}
                     </button>
                     <span className="truncate text-sm text-tertiary tabular-nums">
                         ID {evento.id} · {dataEvento(evento)}
-                    </span>
-                    <span className="truncate text-sm text-tertiary tabular-nums">
-                        {TXT_SELECAO_V2.sessoes(ordenadas.length)} · {horarios}
                     </span>
                 </div>
                 {passado && (

@@ -11,7 +11,7 @@ import { SelecaoEventosV2, TXT_SELECAO_V2 } from "./selecao-eventos-v2";
 /** Copy do agente de Writing (17/12/2026). */
 export const TXT_ALTERAR = {
     titulo: "Alterar eventos",
-    descricao: "A busca considera só os eventos e sessões que você escolher.",
+    descricao: "A busca considera só os eventos que você escolher.",
     cancelar: "Cancelar",
     aplicar: "Aplicar alterações",
     avisoVazio: "Selecione pelo menos um evento para continuar.",
@@ -92,8 +92,6 @@ export function AlterarEventosV2({ aberto, eventoIds, sessoes, onFechar, onAplic
                             onBusca={setBusca}
                             marcados={ids}
                             onMarcar={marcar}
-                            sessoes={ss}
-                            onSessoes={(eid, chaves) => setSs((l) => [...l.filter((k) => !k.startsWith(`${eid}:`)), ...chaves])}
                             fixos={fixos}
                         />
                     </div>

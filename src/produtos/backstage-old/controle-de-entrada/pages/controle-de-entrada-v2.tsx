@@ -14,7 +14,7 @@ import { ModalEntrada, type AcaoEntrada } from "../components/modal-entrada";
 import { DetalhesIngressoV2 } from "../components/detalhes-ingresso-v2";
 import { PainelSimulacao, type Simulacao } from "../components/painel-simulacao";
 import { CabecalhoEntrada, TemaEntrada } from "../components/ui-entrada";
-import { STATUS, TXT_VAZIO, Vazio, type Consulta, type FiltroStatus } from "../components/eventos-entrada";
+import { ChipSessao, STATUS, TXT_VAZIO, Vazio, type Consulta, type FiltroStatus } from "../components/eventos-entrada";
 import { SelecaoEventosV2, TXT_SELECAO_V2 } from "../components/selecao-eventos-v2";
 import { AlterarEventosV2, TXT_ALTERAR } from "../components/alterar-eventos-v2";
 import { registrar } from "../data/historico-entrada";
@@ -258,7 +258,22 @@ export function ControleDeEntradaV2() {
     return (
         <BackstageLayout activeProducer="entrada" showEventContext={false} compactoAteXl>
             <TemaEntrada temaLivre>
-                <CabecalhoEntrada titulo="Controle de entrada" />
+                {/* Etapa 1: a ação principal fica no canto superior direito, como nas outras telas do Backstage. */}
+                <CabecalhoEntrada
+                    titulo="Controle de entrada"
+                    acoes={
+                        etapa === "selecao" && (
+                            <>
+                                <span className={cx("hidden text-sm tabular-nums md:inline", marcados.length ? "font-medium text-secondary" : "text-tertiary")} role="status">
+                                    {TXT_SELECAO_V2.contador(marcados.length)}
+                                </span>
+                                <Button size="md" color="primary" isDisabled={marcados.length === 0} onClick={iniciar}>
+                                    {TXT_SELECAO_V2.cta}
+                                </Button>
+                            </>
+                        )
+                    }
+                />
 
                 <main className="flex flex-1 flex-col px-4 pb-10 md:px-6">
                     <AnimatePresence mode="wait" initial={false}>
@@ -276,7 +291,6 @@ export function ControleDeEntradaV2() {
                                     <h1 id="titulo-selecao" className="text-display-xs font-semibold text-primary">
                                         {TXT_SELECAO_V2.titulo}
                                     </h1>
-                                    <p className="text-md text-tertiary">{TXT_SELECAO_V2.descricao}</p>
                                 </header>
                                 <SelecaoEventosV2
                                     periodo={periodo}
@@ -287,22 +301,6 @@ export function ControleDeEntradaV2() {
                                     onMarcar={(id) => setMarcados((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))}
                                     fixos={marcados.map(eventoNova).filter((e): e is EventoV2 => Boolean(e))}
                                 />
-                                {/* Rodapé preso embaixo enquanto a lista rola: quantos e o CTA (só com algum marcado). */}
-                                <div className="sticky bottom-0 z-10 -mx-4 mt-auto flex flex-col gap-3 border-t border-secondary bg-[var(--entrada-fundo-pagina)] px-4 py-4 md:mx-0 md:flex-row md:items-center md:justify-between md:px-0">
-                                    <div className="flex min-w-0 items-center gap-3 text-sm">
-                                        <span className={cx("tabular-nums", marcados.length ? "font-medium text-secondary" : "text-tertiary")} role="status">
-                                            {TXT_SELECAO_V2.contador(marcados.length)}
-                                        </span>
-                                        {marcados.length > 0 && (
-                                            <Button size="sm" color="link-gray" onClick={() => setMarcados([])}>
-                                                {TXT_SELECAO_V2.limpar}
-                                            </Button>
-                                        )}
-                                    </div>
-                                    <Button size="lg" color="primary" isDisabled={marcados.length === 0} onClick={iniciar} className="w-full md:w-auto">
-                                        {TXT_SELECAO_V2.cta}
-                                    </Button>
-                                </div>
                             </motion.section>
                         ) : (
                             <motion.section
@@ -372,7 +370,7 @@ export function ControleDeEntradaV2() {
 
                                 {/* Contexto: em que eventos e sessões a busca vale, e como mudar. Com resultados, divide a linha com o filtro. */}
                                 <div className={cx("flex flex-col gap-3", comBusca ? "md:flex-row md:items-center md:justify-between" : "items-center")}>
-                                    <ContextoOperacao eventos={eventosOp} sessoes={sessoes} onAlterar={() => setAlterando(true)} />
+                                    <ContextoOperacao eventos={eventosOp} sessoes={sessoes} onSessoes={setSessoes} onAlterar={() => setAlterando(true)} />
                                     {comBusca && consulta === "ok" && resultados.length > 0 && (
                                         <ButtonGroup
                                             aria-label="Filtrar por status"
@@ -452,9 +450,10 @@ export function ControleDeEntradaV2() {
                     eventoIds={emOperacao}
                     sessoes={sessoes}
                     onFechar={() => setAlterando(false)}
-                    onAplicar={(ids, ss) => {
+                    onAplicar={(ids) => {
                         setEmOperacao(ids);
-                        setSessoes(ss);
+                        // Sessões escolhidas de um evento que saiu deixam de valer.
+                        setSessoes((l) => l.filter((k) => ids.includes(k.split(":")[0])));
                         setAlterando(false);
                         toast.success(TXT_ALTERAR.toast);
                     }}
@@ -515,8 +514,22 @@ export function ControleDeEntradaV2() {
 }
 
 /** Faixa compacta: capas, eventos em operação, sessões e "Alterar eventos". Não ocupa a tela com os cards. */
-function ContextoOperacao({ eventos, sessoes, onAlterar }: { eventos: EventoV2[]; sessoes: string[]; onAlterar: () => void }) {
+function ContextoOperacao({
+    eventos,
+    sessoes,
+    onSessoes,
+    onAlterar,
+}: {
+    eventos: EventoV2[];
+    sessoes: string[];
+    onSessoes: (s: string[]) => void;
+    onAlterar: () => void;
+}) {
     if (!eventos.length) return null;
+    /** Eventos com mais de uma sessão ganham os horários como filtro (vários ao mesmo tempo; nenhum = todas). */
+    const comSessoes = eventos.filter((e) => e.sessoes.length > 1);
+    const alternar = (chave: string) => onSessoes(sessoes.includes(chave) ? sessoes.filter((k) => k !== chave) : [...sessoes, chave]);
+    const limparDoEvento = (id: string) => onSessoes(sessoes.filter((k) => !k.startsWith(`${id}:`)));
     const um = eventos.length === 1 ? eventos[0] : null;
     const escolhidas = eventos.flatMap((e) =>
         e.sessoes.filter((s) => sessoes.includes(`${e.id}:${s.id}`)).map((s) => (um ? rotuloChipSessao(s) : `${rotuloChipSessao(s)} (${e.nome})`)),
@@ -524,7 +537,8 @@ function ContextoOperacao({ eventos, sessoes, onAlterar }: { eventos: EventoV2[]
     const linhaSessoes = escolhidas.length ? `${TXT_SELECAO_V2.sessoes(escolhidas.length)} · ${escolhidas.join(", ")}` : TXT.contexto.todas;
     const nomes = eventos.map((e) => `${e.nome} (ID ${e.id})`).join(", ");
     return (
-        <div className="flex w-full min-w-0 items-center gap-3 rounded-xl bg-primary px-3 py-2.5 ring-1 ring-border-secondary ring-inset md:w-auto md:max-w-full" role="region" aria-label={`${TXT.contexto.rotulo}: ${nomes}. ${linhaSessoes}`}>
+        <div className="flex w-full min-w-0 flex-col gap-2.5 rounded-xl bg-primary px-3 py-2.5 ring-1 ring-border-secondary ring-inset md:w-auto md:max-w-full" role="region" aria-label={`${TXT.contexto.rotulo}: ${nomes}. ${linhaSessoes}`}>
+        <div className="flex min-w-0 items-center gap-3">
             <span className="flex shrink-0 -space-x-3" aria-hidden="true">
                 {eventos.slice(0, 3).map((e) => (
                     <img key={e.id} src={e.capa} alt="" className="aspect-[3/4] w-8 rounded-md object-cover ring-2 ring-bg-primary" />
@@ -533,11 +547,38 @@ function ContextoOperacao({ eventos, sessoes, onAlterar }: { eventos: EventoV2[]
             <span className="flex min-w-0 flex-1 flex-col" title={nomes}>
                 <span className="text-xs text-tertiary">{TXT.contexto.rotulo}</span>
                 <span className="truncate text-sm font-semibold text-primary">{TXT.contexto.eventos(eventos[0].nome, eventos.length)}</span>
-                <span className="truncate text-sm text-tertiary tabular-nums">{um ? `ID ${um.id} · ${dataEvento(um)} · ${linhaSessoes}` : linhaSessoes}</span>
+                {/* Com os horários à vista nos chips, o resumo das sessões não se repete aqui. */}
+                {(um || !comSessoes.length) && (
+                    <span className="truncate text-sm text-tertiary tabular-nums">
+                        {um ? `ID ${um.id} · ${dataEvento(um)}${comSessoes.length ? "" : ` · ${linhaSessoes}`}` : linhaSessoes}
+                    </span>
+                )}
             </span>
             <Button size="sm" color="secondary" className="shrink-0" onClick={onAlterar}>
                 {TXT.contexto.acao}
             </Button>
+        </div>
+            {comSessoes.map((e) => {
+                const doEvento = sessoes.filter((k) => k.startsWith(`${e.id}:`));
+                return (
+                    <div key={e.id} className="flex flex-wrap items-center gap-2 border-t border-secondary pt-2.5" role="group" aria-label={`Sessões de ${e.nome}`}>
+                        {eventos.length > 1 && <span className="max-w-[180px] truncate text-sm text-tertiary">{e.nome}</span>}
+                        <ChipSessao ativo={doEvento.length === 0} onPress={() => limparDoEvento(e.id)}>
+                            {TXT.contexto.todas}
+                        </ChipSessao>
+                        {[...e.sessoes]
+                            .sort((a, b) => a.inicio.localeCompare(b.inicio))
+                            .map((s) => {
+                                const chave = `${e.id}:${s.id}`;
+                                return (
+                                    <ChipSessao key={s.id} ativo={sessoes.includes(chave)} onPress={() => alternar(chave)} aria-label={`Sessão de ${rotuloChipSessao(s)}`}>
+                                        {rotuloChipSessao(s)}
+                                    </ChipSessao>
+                                );
+                            })}
+                    </div>
+                );
+            })}
         </div>
     );
 }
