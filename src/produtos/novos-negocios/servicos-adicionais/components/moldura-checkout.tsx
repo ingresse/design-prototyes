@@ -1,6 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { ChevronLeft, HelpCircle, Share06 } from "@untitledui/icons";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronUp, HelpCircle, Share06 } from "@untitledui/icons";
+import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/base/buttons/button";
+import { cx } from "@/utils/cx";
 import { brl, valorFinal } from "../data/servicos";
 import { nomeItem, totalPedido, type ItemPedido } from "../utils/pedido";
 import { MarcaServico } from "./apresentacao-servico";
@@ -80,49 +82,133 @@ export function MolduraCheckout({
                 </div>
 
                 <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_448px]">
-                    <div className="flex min-w-0 flex-col">
-                        {children}
-                        {/* No mobile o resumo fica em cima, então a ação da etapa vem depois do conteúdo */}
-                        {rodapeResumo && <div className="mt-6 lg:hidden">{rodapeResumo}</div>}
-                    </div>
+                    <div className="flex min-w-0 flex-col">{children}</div>
 
-                    {/* Resumo do pedido: à direita no desktop, antes do conteúdo no mobile (todas as etapas) */}
-                    <aside aria-label="Resumo do pedido" className="order-first rounded-2xl bg-primary p-4 shadow-xs ring-1 ring-secondary lg:sticky lg:top-6 lg:order-none">
-                        {/* Mesma linha da marca da oferta, no lugar da capa do evento. Sem o selo de
-                            desconto: o desconto já aparece nos itens */}
+                    {/* Resumo do pedido no desktop: card à direita */}
+                    <aside aria-label="Resumo do pedido" className="hidden rounded-2xl bg-primary p-4 shadow-xs ring-1 ring-secondary lg:sticky lg:top-6 lg:block">
                         <MarcaServico servico={servico} semSelo />
-
                         <div className="my-4 border-t border-secondary" />
-
-                        <p className="text-md font-bold text-primary">Itens</p>
-                        <div className="mt-3 flex flex-col gap-2 text-sm">
-                            <div className="flex items-start justify-between gap-3">
-                                <p className="flex gap-2 text-secondary">
-                                    {/* Proteção: a quantidade é a de ingressos protegidos */}
-                                    <span className="font-semibold text-primary">{pedido.ingressos ?? 1}</span>
-                                    <span>{pedido.ingressos ? servico.item : nomeItem(pedido)}</span>
-                                </p>
-                                <span className="font-semibold text-primary tabular-nums">{brl(pedido.valor)}</span>
-                            </div>
-                            {servico.desconto > 0 && (
-                                <div className="flex items-baseline justify-between gap-3 pl-4">
-                                    <span className="text-secondary">Desconto de {Math.round(servico.desconto * 100)}%</span>
-                                    <span className="font-semibold text-success-primary tabular-nums">− {brl(pedido.valor - valorFinal(servico, pedido.valor))}</span>
-                                </div>
-                            )}
-                        </div>
-
+                        <ItensResumo pedido={pedido} />
                         <div className="my-4 border-t border-secondary" />
-
-                        <div className="flex items-baseline justify-between gap-3">
-                            <span className="text-md font-bold text-primary">Total a pagar</span>
-                            <span className="text-lg font-bold text-primary tabular-nums">{brl(total)}</span>
-                        </div>
-
-                        {rodapeResumo && <div className="mt-4 hidden lg:block">{rodapeResumo}</div>}
+                        <TotalResumo total={total} />
+                        {rodapeResumo && <div className="mt-4">{rodapeResumo}</div>}
                     </aside>
                 </div>
             </main>
+
+            {/* Resumo do pedido no celular: barra fixa no rodapé que abre como gaveta, igual ao checkout de ingressos */}
+            <ResumoCelular pedido={pedido} total={total} acao={rodapeResumo} />
         </div>
+    );
+}
+
+/** Itens do pedido: quantidade, nome, valor e desconto. Mesmo conteúdo no card (desktop) e na gaveta (celular). */
+function ItensResumo({ pedido }: { pedido: ItemPedido }) {
+    const { servico } = pedido;
+    return (
+        <>
+            <p className="text-md font-bold text-primary">Itens</p>
+            <div className="mt-3 flex flex-col gap-2 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                    <p className="flex gap-2 text-secondary">
+                        {/* Proteção: a quantidade é a de ingressos protegidos */}
+                        <span className="font-semibold text-primary">{pedido.ingressos ?? 1}</span>
+                        <span>{pedido.ingressos ? servico.item : nomeItem(pedido)}</span>
+                    </p>
+                    <span className="font-semibold text-primary tabular-nums">{brl(pedido.valor)}</span>
+                </div>
+                {servico.desconto > 0 && (
+                    <div className="flex items-baseline justify-between gap-3 pl-4">
+                        <span className="text-secondary">Desconto de {Math.round(servico.desconto * 100)}%</span>
+                        <span className="font-semibold text-success-primary tabular-nums">− {brl(pedido.valor - valorFinal(servico, pedido.valor))}</span>
+                    </div>
+                )}
+            </div>
+        </>
+    );
+}
+
+function TotalResumo({ total }: { total: number }) {
+    return (
+        <div className="flex items-baseline justify-between gap-3">
+            <span className="text-md font-bold text-primary">Total a pagar</span>
+            <span className="text-lg font-bold text-primary tabular-nums">{brl(total)}</span>
+        </div>
+    );
+}
+
+/**
+ * Celular: "Resumo da compra" preso no rodapé, com total e a ação da etapa sempre à vista; a aba abre
+ * a gaveta com a marca e os itens (fundo escurecido; toque fora ou na aba fecha). Igual ao checkout
+ * de ingressos em produção.
+ */
+function ResumoCelular({ pedido, total, acao }: { pedido: ItemPedido; total: number; acao?: ReactNode }) {
+    const [aberto, setAberto] = useState(false);
+    const barra = useRef<HTMLDivElement>(null);
+    const [altura, setAltura] = useState(0);
+
+    // Reserva no fim da página a altura da barra fechada, para ela não cobrir o conteúdo
+    useEffect(() => {
+        const el = barra.current;
+        if (!el) return;
+        const ro = new ResizeObserver(() => {
+            if (!aberto) setAltura(el.offsetHeight);
+        });
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, [aberto]);
+
+    return (
+        <>
+            <div className="lg:hidden" style={{ height: altura }} aria-hidden="true" />
+
+            <AnimatePresence>
+                {aberto && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.3 }}
+                        onClick={() => setAberto(false)}
+                        className="fixed inset-0 z-40 bg-overlay/70 lg:hidden"
+                    />
+                )}
+            </AnimatePresence>
+
+            <div ref={barra} className="fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl bg-primary shadow-xl ring-1 ring-secondary lg:hidden">
+                <button
+                    type="button"
+                    onClick={() => setAberto((a) => !a)}
+                    aria-expanded={aberto}
+                    className="flex items-center justify-between gap-3 border-b border-secondary px-4 py-3 text-sm font-semibold text-primary outline-focus-ring focus-visible:outline-2"
+                >
+                    Resumo da compra
+                    <ChevronUp className={cx("size-5 text-fg-quaternary transition-transform duration-300", aberto && "rotate-180")} aria-hidden="true" />
+                </button>
+
+                <AnimatePresence initial={false}>
+                    {aberto && (
+                        <motion.div
+                            initial={{ height: 0 }}
+                            animate={{ height: "auto" }}
+                            exit={{ height: 0 }}
+                            transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
+                            className="overflow-hidden"
+                        >
+                            <div className="max-h-[50vh] overflow-y-auto border-b border-secondary p-4">
+                                <MarcaServico servico={pedido.servico} semSelo />
+                                <div className="my-4 border-t border-secondary" />
+                                <ItensResumo pedido={pedido} />
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
+                <div className="flex flex-col gap-3 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                    <TotalResumo total={total} />
+                    {acao}
+                </div>
+            </div>
+        </>
     );
 }
