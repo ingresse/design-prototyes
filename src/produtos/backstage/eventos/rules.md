@@ -223,7 +223,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     - **Classificação**: a resposta do modelo continua preenchendo categoria, categoria secundária, gênero e o que o público vai viver pela regra de dono de EVT-189, só no show ou festa, onde esses campos existem. A leitura automática (EVT-97) passa a ler a descrição escrita, junto com o nome e a capa.
     - **Diferenças com o Backstage**: lá o botão flutua no canto de dentro da caixa, e aqui ele fica embaixo dela, onde não cobre a última linha nem a alça de redimensionar (EVT-196 já tinha mudado isso); e o "Escreva a descrição e a gente aprimora." é dito à vista, em vez de num balão de ajuda que só aparece no hover de um botão desabilitado. _(components/modelo-da-descricao.tsx, ../components/descricao-rica.tsx, pages/CriarEvento.tsx)_
 
-### Ajustes de 17/12/2026 (EVT-205 a EVT-211)
+### Ajustes de 17/12/2026 (EVT-205 a EVT-212)
 
 - **EVT-205** **Enquadrar o mapa, e perguntar antes de remover** (pedido do Victor, 17/12/2026; no Backstage o mapa usa a mesma `ImageUploadRow` da capa, com `aspectRatio` indefinido).
     - **Enquadrar**: escolhida a imagem, abre o modal "Enquadrar o mapa" ("Recorte livre, do tamanho que o mapa pedir."), a mesma casca do enquadrar da capa (EVT-191), com Cancelar e Concluir. O recorte é **livre**, sem proporção travada: planta de arena não tem formato, e o corte serve para tirar borda branca e legenda de fora. Nasce com a imagem inteira selecionada, então Concluir sem mexer entrega o que foi enviado. Cancelar não deixa mapa nenhum: o mapa do evento só existe depois de Concluir.
@@ -268,6 +268,29 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     em vez de cortar reto no teto da altura, e começa 16 px abaixo do título da tela, sem encostar nele. Só no desktop, e montada por media query em JS
     (`useBannerNaColuna`): a contagem de partículas se faz uma vez, no tamanho do canvas, e escondida por CSS ela
     nasceria no piso e ficaria rala pelo resto da sessão. _(pages/CriarEvento.tsx, components/campo-de-particulas.tsx)_
+- **EVT-212** **O que o teste de 17/12/2026 apontou** (Janaina, primeira pessoa a cadastrar o evento no protótipo).
+    Seis ajustes do que ela tropeçou, e nada de um sétimo (ver **Em aberto**).
+    - **Quando sem segundo título**: o rótulo "Como o evento acontece" em cima das abas saiu. O título da seção já
+      diz do que o cartão trata, e um segundo título dentro dele era uma frase a mais antes da escolha. As abas
+      mantêm o nome como `aria-label`.
+    - **Dia da sessão nova em botões**: com até 7 dias de evento, "Adicionar sessão" vira um botão por dia
+      ("Dom, 20 de Dez"), e o dia que já virou linha sai da lista, porque a linha dele tem "Adicionar horário".
+      Passando de 7 dias, segue o calendário de EVT-175. Num evento de duas noites, abrir o mês inteiro com só dois
+      dias clicáveis era mandar procurar no mapa o que já estava na mão.
+    - **A sessão é de início, dito na letra**: a aba Várias sessões diz "Cada sessão tem o seu horário de início e
+      os seus ingressos" e o campo da linha se chama "Horário de início da nova sessão". Ela tentou pôr 22h às 4h
+      numa sessão e, sem campo de fim (EVT-175), criou duas sessões no mesmo dia, que a linha mostra em ordem de
+      horário ("04:00" antes de "22:00"): parecia que o sistema tinha invertido as horas.
+    - **SEFAZ explicado**: o balão de ajuda do campo, antes de ele ficar só para leitura, diz "SEFAZ é a Secretaria
+      da Fazenda. Em Salvador ela registra o evento e dá um código, e a venda só é associada a esse registro com
+      ele.". Quem produz fora de Salvador nunca viu esse código.
+    - **Milhar nas quantidades**: Total de ingressos e Quantidade de meias-entradas mostram o ponto enquanto se
+      digita (8.000, 2.000); o formulário continua guardando só os dígitos.
+    - **Instagram fora da coluna do banner** (revendo EVT-168): ele fecha o cartão Sobre o evento em qualquer
+      largura. Na coluna só o banner chamava atenção, e quem descia o formulário passava direto pelo campo.
+    - **Sem o convite para escrever a descrição**: "Escreva a descrição e a gente aprimora." saiu de baixo da
+      caixa. O botão desabilitado ao lado já diz que falta escrever, e a frase aparecia em todo evento novo.
+      _(pages/CriarEvento.tsx, components/cronograma-de-sessoes.tsx, components/campo-sefaz.tsx)_
 
 ### Editar evento (Informações do evento, `/backstage/informacoes-evento`)
 - **EVT-120** Informações do evento é o formulário da criação (os mesmos blocos e campos do tipo do evento), preenchido com o evento em contexto, dentro do evento (rail à esquerda), com "Visão geral" para voltar desde 22/11/2026 (a tela saiu do menu, BKS-07; antes não tinha voltar). O link de compra saiu desta tela em 20/11/2026 (EVT-21 e EVT-22 ficam sem lugar na tela). O banner, fixo ao rolar, gruda abaixo da barra do topo (antes o topo dele sumia sob ela). Título da primeira seção na edição: EVT-156. _(pages/InformacoesEvento.tsx, pages/CriarEvento.tsx, `EditarEvento`)_
@@ -366,7 +389,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Eventos de data passada continuam "Publicado".** O status Encerrado existe (BKS-30, EVT-19), mas nenhuma regra encerra o evento quando a data passa, e o encerramento é terminal (EVT-20). No banco do protótipo, 41 dos 42 eventos já aconteceram: encerrar pela data zeraria "eventos ativos" e as métricas da organização (EVT-02, EVT-03). Falta decidir: encerrar sozinho depois do fim (e quanto tempo depois), só mostrar "Realizado" na lista (como a Visão geral, EVT-45) ou mover as datas da seed.
 - **Régua de formulários × regras desta tela** (decisão humana, não mexer sem ela): EVT-65 (data e hora em campos separados; ~~hora nativa, 20:00 gravado sem ser pedido, EVT-88~~ resolvidos em 14/12/2026 pelo seletor de hora e o início vazio, EVT-174), EVT-85 (largura toda e espaçamento entre campos), EVT-98 (fundo em volta dos horários, contêiner dentro de contêiner e h2 dentro de h2) e EVT-79 (hex `#ff271a` no banner) contrariam UI-FRM-008, UI-VIS-009, UI-VIS-019 e UI-DS-002 da critique de 22/11/2026. Qual documento muda?
 - Categoria e tags (EVT-97): falta decidir se aparecem no site, e se futebol e esportivo também leem tags na criação (`categorias/rules.md`).
-- Sessões: desde 14/12/2026 a sessão do cronograma grava só o início, como no produto real (EVT-175); o período continua gravando o fim (ITM-81). Falta decidir se a duração de 4 h usada para o fim do evento em sessões deve ser pedida.
+- Sessões: desde 14/12/2026 a sessão do cronograma grava só o início, como no produto real (EVT-175); o período continua gravando o fim (ITM-81). Falta decidir se a duração de 4 h usada para o fim do evento em sessões deve ser pedida. **O teste de 17/12/2026 bateu nisso**: a Janaina tentou cadastrar uma sessão das 22h às 4h, não achou onde pôr o fim e acabou criando duas sessões no mesmo dia. Por ora só a copy mudou (EVT-212); devolver o campo de fim é decisão do Victor e da Viviane, não do protótipo.
 - Página do evento do novo site (`ingresse-novo-site-prototipo.vercel.app/Evento.dc.html`): hero escuro com pôster, título grande, Quando/Onde/Atração em rótulos pequenos, "Antes de ir" e cartão de compra fixo. A criação ainda não segue esse visual.
 
 - Modal de recorte: o exemplo `src/components/application/modals/image-crop-modal.tsx` do Untitled UI PRO foi instalado como veio (é uma demonstração: galeria fixa, reabre sozinho) e não é usado direto; o modal do banner reproduz o layout dele com o `Cropper` do DS. A CLI também atualizava `modal.tsx`, `button.tsx`, `close-button.tsx`, `file-upload-trigger.tsx`, `featured-icon.tsx`, `is-react-component.ts` e as versões de `react-aria-components`, `@untitledui/icons` e `tailwind-merge`; isso foi desfeito para não mudar as outras telas. Ficou só a dependência nova `react-image-crop`.

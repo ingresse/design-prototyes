@@ -122,8 +122,14 @@ export function CampoSefaz({
                         isDisabled={isDisabled}
                         isReadOnly={somenteLeitura}
                         /* O "não dá para alterar" só é dito quando é verdade: na criação o campo está vazio e
-                           esperando, e avisar ali seria avisar de uma trava que ainda não existe. */
-                        tooltip={somenteLeitura ? "O código SEFAZ não pode ser alterado." : undefined}
+                           esperando, e avisar ali seria avisar de uma trava que ainda não existe. Antes disso o
+                           balão explica a sigla (EVT-212): quem produz fora de Salvador nunca viu esse código, e
+                           um campo que ninguém entende é um campo que ninguém preenche. */
+                        tooltip={
+                            somenteLeitura
+                                ? "O código SEFAZ não pode ser alterado."
+                                : "SEFAZ é a Secretaria da Fazenda. Em Salvador ela registra o evento e dá um código, e a venda só é associada a esse registro com ele."
+                        }
                         autoComplete="off"
                     />
                 </motion.div>

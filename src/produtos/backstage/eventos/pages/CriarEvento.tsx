@@ -231,6 +231,9 @@ const TIPOS_DE_LIMITE: { id: CategoriaLimite; label: string; soFutebol?: boolean
 ];
 const horaDe = (iso: string) => iso.slice(11, 16);
 const inteiroPositivo = (v: string) => /^\d+$/.test(v.trim()) && Number(v) > 0;
+/* Quantidade com ponto de milhar enquanto se digita (EVT-212): 8.000 se confere de relance, 8000 se conta
+   dígito a dígito. O formulário continua guardando só os números; o ponto é da tela. */
+const comMilhar = (digitos: string) => (digitos ? Number(digitos).toLocaleString("pt-BR") : "");
 const hojeLocal = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -1501,10 +1504,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             <div id="campo-quando" className="flex flex-col gap-4" data-erro={erros.inicio || erros.fim || erros.sessoes || erros.recorrencia ? "" : undefined}>
                                 {/* Como o evento acontece, antes dos dias: um período, várias sessões ou, no show ou festa,
                                     recorrente (EVT-98, EVT-171). O futebol é um dia só, sem abas (EVT-174). Na edição, o
-                                    recorrente não troca de formato nem vira recorrente. */}
+                                    recorrente não troca de formato nem vira recorrente.
+                                    Sem rótulo em cima das abas (EVT-212): "Quando" já diz do que o cartão trata, e um
+                                    segundo título dentro dele era uma frase a mais para ler antes de escolher. */}
                                 {f.tipo !== "futebol" && !(editando && ehRecorrente(f)) && (
                                     <div className="flex flex-col gap-3">
-                                        <span className="text-sm font-medium text-secondary">Como o evento acontece</span>
                                         <Tabs selectedKey={f.formato} onSelectionChange={(k) => trocarFormato(k as Formulario["formato"])}>
                                             <TabList type="underline" size="sm" aria-label="Como o evento acontece">
                                                 <Tab id="continuo">Um período</Tab>
@@ -1518,8 +1522,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                 : f.formato === "recorrente"
                                                   ? "Abre todo dia ou em dias da semana, com os mesmos horários. Quem compra escolhe o dia e o horário."
                                                   : f.tipo === "esportivo"
-                                                    ? "Cada largada tem o seu horário e as suas inscrições. Quem se inscreve escolhe a largada."
-                                                    : "Cada sessão tem o seu horário e os seus ingressos. Quem compra escolhe a sessão."}
+                                                    ? "Cada largada tem o seu horário de início e as suas inscrições. Quem se inscreve escolhe a largada."
+                                                    : // "De início" dito na letra (EVT-212): quem testou tentou pôr 22h às 4h numa sessão e,
+                                                      // sem o campo de fim, criou duas sessões no mesmo dia, que a linha mostra em ordem
+                                                      // de horário. A sessão só grava o início (EVT-175); dizer isso evita a tentativa.
+                                                      "Cada sessão tem o seu horário de início e os seus ingressos. Quem compra escolhe a sessão."}
                                         </p>
                                     </div>
                                 )}
@@ -1716,15 +1723,14 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     de redimensionar. À esquerda, o que aconteceu com o texto; à direita, o botão. */}
                                 <div className="flex items-start justify-between gap-3">
                                     <p className="text-sm text-tertiary">
+                                        {/* Só o que aconteceu com o texto. O convite para escrever saiu (EVT-212): o
+                                            botão desabilitado ao lado já diz que falta escrever, e a frase enchia a
+                                            linha com o óbvio em todo evento novo. */}
                                         {aprimorarFalhou
                                             ? "Não deu para aprimorar agora. Seu texto continua como estava."
                                             : textoGerado && !erros.descricao
                                               ? "Aprimorado com o que você escreveu. Edite à vontade."
-                                              : // Dito à vista, e não num balão de ajuda: é a explicação de um botão desabilitado,
-                                                // e quem usa toque ou teclado não tem como passar o mouse nele.
-                                                !descricaoEmTexto.trim() && !etapaDoRascunho
-                                                ? "Escreva a descrição e a gente aprimora."
-                                                : null}
+                                              : null}
                                     </p>
                                     <div className="flex shrink-0 items-center gap-1">
                                         {textoGerado && !aprimorarFalhou && antesDoRascunho.current !== null && (
@@ -1745,8 +1751,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 </div>
                             </div>
 
-                            {/* Abaixo do desktop não há coluna do banner: o Instagram fecha o cartão (EVT-168). */}
-                            {!bannerNaColuna && campoInstagram}
+                            {/* O Instagram fecha o cartão, em qualquer largura (EVT-212, revendo EVT-168): na coluna do
+                                banner ele passava batido, porque ali só o banner chama atenção e quem desce o formulário
+                                não olha mais para o lado. */}
+                            {campoInstagram}
                         </Secao>
 
                         {/* Venda (EVT-183, invertida em 17/12/2026 por EVT-199): Moeda e Limite por usuário em cima, lado a lado,
@@ -1832,7 +1840,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                         label="Total de ingressos (inclusive meias-entradas)"
                                                         inputMode="numeric"
                                                         autoComplete="off"
-                                                        value={f.quantidadeTotal}
+                                                        value={comMilhar(f.quantidadeTotal)}
                                                         onChange={(v) => set("quantidadeTotal", v.replace(/\D/g, ""))}
                                                         placeholder="0"
                                                         isInvalid={!!erros.quantidade}
@@ -1844,7 +1852,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                         label="Quantidade de meias-entradas"
                                                         inputMode="numeric"
                                                         autoComplete="off"
-                                                        value={f.quantidadeMeias}
+                                                        value={comMilhar(f.quantidadeMeias)}
                                                         onChange={(v) => set("quantidadeMeias", v.replace(/\D/g, ""))}
                                                         placeholder="0"
                                                         // Meias acima do total acusa na hora, sem esperar o Criar.
@@ -1894,17 +1902,16 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     {bannerNaColuna && (
                         // Gruda abaixo da barra do topo, quando ela existe (`--bs-header-offset`).
                         <aside
-                            aria-label="Banner e Instagram do evento"
+                            aria-label="Banner do evento"
                             className={cx(
                                 "sticky top-[calc(var(--bs-header-offset,0px)+1.5rem)] flex flex-col gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-1",
                                 // Em Informações do evento a imagem tem largura fixa de 340 px (EVT-131); na criação, a largura sai
-                                // da altura da tela, para o endereço, o pôster 3:4, a galeria e o Instagram caberem acima da barra de ações.
+                                // da altura da tela, para o endereço, o pôster 3:4 e a galeria caberem acima da barra de ações.
                                 editando ? "w-[340px]" : "min-w-64",
                             )}
                             style={editando ? undefined : { width: larguraDaColuna(f.banner ? 1 + f.bannersExtras.length : 0) }}
                         >
                             <CampoBanner {...propsDoBanner} />
-                            {campoInstagram}
                         </aside>
                     )}
                 </div>

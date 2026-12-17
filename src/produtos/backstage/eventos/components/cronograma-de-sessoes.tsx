@@ -19,6 +19,8 @@ import { SeletorDeHora } from "../../components/campos-de-data-e-hora";
  */
 
 /** Quantos dias o cronograma mostra antes do "Carregar mais" (EVT-175). */
+/** Até aqui os dias cabem em botões; passando disso, o calendário. */
+const DIAS_EM_BOTOES = 7;
 const DIAS_POR_VEZ = 10;
 
 export interface SessaoExtra {
@@ -45,6 +47,11 @@ const partes = (d: string) => {
     const semana = new Intl.DateTimeFormat("pt-BR", { weekday: "short" }).format(data).replace(".", "");
     const mes = new Intl.DateTimeFormat("pt-BR", { month: "short" }).format(data).replace(".", "");
     return { semana: semana.charAt(0).toUpperCase() + semana.slice(1), numero: data.getDate(), mes: mes.charAt(0).toUpperCase() + mes.slice(1), ano: data.getFullYear() };
+};
+/** O dia num botão: "Sex, 20 de mar". */
+const rotuloCurto = (d: string) => {
+    const p = partes(d);
+    return `${p.semana}, ${p.numero} de ${p.mes}`;
 };
 const porExtenso = (d: string) => new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(new Date(`${d}T12:00`));
 
@@ -94,6 +101,7 @@ export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item, erro
     };
     const novaNoDia = (d: string) => setRascunho({ dia: d, hora: "", tentou: false });
 
+    const diasSemLinha = dias.filter((d) => !linhas.includes(d));
     // Num evento de um dia, "Adicionar sessão" some depois da primeira linha: dali em diante só se somam horários (CEV-20).
     const podeAdicionarDia = !(umDiaSo && linhas.length > 0);
     // O convite some enquanto o rascunho está aberto e não volta enquanto ele estiver (CEV-21).
@@ -139,7 +147,19 @@ export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item, erro
                     <Button size="md" color="secondary" iconLeading={Plus} className="w-full" onClick={() => novaNoDia(dias[0])}>
                         {`Adicionar ${item}`}
                     </Button>
-                ) : (
+                ) : diasSemLinha.length > 0 && dias.length <= DIAS_EM_BOTOES ? (
+                    // Poucos dias: um botão por dia, e não um calendário (CEV-22). Num evento de duas noites a
+                    // escolha é entre duas datas; abrir o mês inteiro com só elas clicáveis é mandar procurar no
+                    // mapa o que já estava na mão. O dia que já virou linha sai da lista: a linha dele tem o
+                    // "Adicionar horário".
+                    <div className="flex flex-wrap gap-2">
+                        {diasSemLinha.map((d) => (
+                            <Button key={d} size="md" color="secondary" iconLeading={Plus} onClick={() => novaNoDia(d)}>
+                                {rotuloCurto(d)}
+                            </Button>
+                        ))}
+                    </div>
+                ) : dias.length <= DIAS_EM_BOTOES ? null : (
                     <EscolherDia dias={dias} comSessao={comSessao} item={item} onEscolher={novaNoDia} />
                 ))}
         </div>
@@ -177,7 +197,7 @@ function LinhaDoDia({
         const id = requestAnimationFrame(() => campo.current?.querySelector<HTMLElement>('[role="spinbutton"]')?.focus());
         return () => cancelAnimationFrame(id);
     }, [!!rascunho]);
-    const erro = rascunho?.tentou ? (repetida ? `Já existe uma ${item} nesse dia e horário.` : "Escolha o horário.") : repetida ? `Já existe uma ${item} nesse dia e horário.` : null;
+    const erro = rascunho?.tentou ? (repetida ? `Já existe uma ${item} nesse dia e horário.` : "Escolha o horário de início.") : repetida ? `Já existe uma ${item} nesse dia e horário.` : null;
 
     return (
         <li className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4" aria-label={porExtenso(d)}>
@@ -213,7 +233,7 @@ function LinhaDoDia({
                                 if (e.key === "Escape" && !e.defaultPrevented) onDescartar();
                             }}
                         >
-                            <SeletorDeHora label={`Horário da nova ${item}`} rotuloOculto tamanho="sm" valor={rascunho.hora} onChange={onRascunho} isInvalid={!!erro} className="w-28" />
+                            <SeletorDeHora label={`Horário de início da nova ${item}`} rotuloOculto tamanho="sm" valor={rascunho.hora} onChange={onRascunho} isInvalid={!!erro} className="w-28" />
                             <ButtonUtility icon={Check} size="sm" color="secondary" tooltip={`Confirmar ${item}`} onClick={onConfirmar} />
                             <ButtonUtility icon={XClose} size="sm" color="tertiary" tooltip="Descartar" onClick={onDescartar} />
                         </div>
