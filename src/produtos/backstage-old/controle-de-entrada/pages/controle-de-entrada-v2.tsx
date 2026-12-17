@@ -14,7 +14,7 @@ import { ModalEntrada, type AcaoEntrada } from "../components/modal-entrada";
 import { DetalhesIngressoV2 } from "../components/detalhes-ingresso-v2";
 import { PainelSimulacao, type Simulacao } from "../components/painel-simulacao";
 import { CabecalhoEntrada, TemaEntrada } from "../components/ui-entrada";
-import { ChipSessao, STATUS, TXT_VAZIO, Vazio, type Consulta, type FiltroStatus } from "../components/eventos-entrada";
+import { LinhaSessoes, STATUS, TXT_VAZIO, Vazio, type Consulta, type FiltroStatus } from "../components/eventos-entrada";
 import { SelecaoEventosV2, TXT_SELECAO_V2 } from "../components/selecao-eventos-v2";
 import { AlterarEventosV2, TXT_ALTERAR } from "../components/alterar-eventos-v2";
 import { registrar } from "../data/historico-entrada";
@@ -493,28 +493,17 @@ function ContextoOperacao({
     if (!eventos.length) return null;
     const um = eventos.length === 1 ? eventos[0] : null;
     const comSessoes = eventos.filter((e) => e.sessoes.length > 1);
-    const alternar = (chave: string) => onSessoes(sessoes.includes(chave) ? sessoes.filter((k) => k !== chave) : [...sessoes, chave]);
-    const limparDoEvento = (id: string) => onSessoes(sessoes.filter((k) => !k.startsWith(`${id}:`)));
-    const chips = (e: EventoV2) => {
-        const doEvento = sessoes.filter((k) => k.startsWith(`${e.id}:`));
-        return (
-            <>
-                <ChipSessao ativo={doEvento.length === 0} onPress={() => limparDoEvento(e.id)}>
-                    {TXT.contexto.todas}
-                </ChipSessao>
-                {[...e.sessoes]
-                    .sort((a, b) => a.inicio.localeCompare(b.inicio))
-                    .map((s) => {
-                        const chave = `${e.id}:${s.id}`;
-                        return (
-                            <ChipSessao key={s.id} ativo={sessoes.includes(chave)} onPress={() => alternar(chave)} aria-label={`Sessão de ${rotuloChipSessao(s)}`}>
-                                {rotuloChipSessao(s)}
-                            </ChipSessao>
-                        );
-                    })}
-            </>
-        );
-    };
+    /** Como na versão em uso: uma sessão por evento; tocar de novo na escolhida volta para todas. */
+    const linha = (e: EventoV2, className: string) => (
+        <LinhaSessoes
+            livre
+            evento={e}
+            sessoes={[...e.sessoes].sort((a, b) => a.inicio.localeCompare(b.inicio))}
+            sessao={sessoes.find((k) => k.startsWith(`${e.id}:`)) ?? null}
+            onEscolherSessao={(k) => onSessoes([...sessoes.filter((x) => !x.startsWith(`${e.id}:`)), ...(k ? [k] : [])])}
+            className={className}
+        />
+    );
     const nomes = eventos.map((e) => e.nome);
     const listaNomes = nomes.length > 3 ? `${nomes.slice(0, 3).join(", ")} e mais ${nomes.length - 3}` : nomes.length > 1 ? `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}` : nomes[0];
     const escolhidasUm = um ? um.sessoes.filter((s) => sessoes.includes(`${um.id}:${s.id}`)).map(rotuloChipSessao) : [];
@@ -556,18 +545,17 @@ function ContextoOperacao({
                         )}
                     </div>
                 </div>
-                {um && comSessoes.length > 0 && (
-                    <div className="flex flex-1 basis-0 flex-wrap justify-end gap-2" role="group" aria-label={`Sessões de ${um.nome}`}>
-                        {chips(um)}
-                    </div>
-                )}
+                {/* Horários numa linha só; o que não cabe vai para o "+N", que abre a lista. */}
+                {um && comSessoes.length > 0 && linha(um, "flex-1 basis-0 justify-end")}
                 {acao}
             </div>
             {!um &&
                 comSessoes.map((e) => (
-                    <div key={e.id} className="flex flex-wrap items-center gap-2 border-t border-secondary pt-3" role="group" aria-label={`Sessões de ${e.nome}`}>
-                        <span className="mr-1 max-w-[240px] truncate text-sm text-tertiary">{e.nome}</span>
-                        {chips(e)}
+                    <div key={e.id} className="flex min-w-0 items-center gap-3 border-t border-secondary pt-3">
+                        <span className="w-[200px] shrink-0 truncate text-sm text-tertiary" title={e.nome}>
+                            {e.nome}
+                        </span>
+                        {linha(e, "flex-1")}
                     </div>
                 ))}
         </section>

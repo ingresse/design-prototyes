@@ -391,6 +391,7 @@ export function ChipDeSessao({
     sessao,
     onEscolherSessao,
     onFechada,
+    livre = false,
 }: {
     eventoId: string;
     s: SessaoV2;
@@ -398,9 +399,11 @@ export function ChipDeSessao({
     onEscolherSessao: (chave: string | null) => void;
     /** Celular: tocar na sessão fechada explica num modal (no desktop é o tooltip). */
     onFechada?: (s: SessaoV2) => void;
+    /** Nova V2 (17/12/2026): sem janela de horário, toda sessão é escolhível. */
+    livre?: boolean;
 }) {
     const h = rotuloChipSessao(s);
-    if (situacaoSessao(s) !== "em-operacao") {
+    if (!livre && situacaoSessao(s) !== "em-operacao") {
         if (onFechada) {
             return (
                 <button
@@ -447,6 +450,7 @@ export function LinhaSessoes({
     onEscolherSessao,
     onFechada,
     className,
+    livre = false,
 }: {
     evento: EventoV2;
     sessoes: SessaoV2[];
@@ -454,6 +458,8 @@ export function LinhaSessoes({
     onEscolherSessao: (chave: string | null) => void;
     onFechada?: (s: SessaoV2) => void;
     className?: string;
+    /** Nova V2: toda sessão é escolhível (sem janela de horário). */
+    livre?: boolean;
 }) {
     const caixa = useRef<HTMLDivElement>(null);
     const medidas = useRef<HTMLDivElement>(null);
@@ -486,9 +492,9 @@ export function LinhaSessoes({
     return (
         <div ref={caixa} role="group" aria-label={`Sessões de ${evento.nome}`} className={cx("relative flex min-w-0 gap-2", className)}>
             {visiveis.map((s) => (
-                <ChipDeSessao key={s.id} eventoId={evento.id} s={s} sessao={sessao} onEscolherSessao={onEscolherSessao} onFechada={onFechada} />
+                <ChipDeSessao key={s.id} eventoId={evento.id} s={s} sessao={sessao} onEscolherSessao={onEscolherSessao} onFechada={onFechada} livre={livre} />
             ))}
-            {ocultas > 0 && <MaisSessoes evento={evento} sessoes={sessoes} sessao={sessao} ocultas={ocultas} onEscolherSessao={onEscolherSessao} />}
+            {ocultas > 0 && <MaisSessoes evento={evento} sessoes={sessoes} sessao={sessao} ocultas={ocultas} onEscolherSessao={onEscolherSessao} livre={livre} />}
             {/* Régua invisível: os mesmos chips, para medir quanto cabe (o último é o "+N" com o maior número possível). */}
             <div ref={medidas} aria-hidden="true" className="invisible absolute top-0 left-0 flex h-0 w-0 gap-2 overflow-hidden *:shrink-0">
                 {sessoes.map((s) => (
@@ -509,14 +515,16 @@ export function MaisSessoes({
     sessao,
     ocultas,
     onEscolherSessao,
+    livre = false,
 }: {
     evento: EventoV2;
     sessoes: SessaoV2[];
     sessao: string | null;
     ocultas: number;
     onEscolherSessao: (chave: string | null) => void;
+    livre?: boolean;
 }) {
-    const fechadas = sessoes.filter((s) => situacaoSessao(s) !== "em-operacao").map((s) => chaveSessao(evento.id, s.id));
+    const fechadas = sessoes.filter((s) => !livre && situacaoSessao(s) !== "em-operacao").map((s) => chaveSessao(evento.id, s.id));
     return (
         <Dropdown.Root>
             <Tooltip title={TXT_SESSOES.tooltip} placement="top">
@@ -536,7 +544,7 @@ export function MaisSessoes({
                 >
                     {sessoes.map((s) => {
                         const k = chaveSessao(evento.id, s.id);
-                        const aberta = situacaoSessao(s) === "em-operacao";
+                        const aberta = livre || situacaoSessao(s) === "em-operacao";
                         return (
                             <Dropdown.Item
                                 key={k}
