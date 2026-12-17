@@ -35,6 +35,8 @@ export interface ItemIngresso {
     taxaTransferencia?: number;
     /** Exibe o aviso de que a primeira transferência é gratuita (as próximas terão taxa). */
     primeiraTransferenciaGratis?: boolean;
+    /** Tem Bolso Protegido (seguro de celular) ativo: transferir cancela a proteção deste ingresso. */
+    bolsoProtegido?: boolean;
     /** Nome de quem transferiu este ingresso ao usuário (cenário de nova transferência com taxa). */
     recebidoDe?: string;
 }
@@ -345,7 +347,7 @@ export const EVENTOS: Record<string, EventoDetalhe> = {
         servicos: ["seguro", "uber", "ressaca", "meep", "guarda-volumes", "fotos"],
         ingressos: [
             // 1º ingresso: primeira transferência gratuita (as próximas terão taxa)
-            { id: "inteira", title: "Main Stage (11.04)", tipo: "Inteira", data: "11 de Abr 2026", portador: TITULAR_GOP, cpf: CPF_GOP, primeiraTransferenciaGratis: true },
+            { id: "inteira", title: "Main Stage (11.04)", tipo: "Inteira", data: "11 de Abr 2026", portador: TITULAR_GOP, cpf: CPF_GOP, primeiraTransferenciaGratis: true, bolsoProtegido: true },
             // 2º ingresso: recebido de outra pessoa; nova transferência já com taxa
             { id: "meia", title: "Club Stage (11.04)", tipo: "Meia-entrada", data: "11 de Abr 2026", portador: TITULAR_GOP, cpf: CPF_GOP, transferenciaPaga: true, taxaTransferencia: 50, recebidoDe: "Duny Alves da Silva" },
         ],
