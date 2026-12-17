@@ -78,7 +78,7 @@ export function MolduraCheckout({
                     <p className="text-xs text-secondary tabular-nums">Tempo restante: {tempo}</p>
                 </div>
 
-                <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_448px]">
+                <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_448px]">
                     <div className="flex min-w-0 flex-col">{children}</div>
 
                     {/* Resumo do pedido: à direita no desktop, antes do conteúdo no mobile */}
