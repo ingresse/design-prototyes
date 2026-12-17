@@ -15,6 +15,7 @@ import { getEvento, getItem } from "../data/eventos";
 import { usePerfilAtivo } from "../../components/perfil-ativo";
 import { getDependenteAtribuido, isTransferido } from "../data/transfer-store";
 import { InfoIngressoSheet } from "../components/InfoIngressoSheet";
+import { AvisoProtecaoSheet } from "../components/AvisoProtecaoSheet";
 
 /** Carinha de reconhecimento facial: toca 2 vezes e congela no último frame. */
 function FaceAnimation() {
@@ -65,6 +66,8 @@ export function IngressoDetalhe() {
     const [meuIngresso, setMeuIngresso] = useState(true);
     const [showQR, setShowQR] = useState(false);
     const [infoAberto, setInfoAberto] = useState(false);
+    const [avisoProtecao, setAvisoProtecao] = useState(false);
+    const irParaTransferencia = () => navigate(`/ingresse-app/ingressos/transferir/${eventoObj.id}/${itemId}`);
     // Facial pendente começa não cadastrado; "Cadastrar agora" leva ao estado cadastrado.
     const [registered, setRegistered] = useState(item?.facial !== "pendente");
 
@@ -91,7 +94,8 @@ export function IngressoDetalhe() {
                   icon: Send01,
                   label: "Transferir ingresso",
                   short: "Transferir",
-                  onClick: () => navigate(`/ingresse-app/ingressos/transferir/${eventoObj.id}/${itemId}`),
+                  // Com Bolso Protegido ativo, avisa antes que a proteção deste ingresso será cancelada
+                  onClick: () => (item?.bolsoProtegido ? setAvisoProtecao(true) : irParaTransferencia()),
               },
               { icon: Tag01, label: "Vender ingresso", short: "Vender" },
               {
@@ -321,6 +325,16 @@ export function IngressoDetalhe() {
                 sessao={sessao}
                 descricao={tipo ?? "Ingresso"}
                 variant="ingresso"
+            />
+
+            {/* Bolso Protegido ativo: aviso antes de seguir para a transferência (ING-08) */}
+            <AvisoProtecaoSheet
+                isOpen={avisoProtecao}
+                onVoltar={() => setAvisoProtecao(false)}
+                onContinuar={() => {
+                    setAvisoProtecao(false);
+                    irParaTransferencia();
+                }}
             />
         </AppShell>
     );

@@ -114,6 +114,8 @@ export interface Servico {
     unidade?: { um: string; varios: string };
     /** Já abre com o ingresso de quem compra marcado (a proteção de quem compra vem primeiro). */
     marcarDoComprador?: boolean;
+    /** Bolso Protegido: exigência do seguro, pede o endereço de quem compra numa etapa antes do pagamento. */
+    pedeEndereco?: boolean;
     /** CTA com a quantidade escolhida ("Proteger 2 celulares"): troca {n} e {unidade}. */
     ctaQuantidade?: string;
     /** Situações cobertas, abertas pelo link do benefício (`Beneficio.link`). */
@@ -474,6 +476,7 @@ export const SERVICOS: Record<ServicoId, Servico> = {
         precoPorIngresso: 9.9,
         unidade: { um: "celular", varios: "celulares" },
         marcarDoComprador: true,
+        pedeEndereco: true,
         desconto: 0,
         outroValor: false,
         minimo: 0,
@@ -494,7 +497,7 @@ export const SERVICOS: Record<ServicoId, Servico> = {
             link: "Ler condições gerais do seguro",
             grupos: [
                 { titulo: "O que cobre", itens: ["Roubo e furto do celular, sem franquia e sem carência", "Até R$ 2.000, limitado ao valor da nota fiscal", "Um celular por ingresso, pagamento único de R$\u00a09,90"] },
-                { titulo: "Quando vale", itens: ["No dia do evento, da saída de casa até a volta", "Se o evento passar da meia-noite, vale no dia seguinte", "Vai junto com o ingresso se ele for transferido"] },
+                { titulo: "Quando vale", itens: ["No dia do evento, da saída de casa até a volta", "Se o evento passar da meia-noite, vale no dia seguinte"] },
                 { titulo: "Se acontecer um imprevisto", numerado: true, itens: ["Faça um boletim de ocorrência", "Em até 48 horas, toque em \u201cAcionar seguro\u201d em Minhas Compras", "Envie boletim, nota fiscal e comprovação de uso do ingresso"] },
             ],
         },

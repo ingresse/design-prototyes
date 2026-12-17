@@ -46,7 +46,7 @@ export function OfertaServico({ servico }: { servico: Servico }) {
     const contratar = () => {
         if (valor == null) return;
         const extra = porIngresso ? `&ingressos=${ingressos.join(",")}` : "";
-        navigate(`/novos-negocios/servicos-adicionais/${servico.id}/checkout?valor=${valor}${extra}${doChecklist ? "&de=checklist" : ""}`);
+        navigate(`/novos-negocios/servicos-adicionais/${servico.id}/${servico.pedeEndereco ? "endereco" : "checkout"}?valor=${valor}${extra}${doChecklist ? "&de=checklist" : ""}`);
     };
 
     return (

@@ -200,6 +200,7 @@ import { ServicosAdicionais } from '../produtos/novos-negocios/servicos-adiciona
 import { Checklist as ServicosChecklist } from '../produtos/novos-negocios/servicos-adicionais/pages/checklist';
 import { Oferta as ServicoOferta } from '../produtos/novos-negocios/servicos-adicionais/pages/oferta';
 import { CheckoutServico } from '../produtos/novos-negocios/servicos-adicionais/pages/checkout';
+import { EnderecoServico } from '../produtos/novos-negocios/servicos-adicionais/pages/endereco';
 import { ConfirmacaoServico } from '../produtos/novos-negocios/servicos-adicionais/pages/confirmacao';
 import { RedirecionaRevenda } from '../produtos/novos-negocios/utils/redireciona-revenda';
 import { SolicitacoesInbox } from '../produtos/aprovacoes/solicitacoes/pages/SolicitacoesInbox';
@@ -519,6 +520,7 @@ export default function App() {
         <Route path="/novos-negocios/servicos-adicionais" element={<ServicosAdicionais />} />
         <Route path="/novos-negocios/servicos-adicionais/checklist" element={<ServicosChecklist />} />
         <Route path="/novos-negocios/servicos-adicionais/:servico" element={<ServicoOferta />} />
+        <Route path="/novos-negocios/servicos-adicionais/:servico/endereco" element={<EnderecoServico />} />
         <Route path="/novos-negocios/servicos-adicionais/:servico/checkout" element={<CheckoutServico />} />
         <Route path="/novos-negocios/servicos-adicionais/:servico/confirmacao" element={<ConfirmacaoServico />} />
         {/* Rotas antigas do produto (Revenda) */}
