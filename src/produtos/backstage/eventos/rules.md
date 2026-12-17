@@ -223,7 +223,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     - **Classificação**: a resposta do modelo continua preenchendo categoria, categoria secundária, gênero e o que o público vai viver pela regra de dono de EVT-189, só no show ou festa, onde esses campos existem. A leitura automática (EVT-97) passa a ler a descrição escrita, junto com o nome e a capa.
     - **Diferenças com o Backstage**: lá o botão flutua no canto de dentro da caixa, e aqui ele fica embaixo dela, onde não cobre a última linha nem a alça de redimensionar (EVT-196 já tinha mudado isso); e o "Escreva a descrição e a gente aprimora." é dito à vista, em vez de num balão de ajuda que só aparece no hover de um botão desabilitado. _(components/modelo-da-descricao.tsx, ../components/descricao-rica.tsx, pages/CriarEvento.tsx)_
 
-### Ajustes de 17/12/2026 (EVT-205 a EVT-209)
+### Ajustes de 17/12/2026 (EVT-205 a EVT-210)
 
 - **EVT-205** **Enquadrar o mapa, e perguntar antes de remover** (pedido do Victor, 17/12/2026; no Backstage o mapa usa a mesma `ImageUploadRow` da capa, com `aspectRatio` indefinido).
     - **Enquadrar**: escolhida a imagem, abre o modal "Enquadrar o mapa" ("Recorte livre, do tamanho que o mapa pedir."), a mesma casca do enquadrar da capa (EVT-191), com Cancelar e Concluir. O recorte é **livre**, sem proporção travada: planta de arena não tem formato, e o corte serve para tirar borda branca e legenda de fora. Nasce com a imagem inteira selecionada, então Concluir sem mexer entrega o que foi enviado. Cancelar não deixa mapa nenhum: o mapa do evento só existe depois de Concluir.
@@ -247,6 +247,11 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     aqui ficou alto demais e voltou para a altura fixa, pedido do Victor.~~ A imagem não é mais esticada na altura
     toda: com o recorte livre (EVT-205), mapa comprido ou quadrado ficaria deformado ou cortado.
     _(components/campo-do-mapa.tsx)_
+- **EVT-210** **Partículas atrás do quadro vazio do mapa** (17/12/2026). O quadro do mapa, enquanto não tem mapa,
+    mostra o campo de partículas atrás das duas opções, com a mesma densidade e escala do banner e o vermelho da
+    marca com o ponteiro em cima ou arrastando um arquivo. Ele some junto com as opções: com mapa dentro não há
+    convite a fazer. As partículas tinham saído em 14/12 junto com a caixa enxuta (EVT-140), e o banner ficou
+    sendo o único lugar com elas. _(components/campo-do-mapa.tsx)_
 
 ### Editar evento (Informações do evento, `/backstage/informacoes-evento`)
 - **EVT-120** Informações do evento é o formulário da criação (os mesmos blocos e campos do tipo do evento), preenchido com o evento em contexto, dentro do evento (rail à esquerda), com "Visão geral" para voltar desde 22/11/2026 (a tela saiu do menu, BKS-07; antes não tinha voltar). O link de compra saiu desta tela em 20/11/2026 (EVT-21 e EVT-22 ficam sem lugar na tela). O banner, fixo ao rolar, gruda abaixo da barra do topo (antes o topo dele sumia sob ela). Título da primeira seção na edição: EVT-156. _(pages/InformacoesEvento.tsx, pages/CriarEvento.tsx, `EditarEvento`)_
