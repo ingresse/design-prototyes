@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronLeft, HelpCircle, Share06 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
+import { cx } from "@/utils/cx";
 import { brl, valorFinal } from "../data/servicos";
 import { nomeItem, totalPedido, type ItemPedido } from "../utils/pedido";
 import { MarcaServico } from "./apresentacao-servico";
@@ -73,7 +74,8 @@ export function MolduraCheckout({
             </div>
 
             <main className="mx-auto w-full max-w-[1160px] px-4 pt-6 pb-6 lg:px-6 lg:pb-8">
-                <div className="flex items-center justify-between gap-4">
+                {/* No celular o tempo fica embaixo do título: o nome da etapa pode ser longo */}
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                     <h1 className="text-xl font-bold text-primary">{titulo}</h1>
                     <p className="text-xs text-secondary tabular-nums">Tempo restante: {tempo}</p>
                 </div>
@@ -81,8 +83,12 @@ export function MolduraCheckout({
                 <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_448px]">
                     <div className="flex min-w-0 flex-col">{children}</div>
 
-                    {/* Resumo do pedido: à direita no desktop, antes do conteúdo no mobile */}
-                    <aside aria-label="Resumo do pedido" className="order-first rounded-2xl bg-primary p-4 shadow-xs ring-1 ring-secondary lg:sticky lg:top-6 lg:order-none">
+                    {/* Resumo do pedido: à direita no desktop. No mobile vem antes do conteúdo, exceto quando
+                        traz a ação da etapa (endereço): aí vem depois, para o botão não ficar acima do campo */}
+                    <aside
+                        aria-label="Resumo do pedido"
+                        className={cx("rounded-2xl bg-primary p-4 shadow-xs ring-1 ring-secondary lg:sticky lg:top-6 lg:order-none", !rodapeResumo && "order-first")}
+                    >
                         {/* Mesma linha da marca da oferta, no lugar da capa do evento. Sem o selo de
                             desconto: o desconto já aparece nos itens */}
                         <MarcaServico servico={servico} semSelo />
