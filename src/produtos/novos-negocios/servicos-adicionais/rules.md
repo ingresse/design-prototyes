@@ -1,8 +1,8 @@
 # Serviços adicionais: regras
 
-> **Rotas:** `/novos-negocios/servicos-adicionais`, `/novos-negocios/servicos-adicionais/checklist`, `/novos-negocios/servicos-adicionais/:servico`, `/novos-negocios/servicos-adicionais/:servico/checkout`, `/novos-negocios/servicos-adicionais/:servico/confirmacao`
+> **Rotas:** `/novos-negocios/servicos-adicionais`, `/novos-negocios/servicos-adicionais/checklist`, `/novos-negocios/servicos-adicionais/:servico`, `/novos-negocios/servicos-adicionais/:servico/endereco` (só Bolso Protegido), `/novos-negocios/servicos-adicionais/:servico/checkout`, `/novos-negocios/servicos-adicionais/:servico/confirmacao`
 > **No menu:** fora do menu; cada oferta abre pelo link de uma comunicação (push, WhatsApp, e-mail). A lista em `/novos-negocios/servicos-adicionais` é só a entrada do protótipo.
-> **Revisado em:** 2026-12-14
+> **Revisado em:** 2026-12-17
 
 Este arquivo é a fonte da verdade do comportamento da feature. Mudou uma regra no código, mude
 aqui no mesmo commit. Achou divergência entre código e este arquivo, registre em **Em aberto**
@@ -21,6 +21,7 @@ Uber pelo app ou por código. A oferta não depende de evento nem de a pessoa te
 | Serviços (Uber, Meep): textos, valores, desconto, condições, resgate | `data/servicos.ts` (mock local) | não |
 | Usuário (nome, e-mail) | `data/servicos.ts` (`USUARIO`, mock local) | não |
 | Valor escolhido e forma de pagamento | query string (`?valor=`, `&forma=`) entre checkout e confirmação | não |
+| Endereço de quem compra (Bolso Protegido) | `sessionStorage` (`utils/endereco.ts`), só nesta sessão do protótipo | não |
 | Código de resgate | gerado no front a partir de valor + forma (ilustrativo) | não |
 
 Valores, descontos e condições são ilustrativos, não condições comerciais fechadas com os parceiros.
@@ -68,6 +69,7 @@ Valores, descontos e condições são ilustrativos, não condições comerciais 
 - **SAD-10** Segue o formato do checkout em produção (barra com voltar, "Finalizar pedido" com tempo restante, métodos em lista, resumo à direita), sem proteção de compra e sem dados do evento: no lugar do evento entra a mesma linha da marca da oferta (selo e nome com só a inicial maiúscula, sem o selo "5% off", porque o desconto já aparece nos itens). A barra de cima mostra o nome no mesmo estilo, sem caixa alta. _(pages/checkout.tsx)_
 - **SAD-11** Resumo: item, desconto e "Total a pagar". Sem taxas. _(pages/checkout.tsx)_
 - **SAD-12** Valor ausente ou fora do mínimo/máximo do serviço (ou pacote inexistente) volta para a página de origem. _(pages/checkout.tsx, utils/pedido.ts)_
+- **SAD-70** (17/12/2026) Bolso Protegido pede o endereço de quem compra (exigência regulatória do seguro) numa etapa própria, entre a oferta e o pagamento: "Proteger N celulares" leva a `/seguro/endereco`. Um endereço por pedido, de quem compra, mesmo com vários celulares (no fluxo de adicionais não há atribuição de ingresso). No molde do formulário de inscrição (referência: atribuição da São Silvestre), mas sem "Para mim / Outra pessoa", sem selo "Responda o formulário" e sem "Salvar respostas": um cartão com a pergunta e **um campo de texto curto** onde a pessoa digita o endereço inteiro (sem campo por campo e sem busca de CEP, pedido da designer). Mesma moldura do checkout (barra com voltar, tempo restante, resumo à direita); o CTA fica no fim do resumo. Copy do agente de Writing com ux-copy: título da página "Seu endereço"; pergunta "Onde você mora?"; legenda "Usamos para emitir o seguro no seu nome. Vale para todos os celulares."; rótulo "Endereço completo"; exemplo "Ex.: Rua Aurora, 120, ap 31, Centro, São Paulo - SP, 01000-000"; CTA "Ir para o pagamento"; voltar "Voltar para escolher os celulares". Ao tocar no CTA: vazio, "Digite seu endereço completo."; sem número ou com uma parte só, "Faltou alguma parte. Inclua número, cidade e CEP." (foco volta ao campo). O endereço fica guardado na sessão: voltar do pagamento ("Voltar para o endereço") traz o que foi digitado. Figma: frame "[Desktop] Endereço · Bolso Protegido", entre Oferta e Checkout. _(pages/endereco.tsx, utils/endereco.ts, components/moldura-checkout.tsx, pages/checkout.tsx, components/oferta-servico.tsx, data/servicos.ts `pedeEndereco`)_
 - **SAD-13** Protótipo: escolher PIX leva à confirmação "pago com Pix"; Crédito, Google Pay e Click to Pay levam à confirmação "pago com cartão". _(pages/checkout.tsx)_
 
 ### Confirmação
@@ -101,4 +103,5 @@ Valores, descontos e condições são ilustrativos, não condições comerciais 
 - Direito de imagem das fotos do mosaico e do topo do mobile.
 - "Mais escolhido" (SAD-03) é ilustrativo: só pode ir para produção se o dado de vendas confirmar que R$ 100 é o valor mais comprado.
 - Bolso Protegido (SAD-69), a confirmar com a Zurich e a discovermarket: se dá para proteger o celular de quem vai junto (hoje a oferta deixa marcar todos os ingressos do pedido); qual e-mail traz os documentos do seguro e por onde chega a resposta da análise; como a pessoa obtém a comprovação de uso do ingresso; se dá para proteger mais celulares em outro pedido e o que acontece se o pagamento passa e a emissão falha; regras de cancelamento, desistência, evento adiado ou de vários dias; aprovação da copy de venda pela seguradora; seleção por ingresso será trocada por quantidade (proposta em discussão), depende de a apólice aceitar ingresso sem nome/CPF. Estados "já contratado", "vendas encerradas" e "erro" ainda não estão no protótipo (copy pronta, no Figma).
+- Endereço do Bolso Protegido (SAD-70), a confirmar com a Zurich e a discovermarket: se o endereço em texto livre basta para emitir a apólice ou se precisam dos campos separados (CEP, UF e município são obrigatórios no registro da Susep); se pedem outros dados (CPF e nascimento já vêm da conta?); se o endereço é guardado na conta para a próxima compra. A validação do protótipo é só ilustrativa. Mobile ainda sem a etapa desenhada no Figma (o protótipo já funciona no celular).
 - O mosaico repete as 4 fotos que temos para chegar a 10; faltam 6 fotos novas.

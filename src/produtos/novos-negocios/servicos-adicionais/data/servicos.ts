@@ -114,6 +114,8 @@ export interface Servico {
     unidade?: { um: string; varios: string };
     /** Já abre com o ingresso de quem compra marcado (a proteção de quem compra vem primeiro). */
     marcarDoComprador?: boolean;
+    /** Bolso Protegido: exigência do seguro, pede o endereço de quem compra numa etapa antes do pagamento. */
+    pedeEndereco?: boolean;
     /** CTA com a quantidade escolhida ("Proteger 2 celulares"): troca {n} e {unidade}. */
     ctaQuantidade?: string;
     /** Situações cobertas, abertas pelo link do benefício (`Beneficio.link`). */
@@ -474,6 +476,7 @@ export const SERVICOS: Record<ServicoId, Servico> = {
         precoPorIngresso: 9.9,
         unidade: { um: "celular", varios: "celulares" },
         marcarDoComprador: true,
+        pedeEndereco: true,
         desconto: 0,
         outroValor: false,
         minimo: 0,
