@@ -223,7 +223,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     - **Classificação**: a resposta do modelo continua preenchendo categoria, categoria secundária, gênero e o que o público vai viver pela regra de dono de EVT-189, só no show ou festa, onde esses campos existem. A leitura automática (EVT-97) passa a ler a descrição escrita, junto com o nome e a capa.
     - **Diferenças com o Backstage**: lá o botão flutua no canto de dentro da caixa, e aqui ele fica embaixo dela, onde não cobre a última linha nem a alça de redimensionar (EVT-196 já tinha mudado isso); e o "Escreva a descrição e a gente aprimora." é dito à vista, em vez de num balão de ajuda que só aparece no hover de um botão desabilitado. _(components/modelo-da-descricao.tsx, ../components/descricao-rica.tsx, pages/CriarEvento.tsx)_
 
-### Ajustes de 17/12/2026 (EVT-205 a EVT-208)
+### Ajustes de 17/12/2026 (EVT-205 a EVT-209)
 
 - **EVT-205** **Enquadrar o mapa, e perguntar antes de remover** (pedido do Victor, 17/12/2026; no Backstage o mapa usa a mesma `ImageUploadRow` da capa, com `aspectRatio` indefinido).
     - **Enquadrar**: escolhida a imagem, abre o modal "Enquadrar o mapa" ("Recorte livre, do tamanho que o mapa pedir."), a mesma casca do enquadrar da capa (EVT-191), com Cancelar e Concluir. O recorte é **livre**, sem proporção travada: planta de arena não tem formato, e o corte serve para tirar borda branca e legenda de fora. Nasce com a imagem inteira selecionada, então Concluir sem mexer entrega o que foi enviado. Cancelar não deixa mapa nenhum: o mapa do evento só existe depois de Concluir.
@@ -239,6 +239,12 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     único do futebol e para a regra do recorrente (`evento-recorrente/rules.md` REC-10, que já usava hoje); as sessões
     continuam limitadas aos dias do evento (EVT-89). O motivo é o guia: evento com data no passado nasce "realizado"
     e some do guia de configuração, holofote inclusive (`guia-de-configuracao/rules.md` GDC-76). _(components/periodo-do-evento.tsx)_
+- **EVT-209** **O quadro do mapa toma a proporção do recorte** (ajuste do Backstage de 17/12/2026, portado). Com mapa
+    dentro, o quadro larga a altura fixa de EVT-203 e cresce com a imagem; a imagem aparece na proporção dela,
+    até 20 rem de altura no celular e, no desktop, até 28 rem e 60% da largura do campo, para o nome e os botões
+    terem espaço ao lado, centrados na altura. Vazio, o quadro continua com a altura fixa. É o que o recorte livre
+    (EVT-205) pede: mapa comprido ou quadrado não cabe num quadro de altura única sem sobrar faixa cinza.
+    _(components/campo-do-mapa.tsx)_
 
 ### Editar evento (Informações do evento, `/backstage/informacoes-evento`)
 - **EVT-120** Informações do evento é o formulário da criação (os mesmos blocos e campos do tipo do evento), preenchido com o evento em contexto, dentro do evento (rail à esquerda), com "Visão geral" para voltar desde 22/11/2026 (a tela saiu do menu, BKS-07; antes não tinha voltar). O link de compra saiu desta tela em 20/11/2026 (EVT-21 e EVT-22 ficam sem lugar na tela). O banner, fixo ao rolar, gruda abaixo da barra do topo (antes o topo dele sumia sob ela). Título da primeira seção na edição: EVT-156. _(pages/InformacoesEvento.tsx, pages/CriarEvento.tsx, `EditarEvento`)_
@@ -315,7 +321,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **A medida do mapa, 930 × 600 px** (EVT-203): número do Victor no #design-e-tudo-mais (09/09/2026, thread da Jana sobre o mapa do Botafogo). Na mesma mensagem ele dá a proporção 110:67, que daria ~990 × 603; 930 × 600 é 31:20. Ficou o número concreto, como no Backstage.
 - **A mesma configuração em dois lugares** (EVT-206 contra EVT-84): as avançadas voltaram para a criação e continuam em Itens › Configurações de ingressos. É o que o Backstage faz, mas são duas portas para o mesmo ajuste, uma que grava no fim (criação) e outra que grava na hora (Itens). Vale manter as duas ou a criação devia só herdar os padrões?
 - **A aba Recorrente está escondida, não removida** (EVT-207): nada na criação leva a um evento recorrente, enquanto `evento-recorrente/` segue inteiro no repositório, com as regras REC-10 a REC-19 e a leitura em Informações do evento. Quando a decisão fechar, a aba volta ou o formato sai de vez.
-- **A nota da reunião e o código do Backstage discordam sobre o quadro do mapa** (EVT-203): a nota diz `sm:aspect-[31/20]` com a largura travada em 930 px; o código tem alturas fixas (176 px vazio, 224 px cheio). Copiei o código, que é a fonte da verdade.
+- **A nota da reunião e o código do Backstage discordam sobre o quadro do mapa** (EVT-203): a nota diz `sm:aspect-[31/20]` com a largura travada em 930 px; o código tem alturas fixas (176 px vazio, 224 px cheio). Copiei o código, que é a fonte da verdade. Desde 17/12/2026 a altura cheia saiu: com mapa, o quadro segue a proporção do recorte (EVT-209).
 
 ### De antes
 
