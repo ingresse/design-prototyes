@@ -16,8 +16,8 @@ export const TXT_SELECAO_V2 = {
     buscaPlaceholder: "Buscar evento pelo nome",
     periodos: [
         { id: "hoje", label: "Hoje" },
-        { id: "proximos", label: "Próximos" },
-        { id: "anteriores", label: "Anteriores" },
+        { id: "semana", label: "Próximos 7 dias" },
+        { id: "futuros", label: "Futuros" },
     ] as Array<{ id: PeriodoNova; label: string }>,
     contador: (n: number) => (n === 0 ? "Nenhum evento selecionado" : n === 1 ? "1 evento selecionado" : `${n} eventos selecionados`),
     cta: "Iniciar operação",
@@ -26,9 +26,13 @@ export const TXT_SELECAO_V2 = {
     sessoes: (n: number) => (n === 1 ? "1 sessão" : `${n} sessões`),
     todasSessoes: "Todas as sessões",
     vazio: {
-        hoje: { titulo: "Nenhum evento hoje", descricao: "Não há eventos marcados para hoje nesta organização.", acao: { label: "Ver próximos eventos", para: "proximos" as PeriodoNova } },
-        proximos: { titulo: "Nenhum evento marcado", descricao: "Não há eventos programados para os próximos dias." },
-        anteriores: { titulo: "Nenhum evento anterior", descricao: "Os eventos que já aconteceram aparecem aqui." },
+        hoje: { titulo: "Nenhum evento hoje", descricao: "Não há sessões marcadas para hoje nesta organização.", acao: { label: "Ver próximos 7 dias", para: "semana" as PeriodoNova } },
+        semana: {
+            titulo: "Nenhum evento nos próximos 7 dias",
+            descricao: "Não há sessões marcadas de amanhã até os próximos 7 dias nesta organização.",
+            acao: { label: "Ver eventos futuros", para: "futuros" as PeriodoNova },
+        },
+        futuros: { titulo: "Nenhum evento futuro", descricao: "Esta organização não tem sessões marcadas a partir de amanhã.", acao: undefined },
         busca: { titulo: "Nenhum evento encontrado", descricao: "Confira o nome ou procure em outro período.", acao: "Limpar busca" },
     },
 };
@@ -49,7 +53,7 @@ interface Props {
 
 /**
  * Lista de eventos com caixa de seleção (nada vem marcado). Busca pelo nome ou ID e período por data:
- * Hoje (qualquer horário de hoje), Próximos e Anteriores (a validar). Cada evento mostra capa, nome, ID, data e sessões.
+ * Hoje (qualquer horário de hoje), Próximos 7 dias (de amanhã a hoje + 7) e Futuros (todos a partir de amanhã). Cada evento mostra capa, nome, ID, data e sessões.
  */
 export function SelecaoEventosV2({ periodo, onPeriodo, busca, onBusca, marcados, onMarcar, sessoes, onSessoes, fixos = [] }: Props) {
     const lista = eventosDoPeriodoNova(periodo, busca);
@@ -106,7 +110,10 @@ export function SelecaoEventosV2({ periodo, onPeriodo, busca, onBusca, marcados,
                         icone={CalendarDate}
                         titulo={vazio[periodo].titulo}
                         descricao={vazio[periodo].descricao}
-                        acao={periodo === "hoje" ? { label: vazio.hoje.acao.label, onClick: () => onPeriodo(vazio.hoje.acao.para) } : undefined}
+                        acao={(() => {
+                            const a = vazio[periodo].acao;
+                            return a ? { label: a.label, onClick: () => onPeriodo(a.para) } : undefined;
+                        })()}
                     />
                 )
             ) : (

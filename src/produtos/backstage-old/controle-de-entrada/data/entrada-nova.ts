@@ -36,7 +36,8 @@ registrarEventosExtras(EXTRAS_NOVA);
 export const EVENTOS_NOVA: EventoV2[] = [...EVENTOS_V2, ...EXTRAS_NOVA];
 export const eventoNova = (id: string) => EVENTOS_NOVA.find((e) => e.id === id);
 
-export type PeriodoNova = "hoje" | "proximos" | "anteriores";
+/** Hoje, próximos 7 dias (de amanhã a hoje + 7) e futuros (todos a partir de amanhã). Revisado em 17/12/2026. */
+export type PeriodoNova = "hoje" | "semana" | "futuros";
 
 const inicioDoDia = (t: number) => {
     const d = new Date(t);
@@ -48,7 +49,7 @@ const DIA = 24 * 3600_000;
 const dia = (s: SessaoV2) => inicioDoDia(new Date(s.inicio).getTime());
 
 /** Hoje: alguma sessão na data de hoje (qualquer horário). Próximos: começa depois de hoje. Anteriores: tudo antes de hoje. */
-export function periodoDoEvento(e: EventoV2): PeriodoNova {
+export function periodoDoEvento(e: EventoV2): "hoje" | "proximos" | "anteriores" {
     const hoje = HOJE();
     if (e.sessoes.some((s) => dia(s) === hoje)) return "hoje";
     return e.sessoes.every((s) => dia(s) < hoje) ? "anteriores" : "proximos";
@@ -59,9 +60,12 @@ const primeira = (e: EventoV2) => [...e.sessoes].sort((a, b) => a.inicio.localeC
 
 export function eventosDoPeriodoNova(p: PeriodoNova, busca = ""): EventoV2[] {
     const q = normalizar(busca.trim());
-    return EVENTOS_NOVA.filter((e) => periodoDoEvento(e) === p)
+    const hoje = HOJE();
+    const ehFuturo = (e: EventoV2) => periodoDoEvento(e) === "proximos";
+    const naSemana = (e: EventoV2) => ehFuturo(e) && e.sessoes.some((s) => dia(s) > hoje && dia(s) <= hoje + 7 * DIA);
+    return EVENTOS_NOVA.filter((e) => (p === "hoje" ? periodoDoEvento(e) === "hoje" : p === "semana" ? naSemana(e) : ehFuturo(e)))
         .filter((e) => !q || normalizar(e.nome).includes(q) || e.id.includes(q))
-        .sort((a, b) => (p === "anteriores" ? primeira(b).localeCompare(primeira(a)) : primeira(a).localeCompare(primeira(b))));
+        .sort((a, b) => primeira(a).localeCompare(primeira(b)));
 }
 export const amanha = () => HOJE() + DIA;
 
