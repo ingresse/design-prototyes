@@ -109,7 +109,7 @@ export function Config() {
     // O link curto vira obsoleto quando o config muda; o usuário gera de novo quando quiser.
     useEffect(() => setLinkCurto(""), [cfg]);
 
-    // Só grava no Redis quando o usuário pede explicitamente (evita gerar vários durante a edição).
+    // Só grava o link no banco quando o usuário pede explicitamente (evita gerar vários durante a edição).
     const gerarLink = async () => {
         setGerando(true);
         try {

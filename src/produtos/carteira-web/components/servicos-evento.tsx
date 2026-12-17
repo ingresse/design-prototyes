@@ -16,12 +16,12 @@ const HUB: Record<string, { titulo: string; apoio: string; rotulo: string }> = {
     },
 };
 
-/** Destino de cada serviço: a oferta do consumo antecipado (Meep) ou o hub de serviços do evento, em Serviços adicionais. */
+/** Destino de cada serviço: a oferta da recarga (Meep) ou o hub de serviços do evento, em Serviços adicionais. */
 /** Atalho de cada caso: a oferta direta (evento com um serviço só) ou o hub (mais de um). */
 const SERVICOS: Partial<Record<ServicoEvento | "hub", (eventoId: string) => Destino | null>> = {
     meep: () => ({
-        titulo: "Chegue com saldo pra comer e beber",
-        apoio: "Consumo antecipado no evento",
+        titulo: "Não perca tempo em filas",
+        apoio: "Recarga pra comer e beber sem perder tempo no caixa",
         comida: true,
         link: "/novos-negocios/servicos-adicionais/meep",
     }),
@@ -138,7 +138,7 @@ export function ServicosEvento({
     );
 }
 
-/** Selo do consumo antecipado: hambúrguer (Iconly Light), que diz pra que serve o saldo melhor que o logo da Meep. */
+/** Selo da recarga: hambúrguer (Iconly Light), que diz pra que serve a recarga melhor que o logo da Meep. */
 function SeloComida() {
     return (
         <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-utility-orange-600 text-white">

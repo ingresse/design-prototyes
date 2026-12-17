@@ -1,31 +1,20 @@
 /**
- * Links curtos do Marketplace — Vercel Edge Function + Upstash Redis.
+ * Links curtos do Marketplace e do Totem — Vercel Edge Function + Supabase (tabela links_curtos).
  *
  * Guarda o `cfg` (base64) do evento sob um id derivado do HASH do conteúdo.
  * Idempotente: o mesmo config gera sempre o mesmo id, então:
- *   - links iguais não criam entradas novas (sem churn no banco);
+ *   - links iguais não criam entradas novas;
  *   - mudar o config gera um id novo (link novo), sem sobrescrever o antigo.
- *
- * Setup já existente: UPSTASH_REDIS_REST_URL/TOKEN (ou KV_REST_API_URL/TOKEN).
  *
  * GET  /api/links?id=<id>  → { data: <base64> } | 404
  * POST /api/links { data } → { id }
  */
 
-import { Redis } from "@upstash/redis";
+import { eq, json, rest } from "./_supabase";
 
 export const config = { runtime: "edge" };
 
-const redis = new Redis({
-    url: process.env.UPSTASH_REDIS_REST_URL ?? process.env.KV_REST_API_URL ?? "",
-    token: process.env.UPSTASH_REDIS_REST_TOKEN ?? process.env.KV_REST_API_TOKEN ?? "",
-});
-
-const linkKey = (id: string) => `design-prototyes:mkt:link:v1:${id}`;
-
-function json(data: unknown, status = 200): Response {
-    return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
-}
+const ID_VALIDO = /^[0-9a-f]{12}$/;
 
 /** id curto = primeiros 12 hex do SHA-256 do conteúdo. */
 async function hashId(data: string): Promise<string> {
@@ -42,8 +31,9 @@ export default async function handler(req: Request): Promise<Response> {
         if (req.method === "GET") {
             const id = url.searchParams.get("id");
             if (!id) return json({ error: "id obrigatório" }, 400);
-            const data = await redis.get<string>(linkKey(id));
-            return data ? json({ data }) : json(null, 404);
+            if (!ID_VALIDO.test(id)) return json(null, 404);
+            const [linha] = await rest<{ dados: string }[]>(`links_curtos?select=dados&id=${eq(id)}`);
+            return linha ? json({ data: linha.dados }) : json(null, 404);
         }
 
         if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
@@ -53,10 +43,8 @@ export default async function handler(req: Request): Promise<Response> {
         if (!data) return json({ error: "data obrigatório" }, 400);
 
         const id = await hashId(data);
-        const key = linkKey(id);
-        // Só grava se ainda não existir (idempotente — evita reescrever o mesmo conteúdo).
-        const existe = await redis.exists(key);
-        if (!existe) await redis.set(key, data);
+        // Se o id já existe, nada muda (on conflict do nothing).
+        await rest("links_curtos", { method: "POST", body: { id, dados: data }, prefer: "resolution=ignore-duplicates,return=minimal" });
         return json({ id }, 201);
     } catch (e) {
         return json({ error: (e as Error).message }, 500);

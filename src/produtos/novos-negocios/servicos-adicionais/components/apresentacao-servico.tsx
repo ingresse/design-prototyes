@@ -26,7 +26,7 @@ export function MarcaServico({ servico, acao, semSelo = false }: { servico: Serv
             ) : (
                 <div className="flex flex-col">
                     <span className="text-lg font-semibold text-primary">{servico.parceiro}</span>
-                    <span className="text-sm text-tertiary">{servico.categoria}</span>
+                    {!servico.semCategoriaNaMarca && <span className="text-sm text-tertiary">{servico.categoria}</span>}
                 </div>
             )}
             {/* Ação discreta à direita (ex.: compartilhar a oferta) */}

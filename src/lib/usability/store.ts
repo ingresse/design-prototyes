@@ -1,5 +1,5 @@
 /**
- * Store do sistema de testes. Tenta a API remota (Redis via /api/usability) e,
+ * Store do sistema de testes. Tenta a API remota (Supabase via /api/usability) e,
  * em caso de falha (ex.: `vercel dev` ausente em localhost), cai num fallback
  * localStorage para que o painel continue utilizável em desenvolvimento.
  *

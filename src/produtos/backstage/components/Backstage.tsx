@@ -701,7 +701,7 @@ const PainelMobile = ({ topo, rotulo, onFechar, children }: { topo: string; rotu
 );
 
 /** Ordem dos módulos na grade do celular, como no Figma. */
-const ORDEM_ORG_MOBILE = ["eventos", "equipe", "financas", "produtos", "publico", "pedidos", "ajustes"];
+const ORDEM_ORG_MOBILE = ["eventos", "pacotes", "equipe", "financas", "produtos", "publico", "pedidos", "ajustes"];
 
 /** Usuário fictício do protótipo (o mesmo do Figma). */
 const USUARIO = { nome: "Olivia Rhye", email: "olivia@untitledui.com", iniciais: "OR" };
@@ -1430,6 +1430,8 @@ const RailDoEventoAnimado = ({ visivel, folga, render, largura = 280 }: { visive
 
 const ORG_NAV: Array<{ id: string; icon: ComponentType<{ className?: string }>; label: string; href?: string }> = [
     { id: "eventos", icon: ICONES_ORGANIZACAO.eventos, label: "Eventos", href: "/backstage/eventos" },
+    // Pacotes multieventos, logo abaixo de Eventos (BKS-138, pacotes-multieventos/rules.md).
+    { id: "pacotes", icon: ICONES_ORGANIZACAO.pacotes, label: "Pacotes", href: "/backstage/pacotes" },
     { id: "relatorios", icon: ICONES_ORGANIZACAO.relatorios, label: "Relatórios", href: "/backstage/relatorios/vendas-por-grupo" },
     // Comissários saiu da organização (ECO-09): o item volta a ser só Membros.
     { id: "equipe", icon: ICONES_ORGANIZACAO.membros, label: "Membros", href: "/backstage/membros" },
@@ -1608,7 +1610,7 @@ const BarraDoFreepass = ({ funcao, telaDeEvento }: { funcao: Funcao | null; tela
 };
 
 const NO_MENU_DA_ORGANIZACAO = ["equipe", "ajustes"];
-const ORDEM_DA_BARRA_DO_TOPO = ["eventos", "produtos", "pedidos", "financas", "relatorios", "publico"];
+const ORDEM_DA_BARRA_DO_TOPO = ["eventos", "pacotes", "produtos", "pedidos", "financas", "relatorios", "publico"];
 /** Nomes que mudam só na barra do topo (BKS-87). */
 const ROTULOS_DA_BARRA_DO_TOPO: Record<string, string> = { pedidos: "Vendas" };
 

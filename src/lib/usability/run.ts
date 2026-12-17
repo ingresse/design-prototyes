@@ -4,7 +4,7 @@
  * lê esse estado e reage ao evento `usability:run-changed`.
  */
 
-import type { RunAtivo, SessaoTeste } from "./types";
+import type { RunAtivo, SessaoTeste, Teste } from "./types";
 
 const RUN_KEY = "usability:run";
 const SESSAO_KEY = "usability:run-sessao";
@@ -42,4 +42,14 @@ export function gravarSessao(sessao: SessaoTeste | null) {
 export function ouvirRun(cb: () => void): () => void {
     window.addEventListener(EVENTO, cb);
     return () => window.removeEventListener(EVENTO, cb);
+}
+
+/** Telas que abrem no escuro (Backstage e Freepass; BKS-73). */
+export function rotaNoEscuro(rota: string): boolean {
+    return rota.startsWith("/backstage") || rota.startsWith("/freepass");
+}
+
+/** O teste usa o tema do protótipo: se alguma tarefa ou exposição abre numa tela escura, o teste todo fica no escuro. */
+export function testeNoEscuro(teste: Teste): boolean {
+    return teste.blocos.some((b) => "rotaInicial" in b && typeof b.rotaInicial === "string" && rotaNoEscuro(b.rotaInicial));
 }

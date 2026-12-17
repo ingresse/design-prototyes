@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { ArrowLeft } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
-import { brl, valorFinal, type Servico } from "../data/servicos";
+import { USUARIO, brl, precoIngresso, valorFinal, type Servico } from "../data/servicos";
 import { useCantosDoCard } from "../utils/use-cantos-do-card";
 import { useSelecaoValor } from "../utils/use-selecao-valor";
 import { ApresentacaoServico, MarcaServico } from "./apresentacao-servico";
@@ -25,11 +25,13 @@ export function OfertaServico({ servico }: { servico: Servico }) {
     const [params] = useSearchParams();
     const doChecklist = params.get("de") === "checklist";
     const selecao = useSelecaoValor(servico);
-    // Proteção de compra: escolhe os ingressos (todos marcados de início); o preço é o percentual de cada um
+    // Proteção de compra: a pessoa marca os ingressos (nenhum vem marcado); o preço é o percentual de cada um.
+    // Sem ingresso marcado, o CTA fica desabilitado, como nas ofertas sem valor escolhido
     const porIngresso = !!servico.ingressos?.length;
-    const [ingressos, setIngressos] = useState<string[]>(() => servico.ingressos?.map((i) => i.id) ?? []);
+    // Bolso Protegido abre com o ingresso de quem compra marcado; a Proteção de compra, sem nenhum
+    const [ingressos, setIngressos] = useState<string[]>(() => (servico.marcarDoComprador ? (servico.ingressos ?? []).filter((i) => i.titular === USUARIO.nome).map((i) => i.id) : []));
     const [coberturas, setCoberturas] = useState(false);
-    const valorIngressos = (servico.ingressos ?? []).filter((i) => ingressos.includes(i.id)).reduce((t, i) => t + i.valor * (servico.percentual ?? 0), 0);
+    const valorIngressos = (servico.ingressos ?? []).filter((i) => ingressos.includes(i.id)).reduce((t, i) => t + precoIngresso(servico, i), 0);
     const valor = porIngresso ? (ingressos.length ? Math.round(valorIngressos * 100) / 100 : null) : selecao.valor;
     const escolheu = valor != null;
     const card = useRef<HTMLElement>(null);
@@ -37,7 +39,9 @@ export function OfertaServico({ servico }: { servico: Servico }) {
     useCantosDoCard(card);
 
     // Uber e Meep: com valor escolhido, o CTA mostra o preço (com desconto, quando houver)
-    const rotuloCta = servico.ctaComPreco && valor != null ? `${servico.ctaComPreco} ${brl(valorFinal(servico, valor))}` : servico.cta;
+    // Bolso Protegido: o CTA diz quantos celulares ("Proteger 2 celulares"); o preço já está nos cards
+    const rotuloQuantidade = servico.ctaQuantidade && ingressos.length ? servico.ctaQuantidade.replace("{n}", String(ingressos.length)).replace("{unidade}", ingressos.length === 1 ? (servico.unidade?.um ?? "") : (servico.unidade?.varios ?? "")) : null;
+    const rotuloCta = rotuloQuantidade ?? (servico.ctaComPreco && valor != null ? `${servico.ctaComPreco} ${brl(valorFinal(servico, valor))}` : servico.cta);
 
     const contratar = () => {
         if (valor == null) return;

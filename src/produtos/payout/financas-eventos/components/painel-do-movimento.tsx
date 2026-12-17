@@ -62,7 +62,7 @@ export function PainelDoMovimento({ movimento, aoFechar }: { movimento: LinhaDoE
                 </section>
 
                 <section className="flex flex-col border-t border-secondary pt-4">
-                    <h3 className="text-sm font-semibold text-primary">O que mudou no seu líquido</h3>
+                    <h3 className="text-sm font-semibold text-primary">O que mudou no seu saldo</h3>
                     <dl className="flex flex-col divide-y divide-secondary">
                         {m.partes.map((p) => (
                             <Campo key={p.parte} rotulo={p.parte}>
@@ -72,7 +72,7 @@ export function PainelDoMovimento({ movimento, aoFechar }: { movimento: LinhaDoE
                                 </span>
                             </Campo>
                         ))}
-                        <Campo rotulo="Saldo disponível depois deste movimento">
+                        <Campo rotulo="Disponível para saque depois deste movimento">
                             <span className={cx("tabular-nums", m.apos < 0 && COR_DO_NEGATIVO)}>{reais(m.apos)}</span>
                         </Campo>
                     </dl>
@@ -130,7 +130,7 @@ export function PainelDoMovimento({ movimento, aoFechar }: { movimento: LinhaDoE
                             <Campo rotulo="Solicitado por">{solicitadoPor(registroDaAntecipacao(m.evento, m.antecipacao))}</Campo>
                             <Campo rotulo="Valor antecipado">{reais(m.antecipacao.valor)}</Campo>
                             <Campo rotulo="Taxa da antecipação">{reais(m.antecipacao.taxa)}</Campo>
-                            <Campo rotulo="Valor que entrou no saldo disponível">{reais(m.antecipacao.valor - m.antecipacao.taxa)}</Campo>
+                            <Campo rotulo="Valor que entrou no saldo disponível para saque">{reais(m.antecipacao.valor - m.antecipacao.taxa)}</Campo>
                         </dl>
                     </section>
                 )}

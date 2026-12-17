@@ -86,6 +86,14 @@ function ComoUsar({ item, forma }: { item: ItemPedido; forma: string }) {
     const { servico, valor } = item;
     if (servico.resgate) return <Resgate servico={servico} resgate={servico.resgate} codigo={codigoResgate(valor, forma)} />;
     if (!servico.confirmacao.passos) return null;
+    // Com título (Bolso Protegido: "Se acontecer um imprevisto"), os passos são o que fazer se precisar, não o próximo passo
+    if (servico.confirmacao.passosTitulo)
+        return (
+            <div className="flex flex-col gap-3">
+                <p className="text-md font-semibold text-primary">{servico.confirmacao.passosTitulo}</p>
+                <Passos passos={servico.confirmacao.passos} />
+            </div>
+        );
     return <Passos passos={servico.confirmacao.passos} />;
 }
 

@@ -734,8 +734,55 @@
     produtores();
     if (raizDoc.getAttribute('data-pagina') === 'home') carrosseis();
     if (raizDoc.getAttribute('data-pagina') === 'evento') evento();
+    if (raizDoc.getAttribute('data-pagina') === 'busca') fichasDosFiltros();
     buscaNav();
   }
+  /* ------------------------------------------------------------------ 9. Busca: fichas dos filtros aplicados em UMA linha
+     Cabem quantas a largura permitir (muda de tela para tela e no celular); o resto vira a caixa «+ N» (N = as que ficaram de fora), que abre todas
+     em várias linhas e fecha de novo. As fichas e o `.flt-mais-slot` são do modelo (React): aqui só se esconde (style.display) e se preenche o
+     slot, que não tem filho do React. Roda de novo quando as fichas mudam e quando a caixa muda de largura. */
+  function fichasDosFiltros() {
+    var ocupado = false, agendado = 0, mo = null, vistas = [];
+    function ajusta(caixa) {
+      var slot = caixa.querySelector('.flt-mais-slot');
+      if (!slot || caixa.offsetParent === null) return; // escondida (a cópia do topo no celular, ou a da coluna dos cartões no desktop)
+      var fichas = [].slice.call(caixa.querySelectorAll('.flt-chip')), limpar = caixa.querySelector('.linkbtn');
+      var aberta = caixa.getAttribute('data-aberto') === 'true', botao = slot.querySelector('.flt-chip-mais');
+      fichas.forEach(function (f) { f.style.display = ''; });
+      if (!fichas.length) { slot.textContent = ''; caixa.removeAttribute('data-aberto'); return; }
+      if (!botao) {
+        botao = document.createElement('button'); botao.type = 'button'; botao.className = 'chip flt-chip-mais';
+        botao.addEventListener('click', function () { caixa.setAttribute('data-aberto', caixa.getAttribute('data-aberto') === 'true' ? 'false' : 'true'); agenda(); });
+        slot.appendChild(botao);
+      }
+      var gap = parseFloat(getComputedStyle(caixa).columnGap) || 8, folga = limpar ? limpar.offsetWidth + gap : 0, mostradas = fichas.length;
+      botao.style.display = ''; botao.textContent = '+ ' + fichas.length;
+      var larguraMais = botao.offsetWidth + gap;
+      if (!aberta) {
+        var usado = 0; mostradas = 0;
+        for (var i = 0; i < fichas.length; i++) {
+          var w = fichas[i].offsetWidth + (mostradas ? gap : 0), sobra = i < fichas.length - 1 ? larguraMais : 0;
+          if (mostradas && usado + w + sobra + folga > caixa.clientWidth) break;
+          usado += w; mostradas++;
+        }
+        fichas.forEach(function (f, i) { f.style.display = i < mostradas ? '' : 'none'; });
+      }
+      var fora = fichas.length - mostradas;
+      if (fora > 0) {
+        botao.style.display = ''; botao.textContent = aberta ? 'Ver menos' : '+ ' + fora;
+        botao.setAttribute('aria-expanded', aberta ? 'true' : 'false');
+        botao.setAttribute('aria-label', aberta ? 'Mostrar menos filtros' : 'Mostrar mais ' + fora + (fora === 1 ? ' filtro' : ' filtros'));
+      } else if (aberta && fichas.length > 1) { // aberta mas já cabem todas: o botão continua para poder fechar
+        botao.textContent = 'Ver menos'; botao.setAttribute('aria-label', 'Mostrar menos filtros');
+      } else { botao.style.display = 'none'; caixa.removeAttribute('data-aberto'); }
+    }
+    function tudo() { agendado = 0; if (ocupado) return; ocupado = true; try { [].slice.call(document.querySelectorAll('.flt-ativos')).forEach(function (c) { if (vistas.indexOf(c) < 0) { vistas.push(c); if (window.ResizeObserver) new ResizeObserver(agenda).observe(c); } ajusta(c); }); } finally { ocupado = false; if (mo) mo.takeRecords(); } } // takeRecords: descarta as mudanças que o próprio ajuste fez (senão ele se chama sem parar)
+    function agenda() { if (!agendado) agendado = setTimeout(tudo, 30); } // setTimeout e não requestAnimationFrame: o rAF para com a aba em segundo plano
+    mo = new MutationObserver(function () { if (!ocupado) agenda(); });
+    mo.observe(document.body, { childList: true, subtree: true, characterData: true }); // o modelo (React) refaz as caixas: observa a página e procura de novo
+    window.addEventListener('resize', agenda); agenda();
+  }
+
   // as telas são montadas pelo modelo (support.js): espera o topo existir
   function esperar(n) {
     var pag = raizDoc.getAttribute('data-pagina');

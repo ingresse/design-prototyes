@@ -52,6 +52,11 @@ export interface BlocoAtividade extends BlocoBase {
     enunciado: string;
     /** Detalhes adicionais (opcional). */
     descricao?: string;
+    /**
+     * Dado que o participante precisa usar na tarefa (ex.: CPF). Aparece nas instruções e na barra do
+     * topo durante a tarefa, com botão de copiar (opcional).
+     */
+    dadoParaCopiar?: { rotulo: string; valor: string };
     /** Rota onde a tarefa começa. */
     rotaInicial: string;
     /** Concluída quando QUALQUER critério é satisfeito (critérios são combináveis). */
@@ -132,6 +137,8 @@ export interface Teste {
     blocos: Bloco[];
     /** Se true, o teste só pode ser executado uma vez por dispositivo. */
     umaVezPorDispositivo: boolean;
+    /** Se true, a abertura não mostra quantas etapas o teste tem (o aviso de gravação continua). */
+    ocultarEtapas?: boolean;
     /** Logo de marca parceira exibida ao lado da Ingresse no topo (opcional). */
     logoParceira?: string;
     criadoEm: string;

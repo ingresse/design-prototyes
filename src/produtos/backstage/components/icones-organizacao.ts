@@ -7,6 +7,7 @@ import grupo from "@/assets/iconly/users-group.json";
 import engrenagem from "@/assets/iconly/setting.json";
 import adicionarPessoa from "@/assets/iconly/add-user.json";
 import grafico from "@/assets/iconly/chart.json";
+import ingressoEsportivo from "@/assets/iconly/sport-ticket.json";
 import { iconeAnimado } from "@/components/foundations/icone-animado";
 
 /* ------------------------------------------------------------------ */
@@ -29,4 +30,6 @@ export const ICONES_ORGANIZACAO = {
     ajustes: iconeAnimado(engrenagem),
     permissao: iconeAnimado(adicionarPessoa),
     relatorios: iconeAnimado(grafico),
+    /** Pacotes multieventos: Sport Ticket, o mesmo do tipo de evento esportivo. */
+    pacotes: iconeAnimado(ingressoEsportivo),
 };

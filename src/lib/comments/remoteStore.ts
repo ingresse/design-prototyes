@@ -7,7 +7,7 @@ import type {
 } from "./types";
 
 /**
- * Remote store backed by the `/api/comments` Vercel function (Upstash Redis).
+ * Remote store backed by the `/api/comments` Vercel function (Supabase).
  *
  * Local dev: requires `vercel dev` to serve the API. Without it the fetch will
  * fall through to the Vite dev server and return HTML, causing the JSON parse

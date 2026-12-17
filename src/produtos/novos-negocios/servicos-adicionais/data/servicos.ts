@@ -3,7 +3,7 @@ import festivalAurora from "../assets/festival-aurora.svg";
 import gopTun from "../assets/gop-tun.svg";
 import showPalco from "../assets/show-palco.svg";
 import uberLogo from "../assets/uber-logo.svg";
-import { IconlyCadeado, IconlyRemedio, IconlyCalendario, IconlyCamera, IconlyCarteira, IconlyComida, IconlyCartao, IconlyDesconto, IconlyEnviar, IconlyEscudo, IconlyImagem, IconlyRaio } from "../components/icones-iconly";
+import { IconlyCadeado, IconlyRemedio, IconlyCalendario, IconlyCamera, IconlyCarteira, IconlyComida, IconlyCartao, IconlyCelular, IconlyDesconto, IconlyEnviar, IconlyEscudo, IconlyImagem, IconlyRaio } from "../components/icones-iconly";
 
 /**
  * Serviços adicionais — configuração das ofertas.
@@ -33,6 +33,8 @@ export interface IngressoProtegivel {
     nome: string;
     /** Pessoa a quem o ingresso está atribuído. */
     titular: string;
+    /** Rótulo da linha no lugar do nome (ex.: "Pista Premium · seu ingresso"), sem caixa alta. */
+    rotulo?: string;
     valor: number;
 }
 
@@ -40,6 +42,8 @@ export interface IngressoProtegivel {
 export interface GrupoCobertura {
     titulo: string;
     itens: string[];
+    /** Passo a passo: itens numerados (1, 2, 3) em vez de check. */
+    numerado?: boolean;
 }
 
 export interface Servico {
@@ -72,6 +76,10 @@ export interface Servico {
     /** Destaca o primeiro benefício (o desconto) acima dos outros. */
     beneficioPrincipal?: boolean;
     pergunta: string;
+    /** Texto de apoio logo abaixo da pergunta (ex.: a regra de 1 celular por ingresso). */
+    perguntaApoio?: string;
+    /** Esconde a categoria abaixo do nome na marca da oferta e do checkout (o nome já diz o que é). */
+    semCategoriaNaMarca?: boolean;
     /** Nome do que se compra, usado no resumo ("Crédito Uber", "Saldo Meep"). */
     item: string;
     valores: number[];
@@ -100,15 +108,34 @@ export interface Servico {
      */
     ingressos?: IngressoProtegivel[];
     percentual?: number;
+    /** Bolso Protegido: preço fixo por ingresso (um celular por ingresso), no lugar do `percentual`. */
+    precoPorIngresso?: number;
+    /** O que cada ingresso marcado representa no resumo ("celular"/"celulares"); padrão "ingresso"/"ingressos". */
+    unidade?: { um: string; varios: string };
+    /** Já abre com o ingresso de quem compra marcado (a proteção de quem compra vem primeiro). */
+    marcarDoComprador?: boolean;
+    /** CTA com a quantidade escolhida ("Proteger 2 celulares"): troca {n} e {unidade}. */
+    ctaQuantidade?: string;
     /** Situações cobertas, abertas pelo link do benefício (`Beneficio.link`). */
-    coberturas?: { titulo: string; descricao: string; grupos: GrupoCobertura[] };
+    coberturas?: {
+        titulo: string;
+        descricao: string;
+        /** Rótulo acima dos grupos (ex.: "Situações cobertas"); sem ele, os grupos vêm direto. */
+        rotulo?: string;
+        grupos: GrupoCobertura[];
+        /** Check neutro (cinza) em vez da cor da marca. */
+        checkNeutro?: boolean;
+        /** Nota e link no fim do modal (ex.: condições gerais do seguro). */
+        nota?: string;
+        link?: string;
+    };
     /** Aviso curto exibido junto da seleção de valor. */
     aviso?: string;
     condicoes: string[];
     /** Conta que recebe o crédito, mostrada no checkout. */
     destino: { rotulo: string; valor: string };
     parcelamento?: string;
-    confirmacao: { titulo: string; descricao: string; passos?: string[] };
+    confirmacao: { titulo: string; descricao: string; passos?: string[]; passosTitulo?: string };
     /**
      * Resgate por código + link do app do parceiro (Uber). As duas são alternativas, não etapas:
      * usar uma invalida a outra. No protótipo o código é ilustrativo e a ativação é simulada.
@@ -270,48 +297,48 @@ export const SERVICOS: Record<ServicoId, Servico> = {
     meep: {
         id: "meep",
         parceiro: "Meep",
-        // Sem o logo da Meep (marca pouco conhecida): o selo mostra comida, que diz pra que serve o saldo
+        // Sem o logo da Meep (marca pouco conhecida): o selo mostra comida, que diz pra que serve a recarga
         iconeSelo: IconlyComida,
         corSelo: "bg-utility-orange-600",
         categoria: "Comida e bebida no evento",
-        marca: { nome: "Consumo antecipado" },
+        marca: { nome: "Recarga" },
         evento: true,
-        titulo: "Chegue com saldo pra comer e beber",
+        titulo: "Faça sua recarga pra comer e beber",
         legenda: "Compre antes de sair de casa e use nos bares e comidas {doEvento}.",
-        descricao: "Compre antes de sair de casa o saldo pra comer e beber no evento.",
+        descricao: "Faça antes de sair de casa sua recarga pra comer e beber no evento.",
         beneficios: [
             { icone: IconlyComida, texto: "Use nos bares, comidas e lojas" },
             { icone: IconlyCarteira, texto: "Você decide quanto vai gastar" },
         ],
-        pergunta: "Quanto você quer de saldo?",
-        item: "Saldo pra comer e beber",
+        pergunta: "De quanto vai ser sua recarga?",
+        item: "Recarga pra comer e beber",
         valores: [50, 100, 150],
         valorDestaque: { valor: 100, selo: "Mais escolhido" },
         desconto: 0,
         outroValor: true,
         minimo: 10,
         maximo: 1000,
-        cta: "Comprar meu saldo",
+        cta: "Fazer minha recarga",
         compartilhar: {
             rotulo: "Compartilhar com a galera",
             titulo: "Avisa quem vai com você",
-            legenda: "Assim todo mundo chega com saldo pra comer e beber {noEvento}.",
-            mensagem: "Dá pra comprar saldo pra comer e beber {noEvento} por aqui:",
+            legenda: "Assim todo mundo chega com a recarga feita pra comer e beber {noEvento}.",
+            mensagem: "Dá pra fazer a recarga pra comer e beber {noEvento} por aqui:",
         },
-        aviso: "O que sobrar do saldo pode ser devolvido depois do evento.",
+        aviso: "O que sobrar da recarga pode ser devolvido depois do evento.",
         condicoes: [
-            "Use o saldo pra comprar comida e bebida {noEvento}.",
-            "No evento, informe seu CPF em qualquer caixa e retire o cartão com o saldo.",
-            "Pedidos de devolução do saldo seguem as regras e prazos da Meep.",
+            "Use a recarga pra comprar comida e bebida {noEvento}.",
+            "No evento, informe seu CPF em qualquer caixa e retire o cartão com a recarga.",
+            "Pedidos de devolução da recarga seguem as regras e prazos da Meep.",
         ],
         destino: { rotulo: "CPF pra retirar o cartão no evento", valor: USUARIO.cpf },
         confirmacao: {
-            titulo: "Tudo certo com seu saldo",
-            // A pessoa já tem o saldo: no evento, o CPF em qualquer caixa retira o cartão carregado
-            descricao: "Você já tem saldo pra comer e beber {noEvento}. Pra usar, é só retirar o cartão em qualquer caixa.",
+            titulo: "Tudo certo com sua recarga",
+            // A pessoa já tem a recarga: no evento, o CPF em qualquer caixa retira o cartão carregado
+            descricao: "Sua recarga pra comer e beber {noEvento} está garantida. Pra usar, é só retirar o cartão em qualquer caixa.",
             passos: [
                 "No evento, vá a qualquer caixa e informe seu CPF.",
-                "Retire o cartão, que já vem com o seu saldo.",
+                "Retire o cartão, que já vem com a sua recarga.",
                 "Use nos bares e comidas e acompanhe o saldo pelo app da Meep.",
             ],
         },
@@ -358,6 +385,7 @@ export const SERVICOS: Record<ServicoId, Servico> = {
         coberturas: {
             titulo: "O que a proteção cobre",
             descricao: "Se uma destas situações te impedir de ir ao evento, você pode pedir o reembolso. Cada pedido é analisado conforme as regras da proteção.",
+            rotulo: "Situações cobertas",
             grupos: [
                 { titulo: "Saúde", itens: ["Acidente, doença ou lesão", "Condição médica preexistente", "Infecção por COVID-19 e isolamento"] },
                 { titulo: "Imprevistos no caminho", itens: ["Falha no transporte público", "Falha de veículo privado"] },
@@ -416,39 +444,76 @@ export const SERVICOS: Record<ServicoId, Servico> = {
             passos: ["Envie uma selfie pelo link que mandamos por e-mail para encontrarmos suas fotos.", "Em até 48 horas depois do evento, as fotos chegam no seu e-mail."],
         },
     },
+    // Bolso Protegido: seguro de celular da Zurich (via discovermarket), um celular por ingresso, R$ 9,90 cada.
+    // Condições indicativas da Zurich (proposta da discovermarket). Copy do agente de Writing com ux-copy:
+    // ideia central "Seu celular protegido no evento" (hub e oferta, títulos leves, sem medo), fato "da ida até a volta" (oferta, condições, confirmação).
     seguro: {
         id: "seguro",
-        parceiro: "Seguro de celular",
-        iconeSelo: IconlyEscudo,
+        parceiro: "Bolso Protegido",
+        iconeSelo: IconlyCelular,
         corSelo: "bg-utility-blue-600",
-        categoria: "Proteção",
-        titulo: "Celular no seguro, cabeça {noEvento}",
-        legenda: "Seguro contra roubo e furto, do dia do evento até 7 dias depois.",
-        descricao: "Contrate um seguro de celular pensado pro dia {doEvento}.",
+        categoria: "Seguro de celular",
+        semCategoriaNaMarca: true,
+        evento: true,
+        titulo: "Seu celular protegido {noEvento}",
+        descricao: "Seguro de celular contra roubo e furto, da ida até a volta {doEvento}.",
         beneficios: [
-            { icone: IconlyEscudo, texto: "Cobertura contra roubo e furto" },
-            { icone: IconlyCalendario, texto: "Proteção do dia do evento até 7 dias depois" },
-            { icone: IconlyRaio, texto: "Contratação na hora, sem vistoria" },
+            { icone: IconlyEscudo, texto: "Roubo e furto cobertos, até R$ 2.000" },
+            { icone: IconlyCalendario, texto: "Vale da saída de casa até a volta" },
+            { icone: IconlyRaio, texto: "Sem franquia e sem carência.", link: "Ver\u00a0condições" },
         ],
-        pergunta: "Escolha a proteção",
-        item: "Seguro de celular",
-        valores: [19, 29, 39],
-        pacotes: { 19: "Roubo", 29: "Roubo e furto", 39: "Completo" },
+        pergunta: "Quais celulares você quer proteger?",
+        perguntaApoio: "Cada celular fica ligado a um ingresso: o de quem vai usar esse ingresso no dia.",
+        item: "Bolso Protegido",
+        valores: [],
+        // Um celular por ingresso da pessoa no evento; a proteção fica ligada ao ingresso
+        ingressos: [
+            { id: "pista-2", nome: "{nomeCurto} | Pista Premium | ({dataCurta})", rotulo: "Celular de quem vai com Pista Premium", titular: "Mariana Costa", valor: 240 },
+            { id: "pista-1", nome: "{nomeCurto} | Pista | ({dataCurta})", rotulo: "Celular de quem vai com Pista", titular: "", valor: 240 },
+        ],
+        precoPorIngresso: 9.9,
+        unidade: { um: "celular", varios: "celulares" },
+        marcarDoComprador: true,
         desconto: 0,
         outroValor: false,
-        minimo: 19,
-        maximo: 39,
-        cta: "Proteger meu celular",
+        minimo: 0,
+        maximo: 0,
+        cta: "Proteger celulares",
+        ctaQuantidade: "Proteger {n} {unidade}",
+        compartilhar: {
+            rotulo: "Compartilhar com a galera",
+            titulo: "Cada um protege o seu por R$\u00a09,90",
+            legenda: "Mande o link pra quem vai com você. Cada pessoa protege o próprio celular.",
+            mensagem: "Protegi meu celular {proEvento} por R$ 9,90. Se quiser proteger o seu também:",
+        },
+        coberturas: {
+            titulo: "Condições do Bolso Protegido",
+            descricao: "Um resumo pra você saber como a proteção funciona no dia do evento.",
+            checkNeutro: true,
+            nota: "A seguradora analisa cada pedido conforme as condições gerais.",
+            link: "Ler condições gerais do seguro",
+            grupos: [
+                { titulo: "O que cobre", itens: ["Roubo e furto do celular, sem franquia e sem carência", "Até R$ 2.000, limitado ao valor da nota fiscal", "Um celular por ingresso, pagamento único de R$\u00a09,90"] },
+                { titulo: "Quando vale", itens: ["No dia do evento, da saída de casa até a volta", "Se o evento passar da meia-noite, vale no dia seguinte", "Vai junto com o ingresso se ele for transferido"] },
+                { titulo: "Se acontecer um imprevisto", numerado: true, itens: ["Faça um boletim de ocorrência", "Em até 48 horas, toque em \u201cAcionar seguro\u201d em Minhas Compras", "Envie boletim, nota fiscal e comprovação de uso do ingresso"] },
+            ],
+        },
         condicoes: [
-            "A cobertura vale do dia {doEvento} até 7 dias depois.",
-            "O plano Completo também cobre quebra acidental da tela.",
-            "Se precisar acionar o seguro, abra o pedido em até 48 horas pelo e-mail que enviamos.",
+            "Cobre roubo e furto do celular, até R$ 2.000, limitado ao valor da nota fiscal.",
+            "Vale no dia {doEvento}, da ida até a volta. Se o evento passar da meia-noite, vale também no dia seguinte.",
+            "Se acontecer, acione o seguro em até 48 horas em Minhas Compras.",
+            "Dá pra proteger o celular até o horário de início do evento.",
         ],
-        destino: { rotulo: "E-mail da apólice", valor: USUARIO.email },
+        destino: { rotulo: "Onde acionar o seguro, se precisar", valor: "Em Minhas Compras, no pedido do Bolso Protegido" },
         confirmacao: {
-            titulo: "Celular no seguro {proEvento}",
-            descricao: "A apólice foi enviada pro seu e-mail.",
-            passos: ["Guarde o e-mail com a apólice: ele traz o número do seguro.", "Se algo acontecer, abra o pedido em até 48 horas pelo link do e-mail."],
+            titulo: "Tudo certo, seu celular está protegido",
+            descricao: "Roubo e furto cobertos no dia {doEvento}, da ida até a volta pra casa. Agora é só curtir.",
+            passosTitulo: "Se acontecer um imprevisto",
+            passos: [
+                "Faça o boletim de ocorrência.",
+                "Em até 48 horas, entre em Minhas Compras e toque em \u201cAcionar seguro\u201d.",
+                "Envie o boletim, a nota fiscal do celular e a comprovação de uso do ingresso.",
+            ],
         },
     },
     // Ilustrativo: marca fictícia, para ver o hub com mais serviços. Remédio isento de prescrição tem
@@ -524,7 +589,7 @@ export const SERVICOS: Record<ServicoId, Servico> = {
 };
 
 /** Ofertas com página própria (cada uma aberta pelo link de uma comunicação). */
-export const INDIVIDUAIS: ServicoId[] = ["uber", "uber-evento", "meep", "protecao"];
+export const INDIVIDUAIS: ServicoId[] = ["uber", "uber-evento", "meep", "protecao", "seguro"];
 
 /**
  * Prepare seu rolê (rota /checklist): os serviços de UM evento, a partir do ingresso. Agrupados
@@ -577,10 +642,10 @@ export const ROLE = {
                 },
                 {
                     id: "seguro",
-                    titulo: "Mais tranquilidade pra curtir",
-                    apoio: "Seguro de celular contra roubo e furto",
-                    rotulo: "Ver oferta de seguro de celular contra roubo e furto",
-                    status: { titulo: "Celular no seguro, pode curtir", apoio: "{pacote} · de 28/11 a 5/12", acao: "Ver detalhes", rotulo: "Seguro de celular contratado. Ver detalhes" },
+                    titulo: "Seu celular protegido {noEvento}",
+                    apoio: "Vale da saída de casa até a volta. Só R$ 9,90.",
+                    rotulo: "Ver oferta do Bolso Protegido, seguro de celular contra roubo e furto",
+                    status: { titulo: "Bolso protegido pro {categoria}!", apoio: "{valor} · vale da ida até a volta", acao: "Ver proteção", rotulo: "Bolso Protegido contratado. Ver proteção" },
                 },
             ],
         },
@@ -613,10 +678,10 @@ export const ROLE = {
             servicos: [
                 {
                     id: "meep",
-                    titulo: "Chegue com saldo pra comer e beber",
-                    apoio: "Consumo antecipado",
-                    rotulo: "Ver oferta de saldo pra comer e beber",
-                    status: { titulo: "Saldo pronto pro {categoria}!", apoio: "{valor} pra comer e beber", acao: "Ver saldo", rotulo: "Saldo de {valor} pra comer e beber comprado. Ver saldo" },
+                    titulo: "Faça sua recarga pra comer e beber",
+                    apoio: "Recarga",
+                    rotulo: "Ver oferta de recarga pra comer e beber",
+                    status: { titulo: "Recarga pronta pro {categoria}!", apoio: "{valor} pra comer e beber", acao: "Ver recarga", rotulo: "Recarga de {valor} pra comer e beber feita. Ver recarga" },
                 },
                 {
                     id: "guarda-volumes",
@@ -640,6 +705,9 @@ export const ROLE = {
 
 /** Serviços do Prepare seu rolê, na ordem dos momentos. Cada um abre a própria página de contratação. */
 export const CHECKLIST: ServicoId[] = ROLE.momentos.flatMap((m) => m.servicos.map((s) => s.id));
+
+/** Preço de proteger um ingresso: fixo (Bolso Protegido) ou percentual do valor (Proteção de compra). */
+export const precoIngresso = (servico: Servico, ingresso: IngressoProtegivel) => servico.precoPorIngresso ?? ingresso.valor * (servico.percentual ?? 0);
 
 export const brl = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 

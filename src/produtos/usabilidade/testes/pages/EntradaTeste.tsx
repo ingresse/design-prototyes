@@ -3,7 +3,8 @@ import { ArrowRight, CheckCircle, Eye, Star06, XCircle } from "@untitledui/icons
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { Button } from "@/components/base/buttons/button";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
-import { gerarId, getDeviceId, gravarRun, gravarSessao, jaFez, usabilityStore } from "@/lib/usability";
+import { gerarId, getDeviceId, gravarRun, gravarSessao, jaFez, testeNoEscuro, usabilityStore } from "@/lib/usability";
+import { useTheme } from "@/providers/theme-provider";
 import { LogoTopo, RichTextView } from "@/lib/usability/branding";
 import type { SessaoTeste, Teste } from "@/lib/usability";
 
@@ -15,6 +16,7 @@ export function EntradaTeste() {
     const [searchParams] = useSearchParams();
     const preview = searchParams.get("preview") === "1";
     const [estado, setEstado] = useState<Estado>({ tela: "carregando" });
+    const { setPadrao } = useTheme();
 
     useEffect(() => {
         if (!id) return;
@@ -26,9 +28,11 @@ export function EntradaTeste() {
                 if (teste.status === "rascunho") return setEstado({ tela: "indisponivel", motivo: "Este teste ainda não foi publicado." });
                 if (teste.umaVezPorDispositivo && jaFez(teste.id)) return setEstado({ tela: "ja-fez" });
             }
+            // A entrada e as telas do teste seguem o tema do protótipo testado (Backstage: escuro).
+            setPadrao(testeNoEscuro(teste) ? "dark" : "system");
             setEstado({ tela: "intro", teste });
         });
-    }, [id, preview]);
+    }, [id, preview, setPadrao]);
 
     // Estar na intro = teste não está rodando. Limpa qualquer run ativo (ex.: ao usar o
     // "voltar" do navegador), senão o briefing/overlay do runner fica sobrepondo a entrada.
@@ -101,17 +105,20 @@ export function EntradaTeste() {
 
                 {estado.tela === "intro" && (
                     <>
+                        <FeaturedIcon icon={Star06} color="brand" theme="light" size="xl" />
+                        <h1 className="text-xl font-semibold text-primary">{titulo}</h1>
+                        {texto && <RichTextView html={texto} className="text-sm text-tertiary" />}
+                        <p className="text-xs text-quaternary">
+                            {estado.teste.ocultarEtapas
+                                ? "Sua sessão será gravada para análise."
+                                : `${nConteudo} ${nConteudo === 1 ? "etapa" : "etapas"} · sua sessão será gravada para análise`}
+                        </p>
+                        {/* Aviso de pré-visualização logo acima do botão, para não competir com o título. */}
                         {preview && (
                             <span className="flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-tertiary">
                                 <Eye className="size-3.5" aria-hidden="true" /> Pré-visualização — nada é gravado
                             </span>
                         )}
-                        <FeaturedIcon icon={Star06} color="brand" theme="light" size="xl" />
-                        <h1 className="text-xl font-semibold text-primary">{titulo}</h1>
-                        {texto && <RichTextView html={texto} className="text-sm text-tertiary" />}
-                        <p className="text-xs text-quaternary">
-                            {nConteudo} {nConteudo === 1 ? "etapa" : "etapas"} · sua sessão será gravada para análise
-                        </p>
                         <Button size="lg" color="primary" iconTrailing={ArrowRight} onClick={() => comecar(estado.teste)} className="w-full">
                             Começar
                         </Button>

@@ -1,7 +1,7 @@
 export { TestRunnerLayer } from "./TestRunnerLayer";
 export { CaptureBridge, EM_CAPTURA } from "./CaptureBridge";
 export { usabilityStore, gerarId, getDeviceId, jaFez, marcarFeito } from "./store";
-export { lerRun, gravarRun, gravarSessao } from "./run";
+export { lerRun, gravarRun, gravarSessao, rotaNoEscuro, testeNoEscuro } from "./run";
 export { clarityDashboardURL } from "./clarity";
 export { PERGUNTAS_SUS, ESCALA_SUS, calcularSus, classificarSus } from "./sus";
 export type {

@@ -39,6 +39,13 @@ const PAGES: PayInItem[] = [
         to: "/payin/teste-c-protecao-de-compra",
         gradient: "linear-gradient(135deg,#ff271a 0%,#fff1f0 100%)",
     },
+    {
+        id: "protecao-de-compra-decreto",
+        name: "Proteção de compra - Decreto",
+        description: "Oferta na atribuição e escolha obrigatória no checkout",
+        to: "/payin/protecao-de-compra-decreto",
+        gradient: "linear-gradient(135deg,#3f4a1f 0%,#8a8d45 55%,#f0fdf4 100%)",
+    },
 ];
 
 export function PayInMenu() {
