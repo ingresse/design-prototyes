@@ -261,7 +261,10 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     (padrões do componente, branco a 15%, densidade 1, escala 1, parada 0,72), o véu
     `linear-gradient(to right, var(--color-bg-primary), transparent)` que apaga a figura à esquerda, onde se lê, e
     o degrau, que no claro é `bg-alpha-black/2` e no escuro `bg-black/15`, um cinza um pouco mais escuro que a
-    página. A faixa toda se dissolve para baixo numa máscara (`linear-gradient(to bottom, black 55%, transparent)`),
+    página, apagado na ponta esquerda junto com o resto: a máscara também corre para a direita
+    (`linear-gradient(to right, transparent 0%, black 38%)`, composta com a de baixo), senão o degrau escurecia o
+    começo da faixa e deixava uma borda vertical onde ela devia ser a própria página. A faixa toda se dissolve
+    para baixo numa máscara (`linear-gradient(to bottom, black 55%, transparent)`),
     em vez de cortar reto no teto da altura, e começa 16 px abaixo do título da tela, sem encostar nele. Só no desktop, e montada por media query em JS
     (`useBannerNaColuna`): a contagem de partículas se faz uma vez, no tamanho do canvas, e escondida por CSS ela
     nasceria no piso e ficaria rala pelo resto da sessão. _(pages/CriarEvento.tsx, components/campo-de-particulas.tsx)_

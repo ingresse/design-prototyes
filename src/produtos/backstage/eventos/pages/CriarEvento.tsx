@@ -1380,7 +1380,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         Só no desktop, e montada por media query em JS: a contagem de partículas se faz uma vez, no
                         tamanho do canvas, e escondida por CSS ela nasceria no piso e ficaria rala pelo resto da sessão. */}
                     {bannerNaColuna && (
-                        <div className="pointer-events-none absolute -top-4 -bottom-6 left-1/2 col-span-full row-start-1 row-end-2 max-h-99 w-screen -translate-x-1/2 self-stretch overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent_100%)] [-webkit-mask-image:linear-gradient(to_bottom,black_55%,transparent_100%)]">
+                        <div className="pointer-events-none absolute -top-4 -bottom-6 left-1/2 col-span-full row-start-1 row-end-2 max-h-99 w-screen -translate-x-1/2 self-stretch overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent_100%),linear-gradient(to_right,transparent_0%,black_38%)] [mask-composite:intersect] [-webkit-mask-image:linear-gradient(to_bottom,black_55%,transparent_100%),linear-gradient(to_right,transparent_0%,black_38%)] [-webkit-mask-composite:source-in]">
                             <CampoDeParticulas className="pointer-events-none absolute inset-0 size-full" />
                             <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,var(--color-bg-primary),transparent)]" />
                             <div className="absolute inset-0 bg-alpha-black/2 dark:bg-black/15" />
