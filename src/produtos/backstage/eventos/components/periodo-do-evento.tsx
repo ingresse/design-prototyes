@@ -83,6 +83,18 @@ function dataDaCelula(celula: Element): CalendarDate | null {
     return parseDate(`${ano}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
 }
 
+/**
+ * Primeiro dia que o calendário deixa escolher: hoje. Dia passado não se escolhe, porque evento que já aconteceu
+ * nasce "realizado" e some do guia (EVT-208). A exceção é o evento que já começa antes de hoje: na edição ele
+ * mantém os próprios dias escolhíveis, senão não dá para mexer no fim sem perder o início (é a regra do Backstage,
+ * `firstSelectableDay`).
+ */
+const primeiroDiaEscolhivel = (inicio: string) => {
+    const hoje = today(getLocalTimeZone());
+    const gravado = inicio ? parseDate(inicio.slice(0, 10)) : null;
+    return gravado && gravado.compare(hoje) < 0 ? gravado : hoje;
+};
+
 const formatarDia = (d: CalendarDate | string) => {
     const data = typeof d === "string" ? new Date(`${d}T12:00`) : d.toDate(getLocalTimeZone());
     return new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short" }).format(data).replace(/\./g, "");
@@ -253,7 +265,7 @@ function IntervaloDoEvento(props: PeriodoDoEventoProps) {
             <AriaDateRangePicker
                 aria-label="Dias do evento"
                 shouldCloseOnSelect={false}
-                minValue={today(getLocalTimeZone())}
+                minValue={primeiroDiaEscolhivel(inicio)}
                 value={rascunho}
                 onChange={(v) => {
                     // Fechado por um toque fora dos dias: não é o segundo dia, fica o dia único.
@@ -355,7 +367,7 @@ function DiaDoEvento(props: PeriodoDoEventoProps) {
             <AriaDatePicker
                 aria-label="Dia do evento"
                 shouldCloseOnSelect={false}
-                minValue={today(getLocalTimeZone())}
+                minValue={primeiroDiaEscolhivel(inicio)}
                 value={rascunho}
                 onChange={setRascunho}
                 isOpen={aberto}
