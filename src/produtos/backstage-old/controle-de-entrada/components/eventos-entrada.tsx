@@ -911,7 +911,7 @@ export function Vazio({
                 </EmptyState.Header>
                 <EmptyState.Content className={acao ? undefined : "mb-0"}>
                     <EmptyState.Title className="text-center text-balance">{titulo}</EmptyState.Title>
-                    {descricao && <EmptyState.Description>{descricao}</EmptyState.Description>}
+                    {descricao && <EmptyState.Description className="whitespace-pre-line">{descricao}</EmptyState.Description>}
                 </EmptyState.Content>
                 {acao && (
                     <EmptyState.Footer>

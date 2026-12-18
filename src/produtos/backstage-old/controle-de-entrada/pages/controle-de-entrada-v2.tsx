@@ -52,7 +52,7 @@ const TXT = {
     resultados: (n: number) => (n === 1 ? "1 ingresso encontrado" : `${n.toLocaleString("pt-BR")} ingressos encontrados`),
     semResultados: {
         titulo: "Nenhum ingresso encontrado",
-        descricao: "Buscamos só nos eventos selecionados. Confira os dados ou altere os eventos.",
+        descricao: "Buscamos só nos eventos selecionados.\nConfira os dados ou altere os eventos.",
     },
     erro: { titulo: "Não foi possível buscar", descricao: "Verifique sua conexão e tente de novo.", acao: "Tentar de novo" },
     impedimento: {
