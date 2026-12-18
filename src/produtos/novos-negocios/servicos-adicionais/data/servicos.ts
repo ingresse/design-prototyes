@@ -286,8 +286,7 @@ export const SERVICOS: Record<ServicoId, Servico> = {
         id: "uber-evento",
         categoria: "Transporte para o evento",
         evento: true,
-        titulo: "O melhor jeito de ir {proEvento}",
-        legenda: "Pague menos e vá e volte sem se preocupar.",
+        // Título e legenda iguais aos da oferta genérica (SAD-71): o evento aparece no card/topo
         descricao: "Voucher\u00a0Uber com desconto para ir e voltar {doEvento}.",
         compartilhar: {
             rotulo: "Compartilhar com a galera",
