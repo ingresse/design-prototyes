@@ -6,7 +6,6 @@ import { Calendar } from "@/components/application/date-picker/calendar";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Tag, TagGroup, TagList } from "@/components/base/tags/tags";
-import { Surgir } from "@/components/foundations/transicao";
 import { cx } from "@/utils/cx";
 import { SeletorDeHora } from "../../components/campos-de-data-e-hora";
 
@@ -68,6 +67,29 @@ function Folhinha({ d }: { d: string }) {
     );
 }
 
+/**
+ * A primeira sessão é o próprio começo do evento (18/12/2026, pedido do Victor): assim que a data e a hora de
+ * início existem, este quadro aparece embaixo delas com essa sessão, só com o dia e a hora de começar, e o
+ * convite para criar as outras. Quem aceita o convite passa a mexer no cronograma inteiro.
+ */
+export function PrimeiraSessao({ inicio, item, onAdicionar }: { inicio: string; item: string; onAdicionar: () => void }) {
+    const plural = item === "sessão" ? "sessões" : "largadas";
+    const d = inicio.slice(0, 10);
+    return (
+        <div className="flex flex-col gap-4">
+            <ul className="flex flex-col gap-4" aria-label={`${plural.charAt(0).toUpperCase()}${plural.slice(1)} por dia`}>
+                <li className="flex flex-wrap items-center gap-4" aria-label={`${porExtenso(d)}, às ${inicio.slice(11, 16)}`}>
+                    <Folhinha d={d} />
+                    <span className="text-md text-primary tabular-nums">{inicio.slice(11, 16)}</span>
+                </li>
+            </ul>
+            <Button size="md" color="secondary" iconLeading={Plus} className="self-start" onClick={onAdicionar}>
+                {`Criar mais ${plural}`}
+            </Button>
+        </div>
+    );
+}
+
 interface CronogramaProps {
     inicio: string;
     fim: string;
@@ -75,11 +97,9 @@ interface CronogramaProps {
     onChange: (sessoes: SessaoExtra[]) => void;
     /** Vocabulário: "sessão" ou "largada" (evento esportivo). */
     item: string;
-    /** Sem sessão depois de tentar criar: o convite vira o erro. */
-    erro?: string;
 }
 
-export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item, erro }: CronogramaProps) {
+export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item }: CronogramaProps) {
     const dias = diasEntre(inicio, fim);
     const umDiaSo = dias.length === 1;
     const plural = item === "sessão" ? "sessões" : "largadas";
@@ -104,16 +124,14 @@ export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item, erro
     const diasSemLinha = dias.filter((d) => !linhas.includes(d));
     // Num evento de um dia, "Adicionar sessão" some depois da primeira linha: dali em diante só se somam horários (CEV-20).
     const podeAdicionarDia = !(umDiaSo && linhas.length > 0);
-    // O convite some enquanto o rascunho está aberto e não volta enquanto ele estiver (CEV-21).
-    const convite = linhas.length === 0 && !rascunho;
-    const titulo = `Cronograma de ${plural}`;
 
     return (
-        <div className="flex flex-col gap-3">
-            <h3 className="text-sm font-medium text-secondary">{titulo}</h3>
-            <Surgir visivel={convite}>
-                <p className={cx("text-sm", erro ? "text-error-primary" : "text-tertiary")}>{`Sem pelo menos uma ${item}, o evento não pode ser criado. Adicione a primeira.`}</p>
-            </Surgir>
+        <div className="flex flex-col gap-4">
+            {/* O título "Cronograma de sessões" saiu daqui em 18/12/2026: as sessões ganharam a própria seção na
+                tela, com o título em cima da caixa, e dois títulos seguidos diziam a mesma coisa duas vezes. */}
+            {/* Saiu em 18/12/2026 o convite que ocupava este lugar sem sessão nenhuma ("Sem pelo menos uma
+                sessão, o evento não pode ser criado. Adicione a primeira."): os botões de dia já convidam, e
+                o erro de criar sem sessão se diz na tela, embaixo do cronograma. */}
 
             {visiveis.length > 0 && (
                 <ul className="flex flex-col gap-4" aria-label={`${plural.charAt(0).toUpperCase()}${plural.slice(1)} por dia`}>
@@ -142,12 +160,7 @@ export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item, erro
             )}
 
             {podeAdicionarDia &&
-                (umDiaSo ? (
-                    // Um dia só: o dia já está escolhido, o horário nasce direto na linha.
-                    <Button size="md" color="secondary" iconLeading={Plus} className="w-full" onClick={() => novaNoDia(dias[0])}>
-                        {`Adicionar ${item}`}
-                    </Button>
-                ) : diasSemLinha.length > 0 && dias.length <= DIAS_EM_BOTOES ? (
+                (diasSemLinha.length > 0 && dias.length <= DIAS_EM_BOTOES ? (
                     // Poucos dias: um botão por dia, e não um calendário (CEV-22). Num evento de duas noites a
                     // escolha é entre duas datas; abrir o mês inteiro com só elas clicáveis é mandar procurar no
                     // mapa o que já estava na mão. O dia que já virou linha sai da lista: a linha dele tem o
@@ -158,6 +171,13 @@ export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item, erro
                                 {rotuloCurto(d)}
                             </Button>
                         ))}
+                        {/* Num dia só, aqui fica um botão de data também, do tamanho da data (18/12/2026). Antes
+                            era um "Adicionar sessão" de largura inteira, que virava uma faixa atravessada no
+                            cartão. O que saiu:
+                            <Button size="md" color="secondary" iconLeading={Plus} className="w-full" onClick={() => novaNoDia(dias[0])}>
+                                {`Adicionar ${item}`}
+                            </Button>
+                        */}
                     </div>
                 ) : dias.length <= DIAS_EM_BOTOES ? null : (
                     <EscolherDia dias={dias} comSessao={comSessao} item={item} onEscolher={novaNoDia} />

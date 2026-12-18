@@ -8,7 +8,7 @@ import { RangeCalendar } from "@/components/application/date-picker/range-calend
 import { Button } from "@/components/base/buttons/button";
 import { Surgir } from "@/components/foundations/transicao";
 import { cx } from "@/utils/cx";
-import { SeletorDeHora } from "../../components/campos-de-data-e-hora";
+import { CampoData, SeletorDeHora } from "../../components/campos-de-data-e-hora";
 
 /*
  * Quando o evento acontece, no jeito de passagem de ida e volta (EVT-88): primeiro o intervalo de
@@ -123,7 +123,101 @@ interface PeriodoDoEventoProps {
 }
 
 export function PeriodoDoEvento(props: PeriodoDoEventoProps) {
-    return props.umDia ? <DiaDoEvento {...props} /> : <IntervaloDoEvento {...props} />;
+    // Desde 18/12/2026 o campo é sempre início e fim, cada um com a data e a hora lado a lado. O calendário
+    // de ida e volta (IntervaloDoEvento) e o de um dia (DiaDoEvento) continuam no arquivo enquanto a decisão
+    // não fecha: era `props.umDia ? <DiaDoEvento {...props} /> : <IntervaloDoEvento {...props} />`.
+    return <InicioEFim {...props} />;
+}
+
+/**
+ * Início e fim sempre à vista (18/12/2026, pedido do Victor): duas duplas de data e hora, como o resto do
+ * Backstage escreve data e hora. O calendário de ida e volta mostrava um botão só, da largura do cartão, e
+ * escondia o fim até a pessoa confirmar os dias.
+ */
+function InicioEFim(props: PeriodoDoEventoProps) {
+    const { inicio, fim, onChange, erroInicio, erroFim, semHorarios = false, complemento, horasSugeridas = 4, fimSegueInicio = true, onFimAjustado, umDia = false } = props;
+    const sugerido = fimSegueInicio && !!hora(fim);
+    const virada = terminaNoDiaSeguinte(inicio, fim) ? dicaDaVirada(fim) : null;
+    const minimo = primeiroDiaEscolhivel(inicio).toString();
+    const dicaDoFim = erroFim ?? [sugerido ? `Fim sugerido ${horasSugeridas} h depois do início. Ajuste se precisar.` : null, virada].filter(Boolean).join(" ");
+
+    // O dia de início leva o fim junto quando ele ficaria para trás, ainda não existe, ou o evento é de um dia.
+    const mudarDiaDeInicio = (d: string) => {
+        const diaDoFim = dia(fim);
+        const h = hora(inicio);
+        const horaDoFim = hora(fim) || (h && fimSegueInicio ? horaFimSugerida(h, horasSugeridas) : "");
+        const fimVaiJunto = umDia || !diaDoFim || diaDoFim < d;
+        onChange(juntar(d, h), fimVaiJunto ? juntar(d, horaDoFim) : fim);
+    };
+
+    return (
+        <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+                <Dupla
+                    data={<CampoData label="Início" valor={dia(inicio)} onChange={mudarDiaDeInicio} minimo={minimo} isInvalid={!!erroInicio && !dia(inicio)} />}
+                    hora={
+                        semHorarios ? null : (
+                            <SeletorDeHora
+                                label="Hora de início"
+                                rotuloOculto
+                                valor={hora(inicio)}
+                                onChange={(h) => onChange(juntar(dia(inicio), h), fimSegueInicio && h ? juntar(dia(fim) || dia(inicio), horaFimSugerida(h, horasSugeridas)) : fim)}
+                                isInvalid={!!erroInicio && !!dia(inicio)}
+                            />
+                        )
+                    }
+                />
+                {erroInicio && <p className="text-sm text-error-primary">{erroInicio}</p>}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+                <Dupla
+                    data={
+                        <CampoData
+                            label="Fim"
+                            valor={dia(fim)}
+                            onChange={(d) => {
+                                onFimAjustado?.();
+                                onChange(inicio, juntar(d, hora(fim)));
+                            }}
+                            minimo={dia(inicio) || minimo}
+                            isInvalid={!!erroFim && !dia(fim)}
+                        />
+                    }
+                    hora={
+                        semHorarios ? null : (
+                            <SeletorDeHora
+                                label="Hora de fim"
+                                rotuloOculto
+                                valor={hora(fim)}
+                                onChange={(h) => {
+                                    onFimAjustado?.();
+                                    onChange(inicio, juntar(dia(fim) || dia(inicio), h));
+                                }}
+                                isInvalid={!!erroFim}
+                            />
+                        )
+                    }
+                />
+                {dicaDoFim && <p className={cx("text-sm", erroFim ? "text-error-primary" : "text-tertiary")}>{dicaDoFim}</p>}
+            </div>
+
+            {complemento}
+        </div>
+    );
+}
+
+/**
+ * A dupla data e hora, lado a lado, metade da largura para cada uma (18/12/2026, pedido do Victor), alinhada
+ * por baixo: a hora não tem rótulo visível, a data diz de quem é a dupla.
+ */
+function Dupla({ data, hora: campoDeHora }: { data: ReactNode; hora: ReactNode }) {
+    return (
+        <div className="grid items-end gap-4 sm:grid-cols-2">
+            {data}
+            {campoDeHora}
+        </div>
+    );
 }
 
 /**

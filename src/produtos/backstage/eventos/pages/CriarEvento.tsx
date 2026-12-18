@@ -12,7 +12,7 @@ import {
     TextArea as AriaTextArea,
     TextField as AriaTextField,
 } from "react-aria-components";
-import { AtSign, CheckCircle, ChevronDown, ChevronRight, LinkExternal01, Loading01, MagicWand02, MarkerPin02, XClose } from "@untitledui/icons";
+import { AtSign, CheckCircle, ChevronDown, ChevronRight, LinkExternal01, Loading01, MagicWand02, MarkerPin02, XClose, Plus } from "@untitledui/icons";
 import { AlertFloating } from "@/components/application/alerts/alerts";
 import { Tab, TabList, Tabs } from "@/components/application/tabs/tabs";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
@@ -37,7 +37,7 @@ import { useOrganizacaoAtual } from "../../organizacoes/data/organizacao-atual";
 import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
 import { CampoDeParticulas } from "../../components/campo-de-particulas";
 import { AccordionDasAvancadas } from "../components/configuracoes-avancadas-do-evento";
-import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
+import { CronogramaDeSessoes, PrimeiraSessao, type SessaoExtra } from "../components/cronograma-de-sessoes";
 import { fimEfetivo, horaFimSugerida, PeriodoDoEvento } from "../components/periodo-do-evento";
 import { IDADES_COM_CLASSIFICACAO } from "../components/classificacao-indicativa";
 import { criarEvento, useEventoAtual } from "../data/eventos";
@@ -711,6 +711,23 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             if (a.formato === "recorrente" && a.periodoInicio && !a.inicio) return { ...a, formato, inicio: a.periodoInicio, fim: a.periodoFim || a.periodoInicio };
             return { ...a, formato };
         });
+    // A data e a hora de começar já ditas: é o que faz nascer o quadro da primeira sessão.
+    const inicioCompleto = !!f.inicio.slice(0, 10) && /^\d{2}:\d{2}$/.test(f.inicio.slice(11, 16));
+    // A primeira sessão é a data e a hora de início do evento, sempre (18/12/2026, pedido do Victor): dito o
+    // começo, o cronograma nasce com ela e a pessoa só soma as outras. Entrou em sessões, não volta sozinho:
+    // tirar a última sessão é decisão da pessoa, e o efeito não a recria.
+    const abrirSessoes = () =>
+        setF((a) => {
+            const hora = a.inicio.slice(11, 16);
+            const primeira = a.sessoesExtras.length === 0 && /^\d{2}:\d{2}$/.test(hora) ? [{ id: Date.now(), valor: a.inicio.slice(0, 16), fim: "" }] : a.sessoesExtras;
+            return { ...a, formato: "sessoes" as const, sessoesExtras: primeira };
+        });
+    useEffect(() => {
+        if (editando || f.tipo === "futebol" || f.formato === "sessoes" || !inicioCompleto) return;
+        abrirSessoes();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [editando, f.tipo, f.formato, inicioCompleto]);
+
     const descricaoEmTexto = useMemo(() => paragrafosDoHtml(f.descricao).join("\n\n"), [f.descricao]);
     // Categoria, subcategoria, gênero e o que o público vai viver se preenchem sozinhos a partir do nome e do
     // banner, como no Backstage (EVT-189). A leitura é a do show ou festa (EVT-97), sem campo aberto.
@@ -1507,7 +1524,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     recorrente não troca de formato nem vira recorrente.
                                     Sem rótulo em cima das abas (EVT-212): "Quando" já diz do que o cartão trata, e um
                                     segundo título dentro dele era uma frase a mais para ler antes de escolher. */}
-                                {f.tipo !== "futebol" && !(editando && ehRecorrente(f)) && (
+                                {/* As abas e os seus textos de apoio saíram em 18/12/2026: no lugar delas, a caixa
+                                    "Dividir em sessões" logo abaixo dos dias (EVT-98). O recorrente está desligado
+                                    (MOSTRAR_RECORRENTE), e volta a precisar de um controle próprio quando ligar.
+                                    Enquanto a decisão não fecha, o que saiu fica aqui:
                                     <div className="flex flex-col gap-3">
                                         <Tabs selectedKey={f.formato} onSelectionChange={(k) => trocarFormato(k as Formulario["formato"])}>
                                             <TabList type="underline" size="sm" aria-label="Como o evento acontece">
@@ -1517,19 +1537,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             </TabList>
                                         </Tabs>
                                         <p className="text-sm text-tertiary">
-                                            {f.formato === "continuo"
-                                                ? "Acontece uma vez, com um começo e um fim. Quem compra vê um horário só."
-                                                : f.formato === "recorrente"
-                                                  ? "Abre todo dia ou em dias da semana, com os mesmos horários. Quem compra escolhe o dia e o horário."
-                                                  : f.tipo === "esportivo"
-                                                    ? "Cada largada tem o seu horário de início e as suas inscrições. Quem se inscreve escolhe a largada."
-                                                    : // "De início" dito na letra (EVT-212): quem testou tentou pôr 22h às 4h numa sessão e,
-                                                      // sem o campo de fim, criou duas sessões no mesmo dia, que a linha mostra em ordem
-                                                      // de horário. A sessão só grava o início (EVT-175); dizer isso evita a tentativa.
-                                                      "Cada sessão tem o seu horário de início e os seus ingressos. Quem compra escolhe a sessão."}
+                                            {f.formato === "continuo" ? "Acontece uma vez, com um começo e um fim. Quem compra vê um horário só." : "Cada sessão tem o seu horário de início e os seus ingressos. Quem compra escolhe a sessão."}
                                         </p>
                                     </div>
-                                )}
+                                */}
 
                                 {ehRecorrente(f) ? (
                                     // Recorrente: o mesmo campo de dias e, depois, horários por dia da semana, duração e datas especiais (REC-10 a REC-13).
@@ -1581,7 +1592,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         }
                                         erroInicio={erros.inicio}
                                         erroFim={erros.fim}
-                                        semHorarios={f.formato === "sessoes" && f.tipo !== "futebol"}
+                                        // Em sessões os horários do evento continuam à vista (18/12/2026): primeiro se diz quando o
+                                        // evento inteiro começa e termina, depois se divide em sessões. Antes era
+                                        // `semHorarios={f.formato === "sessoes" && f.tipo !== "futebol"}`, e eles saíam deslizando.
                                         avisoAoAplicar={(d1, d2) => {
                                             // Encurtar os dias tira as sessões que ficam fora: avisa antes de confirmar.
                                             if (f.formato !== "sessoes") return null;
@@ -1590,26 +1603,39 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             const nome = f.tipo === "esportivo" ? (fora === 1 ? "largada fica" : "largadas ficam") : fora === 1 ? "sessão fica" : "sessões ficam";
                                             return `${fora} ${nome} fora destes dias e ${fora === 1 ? "sai" : "saem"} ao confirmar.`;
                                         }}
-                                        complemento={
-                                            <Surgir visivel={emSessoes(f)} gap={16}>
-                                                <div className="flex flex-col gap-3">
-                                                    <CronogramaDeSessoes
-                                                        inicio={f.inicio}
-                                                        fim={f.fim}
-                                                        sessoes={f.sessoesExtras}
-                                                        onChange={(sessoesExtras) => set("sessoesExtras", sessoesExtras)}
-                                                        item={itemDoCronograma}
-                                                        erro={erros.sessoes}
-                                                    />
-                                                    {/* Sem sessão, o convite do cronograma já vira o erro. */}
-                                                    {erros.sessoes && f.sessoesExtras.length > 0 && <p className="text-sm text-error-primary">{erros.sessoes}</p>}
-                                                </div>
-                                            </Surgir>
-                                        }
                                     />
                                 )}
                             </div>
                         </Secao>
+
+                        {/* As sessões em caixa própria, embaixo e fora do Quando (18/12/2026, pedido do Victor):
+                            primeiro se diz quando o evento inteiro acontece, depois como ele se divide. A primeira
+                            sessão já nasce da data e da hora de início, e o botão dali cria as outras. */}
+                        <Surgir visivel={f.tipo !== "futebol" && (inicioCompleto || emSessoes(f))} gap={32}>
+                            {/* Caixa sem título (18/12/2026): a primeira linha já é uma sessão com a data e a hora, e um
+                                "Sessões" em cima só repetiria o que se vê. Mesmo cartão das seções, sem o cabeçalho. */}
+                            <section className="flex flex-col gap-5 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
+                                <div id="campo-sessoes" className="flex flex-col gap-4" data-erro={erros.sessoes ? "" : undefined}>
+                                    {emSessoes(f) ? (
+                                        <>
+                                            <CronogramaDeSessoes
+                                                inicio={f.inicio}
+                                                fim={f.fim}
+                                                sessoes={f.sessoesExtras}
+                                                onChange={(sessoesExtras) => set("sessoesExtras", sessoesExtras)}
+                                                item={itemDoCronograma}
+                                            />
+                                            {/* O convite do cronograma saiu (18/12/2026), então o erro se diz aqui, com ou sem sessão. */}
+                                            {erros.sessoes && <p className="text-sm text-error-primary">{erros.sessoes}</p>}
+                                            {/* Saiu em 18/12/2026 o "Voltar para um horário só": o evento sempre tem sessões, e a
+                                                primeira é o próprio início, então não há a que voltar. */}
+                                        </>
+                                    ) : (
+                                        <PrimeiraSessao inicio={f.inicio} item={itemDoCronograma} onAdicionar={abrirSessoes} />
+                                    )}
+                                </div>
+                            </section>
+                        </Surgir>
 
                         {/* Onde: um campo só, sem cartão, como no layout novo. As entradas do local saíram do cadastro (EVT-166).
                             O código SEFAZ mora aqui dentro, na mesma linha do endereço a partir do md: é o local que faz a
