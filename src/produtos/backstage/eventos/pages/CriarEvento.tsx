@@ -251,6 +251,14 @@ type Erros = Partial<
     Record<"mandante" | "visitante" | "campeonato" | "programa" | "modalidade" | "categoria" | "nome" | "local" | "inicio" | "fim" | "descricao" | "quantidade" | "meias" | "limite" | "video" | "instagram" | "sessoes" | "mapa" | "recorrencia" | "tipoDeEvento", string>
 >;
 
+/** A categoria que cada tipo de evento palpita (EVT-213). "Show ou festa" não palpita: são três categorias. */
+const CATEGORIA_DO_TIPO: Record<TipoDeEvento, string> = { dia: "", continuo: "festivais", sessoes: "feiras-e-exposicoes" };
+
+/** Onde o nome gruda, em px abaixo do topo: a altura do nome dentro da faixa (EVT-213). */
+const TOPO_DO_NOME = 22;
+/** O menor caminho do título até a faixa, para a passagem não virar um salto quando o nome já está no alto. */
+const PASSAGEM_MINIMA = 80;
+
 /** A primeira sessão é a data e a hora de início do evento (EVT-98). Sem hora ainda, o cronograma nasce vazio. */
 const primeiraSessaoDe = (f: Formulario): SessaoExtra[] =>
     f.sessoesExtras.length === 0 && /^\d{2}:\d{2}$/.test(f.inicio.slice(11, 16)) ? [{ id: Date.now(), valor: f.inicio.slice(0, 16), fim: "" }] : f.sessoesExtras;
@@ -735,13 +743,20 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
      * horários), um período (início e fim) ou várias datas (o cronograma). Em "várias datas" a primeira sessão é o
      * próprio início, como já era; em "um dia" o fim vai para o mesmo dia do início.
      */
-    const escolherTipoDeEvento = (escolhido: TipoDeEvento) =>
+    const escolherTipoDeEvento = (escolhido: TipoDeEvento) => {
+        // O tipo também palpita a categoria, quando ela é só dele (EVT-213). "Show ou festa" não palpita: show,
+        // festa e stand-up são três categorias. O palpite vale enquanto o campo ainda é da máquina (EVT-189): a
+        // pessoa escolheu, ninguém mexe mais.
+        const sugestao = CATEGORIA_DO_TIPO[escolhido];
+        const palpitar = !!sugestao && comCategoria(f.tipo) && (!f.categoriaId || f.categoriaId === sugeridos.current.categorias[0]);
+        if (palpitar) sugeridos.current.categorias = [sugestao, ...sugeridos.current.categorias.slice(1)];
         setF((a) => {
-            const b = { ...a, tipoDefinido: true, formato: escolhido };
+            const b = { ...a, tipoDefinido: true, formato: escolhido, categoriaId: palpitar ? sugestao : a.categoriaId };
             if (escolhido === "dia" && a.inicio && a.fim) return { ...b, fim: `${a.inicio.slice(0, 10)}${a.fim.slice(10)}` };
             if (escolhido === "sessoes") return { ...b, sessoesExtras: primeiraSessaoDe(a) };
             return b;
         });
+    };
     // Em "várias datas", a primeira sessão é a data e a hora de início do evento, dita de uma vez ou mais tarde.
     useEffect(() => {
         if (f.formato !== "sessoes" || f.tipo === "futebol" || f.sessoesExtras.length > 0 || !inicioCompleto) return;
@@ -754,19 +769,36 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     // A primeira parte respondida: o nome e o tipo de evento. Sem eles não há como desenhar o resto (EVT-213).
     const parte1Pronta = editando || (!!f.nome.trim() && (f.tipo === "futebol" || f.tipoDefinido));
-    // Rolou e passou da abertura: os campos dela viram a faixa do topo. Voltando ao topo, abrem de novo.
-    const aberturaRef = useRef<HTMLDivElement>(null);
+    /*
+     * O título voando para a faixa do topo (EVT-213), no jeito do título grande do iOS: a rolagem é que anima. O
+     * nome é grudento; `--abertura-p` vai de 0, com ele no lugar dele, a 1, quando ele chega à altura da faixa. No
+     * caminho ele diminui de 48 para 16 px e desliza para dentro dela; ao chegar, o nome da própria faixa assume
+     * e as outras informações entram uma depois da outra. A variável é escrita direto no nó, sem passar pelo
+     * React, para a conta não custar um render por quadro; só o "a faixa já responde ao clique" é estado.
+     */
+    const marcoDoNome = useRef<HTMLDivElement>(null);
+    const colunaDaAbertura = useRef<HTMLDivElement>(null);
+    const telaRef = useRef<HTMLDivElement>(null);
     const [aberturaFora, setAberturaFora] = useState(false);
     useEffect(() => {
-        const alvo = aberturaRef.current;
-        if (!alvo) return;
+        const marco = marcoDoNome.current;
+        const tela = telaRef.current;
+        if (!marco || !tela) return;
         let pedido = 0;
+        const menosMovimento = window.matchMedia("(prefers-reduced-motion: reduce)");
         const medir = () => {
             pedido = 0;
-            const r = alvo.getBoundingClientRect();
             const topo = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bs-header-offset")) || 0;
-            // Histerese: some com a abertura quase toda para cima, volta quando ela reaparece de verdade.
-            setAberturaFora((antes) => (antes ? r.bottom > topo + 120 ? false : true : r.bottom < topo + 40));
+            // Onde a abertura começa na página: ela vai dali até a dobra, e o resto só começa depois dela.
+            const coluna = colunaDaAbertura.current;
+            if (coluna) tela.style.setProperty("--abertura-topo", `${Math.round(coluna.getBoundingClientRect().top + window.scrollY)}px`);
+            // O marco fica onde o nome estaria sem grudar. Do lugar dele na página até a altura da faixa é o caminho.
+            const caminho = Math.max(PASSAGEM_MINIMA, marco.getBoundingClientRect().top + window.scrollY - (topo + TOPO_DO_NOME));
+            const bruto = Math.min(1, Math.max(0, window.scrollY / caminho));
+            // Quem pede menos movimento troca de uma vez, sem a passagem contínua.
+            const p = menosMovimento.matches ? (bruto > 0.5 ? 1 : 0) : bruto;
+            tela.style.setProperty("--abertura-p", p.toFixed(3));
+            setAberturaFora((antes) => (p > (antes ? 0.35 : 0.65) ? true : false));
         };
         const aoRolar = () => {
             if (!pedido) pedido = requestAnimationFrame(medir);
@@ -779,6 +811,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             window.removeEventListener("scroll", aoRolar);
             window.removeEventListener("resize", aoRolar);
         };
+        // Sem `bannerNaColuna` aqui: ela é declarada depois, e ler antes quebra a tela (TDZ). A virada de largura
+        // já chega pelo "resize".
     }, [parte1Pronta]);
 
     // A caixa das sessões não nasce aberta (18/12/2026, reunião com o Wander: "eu não colocaria de cara
@@ -1426,7 +1460,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
 
     return (
         <BackstageLayout {...conteudoDoLayout}>
-            <div className="flex w-full min-w-0 flex-1 flex-col gap-8 overflow-x-clip">
+            <div ref={telaRef} className="flex w-full min-w-0 flex-1 flex-col gap-8 overflow-x-clip">
                 {/* Criar: "Eventos" para voltar e, embaixo, o título da tela, no cabeçalho compacto: o título da página é o
                     nome do evento (EVT-85, EVT-182). Editar: "Visão geral" para voltar, de onde a tela abre (EVT-120, BKS-07). */}
                 <div className="flex flex-col gap-4">
@@ -1488,9 +1522,16 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     {/* Primeira linha da grade: o nome e os campos do cabeçalho, que é o que a faixa mede. As três
                         peças dizem onde moram, em vez de deixar a grade colocar: com duas linhas declaradas, a
                         colocação automática punha a segunda coluna da primeira linha antes da segunda linha. */}
+                    {/* A abertura é uma tela inteira (EVT-213), em qualquer largura: de onde ela começa até a dobra, com os
+                        campos no alto, na altura do pôster. O resto do formulário começa depois da dobra, nunca nela: a
+                        altura desconta o lugar onde a coluna começa (medido) e o espaço até a parte 2. Na edição o
+                        evento já respondeu à abertura, e a tela abre inteira, sem a dobra. */}
                     <div
-                        ref={aberturaRef}
-                        className="relative flex min-w-0 flex-col justify-center gap-8 lg:col-start-1 lg:row-start-1 lg:min-h-112"
+                        ref={colunaDaAbertura}
+                        // Os campos ficam no alto, com o pôster, como a tela de início aprovada pelo Victor; a altura que sobra
+                        // fica embaixo deles e só serve para empurrar a parte 2 para depois da dobra.
+                        className="relative flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-start-1"
+                        style={editando ? undefined : { minHeight: "calc(100dvh - var(--abertura-topo, 10rem) - 2rem)" }}
                     >
                         {/* Abaixo do desktop, o pôster vem antes do nome, pequeno e centralizado; a galeria embaixo dele (EVT-80, EVT-185, EVT-191). */}
                         {!bannerNaColuna && <CampoBanner {...propsDoBanner} compacto />}
@@ -1498,9 +1539,26 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         {/* O nome é o título da página: um campo sem caixa, no tamanho de título, 48 px no desktop largo (EVT-85, EVT-87, EVT-182).
                             Uma caixa de digitar em todo tipo de evento: no futebol ela já chega escrita pelo confronto, e a dica diz isso
                             enquanto os times não foram escolhidos, mas quem precisar renomear escreve por cima (EVT-200). */}
-                        <div className="flex flex-col gap-1.5" data-erro={erros.nome ? "" : undefined}>
+                        {/* O marco não ocupa lugar (a margem negativa come o espaço entre os campos) e não gruda: diz onde o
+                            nome estaria, para medir o caminho dele até a faixa. */}
+                        <div ref={marcoDoNome} aria-hidden="true" className="-mb-8 h-0" />
+                        <div
+                            className={cx("sticky z-20 flex flex-col gap-1.5", aberturaFora && "pointer-events-none")}
+                            style={{ top: `calc(var(--bs-header-offset, 0px) + ${TOPO_DO_NOME}px)` }}
+                            data-erro={erros.nome ? "" : undefined}
+                        >
                             {/* Nome comprido quebra em quantas linhas precisar, inteiro, sem reticências (EVT-186). O nome continua
                                 sendo uma linha só: Enter não quebra e quebra colada vira espaço (CEV-04). */}
+                            {/* O voo: de 48 px (36 no md, 24 no celular) para os 16 px do nome da faixa, deslizando o recuo
+                                dela; perto do fim passa a vez para o nome da faixa, que nasce no mesmo lugar e tamanho. */}
+                            <div
+                                className="[--encolher:0.333] md:[--encolher:0.556] lg:[--encolher:0.667]"
+                                style={{
+                                    transformOrigin: "left top",
+                                    transform: "translateX(calc(16px * var(--abertura-p, 0))) scale(calc(1 - var(--encolher) * var(--abertura-p, 0)))",
+                                    opacity: "calc(5 - 5 * var(--abertura-p, 0))",
+                                }}
+                            >
                             <AriaTextField
                                 aria-label="Nome do evento"
                                 // Ao abrir a tela, o cursor já está no nome — no futebol ele começa no mandante (EVT-87).
@@ -1527,6 +1585,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     className="block w-full resize-none overflow-hidden bg-transparent text-display-xs font-semibold text-primary caret-fg-brand-primary outline-hidden [field-sizing:content] placeholder:text-placeholder md:text-display-md lg:text-display-lg"
                                 />
                             </AriaTextField>
+                            </div>
                             {(() => {
                                 // Evento com vendas: o nome troca o link de compra já divulgado (EVT-150, EVT-122).
                                 const dica = erros.nome ?? (nomeMudou && vendidos > 0 ? "O link de compra muda com o nome, e o link já divulgado para de funcionar." : undefined);

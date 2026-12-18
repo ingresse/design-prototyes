@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { Building02, Check, Ticket02, Tv03 } from "@untitledui/icons";
+import { Building02, Ticket02, Tv03 } from "@untitledui/icons";
 import { cx } from "@/utils/cx";
 
 /*
@@ -14,10 +14,10 @@ import { cx } from "@/utils/cx";
 /** Os três tipos. Os valores são os mesmos de `Formulario["formato"]`, para o resto da tela não ter outro nome. */
 export type TipoDeEvento = "dia" | "continuo" | "sessoes";
 
-export const TIPOS_DE_EVENTO: { id: TipoDeEvento; titulo: string; exemplos: string; data: string; icone: FC<{ className?: string }> }[] = [
-    { id: "dia", titulo: "Show ou festa", exemplos: "Show, festa, peça ou stand-up.", data: "Uma data, com hora de começar e de terminar", icone: Ticket02 },
-    { id: "continuo", titulo: "Festival ou congresso", exemplos: "Festival, feira, congresso ou convenção.", data: "Começa num dia e termina em outro", icone: Building02 },
-    { id: "sessoes", titulo: "Exposição ou temporada", exemplos: "Exposição, visita, tour ou peça em cartaz.", data: "Uma lista de dias e horários", icone: Tv03 },
+export const TIPOS_DE_EVENTO: { id: TipoDeEvento; titulo: string; exemplos: string; icone: FC<{ className?: string }> }[] = [
+    { id: "dia", titulo: "Show ou festa", exemplos: "Show, festa, peça ou stand-up", icone: Ticket02 },
+    { id: "continuo", titulo: "Festival ou congresso", exemplos: "Festival, feira, congresso ou convenção", icone: Building02 },
+    { id: "sessoes", titulo: "Exposição ou temporada", exemplos: "Exposição, visita, tour ou peça em cartaz", icone: Tv03 },
 ];
 
 export const tipoDeEvento = (id: string) => TIPOS_DE_EVENTO.find((t) => t.id === id);
@@ -33,7 +33,7 @@ export function CampoTipoDeEvento({ valor, onChange, erro }: CampoTipoDeEventoPr
         <section className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold text-primary">Tipo de evento</h2>
             <div role="radiogroup" aria-label="Tipo de evento" className="grid gap-3 sm:grid-cols-3">
-                {TIPOS_DE_EVENTO.map(({ id, titulo, exemplos, data, icone: Icone }) => {
+                {TIPOS_DE_EVENTO.map(({ id, titulo, exemplos, icone: Icone }) => {
                     const ativo = valor === id;
                     return (
                         <button
@@ -42,22 +42,18 @@ export function CampoTipoDeEvento({ valor, onChange, erro }: CampoTipoDeEventoPr
                             role="radio"
                             aria-checked={ativo}
                             onClick={() => onChange(id)}
+                            // O anel vai por dentro: a coluna do formulário corta o que passa da borda esquerda.
                             className={cx(
-                                "flex flex-col items-start gap-3 rounded-xl bg-primary p-4 text-left outline-hidden ring-1 transition duration-100 ease-linear focus-visible:ring-2 focus-visible:ring-brand",
+                                "flex items-center gap-3 rounded-xl bg-primary p-3 text-left outline-hidden ring-1 transition duration-100 ease-linear ring-inset focus-visible:ring-2 focus-visible:ring-brand",
                                 ativo ? "ring-2 ring-brand" : "ring-secondary hover:ring-primary",
                             )}
                         >
-                            <span className={cx("flex size-9 items-center justify-center rounded-lg transition duration-100 ease-linear", ativo ? "bg-brand-solid" : "bg-secondary")}>
+                            <span className={cx("flex size-9 shrink-0 items-center justify-center rounded-lg transition duration-100 ease-linear", ativo ? "bg-brand-solid" : "bg-secondary")}>
                                 <Icone className={cx("size-5", ativo ? "text-white" : "text-fg-quaternary")} aria-hidden="true" />
                             </span>
-                            <span className="flex flex-col gap-1">
-                                <span className="text-md font-semibold text-primary">{titulo}</span>
+                            <span className="flex min-w-0 flex-col">
+                                <span className="text-sm font-semibold text-primary">{titulo}</span>
                                 <span className="text-sm text-tertiary">{exemplos}</span>
-                            </span>
-                            {/* O que o tipo define, no porte dos modelos do TicketFairy: a linha com o traço de confirmado. */}
-                            <span className="flex items-start gap-2 text-sm text-quaternary">
-                                <Check className="mt-0.5 size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
-                                {data}
                             </span>
                         </button>
                     );

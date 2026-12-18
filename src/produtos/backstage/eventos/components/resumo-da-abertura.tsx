@@ -7,7 +7,20 @@ import { tipoDeEvento } from "./tipo-de-evento";
  * (nome, programa de membros, endereço e tipo de evento) encolhem numa faixa grudada no alto, já respondidos;
  * voltando ao topo, eles abrem de novo no lugar. A faixa não ocupa espaço no fluxo (mora dentro de um bloco de
  * altura zero): aparecer e sumir não pode empurrar a página enquanto a pessoa rola.
+ *
+ * Tudo segue `--abertura-p`, que a página escreve conforme o título voa até aqui (0 no lugar dele, 1 na faixa).
+ * O fundo da faixa se forma na segunda metade do voo; o nome dela só aparece no fim, no lugar e no tamanho em
+ * que o título chega, e assume no lugar dele; depois o tipo, o local e os programas entram, um de cada vez,
+ * deslizando de onde o nome está.
  */
+
+/** Opacidade que vai de 0 a 1 entre dois pontos do voo. */
+const entre = (de: number, ate: number) => `calc((var(--abertura-p, 0) - ${de}) / ${ate - de})`;
+/** O deslize de quem entra depois do nome: vem 12 px da esquerda e assenta quando o voo termina. */
+const deslize = (de: number, ate: number) => ({
+    opacity: entre(de, ate),
+    transform: `translateX(calc((1 - min(1, max(0, ${entre(de, ate)}))) * -12px))`,
+});
 
 interface ResumoDaAberturaProps {
     visivel: boolean;
@@ -26,34 +39,47 @@ export function ResumoDaAbertura({ visivel, nome, tipo, local, programa, largura
     return (
         <div className="pointer-events-none sticky top-[var(--bs-header-offset,0px)] z-30 -mb-8 h-0">
             <div
-                className={cx(
-                    "absolute inset-x-0 top-2 transition duration-200 ease-out motion-reduce:transition-none",
-                    visivel ? "translate-y-0 scale-100 opacity-100" : "pointer-events-none -translate-y-3 scale-[0.98] opacity-0",
-                )}
-                // A faixa mede a coluna do formulário: a do pôster fica livre, e a capa não some atrás dela.
-                style={larguraDoPoster ? { maxWidth: `calc(100% - (${larguraDoPoster}) - 2.25rem)` } : undefined}
+                className={cx("absolute inset-x-0 top-2", !visivel && "pointer-events-none")}
+                aria-hidden={!visivel}
+                style={{
+                    // A faixa mede a coluna do formulário: a do pôster fica livre, e a capa não some atrás dela.
+                    maxWidth: larguraDoPoster ? `calc(100% - (${larguraDoPoster}) - 2.25rem)` : undefined,
+                }}
             >
                 <button
                     type="button"
                     onClick={onVoltar}
                     aria-label="Voltar para o começo do formulário"
-                    className="flex w-full items-center gap-4 rounded-xl bg-primary/85 px-4 py-3 text-left shadow-xs outline-hidden ring-1 ring-secondary backdrop-blur-md transition duration-100 ease-linear hover:bg-primary focus-visible:ring-2 focus-visible:ring-brand"
+                    className="relative flex w-full items-center gap-4 rounded-xl px-4 py-3 text-left outline-hidden focus-visible:ring-2 focus-visible:ring-brand"
                 >
-                    <span className="min-w-0 shrink truncate text-md font-semibold text-primary">{nome.trim() || "Evento sem nome"}</span>
+                    {/* O fundo se forma por baixo, na segunda metade do voo. */}
+                    <span
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-xl bg-primary/85 shadow-xs ring-1 ring-secondary backdrop-blur-md"
+                        style={{ opacity: entre(0.45, 0.9) }}
+                    />
+                    {/* O nome assume quando o título chega: mesmo lugar, mesmo tamanho. */}
+                    <span className="relative min-w-0 shrink truncate text-md font-semibold text-primary" style={{ opacity: entre(0.8, 1) }}>
+                        {nome.trim() || "Evento sem nome"}
+                    </span>
                     {escolhido && Icone && (
-                        <span className="flex shrink-0 items-center gap-1.5 text-sm text-tertiary">
+                        <span className="relative flex shrink-0 items-center gap-1.5 text-sm text-tertiary" style={deslize(0.84, 1)}>
                             <Icone className="size-4 text-fg-quaternary" aria-hidden="true" />
                             {escolhido.titulo}
                         </span>
                     )}
                     {local && (
-                        <span className="hidden min-w-0 shrink items-center gap-1.5 truncate text-sm text-tertiary md:flex">
+                        <span className="relative hidden min-w-0 shrink items-center gap-1.5 truncate text-sm text-tertiary md:flex" style={deslize(0.88, 1)}>
                             <MarkerPin01 className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
                             <span className="truncate">{local}</span>
                         </span>
                     )}
-                    {programa && <span className="hidden shrink-0 truncate text-sm text-tertiary lg:block">{programa}</span>}
-                    <ChevronUp className="ml-auto size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                    {programa && (
+                        <span className="relative hidden shrink-0 truncate text-sm text-tertiary lg:block" style={deslize(0.92, 1)}>
+                            {programa}
+                        </span>
+                    )}
+                    <ChevronUp className="relative ml-auto size-4 shrink-0 text-fg-quaternary" style={{ opacity: entre(0.9, 1) }} aria-hidden="true" />
                 </button>
             </div>
         </div>

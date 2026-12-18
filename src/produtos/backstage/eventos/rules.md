@@ -297,31 +297,40 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **EVT-213** **A tela em duas partes, e o tipo de evento no começo** (pedido do Victor em 18/12/2026, no porte
   dos modelos do TicketFairy: "vamos fazer em duas partes: 1. nome, programa de membros, endereço e tipo de
   evento; 2. as outras informações").
-    - **Parte 1, a abertura**: nome, programa de membros, Onde e **Tipo de evento**, centrados na altura do
-      pôster, que fica na coluna da direita como sempre. Nada mais aparece enquanto o nome e o tipo não estão
-      ditos; na edição a tela abre inteira, porque o evento já respondeu a essas perguntas.
-    - **Tipo de evento**: três cartões (radiogroup) que dizem **que evento é esse**, com exemplos de evento e não
-      de data, e cada um diz embaixo, com um traço de confirmado, o que ele define: **Show ou festa** ("Show,
-      festa, peça ou stand-up." / "Uma data, com hora de começar e de terminar"), **Festival ou congresso**
-      ("Festival, feira, congresso ou convenção." / "Começa num dia e termina em outro") e **Exposição ou
-      temporada** ("Exposição, visita, tour ou peça em cartaz." / "Uma lista de dias e horários"). O cartão
-      escolhido fica com o anel da marca e o ícone em `bg-brand-solid`. São três e só três porque o produto já
-      sabe que é entretenimento (EVT-50); no futebol o campo não existe (um dia, sempre). Obrigatório: criar sem
-      escolher diz "Escolha o tipo de evento.", entre o local e o Quando na ordem dos erros.
+    - **Parte 1, a abertura**: nome, programa de membros, Onde e **Tipo de evento**, no alto, com o pôster na
+      coluna da direita como sempre. É uma tela inteira, em qualquer largura: a coluna vai de onde começa até a
+      dobra (a altura desconta a posição medida da coluna e o espaço até a parte 2), e o resto do formulário
+      **nunca aparece na primeira dobra**, nem depois de escolher o tipo; em tela baixa, a parte 2 começa logo
+      depois dos campos. Nada da parte 2 existe enquanto o nome e o tipo não estão ditos. Na edição a tela abre
+      inteira, sem a dobra, porque o evento já respondeu a essas perguntas.
+    - **Tipo de evento**: três cartões compactos (radiogroup), com ícone, título e exemplos de evento: **Show ou
+      festa** ("Show, festa, peça ou stand-up"), **Festival ou congresso** ("Festival, feira, congresso ou
+      convenção") e **Exposição ou temporada** ("Exposição, visita, tour ou peça em cartaz"). ~~A linha com o
+      traço de confirmado dizendo o que cada um define~~ saiu no mesmo dia (cartão grande demais). O escolhido
+      fica com o anel da marca, por dentro do cartão (por fora, a coluna cortava a borda do primeiro), e o ícone
+      em `bg-brand-solid`. São três e só três porque o produto já sabe que é entretenimento (EVT-50); no futebol
+      o campo não existe (um dia, sempre). Obrigatório: criar sem escolher diz "Escolha o tipo de evento.", entre
+      o local e o Quando na ordem dos erros.
     - **O tipo desenha o campo de data** (EVT-88, EVT-174): "Show ou festa" dá **uma data** com "Começa às" e
       "Termina às" (o mesmo desenho do futebol); "Festival ou congresso" dá o início e o fim em dias diferentes;
       "Exposição ou temporada" abre o Quando com início e fim e já traz a caixa das sessões, com a primeira
       sessão sendo o próprio início (EVT-98). O botão "Dividir em sessões" dentro do Quando continua existindo
       nos dois primeiros e, clicado, passa o tipo para "Exposição ou temporada": é o mesmo estado, dito de dois
       lugares.
-    - **A abertura vira uma faixa ao rolar**: passada a parte 1, os campos dela encolhem numa faixa grudada no
-      topo (nome, o tipo com o ícone, o local e os programas), com fundo meio transparente e desfoque, na
-      largura da coluna do formulário, para não cobrir o pôster. Clicar na faixa, ou rolar de volta ao topo,
-      devolve os campos abertos. A faixa entra e sai deslizando (0,2 s), e com "reduzir movimento" só aparece.
+    - **O tipo palpita a categoria**: "Festival ou congresso" põe **Festivais**; "Exposição ou temporada", **Feiras
+      e exposições**; "Show ou festa" não palpita (show, festa e stand-up são três categorias). O palpite segue a
+      regra de dono de EVT-189: vale com a categoria vazia ou ainda com o palpite anterior; escolhida pela
+      pessoa, o tipo não mexe mais.
+    - **O título voa para a faixa** (no jeito do título grande do iOS): o nome gruda no alto e, rolando, diminui
+      de 48 px para os 16 px da faixa e desliza para dentro dela, no compasso da rolagem (0 com o nome no lugar,
+      1 quando ele chega). O fundo da faixa se forma na segunda metade; o nome da própria faixa assume no fim,
+      no mesmo lugar e tamanho; depois o tipo, o local e os programas entram um de cada vez, deslizando de onde
+      o nome está. O resto da abertura passa por baixo da faixa, que tem fundo meio transparente e desfoque e
+      para antes da coluna do pôster. Clicar na faixa, ou rolar de volta, devolve o título grande. Com "reduzir
+      movimento", a troca é de uma vez, sem a passagem. ~~A abertura inteira esmaecendo enquanto a faixa
+      aparecia~~ (primeira versão do mesmo dia) foi trocada por isto.
       _(components/resumo-da-abertura.tsx, components/tipo-de-evento.tsx, pages/CriarEvento.tsx,
       components/periodo-do-evento.tsx)_
-    - **Em aberto**: o tipo ainda não sugere a categoria, como o Victor pediu ("pode contribuir com a
-      categoria").
 - **EVT-188 (ajuste)** O Programa de membros marca com **caixa de marcar à esquerda** de cada item da lista
   (`selectionIndicator="checkbox"`, pedido do Victor em 18/12/2026), como no relatório de pedidos das cortesias.
   _(pages/CriarEvento.tsx)_
