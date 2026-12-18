@@ -10,11 +10,11 @@ import { cx } from "@/utils/cx";
 import { SeletorDeHora } from "../../components/campos-de-data-e-hora";
 
 /*
- * Cronograma de sessões, no desenho do Backstage real (EVT-89, desde 14/12/2026 EVT-175): uma linha por dia,
- * com a folhinha deitada à esquerda (dia da semana, número, mês e ano) e os horários de início em etiquetas
- * ao lado, cada uma com o X para remover, mais "Adicionar horário" na própria linha. "Adicionar sessão" abre
- * um calendário limitado aos dias do evento; escolhido o dia, o campo de horário nasce no lugar, com o
- * cursor nele, e se confirma ou descarta ali. A sessão grava só o início.
+ * Cronograma de sessões (EVT-89, EVT-175). Desde 18/12/2026, no desenho que saiu das referências do Pinterest
+ * (o editor de "working hours" é o mais próximo): uma linha por dia do evento, todos eles, numa grade de duas
+ * colunas, a data sempre na mesma largura à esquerda e os horários alinhados à direita, com uma linha fina
+ * entre os dias. Dia sem sessão fica apagado, com "Adicionar horário" na própria linha; dia com sessões mostra
+ * as etiquetas com o X e um "+" no fim da fila. A sessão grava só o início.
  */
 
 /** Quantos dias o cronograma mostra antes do "Carregar mais" (EVT-175). */
@@ -101,15 +101,13 @@ interface CronogramaProps {
 
 export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item }: CronogramaProps) {
     const dias = diasEntre(inicio, fim);
-    const umDiaSo = dias.length === 1;
     const plural = item === "sessão" ? "sessões" : "largadas";
     // O horário que está nascendo: o dia e o que já foi digitado. Some ao confirmar ou descartar.
     const [rascunho, setRascunho] = useState<{ dia: string; hora: string; tentou: boolean } | null>(null);
     const [limite, setLimite] = useState(DIAS_POR_VEZ);
-    const comSessao = [...new Set(sessoes.map((s) => s.valor.slice(0, 10)))].filter((d) => dias.includes(d));
-    // O dia do rascunho entra na lista mesmo sem sessão, para o campo nascer no lugar dele.
-    const linhas = [...new Set([...comSessao, ...(rascunho ? [rascunho.dia] : [])])].sort();
-    const visiveis = linhas.slice(0, Math.max(limite, rascunho ? linhas.indexOf(rascunho.dia) + 1 : 0));
+    // Todos os dias do evento viram linha (18/12/2026): o dia sem sessão não some, fica apagado com o convite
+    // na própria linha. Antes só os dias com sessão eram linha, e os outros, botões soltos embaixo.
+    const visiveis = dias.slice(0, Math.max(limite, rascunho ? dias.indexOf(rascunho.dia) + 1 : 0));
     const horariosDe = (d: string) => sessoes.filter((s) => s.valor.slice(0, 10) === d).sort((a, b) => a.valor.localeCompare(b.valor));
 
     const repetida = !!rascunho?.hora && sessoes.some((s) => s.valor === `${rascunho.dia}T${rascunho.hora}`);
@@ -120,79 +118,57 @@ export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item }: Cr
         setRascunho(null);
     };
     const novaNoDia = (d: string) => setRascunho({ dia: d, hora: "", tentou: false });
-
-    const diasSemLinha = dias.filter((d) => !linhas.includes(d));
-    // Num evento de um dia, "Adicionar sessão" some depois da primeira linha: dali em diante só se somam horários (CEV-20).
-    const podeAdicionarDia = !(umDiaSo && linhas.length > 0);
+    const faltam = dias.length - visiveis.length;
 
     return (
-        <div className="flex flex-col gap-4">
-            {/* O título "Cronograma de sessões" saiu daqui em 18/12/2026: as sessões ganharam a própria seção na
-                tela, com o título em cima da caixa, e dois títulos seguidos diziam a mesma coisa duas vezes. */}
-            {/* Saiu em 18/12/2026 o convite que ocupava este lugar sem sessão nenhuma ("Sem pelo menos uma
-                sessão, o evento não pode ser criado. Adicione a primeira."): os botões de dia já convidam, e
-                o erro de criar sem sessão se diz na tela, embaixo do cronograma. */}
+        <div className="flex flex-col gap-3">
+            {/* O título "Cronograma de sessões" saiu daqui em 18/12/2026: as sessões ganharam a própria caixa na
+                tela, e dois títulos seguidos diziam a mesma coisa duas vezes. Saiu também o convite de quando
+                não havia sessão nenhuma ("Sem pelo menos uma sessão, o evento não pode ser criado."): cada linha
+                já convida no lugar dela, e o erro de criar sem sessão se diz embaixo do cronograma. */}
+            <ul className="flex flex-col" aria-label={`${plural.charAt(0).toUpperCase()}${plural.slice(1)} por dia`}>
+                {visiveis.map((d, i) => (
+                    <LinhaDoDia
+                        key={d}
+                        d={d}
+                        item={item}
+                        ultima={i === visiveis.length - 1}
+                        horarios={horariosDe(d)}
+                        rascunho={rascunho?.dia === d ? rascunho : null}
+                        repetida={rascunho?.dia === d && repetida}
+                        onRemover={(id) => onChange(sessoes.filter((s) => s.id !== id))}
+                        onNovoHorario={() => novaNoDia(d)}
+                        onRascunho={(hora) => setRascunho((r) => (r ? { ...r, hora, tentou: false } : r))}
+                        onConfirmar={confirmar}
+                        onDescartar={() => setRascunho(null)}
+                    />
+                ))}
+            </ul>
 
-            {visiveis.length > 0 && (
-                <ul className="flex flex-col gap-4" aria-label={`${plural.charAt(0).toUpperCase()}${plural.slice(1)} por dia`}>
-                    {visiveis.map((d) => (
-                        <LinhaDoDia
-                            key={d}
-                            d={d}
-                            item={item}
-                            horarios={horariosDe(d)}
-                            rascunho={rascunho?.dia === d ? rascunho : null}
-                            repetida={rascunho?.dia === d && repetida}
-                            onRemover={(id) => onChange(sessoes.filter((s) => s.id !== id))}
-                            onNovoHorario={() => novaNoDia(d)}
-                            onRascunho={(hora) => setRascunho((r) => (r ? { ...r, hora, tentou: false } : r))}
-                            onConfirmar={confirmar}
-                            onDescartar={() => setRascunho(null)}
-                        />
-                    ))}
-                </ul>
-            )}
-
-            {linhas.length > visiveis.length && (
+            {faltam > 0 && (
                 <Button size="sm" color="link-gray" className="self-start" onClick={() => setLimite((n) => n + DIAS_POR_VEZ)}>
-                    {`Carregar mais (${linhas.length - visiveis.length} ${linhas.length - visiveis.length === 1 ? "dia" : "dias"})`}
+                    {`Carregar mais (${faltam} ${faltam === 1 ? "dia" : "dias"})`}
                 </Button>
             )}
 
-            {podeAdicionarDia &&
-                (diasSemLinha.length > 0 && dias.length <= DIAS_EM_BOTOES ? (
-                    // Poucos dias: um botão por dia, e não um calendário (CEV-22). Num evento de duas noites a
-                    // escolha é entre duas datas; abrir o mês inteiro com só elas clicáveis é mandar procurar no
-                    // mapa o que já estava na mão. O dia que já virou linha sai da lista: a linha dele tem o
-                    // "Adicionar horário".
-                    <div className="flex flex-wrap gap-2">
-                        {diasSemLinha.map((d) => (
-                            <Button key={d} size="md" color="secondary" iconLeading={Plus} onClick={() => novaNoDia(d)}>
-                                {rotuloCurto(d)}
-                            </Button>
-                        ))}
-                        {/* Num dia só, aqui fica um botão de data também, do tamanho da data (18/12/2026). Antes
-                            era um "Adicionar sessão" de largura inteira, que virava uma faixa atravessada no
-                            cartão. O que saiu:
-                            <Button size="md" color="secondary" iconLeading={Plus} className="w-full" onClick={() => novaNoDia(dias[0])}>
-                                {`Adicionar ${item}`}
-                            </Button>
-                        */}
-                    </div>
-                ) : dias.length <= DIAS_EM_BOTOES ? null : (
-                    <EscolherDia dias={dias} comSessao={comSessao} item={item} onEscolher={novaNoDia} />
-                ))}
+            {/* Saíram daqui em 18/12/2026 os botões com a data dos dias sem sessão e, acima de sete dias, o
+                calendário de "Adicionar sessão": agora todo dia do evento tem a sua linha, com o convite nela.
+                O calendário (EscolherDia) continua no arquivo, sem uso, enquanto a decisão não fecha. */}
         </div>
     );
 }
 
-/** Uma linha por dia: a folhinha, os horários em etiquetas e "Adicionar horário" (ou o horário nascendo). */
+/**
+ * Uma linha por dia: a data numa coluna de largura fixa à esquerda, os horários em etiquetas à direita e, no
+ * fim da fila, o "+" (ou "Adicionar horário" por extenso, quando o dia ainda não tem nenhum).
+ */
 function LinhaDoDia({
     d,
     item,
     horarios,
     rascunho,
     repetida,
+    ultima,
     onRemover,
     onNovoHorario,
     onRascunho,
@@ -204,6 +180,8 @@ function LinhaDoDia({
     horarios: SessaoExtra[];
     rascunho: { hora: string; tentou: boolean } | null;
     repetida: boolean;
+    /** Última linha da lista: sem a linha fina embaixo. */
+    ultima: boolean;
     onRemover: (id: number) => void;
     onNovoHorario: () => void;
     onRascunho: (hora: string) => void;
@@ -219,13 +197,16 @@ function LinhaDoDia({
     }, [!!rascunho]);
     const erro = rascunho?.tentou ? (repetida ? `Já existe uma ${item} nesse dia e horário.` : "Escolha o horário de início.") : repetida ? `Já existe uma ${item} nesse dia e horário.` : null;
 
+    const p = partes(d);
+    const vazio = horarios.length === 0 && !rascunho;
     return (
-        <li className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-4" aria-label={porExtenso(d)}>
-            <span className="flex h-9 items-center">
-                <Folhinha d={d} />
+        <li className={cx("grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-4 py-2.5", !ultima && "border-b border-secondary")} aria-label={porExtenso(d)}>
+            <span className="tabular-nums" aria-hidden="true">
+                <span className={cx("text-md", vazio ? "text-tertiary" : "text-primary")}>{`${p.semana}, ${p.numero}`}</span>
+                <span className="text-md text-tertiary">{` ${p.mes}`}</span>
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex min-h-9 flex-wrap items-center gap-2">
                     {horarios.length > 0 && (
                         <TagGroup label={`Horários de ${porExtenso(d)}`} size="md" onRemove={(keys) => [...keys].forEach((k) => onRemover(Number(k)))} className="contents">
                             <TagList className="contents" items={horarios.map((s) => ({ id: s.id, hora: s.valor.slice(11, 16) }))}>
@@ -257,10 +238,15 @@ function LinhaDoDia({
                             <ButtonUtility icon={Check} size="sm" color="secondary" tooltip={`Confirmar ${item}`} onClick={onConfirmar} />
                             <ButtonUtility icon={XClose} size="sm" color="tertiary" tooltip="Descartar" onClick={onDescartar} />
                         </div>
-                    ) : (
-                        <Button size="sm" color="tertiary" iconLeading={Plus} onClick={onNovoHorario}>
+                    ) : vazio ? (
+                        // Dia ainda sem nenhum horário: o convite por extenso, que é o que a linha tem a oferecer.
+                        // Sem moldura (link-gray), para começar na mesma coluna das etiquetas das linhas de cima.
+                        <Button size="sm" color="link-gray" iconLeading={Plus} onClick={onNovoHorario}>
                             Adicionar horário
                         </Button>
+                    ) : (
+                        // Com horários na linha, o "+" no fim da fila basta: o texto repetido em toda linha virava ruído.
+                        <ButtonUtility icon={Plus} size="sm" color="tertiary" tooltip={`Adicionar horário em ${porExtenso(d)}`} onClick={onNovoHorario} />
                     )}
                 </div>
                 {erro && <p className="text-sm text-error-primary">{erro}</p>}

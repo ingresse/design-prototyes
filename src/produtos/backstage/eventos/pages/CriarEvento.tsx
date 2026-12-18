@@ -37,7 +37,7 @@ import { useOrganizacaoAtual } from "../../organizacoes/data/organizacao-atual";
 import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
 import { CampoDeParticulas } from "../../components/campo-de-particulas";
 import { AccordionDasAvancadas } from "../components/configuracoes-avancadas-do-evento";
-import { CronogramaDeSessoes, PrimeiraSessao, type SessaoExtra } from "../components/cronograma-de-sessoes";
+import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
 import { fimEfetivo, horaFimSugerida, PeriodoDoEvento } from "../components/periodo-do-evento";
 import { IDADES_COM_CLASSIFICACAO } from "../components/classificacao-indicativa";
 import { criarEvento, useEventoAtual } from "../data/eventos";
@@ -1616,11 +1616,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 "Sessões" em cima só repetiria o que se vê. Mesmo cartão das seções, sem o cabeçalho. */}
                             <section className="flex flex-col gap-5 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
                                 <div id="campo-sessoes" className="flex flex-col gap-4" data-erro={erros.sessoes ? "" : undefined}>
-                                    {emSessoes(f) ? (
+                                    {f.formato === "sessoes" ? (
                                         <>
                                             <CronogramaDeSessoes
                                                 inicio={f.inicio}
-                                                fim={f.fim}
+                                                // Sem fim ainda (a pessoa apagou a data), o cronograma mostra só o dia de início.
+                                                fim={f.fim || f.inicio}
                                                 sessoes={f.sessoesExtras}
                                                 onChange={(sessoesExtras) => set("sessoesExtras", sessoesExtras)}
                                                 item={itemDoCronograma}
@@ -1630,9 +1631,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             {/* Saiu em 18/12/2026 o "Voltar para um horário só": o evento sempre tem sessões, e a
                                                 primeira é o próprio início, então não há a que voltar. */}
                                         </>
-                                    ) : (
-                                        <PrimeiraSessao inicio={f.inicio} item={itemDoCronograma} onAdicionar={abrirSessoes} />
-                                    )}
+                                    ) : null}
                                 </div>
                             </section>
                         </Surgir>
