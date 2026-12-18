@@ -398,7 +398,7 @@ function ValidadoQueDesfaz({ ingresso, estado, onDesfazer }: { ingresso: Ingress
                 aria-hidden="true"
                 className={cx(
                     camada,
-                    "gap-2 px-3.5",
+                    "justify-end gap-2 px-3.5",
                     trocado ? "-translate-y-2 opacity-0" : "group-hover/val:-translate-y-2 group-hover/val:opacity-0 group-focus-visible/val:-translate-y-2 group-focus-visible/val:opacity-0",
                 )}
             >
