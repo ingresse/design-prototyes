@@ -58,17 +58,15 @@ const TXT = {
     impedimento: {
         revenda: {
             badge: "Em revenda",
-            legenda: "Peça ao titular para retirar o ingresso da revenda",
             leitor: "Ingresso em revenda. Não pode ser validado até o titular retirar o anúncio.",
             cor: "warning" as const,
         },
         antifraude: {
             badge: "Bloqueado",
-            legenda: "Oriente a pessoa a falar com o atendimento",
             leitor: "Ingresso bloqueado pela análise de segurança. Não pode ser validado. Oriente a pessoa a falar com o atendimento da Ingresse.",
             cor: "error" as const,
         },
-    } satisfies Record<TipoImpedimento, { badge: string; legenda: string; leitor: string; cor: "warning" | "error" }>,
+    } satisfies Record<TipoImpedimento, { badge: string; leitor: string; cor: "warning" | "error" }>,
 };
 
 const lerLista = (v: string | null) => v?.split(",").filter(Boolean) ?? [];
@@ -269,7 +267,7 @@ export function ControleDeEntradaV2() {
         { rotulo: "Evento futuro: Paulo Rezende na Cantata", ev: ["53020"], q: "Paulo Rezende" },
         { rotulo: "Em revenda: Thiago Moura", ev: ["48213"], q: "Thiago Moura" },
         { rotulo: `Antifraude: ${antifraude?.ingresso.nome ?? ""}`, ev: ["52110"], q: antifraude?.ingresso.nome },
-        { rotulo: "Validado pela catraca: Camila Brandão", ev: ["52110"], q: "Camila Brandão" },
+        { rotulo: "Validação desfeita: Camila Brandão", ev: ["52110"], q: "Camila Brandão" },
         { rotulo: "Validado pelo app: Otávio Lemos", ev: ["51027"], q: "Otávio Lemos" },
         { rotulo: "Busca sem resultados", ev: ["51027"], q: "Zuleica Andrade" },
     ];

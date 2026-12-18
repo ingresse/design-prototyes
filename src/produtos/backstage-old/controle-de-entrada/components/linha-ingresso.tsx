@@ -25,9 +25,9 @@ interface Props {
     onDetalhes?: (foco?: "transferencia") => void;
     /**
      * Nova V2 (17/12/2026): ingresso que não pode ser validado (revenda, antifraude). No lugar de "Validar entrada",
-     * a badge e uma legenda curta com o que fazer; o mesmo desenho do impedimento da transferência pendente.
+     * só a badge (18/12/2026, pedido da designer); o que fazer fica na meia tela de detalhes.
      */
-    impedimento?: { badge: string; legenda: string; leitor: string; cor: "warning" | "error" };
+    impedimento?: { badge: string; leitor: string; cor: "warning" | "error" };
     /** Nova V2: detalhes num botão com texto (o ícone sozinho era pouco claro). */
     detalhesComTexto?: boolean;
 }
@@ -77,13 +77,10 @@ export function LinhaIngresso({ ingresso, estado, atualizadoPorOutroCanal, onAlt
      * nada nos dados da pessoa e sem legenda, a operação já sabe o que significa). Os detalhes ficam no ícone de detalhes.
      */
     const bloqueado = impedimento ? (
-        <div className="flex w-full flex-col items-start gap-1.5 md:w-[200px] md:items-end" role="group" aria-label={`${impedimento.leitor} Ingresso de ${ingresso.nome}.`}>
+        <div className="flex w-full items-center md:w-[200px] md:justify-end" role="group" aria-label={`${impedimento.leitor} Ingresso de ${ingresso.nome}.`}>
             <Badge size="md" type="pill-color" color={impedimento.cor} aria-hidden="true">
                 {impedimento.badge}
             </Badge>
-            <span className="text-sm text-tertiary md:text-right" aria-hidden="true">
-                {impedimento.legenda}
-            </span>
         </div>
     ) : emTransferencia && (
         <div className="flex w-full items-center md:w-[200px] md:justify-end" role="group" aria-label={TXT_TRANSFERENCIA.leitor(ingresso.nome)}>
