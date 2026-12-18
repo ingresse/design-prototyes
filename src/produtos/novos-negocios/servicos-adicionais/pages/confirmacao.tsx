@@ -139,7 +139,7 @@ function Resgate({ servico, resgate, codigo }: { servico: Servico; resgate: NonN
         window.setTimeout(() => setCopiado(false), 2000);
     };
 
-    // Protótipo: simula a ida ao app (resgate.link) e a volta com o crédito ativado
+    // Protótipo: simula a ida ao app (resgate.link) e a volta com o voucher resgatado
     const ativar = () => {
         setAtivando(true);
         window.setTimeout(() => {
@@ -167,7 +167,7 @@ function Resgate({ servico, resgate, codigo }: { servico: Servico; resgate: NonN
             {ativado ? (
                 <p role="status" className="flex items-center justify-center gap-2 rounded-xl bg-success-primary p-3 text-md font-semibold text-success-primary">
                     <CheckCircle className="size-5" aria-hidden="true" />
-                    Crédito ativado na {servico.parceiro}
+                    Voucher resgatado na {servico.parceiro}
                 </p>
             ) : (
                 <Button size="xl" color="primary" className="w-full" iconTrailing={LinkExternal01} isLoading={ativando} showTextWhileLoading onClick={ativar}>

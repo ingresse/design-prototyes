@@ -54,6 +54,6 @@ export function lerPedido(id: string | undefined, params: URLSearchParams): Item
 
 export const totalPedido = ({ servico, valor }: ItemPedido) => valorFinal(servico, valor);
 
-/** Nome do item no resumo: "Crédito Uber" ou "Fotos do rolê · 15 fotos". */
+/** Nome do item no resumo: "Voucher Uber" ou "Fotos do rolê · 15 fotos". */
 export const nomeItem = ({ servico, valor, ingressos }: ItemPedido) =>
     ingressos ? `${servico.item} · ${ingressos} ${ingressos === 1 ? (servico.unidade?.um ?? "ingresso") : (servico.unidade?.varios ?? "ingressos")}` : servico.pacotes?.[valor] ? `${servico.item} · ${servico.pacotes[valor]}` : servico.item;
