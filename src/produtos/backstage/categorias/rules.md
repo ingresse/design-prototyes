@@ -3,7 +3,7 @@
 > **Rotas:** `/backstage/categorias`
 > **No menu:** sem item de menu por enquanto; abre pela rota.
 > **Versão em uso:** única (`categorias/`)
-> **Revisado em:** 2026-11-23 (rótulo Entretenimento, CAT-43)
+> **Revisado em:** 2026-12-14 (rótulo Show ou festa, CAT-43)
 
 Este arquivo é a fonte da verdade do comportamento da feature. Mudou uma regra no código, mude
 aqui no mesmo commit. Achou divergência entre código e este arquivo, registre em **Em aberto**
@@ -35,7 +35,7 @@ A leitura do banner usa o `claude -p` logado na máquina de quem roda o `npm run
 - **CAT-01** São 10, do mapa do Grupo, nesta ordem: Shows, Festivais, Festas e Baladas, Universitário, Futebol, Esportes, Teatro, Stand-up, Kids e Família, Feiras e Exposições. _(plataforma/categorias-catalogo.ts)_
 - **CAT-02** Uma por evento. Show ou festa escolhe num dropdown entre as 8 que não são de esporte; futebol nasce em Futebol e evento esportivo em Esportes, sem campo. _(plataforma/categorias.ts, eventos/pages/CriarEvento.tsx)_
 - **CAT-03** Vão para o banco pela seed (`SEED_VERSAO` 2026-11-18.1). Os ids não colidem com os da lista anterior (de 17/11), que podem ter ficado no banco; a página e o dropdown só usam os do mapa. _(plataforma/db/seed.ts, plataforma/categorias.ts `doMapa`)_
-- **CAT-05** Com o dropdown vazio, a busca das tags escolhe a categoria que o texto, o nome, a descrição ou o banner citam (termos de cada categoria em `categorias-catalogo.ts`; "balada", "bloco" e "festa" são Festas e Baladas). Citando mais de uma, vale a mais específica: Universitário, Kids e Família, Stand-up, Teatro, Feiras e Exposições, Festivais, Festas e Baladas, Shows. Categoria já escolhida não muda. O dropdown diz "Sugerida pelo que você escreveu. Pode trocar." até a pessoa escolher outra (pedido Victor, 18/11/2026). _(plataforma/categorias.ts `lerTags`, eventos/pages/CriarEvento.tsx)_
+- **CAT-05** Com o dropdown vazio, a busca das tags escolhe a categoria que o texto, o nome, a descrição ou o banner citam (termos de cada categoria em `categorias-catalogo.ts`; "balada", "bloco" e "festa" são Festas e Baladas). Citando mais de uma, vale a mais específica: Universitário, Kids e Família, Stand-up, Teatro, Feiras e Exposições, Festivais, Festas e Baladas, Shows. ~~Categoria já escolhida não muda. O dropdown diz "Sugerida pelo que você escreveu. Pode trocar." até a pessoa escolher outra (pedido Victor, 18/11/2026).~~ Desde 14/12/2026 (eventos EVT-189): a leitura devolve todas as citadas nessa ordem (`categoriasSugeridas`); a primeira vai para a categoria principal e a segunda para a subcategoria, cada uma só com o campo vazio ou ainda preenchido pela leitura. Sem a frase de "Sugerida": enquanto lê, o campo mostra o que procura e a borda anda. _(plataforma/categorias.ts `lerTags`, eventos/pages/CriarEvento.tsx)_
 - **CAT-04** Eventos de antes do mapa (seed e criados até 17/11) não têm categoria gravada: ela sai do tipo (futebol, esportivo) ou da categoria da vitrine do novo site (eletrônica vira Festas e Baladas; sertanejo, rock e rap viram Shows; teatro vira Teatro; festival vira Festivais; stand-up vira Stand-up; esportes vira Futebol quando a vitrine diz futebol). _(plataforma/categorias.ts `categoriaDoEvento`)_
 
 ### Tags
@@ -64,7 +64,7 @@ A leitura do banner usa o `claude -p` logado na máquina de quem roda o `npm run
 ### Estados
 - **CAT-40** Carregando o banco: esqueleto de dez cartões em Categorias e tags; linhas pulsando em Eventos (BKS-116). _(pages/categorias.tsx)_
 - ~~**CAT-41** Nenhum evento: "Nenhum evento ainda", com "Criar show ou festa". Busca ou categoria sem evento: "Nenhum evento encontrado para essa busca ou categoria." dentro do cartão, com "Limpar busca", que apaga a busca e volta para "Todas as categorias" (BKS-118). _(pages/categorias.tsx)_~~ Substituída por CAT-43 em 23/11/2026.
-- **CAT-43** Nenhum evento: "Nenhum evento ainda", com "Criar evento de entretenimento" (o tipo `show` se chama Entretenimento desde 23/11/2026, `eventos/rules.md` EVT-167; o subtítulo da página diz "entretenimento escolhe entre as outras"). Busca ou categoria sem evento: "Nenhum evento encontrado para essa busca ou categoria." dentro do cartão, com "Limpar busca", que apaga a busca e volta para "Todas as categorias" (BKS-118). _(pages/categorias.tsx)_
+- **CAT-43** Nenhum evento: "Nenhum evento ainda", com "Criar evento de entretenimento" (o tipo `show` se chama Entretenimento desde 23/11/2026, `eventos/rules.md` EVT-167; o subtítulo da página diz "entretenimento escolhe entre as outras"). Busca ou categoria sem evento: "Nenhum evento encontrado para essa busca ou categoria." dentro do cartão, com "Limpar busca", que apaga a busca e volta para "Todas as categorias" (BKS-118). _(pages/categorias.tsx)_ Desde 14/12/2026 o tipo voltou a se chamar Show ou festa (`eventos/rules.md` EVT-167): o botão é "Criar show ou festa" e o subtítulo diz "show ou festa escolhe entre as outras".
 
 ## Depende de / afeta
 

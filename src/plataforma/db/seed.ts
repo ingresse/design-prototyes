@@ -14,7 +14,7 @@ import { idDaOrganizacao, siglaDe, slugificar } from "../regras";
 /*  existem, então nada criado por alguém é sobrescrito.               */
 /* ------------------------------------------------------------------ */
 
-export const SEED_VERSAO = "2026-11-24.5";
+export const SEED_VERSAO = "2026-12-14.2";
 
 const CRIADO = "2026-11-07T12:00:00.000Z";
 
@@ -135,6 +135,89 @@ const eventosBackstage: Evento[] = BACKSTAGE.map((b) =>
         instagram: b.produtora === "D-EDGE" ? (b.cidade === "Rio de Janeiro" ? "dedgeclubrio" : "dedgesp") : undefined,
     }),
 );
+
+/*
+ * Evento recorrente de exemplo (POR-383, evento-recorrente/rules.md). Dado fictício: a produtora e a
+ * exposição não existem. Aberto desde 14/10/2026 até 17/10/2027, de terça a domingo, com um horário a mais no
+ * fim de semana e Natal e Ano-Novo fechados: 736 sessões calculadas da regra, nenhuma gravada no documento (REC-01). O modelo passou de
+ * R$ 80 para R$ 90 na Inteira em dezembro, e algumas sessões com vendas ficaram com o valor anterior (REC-22).
+ */
+const ID_RECORRENTE = "7301";
+const MANHA = { id: "hor_manha", inicio: "10:00", fim: "14:00" };
+const TARDE = { id: "hor_tarde", inicio: "14:00", fim: "18:00" };
+const NOITE = { id: "hor_noite", inicio: "18:00", fim: "22:00" };
+const sessaoRecorrente = (dia: string, hora: string) => `${ID_RECORRENTE}-${dia.replace(/-/g, "")}-${hora.replace(":", "")}`;
+const eventosRecorrentes: Evento[] = [
+    evento({
+        id: ID_RECORRENTE,
+        nome: "Exposição Imersiva: Universo Submarino",
+        produtora: "Imersiva Experiências",
+        status: "publicado",
+        local: "Pavilhão das Artes",
+        cidade: "São Paulo",
+        data: "2026-10-14T10:00",
+        fim: "2027-10-17T22:00",
+        // Evento recorrente é show ou festa com a regra de recorrência (EVT-171).
+        tipo: "show",
+        categoria: "feiras-e-exposicoes",
+        idadeMinima: 0,
+        sessoes: [],
+        vitrine: {
+            categoria: "feiras-e-exposicoes",
+            descricao: ["Uma viagem de 50 minutos pelo fundo do mar, com projeções em 360 graus, som espacial e uma sala de realidade virtual.", "Cada horário tem lugares limitados. Crianças até 3 anos não pagam."],
+        },
+        recorrencia: {
+            inicio: "2026-10-14",
+            fim: "2027-10-17",
+            // Terça a sexta, manhã e tarde; sábado e domingo também à noite; segunda fechado.
+            semana: {
+                1: [],
+                2: [MANHA, TARDE],
+                3: [MANHA, TARDE],
+                4: [MANHA, TARDE],
+                5: [MANHA, TARDE],
+                6: [MANHA, TARDE, NOITE],
+                0: [MANHA, TARDE, NOITE],
+            },
+            // Natal e Ano-Novo caem numa sexta: fechado (REC-13).
+            excecoes: { "2026-12-25": [], "2027-01-01": [] },
+            modelo: [
+                {
+                    id: "grp_visitacao",
+                    nome: "Visitação",
+                    acesso: "Portão A",
+                    ingressos: [
+                        { id: "ing_inteira", nome: "Inteira", beneficio: "inteira", preco: 90, estoque: 120, limitePorPedido: 8, ativo: true },
+                        { id: "ing_meia", nome: "Meia-entrada", beneficio: "meia-entrada", preco: 45, estoque: 60, limitePorPedido: 8, ativo: true },
+                    ],
+                },
+                {
+                    id: "grp_guiada",
+                    nome: "Visita guiada",
+                    acesso: "Portão B",
+                    ingressos: [{ id: "ing_guiada", nome: "Visita guiada com monitor", beneficio: "inteira", preco: 140, estoque: 20, limitePorPedido: 4, ativo: true }],
+                },
+            ],
+            ajustes: {
+                // Véspera de Natal e de Ano-Novo: fechado à tarde.
+                [sessaoRecorrente("2026-12-24", "14:00")]: { pausada: true },
+                [sessaoRecorrente("2026-12-31", "14:00")]: { pausada: true },
+                // Fim de semana de férias: mais lugares e Inteira mais cara.
+                [sessaoRecorrente("2027-01-09", "10:00")]: { ingressos: { ing_inteira: { preco: 110, estoque: 160, origem: "sessao" } } },
+                [sessaoRecorrente("2027-01-09", "14:00")]: { ingressos: { ing_inteira: { preco: 110, estoque: 160, origem: "sessao" } } },
+                // Já tinham vendas quando a Inteira subiu de R$ 80 para R$ 90: ficaram com o modelo anterior.
+                [sessaoRecorrente("2026-12-15", "10:00")]: { ingressos: { ing_inteira: { preco: 80, origem: "modelo-anterior" } } },
+                [sessaoRecorrente("2026-12-16", "10:00")]: { ingressos: { ing_inteira: { preco: 80, origem: "modelo-anterior" } } },
+                [sessaoRecorrente("2026-12-17", "10:00")]: { ingressos: { ing_inteira: { preco: 80, origem: "modelo-anterior" } } },
+            },
+            venda: { inicio: "2026-10-01T10:00", diasAntes: 60, ate: "fim" },
+            tarefas: [
+                { id: "tar_seed_gerar", tipo: "gerar-sessoes", total: 736, iniciadaEm: "2026-09-20T12:00:00.000Z", duracaoMs: 9000, resumo: "736 sessões geradas.", avisada: true },
+                { id: "tar_seed_venda", tipo: "abrir-vendas", total: 736, iniciadaEm: "2026-09-21T12:00:00.000Z", duracaoMs: 9000, resumo: "Venda programada para 736 sessões.", avisada: true },
+            ],
+        },
+    }),
+];
 
 /** Os eventos que vieram do site antigo (eventos-site.ts). O novo site (public/novo-site) os lista pela ponte com o Backstage. */
 const eventosSite: Evento[] = EVENTOS_SITE.map((s) => {
@@ -265,7 +348,7 @@ const exemplo = pedidosDeExemplo(EVENTOS_INGRESSE);
 /** Uma organização por produtora dos eventos da seed (o primeiro nome visto vence). */
 const organizacoes: Organizacao[] = [
     ...new Map(
-        [...eventosBackstage, ...eventosSite, ...EVENTOS_INGRESSE].map((e) => [e.organizacaoId!, { id: e.organizacaoId!, nome: e.produtora, sigla: siglaDe(e.produtora), criadoEm: CRIADO }] as const).reverse(),
+        [...eventosBackstage, ...eventosSite, ...EVENTOS_INGRESSE, ...eventosRecorrentes].map((e) => [e.organizacaoId!, { id: e.organizacaoId!, nome: e.produtora, sigla: siglaDe(e.produtora), criadoEm: CRIADO }] as const).reverse(),
     ).values(),
     // Organização sem evento: para começar do zero (criar o primeiro evento, o estado vazio de Eventos).
     { id: idDaOrganizacao("Ingresse"), nome: "Ingresse", sigla: siglaDe("Ingresse"), criadoEm: "2026-11-13T12:00:00.000Z" },
@@ -274,7 +357,7 @@ const organizacoes: Organizacao[] = [
 export const SEED = {
     organizacoes,
     // Desde 24/11/2026: eventos reais do ingresse.com com datas e condições de compra variadas (eventos-ingresse.ts).
-    eventos: [...eventosBackstage, ...eventosSite, ...EVENTOS_INGRESSE],
+    eventos: [...eventosBackstage, ...eventosSite, ...EVENTOS_INGRESSE, ...eventosRecorrentes],
     pedidos: exemplo.pedidos,
     ingressos: exemplo.ingressos,
     usuarios,

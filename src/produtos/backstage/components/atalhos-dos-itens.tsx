@@ -12,7 +12,13 @@ const IDS = ["abertura", "regras", "lotes-sincronizados", "questionario", "passk
 
 const funcionalidades: Funcionalidade[] = IDS.map((id) => FUNCIONALIDADES.find((f) => f.id === id)).filter((f): f is Funcionalidade => !!f);
 
-export function AtalhosDosItens() {
+/** Recorrente: a abertura de vendas é a venda das sessões (REC-25) e não há lote para sincronizar. */
+const SO_NO_CATALOGO = new Set(["lotes-sincronizados"]);
+
+export function AtalhosDosItens({ recorrente = false }: { recorrente?: boolean }) {
+    const lista = recorrente
+        ? funcionalidades.filter((f) => !SO_NO_CATALOGO.has(f.id)).map((f) => (f.id === "abertura" ? { ...f, href: "/backstage/catalogo/ingressos?recorrencia=venda" } : f))
+        : funcionalidades;
     return (
         <nav aria-label="Funcionalidades dos ingressos e produtos" className="@container">
             {/* O cartão de antes (BKS-119) em versão compacta (BKS-135): 80 px de altura, nome e uma linha da frase, a
@@ -21,7 +27,7 @@ export function AtalhosDosItens() {
                 alinhado pelo topo, com o nome inteiro em até duas linhas; abaixo de 352 px, o nome em Text sm.
                 A frase fica no `title` e para o leitor de tela. */}
             <ul className="grid grid-cols-2 gap-3 @min-[48rem]:grid-cols-4">
-                {funcionalidades.map((f) => (
+                {lista.map((f) => (
                     <li key={f.id} className="flex">
                         <Link
                             to={f.href}

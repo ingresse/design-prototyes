@@ -3,8 +3,9 @@ import { AnimatePresence } from "motion/react";
 import { useLocation, useNavigate } from "react-router";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { AlertFloating } from "@/components/application/alerts/alerts";
+import { useDoc } from "@/plataforma";
 import { useGuiaDeConfiguracao } from "../data/use-guia";
-import { ROTA_ABERTURAS, useEtapas } from "../data/use-etapas";
+import { ROTA_ABERTURAS, ROTAS_DO_RECORRENTE, useEtapas } from "../data/use-etapas";
 import {
   definirPainelAberto,
   informarPainelVisivel,
@@ -235,6 +236,8 @@ function useBarraFixaNaTela(ativo: boolean): boolean {
 export function AlertaDoGuia({ eventoId, onAcao }: { eventoId: string | undefined; /** Faz a ação ali mesmo (ex.: abre o painel da abertura); sem ela, navega para a tela do passo. */ onAcao?: () => void }) {
   const navigate = useNavigate();
   const guia = useGuiaDeConfiguracao(eventoId);
+  // Recorrente: a abertura é a venda da recorrência, na tela de Ingressos (REC-25).
+  const recorrente = !!useDoc("eventos", eventoId ?? null)?.recorrencia;
   const alerta =
     guia.superficie === "alerta" ? guia.passoDoAlerta?.alerta : undefined;
   if (!alerta) return null;
@@ -245,7 +248,7 @@ export function AlertaDoGuia({ eventoId, onAcao }: { eventoId: string | undefine
         title={alerta.titulo}
         description={alerta.descricao}
         confirmLabel={alerta.acao}
-        onConfirm={() => (onAcao ? onAcao() : navigate(ROTA_ABERTURAS))}
+        onConfirm={() => (onAcao ? onAcao() : navigate(recorrente ? ROTAS_DO_RECORRENTE.abertura : ROTA_ABERTURAS))}
       />
     </div>
   );

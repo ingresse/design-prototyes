@@ -184,6 +184,8 @@ export interface LeituraDeTags {
     vetor: number[] | null;
     /** Categoria que o texto cita ("balada", "stand-up", "festa universitária"), para sugerir com o dropdown vazio. */
     categoriaSugerida?: string;
+    /** Todas as categorias que o texto cita, da mais específica para a mais ampla: a primeira é a principal, a segunda a subcategoria (EVT-189). */
+    categoriasSugeridas?: string[];
 }
 
 /** Lê as tags do evento: citação, trecho quase igual a um termo, ou (gênero) embedding com nota alta e folga. */
@@ -214,8 +216,8 @@ export async function lerTags(d: DadosParaLer): Promise<LeituraDeTags> {
             if (!achadas.has(id)) achadas.set(id, { id, nota: arredondar(cosseno(vetor, vetores.get(id)!)), citada: false });
         }
     }
-    const categoriaSugerida = ORDEM_DA_SUGESTAO.find((id) => cita(escrito, CATEGORIA_POR_ID.get(id)?.termos ?? []));
-    return { tags: [...achadas.values()], vetor, categoriaSugerida };
+    const categoriasSugeridas = ORDEM_DA_SUGESTAO.filter((id) => cita(escrito, CATEGORIA_POR_ID.get(id)?.termos ?? []));
+    return { tags: [...achadas.values()], vetor, categoriaSugerida: categoriasSugeridas[0], categoriasSugeridas };
 }
 
 const arredondar = (x: number) => Math.round(x * 100) / 100;

@@ -13,7 +13,12 @@ import { TITULO_PAGINA } from "./titulo-pagina";
  * - Subtítulo: md, terciário, 4 px abaixo do título.
  * - Ações: abaixo do título (e do subtítulo), à esquerda, no desktop e no celular. O canto direito da
  *   linha do título é do sino e do Guia (BKS-92).
+ * - Compacto (criação de evento, EVT-182): o título da tela é só um rótulo, porque o título de verdade é o
+ *   nome do evento logo abaixo. Voltar sm na linha do sino e do Guia, e o título em 24 px colado embaixo.
  */
+
+/** Título do cabeçalho compacto: 24 px em qualquer largura (EVT-182). */
+const TITULO_COMPACTO = "text-display-xs leading-tight font-bold tracking-tight text-balance text-primary";
 
 export interface VoltarDaPagina {
     /** Nome da tela de destino. */
@@ -31,6 +36,7 @@ export function CabecalhoDaPagina({
     selo,
     seloNoPe,
     acoes,
+    compacto = false,
     className,
 }: {
     voltar?: VoltarDaPagina;
@@ -40,14 +46,17 @@ export function CabecalhoDaPagina({
     /** O selo fica na mesma linha do título, à direita e alinhado ao pé dele, sem quebrar linha (ITM-150). */
     seloNoPe?: boolean;
     acoes?: ReactNode;
+    /** Cabeçalho menor, para quando o título da tela não é o título da página (EVT-182). */
+    compacto?: boolean;
     className?: string;
 }) {
     return (
-        <header className={cx("flex flex-col items-start gap-4", className)}>
+        // Compacto: o voltar (36 px) desce 4 px para dividir a linha do centro com o Guia, que também tem 36 px.
+        <header className={cx("flex flex-col items-start", compacto ? "mt-1 gap-0" : "gap-4", className)}>
             {voltar && (
                 <Button
                     color="tertiary"
-                    size="md"
+                    size={compacto ? "sm" : "md"}
                     iconLeading={ArrowLeft}
                     // Com endereço é link; com ação é botão. Passar `href` vazio faria do botão um link sem destino.
                     {...(voltar.href ? { href: voltar.href } : { onClick: voltar.onClick })}
@@ -65,7 +74,7 @@ export function CabecalhoDaPagina({
                         // Com o voltar acima, o título fica abaixo da linha do sino e do Guia: o selo no pé vai até a borda direita.
                         className={cx("flex min-w-0 gap-x-3 gap-y-2", seloNoPe ? "items-end justify-between" : "flex-wrap items-center", seloNoPe && voltar && "md:!pr-0")}
                     >
-                        <h1 className={cx(TITULO_PAGINA, "min-w-0 break-words", seloNoPe && "flex-1")}>{titulo}</h1>
+                        <h1 className={cx(compacto ? TITULO_COMPACTO : TITULO_PAGINA, "min-w-0 break-words", seloNoPe && "flex-1")}>{titulo}</h1>
                         {selo && seloNoPe ? <div className="shrink-0">{selo}</div> : selo}
                     </div>
                     {subtitulo && <p className="text-md text-tertiary">{subtitulo}</p>}

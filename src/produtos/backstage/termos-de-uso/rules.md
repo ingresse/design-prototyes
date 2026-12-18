@@ -35,7 +35,7 @@ o comprador aceita, ativa ou desativa cada um e escolhe o padrão, associado aos
 - **TDU-46** O modal não rola de lado no celular: a dica de "Tornar termo de uso padrão" quebra linha na largura do modal (o Toggle do DS é `w-max`; aqui recebe `w-full`). Até 22/11/2026 a dica esticava o conteúdo até 890 px. _(pages/termos-de-uso.tsx)_
 
 ### Novo termo
-- **TDU-10** Modal "Novo termo de uso" ("Preencha as informações do novo termo de uso."): nome (placeholder "Dê um nome para o termo de uso", dica "Este nome será visto pelo comprador."), texto em editor rico com contador "N/5.000" e "Tornar termo de uso padrão" (com a explicação de produção), desligado de início.
+- **TDU-10** Modal "Novo termo de uso" ("Preencha as informações do novo termo de uso."): nome (placeholder "Dê um nome para o termo de uso", dica "Este nome será visto pelo comprador."), texto em editor rico com contador "N/5.000" (área de texto com até 400 px de altura, rolando por dentro, seleção na cor do navegador e respiro entre parágrafos, desde 14/12/2026, EVT-193) e "Tornar termo de uso padrão" (com a explicação de produção), desligado de início.
 - **TDU-11** "Salvar novo termo" grava o termo ativo e mostra "Termo de uso criado com sucesso!". Marcado como padrão, ele substitui o padrão anterior (só um por organização).
 
 ### Visualizar

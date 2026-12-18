@@ -16,6 +16,7 @@ import { DURACAO_TRANSICAO, Surgir, useTransicao } from "@/components/foundation
 import type { AberturaDeVendas, Evento, Grupo, Sessao, TipoIngresso } from "@/plataforma";
 import { cx } from "@/utils/cx";
 import { PARAMETRO_NOVO_SETOR } from "../../components/Backstage";
+import { IngressosRecorrentes } from "../../evento-recorrente/components/ingressos-recorrentes";
 import { EstadoBadge, useResumoDasVendas } from "../components/comuns";
 import { BotaoChaves, totalDeChaves } from "../components/VerChaves";
 import { CampoDeIngresso } from "../components/campo-de-ingresso";
@@ -203,7 +204,14 @@ const DadosDaLista = createContext<{
 /** Estados que a lista pode mostrar, na ordem do filtro (ITM-10, ITM-12). */
 const ESTADOS: EstadoItem[] = ["a-venda", "agendado", "sem-abertura", "encerrado", "pausado", "esgotado", "sem-estoque"];
 
+/** Evento recorrente (POR-383): o modelo e a agenda no lugar da árvore de sessões (REC-01, ITM). */
 export function Ingressos() {
+    const { evento } = useCatalogo();
+    if (evento?.recorrencia) return <IngressosRecorrentes />;
+    return <IngressosDoCatalogo />;
+}
+
+function IngressosDoCatalogo() {
     const navigate = useNavigate();
     const { carregando, evento, vendidos, pendentes } = useCatalogo();
     const { t, plural, quando, diaLongo, hora } = useTextosItens();

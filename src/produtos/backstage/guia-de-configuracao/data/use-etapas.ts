@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { useDoc } from "@/plataforma";
 import { semEventosNaOrganizacao, useEventoAtual, useEventosVersao } from "../../eventos/data/eventos";
 import { organizacaoAtualId } from "../../organizacoes/data/organizacao-atual";
 import type { Guia } from "./use-guia";
@@ -45,6 +46,20 @@ const ROTAS_DO_EVENTO: Record<PassoId, string> = {
     // Fora das telas do evento não há modal de status: vai para a Visão geral, que abre o modal já em
     // Publicado (GDC-74). Antes levava a Informações do evento, que não tem status desde 20/11 (EVT-15).
     publicar: "/backstage/evento/visao-geral?status=publicar",
+};
+
+/** Evento recorrente: grupos, ingressos e venda ficam na tela de Ingressos dele, no modelo e na venda (REC-20, REC-25). */
+export const PARAMETRO_RECORRENCIA = "recorrencia";
+export const ROTAS_DO_RECORRENTE: Record<PassoId, string> = {
+    setores: `/backstage/catalogo/ingressos?${PARAMETRO_RECORRENCIA}=modelo`,
+    ingressos: `/backstage/catalogo/ingressos?${PARAMETRO_RECORRENCIA}=modelo`,
+    abertura: `/backstage/catalogo/ingressos?${PARAMETRO_RECORRENCIA}=venda`,
+    publicar: ROTAS_DO_EVENTO.publicar,
+};
+const ROTULOS_DO_RECORRENTE: Partial<Record<PassoId, string>> = {
+    setores: "Crie os grupos do modelo de ingressos",
+    ingressos: "Crie os ingressos do modelo, com preço e estoque",
+    abertura: "Programe o início das vendas das sessões",
 };
 
 /* Passos da organização: o protótipo não tem estado real para eles, então contam como feitos ao abrir a tela (GDC-62). */
@@ -94,6 +109,7 @@ export function useEtapas({ guiaDoEvento, abrirModalDeStatus, aoIr }: Opcoes): E
     const orgId = organizacaoAtualId();
     useEventosVersao();
     const evento = useEventoAtual();
+    const recorrente = !!useDoc("eventos", evento.id)?.recorrencia;
     const semEventos = semEventosNaOrganizacao();
     const visitas = useSyncExternalStore(
         (fn) => {
@@ -124,7 +140,7 @@ export function useEtapas({ guiaDoEvento, abrirModalDeStatus, aoIr }: Opcoes): E
         ]);
         const doEvento: PassoDaEtapa[] = guiaDoEvento.passos.map((p) => ({
             id: p.id,
-            rotulo: p.rotulo,
+            rotulo: (recorrente && ROTULOS_DO_RECORRENTE[p.id]) || p.rotulo,
             acao: p.acao,
             motivo: p.motivo,
             status: semEventos ? "incomplete" : p.status,
@@ -135,7 +151,7 @@ export function useEtapas({ guiaDoEvento, abrirModalDeStatus, aoIr }: Opcoes): E
                           aoIr?.();
                           abrirModalDeStatus("publicado");
                       }
-                    : ir(ROTAS_DO_EVENTO[p.id]),
+                    : ir((recorrente ? ROTAS_DO_RECORRENTE : ROTAS_DO_EVENTO)[p.id]),
         }));
 
         const etapa = (id: EtapaId, rotulo: string, passos: PassoDaEtapa[], extra: Partial<Etapa> = {}): Etapa => ({
@@ -156,5 +172,5 @@ export function useEtapas({ guiaDoEvento, abrirModalDeStatus, aoIr }: Opcoes): E
                 motivo: "Crie o primeiro evento antes",
             }),
         ];
-    }, [visitas, semEventos, guiaDoEvento.passos, evento.nome, navigate, aoIr, abrirModalDeStatus]);
+    }, [visitas, semEventos, guiaDoEvento.passos, evento.nome, recorrente, navigate, aoIr, abrirModalDeStatus]);
 }

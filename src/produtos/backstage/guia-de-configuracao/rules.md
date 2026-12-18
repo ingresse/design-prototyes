@@ -3,7 +3,7 @@
 > **Rotas:** sem rota própria. Aparece em toda tela do Backstage com contexto de evento (`BackstageLayout`, `showEventContext`), menos no Freepass.
 > **No menu:** não tem item de menu. Painel no canto superior direito, abaixo do botão "Guia", na shell com barra no topo; inferior direito na clássica e no celular (GDC-16); o alerta fica em Itens › Ingressos (`/backstage/catalogo/ingressos`).
 > **Versão em uso:** única (`guia-de-configuracao/`)
-> **Revisado em:** 2026-11-22
+> **Revisado em:** 2026-12-14
 
 Este arquivo é a fonte da verdade do comportamento da feature. Mudou uma regra no código, mude
 aqui no mesmo commit. Achou divergência entre código e este arquivo, registre em **Em aberto**
@@ -64,6 +64,7 @@ criação de evento (`eventos/`, `/backstage/eventos/novo`): entra logo depois d
 - **GDC-76** Evento realizado (a data dele já passou, como a Visão geral diz, EVT-45) ou encerrado (desde 22/11/2026): o guia do evento não aparece sozinho, nem o alerta de Ingressos (GDC-10), e no celular a barra fica só com as etapas da organização (some quando elas acabam). Aberto pelo botão "Guia", mostra as três etapas, porque foi pedido. Antes, um evento já realizado ouvia "Programe o início das vendas". _(data/use-guia.ts, components/guia-de-configuracao.tsx)_
 - **GDC-77** Telas de dados, formulário e operação abrem com o painel recolhido na faixa do título (como GDC-44; expandir vale só para a visita), para não cobrir a meta, os campos ou a venda (desde 22/11/2026): Visão geral (dados), Informações do evento, venda da bilheteria (`/backstage/bilheteria/vender`), passos da emissão de cortesia (`/backstage/itens`, `/backstage/destinatarios`, `/backstage/verificacao`) Pixel de rastreamento e Vincular itens da Passkey (desde 23/11/2026: a barra fixa da tela ficava sob a do guia no celular). Nas de formulário e operação, a barra do celular também sai (GDC-71); na Visão geral fica, e a página reserva o fim (GDC-43). Antes o painel abria sozinho, expandido, sobre a meta, o "Salvar" dos marcos, o Nome de Informações do evento, a busca da venda e os campos do Pixel. _(components/guia-de-configuracao.tsx, `ROTAS_DE_OPERACAO`, `ROTAS_DE_DADOS`)_
 - **GDC-78** A etapa "Configure o evento" só aparece no guia dentro do evento (telas com o rail do evento, BKS-06), no desktop e no celular. Fora dele (telas da organização), o acordeão dessa etapa não é exibido: o guia fica só com Organização e Crie o primeiro evento. Desde 23/11/2026, pedido do Victor; antes, no desktop, a etapa aparecia em toda tela (o celular já escondia, GDC-73). _(components/guia-de-configuracao.tsx)_
+- **GDC-79** Evento recorrente (desde 14/12/2026, REC-20 e REC-25): os passos contam pelo modelo de ingressos e pela venda das sessões, não pelos setores das sessões. Setores = o modelo tem grupo; ingressos = o modelo tem ingresso; abertura = a venda está programada e há ingresso. Criar grupos e ingressos abre o editor do modelo (`/backstage/catalogo/ingressos?recorrencia=modelo`); programar e o alerta abrem a venda (`?recorrencia=venda`). Realizado é depois do fim da última sessão, não do início da primeira (GDC-76). _(data/use-guia.ts, data/use-etapas.ts `ROTAS_DO_RECORRENTE`, components/guia-de-configuracao.tsx)_
 
 ### Estados
 - **GDC-40** Carregando: sem painel, sem alerta, sem holofote (GDC-04).

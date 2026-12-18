@@ -99,6 +99,14 @@ function instagramDaSeed(t: Tabelas): Tabelas {
     return t;
 }
 
+/** Evento recorrente gravado antes de 14/12/2026 tinha um tipo próprio; hoje é show ou festa com a regra (EVT-171). */
+function recorrenteComoShow(t: Tabelas): Tabelas {
+    for (const [id, ev] of Object.entries(t.eventos)) if ((ev.tipo as string | undefined) === "recorrente") t.eventos[id] = { ...ev, tipo: "show" };
+    return t;
+}
+
+const normalizar = (t: Tabelas) => recorrenteComoShow(instagramDaSeed(t));
+
 function lerLocal(): Tabelas | null {
     try {
         const raw = localStorage.getItem(LOCAL_KEY);
@@ -113,7 +121,7 @@ function lerLocal(): Tabelas | null {
             for (const c of COLECOES) p.tabelas[c] = { ...seed[c], ...(p.tabelas[c] ?? {}) } as never;
             publicarDaSeed(p.tabelas);
         }
-        return instagramDaSeed(completarFimDasSessoes(p.tabelas));
+        return normalizar(completarFimDasSessoes(p.tabelas));
     } catch {
         return null;
     }
@@ -155,7 +163,7 @@ async function sincronizar() {
         // A revisão só fica guardada quando a tela recebe estes dados; com gravação em voo, a próxima consulta busca de novo.
         if (pendentes === 0) {
             revisao = res.headers.get("etag");
-            emitir({ modo: "compartilhado", tabelas: instagramDaSeed(completarFimDasSessoes(indexar(r.colecoes))), erro: null });
+            emitir({ modo: "compartilhado", tabelas: normalizar(completarFimDasSessoes(indexar(r.colecoes))), erro: null });
         }
     } catch (err) {
         if (estado.modo === "carregando") {

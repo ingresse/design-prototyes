@@ -32,6 +32,8 @@ const VIEWPORT_MARGIN = 16;
 // Conservative max heights used to decide whether the bubble fits above/below the pin.
 const ESTIMATED_THREAD_BUBBLE_HEIGHT = 420;
 const ESTIMATED_DRAFT_HEIGHT = 160;
+// Mostrado quando a API de comentários falha (ex.: banco fora do ar ou no limite do plano).
+const SAVE_ERROR_MESSAGE = "Não foi possível salvar. O serviço de comentários não respondeu, tente de novo mais tarde.";
 
 // Pin-shaped cursor used during placement mode. Hotspot is at the bottom-left
 // tip of the pin so the click position matches the visual anchor.
@@ -243,7 +245,12 @@ export function CommentsLayer({ children }: CommentsLayerProps) {
     }, [authorRequest]);
 
     useEffect(() => {
-        STORE.list().then(setComments).catch(() => setComments([]));
+        STORE.list()
+            .then(setComments)
+            .catch((err) => {
+                console.error("Comentários: falha ao carregar", err);
+                setComments([]);
+            });
     }, []);
 
     // Reset all transient state on route change so stale highlights / open
@@ -870,14 +877,25 @@ const CommentThreadBubble = ({
     onDeleteReply,
 }: CommentThreadBubbleProps) => {
     const [replyText, setReplyText] = useState("");
+    const [isSaving, setIsSaving] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
     const replyInputRef = useRef<HTMLTextAreaElement | null>(null);
 
     const handleSubmitReply = async () => {
         const trimmed = replyText.trim();
-        if (!trimmed) return;
-        await onAddReply(trimmed);
-        setReplyText("");
-        replyInputRef.current?.focus();
+        if (!trimmed || isSaving) return;
+        setSaveError(null);
+        setIsSaving(true);
+        try {
+            await onAddReply(trimmed);
+            setReplyText("");
+            replyInputRef.current?.focus();
+        } catch (err) {
+            console.error("Comentários: falha ao responder", err);
+            setSaveError(SAVE_ERROR_MESSAGE);
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -949,10 +967,15 @@ const CommentThreadBubble = ({
                     rows={2}
                     className="w-full resize-none rounded-md bg-secondary px-2 py-1.5 text-sm text-primary outline-none placeholder:text-placeholder focus:ring-2 focus:ring-brand"
                 />
+                {saveError && (
+                    <p role="alert" className="text-sm text-error-primary">
+                        {saveError}
+                    </p>
+                )}
                 <div className="flex justify-end">
                     <button
                         type="submit"
-                        disabled={!replyText.trim()}
+                        disabled={!replyText.trim() || isSaving}
                         className="rounded-md bg-brand-solid px-3 py-1 text-xs font-semibold text-white disabled:opacity-40"
                     >
                         Responder
@@ -1016,7 +1039,7 @@ interface CommentDraftFormProps {
     offsetX: number;
     offsetY: number;
     viewportVersion: number;
-    onSubmit: (text: string) => void;
+    onSubmit: (text: string) => Promise<void>;
     onCancel: () => void;
 }
 
@@ -1029,8 +1052,26 @@ const CommentDraftForm = ({
     onCancel,
 }: CommentDraftFormProps) => {
     const [text, setText] = useState("");
+    const [isSaving, setIsSaving] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
     const inputRef = useRef<HTMLTextAreaElement | null>(null);
     const containerRef = useRef<HTMLDivElement | null>(null);
+
+    // Erros da API viravam promise rejeitada sem tratamento: o rascunho ficava
+    // aberto sem nenhum aviso. Agora a falha aparece no próprio formulário.
+    const submit = async () => {
+        if (isSaving) return;
+        setSaveError(null);
+        setIsSaving(true);
+        try {
+            await onSubmit(text);
+        } catch (err) {
+            console.error("Comentários: falha ao salvar", err);
+            setSaveError(SAVE_ERROR_MESSAGE);
+        } finally {
+            setIsSaving(false);
+        }
+    };
     const [placement, setPlacement] = useState<BubblePlacement>({
         side: "right",
         vertical: "up",
@@ -1067,7 +1108,7 @@ const CommentDraftForm = ({
     const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
-            onSubmit(text);
+            void submit();
         } else if (e.key === "Escape") {
             e.preventDefault();
             onCancel();
@@ -1092,7 +1133,7 @@ const CommentDraftForm = ({
             <form
                 onSubmit={(e) => {
                     e.preventDefault();
-                    onSubmit(text);
+                    void submit();
                 }}
                 className="absolute z-10 flex w-[260px] flex-col gap-2 rounded-lg bg-primary p-2 shadow-xl ring-1 ring-border-secondary"
                 style={{
@@ -1112,6 +1153,11 @@ const CommentDraftForm = ({
                     rows={3}
                     className="w-full resize-none rounded-md bg-secondary px-2 py-1.5 text-sm text-primary outline-none placeholder:text-placeholder focus:ring-2 focus:ring-brand"
                 />
+                {saveError && (
+                    <p role="alert" className="text-sm text-error-primary">
+                        {saveError}
+                    </p>
+                )}
                 <div className="flex justify-end gap-2">
                     <button
                         type="button"
@@ -1122,10 +1168,10 @@ const CommentDraftForm = ({
                     </button>
                     <button
                         type="submit"
-                        disabled={!text.trim()}
+                        disabled={!text.trim() || isSaving}
                         className="rounded-md bg-brand-solid px-2 py-1 text-xs font-semibold text-white disabled:opacity-40"
                     >
-                        Comentar
+                        {isSaving ? "Salvando..." : "Comentar"}
                     </button>
                 </div>
             </form>

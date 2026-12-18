@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { useNavigate } from "react-router";
 import { Tab, TabList, Tabs } from "@/components/application/tabs/tabs";
 import { useBreakpoint } from "@/hooks/use-breakpoint";
 import { AvisoDeEscala } from "../itens/components/escala";
@@ -37,7 +38,10 @@ const PAGINAS: Partial<Record<AbaDeItens, { titulo: string; subtitulo: string }>
 /** `acoes`: a ação principal da página, abaixo do título, à esquerda (BKS-104); só nas páginas próprias (Aberturas, Regras). */
 export function AbasDeItens({ ativa, acoes }: { ativa: AbaDeItens; acoes?: ReactNode }) {
     const desktop = useBreakpoint("md");
+    const navigate = useNavigate();
     const { evento, biblioteca } = useCatalogo();
+    // Evento recorrente: a abertura é a venda das sessões, na própria aba Ingressos (REC-25).
+    const recorrente = !!evento?.recorrencia;
     // "Programar abertura de vendas" do aviso abre o painel aqui mesmo, sem sair de Ingressos e produtos (ABV-11, GDC-10).
     const [criandoAbertura, setCriandoAbertura] = useState(false);
     const pagina = PAGINAS[ativa];
@@ -64,8 +68,13 @@ export function AbasDeItens({ ativa, acoes }: { ativa: AbaDeItens; acoes?: React
             {/* Catálogo simulado: a faixa vem logo abaixo do título, igual em todas as abas (M9). */}
             <AvisoDeEscala />
             {/* O aviso do guia (ex.: "Nada programado para entrar à venda") vem antes dos atalhos, na aba Ingressos (GDC). */}
-            {ativa === "ingressos" && <AlertaDoGuia eventoId={evento?.id} onAcao={evento ? () => setCriandoAbertura(true) : undefined} />}
-            <AtalhosDosItens />
+            {ativa === "ingressos" && (
+                <AlertaDoGuia
+                    eventoId={evento?.id}
+                    onAcao={evento ? () => (recorrente ? navigate("/backstage/catalogo/ingressos?recorrencia=venda") : setCriandoAbertura(true)) : undefined}
+                />
+            )}
+            <AtalhosDosItens recorrente={recorrente} />
             {/* No celular as três dividem a largura; no desktop, cada aba do tamanho do nome. */}
             <Tabs selectedKey={ativa}>
                 <TabList type="underline" size="sm" fullWidth={!desktop} aria-label="Itens do evento">

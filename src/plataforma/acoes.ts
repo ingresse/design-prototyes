@@ -21,7 +21,7 @@ export interface NovoEvento {
     /** Fim de cada sessão (ISO local), pela chave do início dela (ISO local). */
     fimDasSessoes?: Record<string, string>;
     descricao?: string;
-    extras?: Pick<Evento, "tipo" | "modalidade" | "categoria" | "tags" | "categoriaTexto" | "fim" | "moeda" | "limites" | "idadeMinima" | "mapa" | "partida" | "avancado" | "vitrine" | "bannersAdicionais" | "video" | "instagram" | "entradas">;
+    extras?: Pick<Evento, "tipo" | "modalidade" | "categoria" | "subcategoria" | "quantidadeDeIngressos" | "programaMembrosId" | "programasMembrosIds" | "tags" | "categoriaTexto" | "fim" | "moeda" | "limites" | "idadeMinima" | "mapa" | "partida" | "avancado" | "vitrine" | "bannersAdicionais" | "video" | "instagram" | "entradas" | "recorrencia">;
 }
 
 const slugLivre = (base: string, id: string) => {
@@ -48,7 +48,10 @@ export function montarEvento(input: NovoEvento): Evento {
         local: input.local,
         cidade: input.cidade,
         data,
-        sessoes: inicios.map((inicio, i) => ({ id: `${id}-s${i + 1}`, inicio, ...(input.fimDasSessoes?.[inicio] ? { fim: input.fimDasSessoes[inicio].slice(0, 16) } : {}), grupos: [] })),
+        // Evento recorrente: as sessões saem da regra (`recorrencia`), calculadas por período; nada é replicado aqui (POR-383).
+        sessoes: input.extras?.recorrencia
+            ? []
+            : inicios.map((inicio, i) => ({ id: `${id}-s${i + 1}`, inicio, ...(input.fimDasSessoes?.[inicio] ? { fim: input.fimDasSessoes[inicio].slice(0, 16) } : {}), grupos: [] })),
         taxaServico: 0.1,
         ...(input.descricao ? { vitrine: { descricao: input.descricao.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean) } } : {}),
         ...input.extras,

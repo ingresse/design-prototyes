@@ -21,6 +21,17 @@ const publicacaoDe = (status: Evento["status"] | undefined): Publicacao => {
 /** Lê o estado do evento no banco. Enquanto o banco carrega, tudo é `desconhecido` (GDC-04). */
 export function estadoDoEvento(evento: Evento | undefined, carregando: boolean): EstadoDoEvento {
     if (carregando || !evento) return { setores: "desconhecido", ingressos: "desconhecido", abertura: "desconhecido", publicacao: "desconhecido" };
+    // Recorrente: setores e ingressos são os do modelo, e a abertura é a da venda da recorrência (REC-20, REC-25).
+    if (evento.recorrencia) {
+        const r = evento.recorrencia;
+        const ingressosDoModelo = r.modelo.flatMap((g) => g.ingressos);
+        return {
+            setores: presenca(r.modelo.length),
+            ingressos: presenca(ingressosDoModelo.length),
+            abertura: r.venda && ingressosDoModelo.length ? "algum" : "nenhum",
+            publicacao: publicacaoDe(evento.status),
+        };
+    }
     const setores = evento.sessoes.flatMap((s) => s.grupos);
     const idsDeIngresso = new Set(setores.flatMap((g) => g.ingressos.map((t) => t.id)));
     const aberturaComIngresso = (evento.aberturas ?? []).some((a) => itensDaAbertura(a).some((i) => i.tipo === "ingresso" && idsDeIngresso.has(i.id)));
@@ -54,7 +65,9 @@ export function useGuiaDeConfiguracao(eventoId: string | undefined): Guia {
     const resolvido = useMemo(() => resolverGuia(estado, memoria.fechado), [estado.setores, estado.ingressos, estado.abertura, estado.publicacao, memoria.fechado]);
     // Evento realizado (a data já passou, como na Visão geral, EVT-45) ou encerrado: cobrar "Programe o início
     // das vendas" de um evento que já aconteceu não ajuda. Sem painel e sem alerta (GDC-76).
-    const realizado = !!evento && (evento.status === "encerrado" || (!!evento.data && evento.data.slice(0, 10) < hojeISO()));
+    // Recorrente: realizado só depois da última sessão (REC-02).
+    const ultimoDia = evento?.recorrencia ? evento.recorrencia.fim : evento?.data;
+    const realizado = !!evento && (evento.status === "encerrado" || (!!ultimoDia && ultimoDia.slice(0, 10) < hojeISO()));
     const guia: GuiaResolvido = realizado ? { ...resolvido, superficie: "nenhuma" } : resolvido;
 
     const fechar = useCallback(() => eventoId && marcar("fechado", eventoId, true), [eventoId]);

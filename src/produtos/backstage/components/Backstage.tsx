@@ -77,6 +77,7 @@ import { RemixDock } from "./remix/RemixShell";
 import { GuiaDeConfiguracao } from "../guia-de-configuracao/components/guia-de-configuracao";
 import { estadoDoEvento } from "../guia-de-configuracao/data/use-guia";
 import { BotaoDoGuia } from "../guia-de-configuracao/components/botao-do-guia";
+import { AvisoDeTarefas } from "../evento-recorrente/components/aviso-de-tarefas";
 import { abrirNovidades, Novidades, useNovidadesNaoVistas } from "./novidades";
 import { SeletorDeEvento, type OpcaoDeEvento } from "./seletor-de-evento";
 import { trocarDeEvento } from "./troca-de-evento";
@@ -437,6 +438,9 @@ export function BackstageLayout({
             tela
         );
 
+    // Evento recorrente: avisa em qualquer tela quando uma tarefa em segundo plano termina (REC-41).
+    const avisoDeTarefas = !freepass && <AvisoDeTarefas />;
+
     // Guia de configuração do evento (guia-de-configuracao/rules.md): segue o produtor pelas telas do evento.
     // Na barra do topo, o botão "Guia" abre o guia em qualquer tela (GDC-60); na clássica, só nas telas do evento.
     const guiaDeConfiguracao = !freepass && (showEventContext || variant === "topbar") && (
@@ -488,6 +492,7 @@ export function BackstageLayout({
                     {showLayoutSwitcher && mostrarSwitcher && <LayoutSwitcher variant={variant} onChange={setVariant} />}
                     {statusModal}
                     {guiaDeConfiguracao}
+                    {avisoDeTarefas}
                     <SeletorOrganizacaoModal />
                 </div>
             </EventStatusModalContext.Provider>
@@ -526,6 +531,7 @@ export function BackstageLayout({
                     {showLayoutSwitcher && mostrarSwitcher && <LayoutSwitcher variant={variant} onChange={setVariant} />}
                     {statusModal}
                     {guiaDeConfiguracao}
+                    {avisoDeTarefas}
                     {!freepass && <SeletorOrganizacaoModal />}
                 </div>
             </EventStatusModalContext.Provider>
@@ -551,6 +557,7 @@ export function BackstageLayout({
                 {showLayoutSwitcher && mostrarSwitcher && <LayoutSwitcher variant={variant} onChange={setVariant} />}
                 {statusModal}
                 {guiaDeConfiguracao}
+                    {avisoDeTarefas}
                 {!freepass && <SeletorOrganizacaoModal />}
             </div>
         </EventStatusModalContext.Provider>
