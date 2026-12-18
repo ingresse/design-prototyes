@@ -440,7 +440,6 @@ export function ControleDeEntradaV2() {
                                         status={status}
                                         onStatus={setStatus}
                                         onTentar={() => setRodada((n) => n + 1)}
-                                        onAlterar={alterarEventos}
                                     >
                                         {visiveis.map((r) => {
                                             const imp = impedimentoDe(r.ingresso.id);
@@ -725,7 +724,6 @@ function Resultados({
     status,
     onStatus,
     onTentar,
-    onAlterar,
     children,
 }: {
     consulta: Consulta;
@@ -735,7 +733,6 @@ function Resultados({
     status: FiltroStatus;
     onStatus: (s: FiltroStatus) => void;
     onTentar: () => void;
-    onAlterar: () => void;
     children: ReactNode;
 }) {
     if (!buscado || consulta === "ociosa") return null;
@@ -750,7 +747,7 @@ function Resultados({
         );
     if (consulta === "erro")
         return <Vazio icone={AlertCircle} cor="error" titulo={TXT.erro.titulo} descricao={TXT.erro.descricao} acao={{ label: TXT.erro.acao, icone: RefreshCw01, onClick: onTentar }} />;
-    if (total === 0) return <Vazio icone={SearchLg} titulo={TXT.semResultados.titulo} descricao={TXT.semResultados.descricao} acao={{ label: TXT.contexto.acao, onClick: onAlterar }} />;
+    if (total === 0) return <Vazio icone={SearchLg} titulo={TXT.semResultados.titulo} descricao={TXT.semResultados.descricao} />;
     return (
         <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
