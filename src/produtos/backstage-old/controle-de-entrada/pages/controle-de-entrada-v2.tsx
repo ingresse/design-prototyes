@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { useLocation, useNavigationType, useSearchParams } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
-import { AlertCircle, CheckCircle, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
+import { AlertCircle, CheckCircle, ChevronDown, RefreshCw01, SearchLg, Ticket02, XClose } from "@untitledui/icons";
 import { PaginationCardAdvanced } from "@/components/application/pagination/pagination";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Button } from "@/components/base/buttons/button";
@@ -120,7 +120,9 @@ export function ControleDeEntradaV2() {
      * horário) busca só nele; tocar de novo volta para todos. Focar a busca ou escolher recolhe os cards numa faixa.
      */
     const [foco, setFoco] = useState<string | null>(() => params.get("fe"));
-    const [recolhido, setRecolhido] = useState(() => Boolean(params.get("q") || params.get("fe")));
+    /** No celular os cards já entram recolhidos: a busca fica em primeiro plano e "Mostrar eventos" abre as sessões (18/12/2026, pedido da designer). */
+    const celular = () => typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
+    const [recolhido, setRecolhido] = useState(() => Boolean(params.get("q") || params.get("fe")) || celular());
     const alterarEventos = () => {
         setAnterior({ ev: emOperacao, ss: sessoes });
         setFoco(null);
@@ -135,6 +137,7 @@ export function ControleDeEntradaV2() {
         setSessoes(anterior.ss);
         setMarcados([]);
         setAnterior(null);
+        setRecolhido(celular());
     };
     const iniciar = () => {
         // Sessões escolhidas continuam valendo nos eventos que ficaram.
@@ -143,7 +146,7 @@ export function ControleDeEntradaV2() {
         setMarcados([]);
         setAnterior(null);
         setFoco(null);
-        setRecolhido(false);
+        setRecolhido(celular());
     };
 
     /* ------------------------------ Etapa 2: busca ------------------------------ */
@@ -273,7 +276,7 @@ export function ControleDeEntradaV2() {
     const aplicarCenario = (c: (typeof cenarios)[number]) => {
         setAnterior(null);
         setFoco(null);
-        setRecolhido(Boolean(c.q));
+        setRecolhido(Boolean(c.q) || celular());
         setMarcados([]);
         setEmOperacao(c.ev);
         setSessoes(c.ss ?? []);
@@ -676,8 +679,12 @@ function AreaEventosV2({
                             </span>
                             <span className="truncate text-sm text-tertiary tabular-nums">{escolhido ? `ID ${escolhido.id} · ${dataEvento(escolhido)}` : listaNomes}</span>
                         </span>
-                        <span aria-hidden="true" className={cx(rotuloSecundario, "shrink-0 group-hover:bg-secondary_hover")}>
+                        {/* No celular, só a seta: o texto do botão cortava o nome dos eventos. */}
+                        <span aria-hidden="true" className={cx(rotuloSecundario, "hidden shrink-0 group-hover:bg-secondary_hover md:inline-flex")}>
                             Mostrar eventos
+                        </span>
+                        <span aria-hidden="true" className={cx(rotuloSecundario, "size-11 shrink-0 px-0 group-hover:bg-secondary_hover md:hidden")}>
+                            <ChevronDown className="size-5 text-fg-quaternary" />
                         </span>
                     </button>
                 </motion.section>
