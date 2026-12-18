@@ -286,37 +286,53 @@ export function ControleDeEntradaV2() {
     const eventosOp = emOperacao.map(eventoNova).filter((e): e is EventoV2 => Boolean(e));
     const transicao = { duration: reduzir ? 0 : 0.24, ease: EASE };
 
+    /** Os mesmos botões no cabeçalho (notebook) e na barra fixa de baixo (celular e tablet em pé). */
+    const botoesAcao = (size: "md" | "lg") =>
+        etapa === "busca" ? (
+            <Button size={size} color="primary" onClick={alterarEventos}>
+                {TXT.contexto.acao}
+            </Button>
+        ) : (
+            <>
+                {anterior && (
+                    <Button size={size} color="secondary" onClick={cancelarAlteracao}>
+                        Cancelar
+                    </Button>
+                )}
+                <Button size={size} color="primary" isDisabled={marcados.length === 0} onClick={iniciar}>
+                    {TXT_SELECAO_V2.cta}
+                </Button>
+            </>
+        );
+
     return (
         <BackstageLayout activeProducer="entrada" showEventContext={false} compactoAteXl>
             <TemaEntrada temaLivre>
-                {/* Etapa 1: a ação principal fica no canto superior direito, como nas outras telas do Backstage. */}
+                {/* Ação principal: no notebook, no canto superior direito do cabeçalho; abaixo de 1024 px, numa barra fixa embaixo,
+                    como no Gerenciamento de cotas (18/12/2026, pedido da designer). */}
                 <CabecalhoEntrada
                     titulo="Controle de entrada"
                     acoes={
-                        etapa === "busca" ? (
-                            /* Trocar os eventos é a ação principal da etapa 2: fica fixa no canto superior direito (17/12/2026, pedido da designer). */
-                            <Button size="md" color="primary" onClick={alterarEventos}>
-                                {TXT.contexto.acao}
-                            </Button>
-                        ) : (
-                            <>
-                                <span className={cx("hidden text-sm tabular-nums md:inline", marcados.length ? "font-medium text-secondary" : "text-tertiary")} role="status">
+                        <div className="hidden items-center gap-3 lg:flex">
+                            {etapa === "selecao" && (
+                                <span className={cx("text-sm tabular-nums", marcados.length ? "font-medium text-secondary" : "text-tertiary")} role="status">
                                     {TXT_SELECAO_V2.contador(marcados.length)}
                                 </span>
-                                {anterior && (
-                                    <Button size="md" color="secondary" onClick={cancelarAlteracao}>
-                                        Cancelar
-                                    </Button>
-                                )}
-                                <Button size="md" color="primary" isDisabled={marcados.length === 0} onClick={iniciar}>
-                                    {TXT_SELECAO_V2.cta}
-                                </Button>
-                            </>
-                        )
+                            )}
+                            {botoesAcao("md")}
+                        </div>
                     }
                 />
+                <div className="fixed inset-x-0 bottom-0 z-40 flex flex-col gap-2 border-t border-secondary bg-primary px-4 pt-3 pb-4 lg:hidden">
+                    {etapa === "selecao" && (
+                        <p className={cx("text-sm tabular-nums", marcados.length ? "font-medium text-secondary" : "text-tertiary")} aria-hidden="true">
+                            {TXT_SELECAO_V2.contador(marcados.length)}
+                        </p>
+                    )}
+                    <div className="flex gap-3 [&>*]:flex-1">{botoesAcao("lg")}</div>
+                </div>
 
-                <main className="flex flex-1 flex-col px-4 pb-10 md:px-6">
+                <main className={cx("flex flex-1 flex-col px-4 pb-10 md:px-6", etapa === "selecao" ? "max-lg:pb-36" : "max-lg:pb-28")}>
                     <AnimatePresence mode="wait" initial={false}>
                         {etapa === "selecao" ? (
                             <motion.section
