@@ -601,7 +601,7 @@ function ContextoOperacao({
                     </div>
                 </div>
                 {/* Horários numa linha só; o que não cabe vai para o "+N", que abre a lista. */}
-                {um && comSessoes.length > 0 && linha(um, "flex-1 basis-0 justify-end")}
+                {um && comSessoes.length > 0 && linha(um, "w-full justify-start md:w-auto md:flex-1 md:basis-0 md:justify-end")}
             </div>
             {!um &&
                 comSessoes.map((e) => (
