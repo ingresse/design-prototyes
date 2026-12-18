@@ -154,6 +154,47 @@ function InicioEFim(props: PeriodoDoEventoProps) {
         onChange(juntar(d, h), fimVaiJunto ? juntar(d, hora(fim)) : fim);
     };
 
+    // Evento de um dia (EVT-213, e o futebol de EVT-174): uma data e dois horários, sem repetir a data no fim.
+    if (umDia) {
+        return (
+            <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                    <Dupla
+                        data={<CampoData label="Data" valor={dia(inicio)} onChange={mudarDiaDeInicio} minimo={minimo} isInvalid={!!erroInicio && !dia(inicio)} />}
+                        hora={
+                            semHorarios ? null : (
+                                <SeletorDeHora label="Começa às" valor={hora(inicio)} onChange={(h) => onChange(juntar(dia(inicio), h), fim)} isInvalid={!!erroInicio && !!dia(inicio)} />
+                            )
+                        }
+                    />
+                    {erroInicio && <p className="text-sm text-error-primary">{erroInicio}</p>}
+                </div>
+
+                {!semHorarios && (
+                    <div className="flex flex-col gap-1.5">
+                        <Dupla
+                            data={
+                                <SeletorDeHora
+                                    label="Termina às"
+                                    valor={hora(fim)}
+                                    onChange={(h) => {
+                                        onFimAjustado?.();
+                                        onChange(inicio, juntar(dia(inicio), h));
+                                    }}
+                                    isInvalid={!!erroFim}
+                                />
+                            }
+                            hora={null}
+                        />
+                        {dicaDoFim && <p className={cx("text-sm", erroFim ? "text-error-primary" : "text-tertiary")}>{dicaDoFim}</p>}
+                    </div>
+                )}
+
+                {complemento}
+            </div>
+        );
+    }
+
     return (
         <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">

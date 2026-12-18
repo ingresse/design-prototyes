@@ -38,6 +38,8 @@ import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
 import { CampoDeParticulas } from "../../components/campo-de-particulas";
 import { AccordionDasAvancadas } from "../components/configuracoes-avancadas-do-evento";
 import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
+import { ResumoDaAbertura } from "../components/resumo-da-abertura";
+import { CampoTipoDeEvento, type TipoDeEvento } from "../components/tipo-de-evento";
 import { fimEfetivo, horaFimSugerida, PeriodoDoEvento } from "../components/periodo-do-evento";
 import { IDADES_COM_CLASSIFICACAO } from "../components/classificacao-indicativa";
 import { criarEvento, useEventoAtual } from "../data/eventos";
@@ -142,10 +144,13 @@ interface Formulario extends RegraNoFormulario {
     /** Sessões criadas pela pessoa (dia, início e fim); vazio = uma sessão só, no início do evento (EVT-89). */
     sessoesExtras: SessaoExtra[];
     /**
-     * Como o evento acontece (EVT-98): um período (início e fim gerais), várias sessões (só os horários delas) ou,
-     * no show ou festa, recorrente (a regra do calendário, EVT-171). O futebol é sempre um período.
+     * Como o evento acontece (EVT-98, EVT-213): um dia (uma data só, com hora de começar e de terminar), um período
+     * (início e fim em dias diferentes), várias datas (o cronograma de sessões) ou, no show ou festa, recorrente
+     * (a regra do calendário, EVT-171). O futebol é sempre de um dia.
      */
-    formato: "continuo" | "sessoes" | "recorrente";
+    formato: "dia" | "continuo" | "sessoes" | "recorrente";
+    /** A pessoa já escolheu o tipo de evento (EVT-213): antes disso o formulário não passa da primeira parte. */
+    tipoDefinido: boolean;
     moeda: string;
     idadeMinima: string;
     descricao: string;
@@ -193,6 +198,7 @@ const INICIAL: Omit<Formulario, "tipo"> = {
     fimSugerido: true,
     sessoesExtras: [],
     formato: "continuo",
+    tipoDefinido: false,
     moeda: "BRL",
     idadeMinima: "0",
     descricao: "",
@@ -242,8 +248,12 @@ const hojeLocal = () => {
 
 
 type Erros = Partial<
-    Record<"mandante" | "visitante" | "campeonato" | "programa" | "modalidade" | "categoria" | "nome" | "local" | "inicio" | "fim" | "descricao" | "quantidade" | "meias" | "limite" | "video" | "instagram" | "sessoes" | "mapa" | "recorrencia", string>
+    Record<"mandante" | "visitante" | "campeonato" | "programa" | "modalidade" | "categoria" | "nome" | "local" | "inicio" | "fim" | "descricao" | "quantidade" | "meias" | "limite" | "video" | "instagram" | "sessoes" | "mapa" | "recorrencia" | "tipoDeEvento", string>
 >;
+
+/** A primeira sessão é a data e a hora de início do evento (EVT-98). Sem hora ainda, o cronograma nasce vazio. */
+const primeiraSessaoDe = (f: Formulario): SessaoExtra[] =>
+    f.sessoesExtras.length === 0 && /^\d{2}:\d{2}$/.test(f.inicio.slice(11, 16)) ? [{ id: Date.now(), valor: f.inicio.slice(0, 16), fim: "" }] : f.sessoesExtras;
 
 /** Evento em sessões (num dia só ou em vários): vale o horário das sessões, não o geral (EVT-98). */
 const emSessoes = (f: Formulario) => !!f.inicio && !!f.fim && f.formato === "sessoes" && f.tipo !== "futebol";
@@ -308,6 +318,8 @@ function validar(f: Formulario, inicial?: Formulario): Erros {
         else if (problema) e.recorrencia = problema.texto;
         return e;
     }
+    // Sem tipo de evento não há campo de data desenhado (EVT-213); o futebol não pergunta.
+    if (!f.tipoDefinido && f.tipo !== "futebol") e.tipoDeEvento = "Escolha o tipo de evento.";
     if (!f.inicio) e.inicio = f.tipo === "futebol" ? "Escolha o dia do jogo." : "Escolha quando o evento começa.";
     // Em sessões não há horário geral: o que vale é ter ao menos uma sessão (EVT-98).
     if (f.inicio && !emSessoes(f)) {
@@ -426,7 +438,7 @@ function camposDoRascunho(f: Formulario, categoria: string | undefined, escrito:
         onde: f.local ? [f.local.apelido?.trim() || f.local.nome, f.local.cidade].filter(Boolean).join(", ") : undefined,
         quando: d1 ? (d2 && d2 !== d1 ? `${dataCurta(d1)} a ${dataCurta(d2)}` : dataCurta(d1)) : undefined,
         começa_às: (f.formato === "sessoes" ? primeiraSessao?.valor.slice(11, 16) : recorrente ? undefined : f.inicio.slice(11, 16)) || undefined,
-        termina_às: (f.formato === "continuo" ? f.fim.slice(11, 16) : undefined) || undefined,
+        termina_às: (f.formato === "continuo" || f.formato === "dia" ? f.fim.slice(11, 16) : undefined) || undefined,
         sessões: f.formato === "sessoes" && f.sessoesExtras.length ? f.sessoesExtras.length : undefined,
         categoria,
         classificação: IDADES.find((i) => i.id === f.idadeMinima)?.label,
@@ -530,7 +542,8 @@ function formularioDoEvento(e: EventoDoBanco): Formulario {
         local: { id: `local-${e.id}`, nome: e.local, cidade: e.cidade ?? "" },
         inicio: primeira?.inicio ?? e.data.slice(0, 16),
         fim: fimNoFormulario(primeira?.inicio ?? e.data.slice(0, 16), (e.fim ?? ultimaFim ?? primeira?.fim ?? "").slice(0, 16), varias),
-        formato: e.recorrencia ? "recorrente" : varias ? "sessoes" : "continuo",
+        formato: e.recorrencia ? "recorrente" : varias ? "sessoes" : (primeira?.inicio ?? e.data).slice(0, 10) === (e.fim ?? ultimaFim ?? primeira?.fim ?? e.data).slice(0, 10) ? "dia" : "continuo",
+        tipoDefinido: true,
         sessoesExtras: varias ? sessoes.map((s, i) => ({ id: i + 1, valor: s.inicio.slice(0, 16), fim: s.fim?.slice(11, 16) ?? "" })) : [],
         moeda: e.moeda ?? "BRL",
         idadeMinima: String(e.idadeMinima ?? 0),
@@ -716,12 +729,58 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // A primeira sessão é a data e a hora de início do evento, sempre (18/12/2026, pedido do Victor): dito o
     // começo, o cronograma nasce com ela e a pessoa só soma as outras. Entrou em sessões, não volta sozinho:
     // tirar a última sessão é decisão da pessoa, e o efeito não a recria.
-    const abrirSessoes = () =>
+    const abrirSessoes = () => setF((a) => ({ ...a, tipoDefinido: true, formato: "sessoes" as const, sessoesExtras: primeiraSessaoDe(a) }));
+    /**
+     * Escolher o tipo de evento (EVT-213). É ele que diz como o campo de data abre: um dia (uma data e dois
+     * horários), um período (início e fim) ou várias datas (o cronograma). Em "várias datas" a primeira sessão é o
+     * próprio início, como já era; em "um dia" o fim vai para o mesmo dia do início.
+     */
+    const escolherTipoDeEvento = (escolhido: TipoDeEvento) =>
         setF((a) => {
-            const hora = a.inicio.slice(11, 16);
-            const primeira = a.sessoesExtras.length === 0 && /^\d{2}:\d{2}$/.test(hora) ? [{ id: Date.now(), valor: a.inicio.slice(0, 16), fim: "" }] : a.sessoesExtras;
-            return { ...a, formato: "sessoes" as const, sessoesExtras: primeira };
+            const b = { ...a, tipoDefinido: true, formato: escolhido };
+            if (escolhido === "dia" && a.inicio && a.fim) return { ...b, fim: `${a.inicio.slice(0, 10)}${a.fim.slice(10)}` };
+            if (escolhido === "sessoes") return { ...b, sessoesExtras: primeiraSessaoDe(a) };
+            return b;
         });
+    // Em "várias datas", a primeira sessão é a data e a hora de início do evento, dita de uma vez ou mais tarde.
+    useEffect(() => {
+        if (f.formato !== "sessoes" || f.tipo === "futebol" || f.sessoesExtras.length > 0 || !inicioCompleto) return;
+        setF((a) => ({ ...a, sessoesExtras: primeiraSessaoDe(a) }));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [f.formato, f.tipo, f.sessoesExtras.length, inicioCompleto]);
+
+    // Clicar na faixa volta para a abertura, como rolar até o topo faria.
+    const voltarAoTopo = () =>
+        window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    // A primeira parte respondida: o nome e o tipo de evento. Sem eles não há como desenhar o resto (EVT-213).
+    const parte1Pronta = editando || (!!f.nome.trim() && (f.tipo === "futebol" || f.tipoDefinido));
+    // Rolou e passou da abertura: os campos dela viram a faixa do topo. Voltando ao topo, abrem de novo.
+    const aberturaRef = useRef<HTMLDivElement>(null);
+    const [aberturaFora, setAberturaFora] = useState(false);
+    useEffect(() => {
+        const alvo = aberturaRef.current;
+        if (!alvo) return;
+        let pedido = 0;
+        const medir = () => {
+            pedido = 0;
+            const r = alvo.getBoundingClientRect();
+            const topo = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bs-header-offset")) || 0;
+            // Histerese: some com a abertura quase toda para cima, volta quando ela reaparece de verdade.
+            setAberturaFora((antes) => (antes ? r.bottom > topo + 120 ? false : true : r.bottom < topo + 40));
+        };
+        const aoRolar = () => {
+            if (!pedido) pedido = requestAnimationFrame(medir);
+        };
+        medir();
+        window.addEventListener("scroll", aoRolar, { passive: true });
+        window.addEventListener("resize", aoRolar);
+        return () => {
+            if (pedido) cancelAnimationFrame(pedido);
+            window.removeEventListener("scroll", aoRolar);
+            window.removeEventListener("resize", aoRolar);
+        };
+    }, [parte1Pronta]);
+
     // A caixa das sessões não nasce aberta (18/12/2026, reunião com o Wander: "eu não colocaria de cara
     // porque a maioria dos eventos não tem sessões; eu deixaria um acionável aí para poder falar
     // 'adicionar sessões', e viria com isso daí após o clique; toma muito espaço da tela e talvez eu nem
@@ -841,7 +900,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             // Recorrente é formato só do show ou festa: os dias voltam para um período.
             if (para !== "show" && a.formato === "recorrente") b = { ...b, formato: "continuo", inicio: a.inicio || a.periodoInicio, fim: a.fim || a.periodoFim };
             // Futebol é um dia só (EVT-174): fica o primeiro dia, com os horários que já havia.
-            if (para === "futebol") b = { ...b, formato: "continuo", fim: b.inicio && b.fim ? `${b.inicio.slice(0, 10)}${b.fim.slice(10)}` : b.fim };
+            if (para === "futebol") b = { ...b, formato: "dia", fim: b.inicio && b.fim ? `${b.inicio.slice(0, 10)}${b.fim.slice(10)}` : b.fim };
             return b;
         });
         setParams({ tipo: para }, { replace: true });
@@ -856,8 +915,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // A ordem da tela (EVT-93, CEV-41): nome ou times, quando, local, sobre o evento, venda.
     // O programa de membros fica com os times no futebol e no fim da Venda nos outros tipos.
     const ORDEM: (keyof Erros)[] = [
-        "nome", "mandante", "visitante", "campeonato", "modalidade", "inicio", "fim", "sessoes", "recorrencia",
-        "local", "categoria", "descricao", "instagram", "quantidade", "meias", "limite", "mapa",
+        "nome", "mandante", "visitante", "campeonato", "modalidade", "local", "tipoDeEvento",
+        "inicio", "fim", "sessoes", "recorrencia",
+        "categoria", "descricao", "instagram", "quantidade", "meias", "limite", "mapa",
     ];
     const campoPendente = ORDEM.find((k) => pendencias[k]);
     const proximaPendencia = campoPendente
@@ -874,6 +934,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             visitante: "campo-visitante",
             campeonato: "campo-campeonato",
             categoria: "campo-categoria",
+            tipoDeEvento: "campo-tipo-de-evento",
             inicio: "campo-quando",
             fim: "campo-quando",
             local: "campo-local",
@@ -1352,7 +1413,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 selectedCountFormatter={() => textoDosProgramas}
                 isDisabled={carregando}
             >
-                {(item) => <MultiSelect.Item id={item.id} label={item.label} />}
+                {/* Caixa de marcar à esquerda de cada programa (18/12/2026, pedido do Victor), como no relatório de
+                    pedidos: a lista diz o que está marcado sem a pessoa precisar ler o campo de cima. */}
+                {(item) => <MultiSelect.Item id={item.id} label={item.label} selectionIndicator="checkbox" selectionIndicatorAlign="left" />}
             </MultiSelect>
         </div>
     );
@@ -1375,6 +1438,17 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     />
                     {cabecalho}
                 </div>
+
+                {/* Os campos da abertura encolhidos numa faixa, enquanto a pessoa rola o resto (EVT-213). */}
+                <ResumoDaAbertura
+                    visivel={aberturaFora && parte1Pronta}
+                    nome={f.nome}
+                    tipo={f.tipo === "futebol" ? "dia" : f.tipoDefinido ? f.formato : null}
+                    local={f.local ? [f.local.nome, f.local.cidade].filter(Boolean).join(", ") : ""}
+                    programa={f.programasMembrosIds.length ? textoDosProgramas : ""}
+                    larguraDoPoster={bannerNaColuna ? (editando ? "340px" : larguraDaColuna(f.banner ? 1 + f.bannersExtras.length : 0)) : null}
+                    onVoltar={voltarAoTopo}
+                />
 
                 {/* Alert do DS, não um aviso feito à mão (UI-DS-001). O erro começa pelo que fazer (EVT-46). */}
                 <Surgir visivel={opcoes.status === "erro"} gap={24}>
@@ -1414,7 +1488,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     {/* Primeira linha da grade: o nome e os campos do cabeçalho, que é o que a faixa mede. As três
                         peças dizem onde moram, em vez de deixar a grade colocar: com duas linhas declaradas, a
                         colocação automática punha a segunda coluna da primeira linha antes da segunda linha. */}
-                    <div className="relative flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-start-1">
+                    <div
+                        ref={aberturaRef}
+                        className="relative flex min-w-0 flex-col justify-center gap-8 lg:col-start-1 lg:row-start-1 lg:min-h-112"
+                    >
                         {/* Abaixo do desktop, o pôster vem antes do nome, pequeno e centralizado; a galeria embaixo dele (EVT-80, EVT-185, EVT-191). */}
                         {!bannerNaColuna && <CampoBanner {...propsDoBanner} compacto />}
 
@@ -1521,6 +1598,39 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             longe da pergunta que o explica (reunião de 16/12 com a Viviane, EVT-198). */}
                         {f.tipo !== "futebol" && <Grade>{campoProgramaDeMembros}</Grade>}
 
+                        {/* Onde: um campo só, sem cartão, como no layout novo. As entradas do local saíram do cadastro (EVT-166).
+                            O código SEFAZ mora aqui dentro, na mesma linha do endereço a partir do md: é o local que faz a
+                            pergunta existir, e na mesma linha os dois são lidos como uma pergunta só (EVT-202). O título "Onde"
+                            fica dentro da coluna do endereço, e não acima da linha: é isso que o põe na altura do rótulo ao lado. */}
+                        <section className="flex w-full flex-col gap-4 md:flex-row md:items-start md:gap-0">
+                            <div className="flex min-w-0 flex-1 flex-col gap-3">
+                                <h2 className="text-lg font-semibold text-primary">Onde</h2>
+                                <div id="campo-local" data-erro={erros.local ? "" : undefined}>
+                                    <CampoLocal valor={f.local} onChange={(v) => set("local", v)} erro={erros.local} />
+                                </div>
+                            </div>
+                            <CampoSefaz
+                                valor={f.codigoSefaz}
+                                onChange={(v) => set("codigoSefaz", v)}
+                                local={f.local}
+                                // Gravado uma vez, o código não muda: a API só sabe criar (EVT-202).
+                                somenteLeitura={editando && !!inicial.codigoSefaz}
+                            />
+                        </section>
+
+                        {/* Tipo de evento (EVT-213): fecha a primeira parte e desenha o campo de data da segunda.
+                            O futebol não pergunta: é sempre de um dia (EVT-174). */}
+                        {f.tipo !== "futebol" && (
+                            <div id="campo-tipo-de-evento" data-erro={erros.tipoDeEvento ? "" : undefined}>
+                                <CampoTipoDeEvento valor={f.tipoDefinido ? (f.formato === "recorrente" ? "sessoes" : (f.formato as TipoDeEvento)) : null} onChange={escolherTipoDeEvento} erro={erros.tipoDeEvento} />
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Segunda parte (EVT-213): o Quando, que o tipo de evento desenha, e o resto do formulário.
+                        Só existe depois que a abertura está respondida: sem nome e sem tipo não há o que abrir. */}
+                    <Surgir visivel={parte1Pronta} gap={32} className="relative min-w-0 lg:col-start-1 lg:row-start-2">
+                      <div className="flex min-w-0 flex-col gap-8">
                         <Secao titulo="Quando">
                             <div id="campo-quando" className="flex flex-col gap-4" data-erro={erros.inicio || erros.fim || erros.sessoes || erros.recorrencia ? "" : undefined}>
                                 {/* Como o evento acontece, antes dos dias: um período, várias sessões ou, no show ou festa,
@@ -1586,7 +1696,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     <PeriodoDoEvento
                                         inicio={f.inicio}
                                         fim={f.fim}
-                                        umDia={f.tipo === "futebol"}
+                                        // O tipo de evento desenha o campo (EVT-213): "Um dia" vira uma data com hora de
+                                        // começar e de terminar, como no futebol, que é sempre de um dia (EVT-174).
+                                        umDia={f.tipo === "futebol" || f.formato === "dia"}
                                         horasSugeridas={f.tipo === "futebol" ? 2 : 4}
                                         fimSegueInicio={f.fimSugerido}
                                         onFimAjustado={() => set("fimSugerido", false)}
@@ -1652,29 +1764,6 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             </section>
                         </Surgir>
 
-                        {/* Onde: um campo só, sem cartão, como no layout novo. As entradas do local saíram do cadastro (EVT-166).
-                            O código SEFAZ mora aqui dentro, na mesma linha do endereço a partir do md: é o local que faz a
-                            pergunta existir, e na mesma linha os dois são lidos como uma pergunta só (EVT-202). O título "Onde"
-                            fica dentro da coluna do endereço, e não acima da linha: é isso que o põe na altura do rótulo ao lado. */}
-                        <section className="flex w-full flex-col gap-4 md:flex-row md:items-start md:gap-0">
-                            <div className="flex min-w-0 flex-1 flex-col gap-3">
-                                <h2 className="text-lg font-semibold text-primary">Onde</h2>
-                                <div id="campo-local" data-erro={erros.local ? "" : undefined}>
-                                    <CampoLocal valor={f.local} onChange={(v) => set("local", v)} erro={erros.local} />
-                                </div>
-                            </div>
-                            <CampoSefaz
-                                valor={f.codigoSefaz}
-                                onChange={(v) => set("codigoSefaz", v)}
-                                local={f.local}
-                                // Gravado uma vez, o código não muda: a API só sabe criar (EVT-202).
-                                somenteLeitura={editando && !!inicial.codigoSefaz}
-                            />
-                        </section>
-                    </div>
-
-                    {/* Segunda linha: o resto do formulário, já fora da faixa. */}
-                    <div className="relative flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-start-2">
                         <Secao titulo="Sobre o evento">
                             <CampoSelect label="Idade mínima" opcoes={IDADES} valor={f.idadeMinima} onChange={(v) => set("idadeMinima", v)} />
 
@@ -1938,7 +2027,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             futebol={f.tipo === "futebol"}
                             assentoMarcado={f.tipo === "futebol" && f.mapaTipo === "assentos"}
                         />
-                    </div>
+                      </div>
+                    </Surgir>
 
                     {bannerNaColuna && (
                         // Gruda abaixo da barra do topo, quando ela existe (`--bs-header-offset`).

@@ -292,6 +292,40 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       caixa. O botão desabilitado ao lado já diz que falta escrever, e a frase aparecia em todo evento novo.
       _(pages/CriarEvento.tsx, components/cronograma-de-sessoes.tsx, components/campo-sefaz.tsx)_
 
+### Ajustes de 18/12/2026 (EVT-213)
+
+- **EVT-213** **A tela em duas partes, e o tipo de evento no começo** (pedido do Victor em 18/12/2026, no porte
+  dos modelos do TicketFairy: "vamos fazer em duas partes: 1. nome, programa de membros, endereço e tipo de
+  evento; 2. as outras informações").
+    - **Parte 1, a abertura**: nome, programa de membros, Onde e **Tipo de evento**, centrados na altura do
+      pôster, que fica na coluna da direita como sempre. Nada mais aparece enquanto o nome e o tipo não estão
+      ditos; na edição a tela abre inteira, porque o evento já respondeu a essas perguntas.
+    - **Tipo de evento**: três cartões (radiogroup) que dizem **que evento é esse**, com exemplos de evento e não
+      de data, e cada um diz embaixo, com um traço de confirmado, o que ele define: **Show ou festa** ("Show,
+      festa, peça ou stand-up." / "Uma data, com hora de começar e de terminar"), **Festival ou congresso**
+      ("Festival, feira, congresso ou convenção." / "Começa num dia e termina em outro") e **Exposição ou
+      temporada** ("Exposição, visita, tour ou peça em cartaz." / "Uma lista de dias e horários"). O cartão
+      escolhido fica com o anel da marca e o ícone em `bg-brand-solid`. São três e só três porque o produto já
+      sabe que é entretenimento (EVT-50); no futebol o campo não existe (um dia, sempre). Obrigatório: criar sem
+      escolher diz "Escolha o tipo de evento.", entre o local e o Quando na ordem dos erros.
+    - **O tipo desenha o campo de data** (EVT-88, EVT-174): "Show ou festa" dá **uma data** com "Começa às" e
+      "Termina às" (o mesmo desenho do futebol); "Festival ou congresso" dá o início e o fim em dias diferentes;
+      "Exposição ou temporada" abre o Quando com início e fim e já traz a caixa das sessões, com a primeira
+      sessão sendo o próprio início (EVT-98). O botão "Dividir em sessões" dentro do Quando continua existindo
+      nos dois primeiros e, clicado, passa o tipo para "Exposição ou temporada": é o mesmo estado, dito de dois
+      lugares.
+    - **A abertura vira uma faixa ao rolar**: passada a parte 1, os campos dela encolhem numa faixa grudada no
+      topo (nome, o tipo com o ícone, o local e os programas), com fundo meio transparente e desfoque, na
+      largura da coluna do formulário, para não cobrir o pôster. Clicar na faixa, ou rolar de volta ao topo,
+      devolve os campos abertos. A faixa entra e sai deslizando (0,2 s), e com "reduzir movimento" só aparece.
+      _(components/resumo-da-abertura.tsx, components/tipo-de-evento.tsx, pages/CriarEvento.tsx,
+      components/periodo-do-evento.tsx)_
+    - **Em aberto**: o tipo ainda não sugere a categoria, como o Victor pediu ("pode contribuir com a
+      categoria").
+- **EVT-188 (ajuste)** O Programa de membros marca com **caixa de marcar à esquerda** de cada item da lista
+  (`selectionIndicator="checkbox"`, pedido do Victor em 18/12/2026), como no relatório de pedidos das cortesias.
+  _(pages/CriarEvento.tsx)_
+
 ### Editar evento (Informações do evento, `/backstage/informacoes-evento`)
 - **EVT-120** Informações do evento é o formulário da criação (os mesmos blocos e campos do tipo do evento), preenchido com o evento em contexto, dentro do evento (rail à esquerda), com "Visão geral" para voltar desde 22/11/2026 (a tela saiu do menu, BKS-07; antes não tinha voltar). O link de compra saiu desta tela em 20/11/2026 (EVT-21 e EVT-22 ficam sem lugar na tela). O banner, fixo ao rolar, gruda abaixo da barra do topo (antes o topo dele sumia sob ela). Título da primeira seção na edição: EVT-156. _(pages/InformacoesEvento.tsx, pages/CriarEvento.tsx, `EditarEvento`)_
 - **EVT-121** O formulário abre com o que está gravado: tipo (travado, EVT-163), nome, categoria, tags, local e cidade, entradas do local (EVT-166), vídeo (EVT-165; desde 14/12/2026 sem campo na tela, o link antigo só é mantido), banners adicionais como recortes inteiros na galeria (EVT-164, EVT-191), programas de membros (EVT-188), dias e horários (uma sessão, direto; várias, em sessões), moeda, idade mínima, descrição, capa (como recorte inteiro), mapa, configurações avançadas e, no futebol, a partida. _(pages/CriarEvento.tsx, `formularioDoEvento`)_
