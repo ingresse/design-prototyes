@@ -297,38 +297,56 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **EVT-213** **A tela em duas partes, e o tipo de evento no começo** (pedido do Victor em 18/12/2026, no porte
   dos modelos do TicketFairy: "vamos fazer em duas partes: 1. nome, programa de membros, endereço e tipo de
   evento; 2. as outras informações").
-    - **Parte 1, a abertura**: nome, programa de membros, Onde e **Tipo de evento**, no alto, com o pôster na
+    - **Parte 1, a abertura**: nome, programa de membros, Onde e **como serão as datas** (o tipo de evento), no alto, com o pôster na
       coluna da direita como sempre. É uma tela inteira, em qualquer largura: a coluna vai de onde começa até a
       dobra (a altura desconta a posição medida da coluna e o espaço até a parte 2), e o resto do formulário
       **nunca aparece na primeira dobra**, nem depois de escolher o tipo; em tela baixa, a parte 2 começa logo
       depois dos campos. Nada da parte 2 existe enquanto o nome e o tipo não estão ditos. Na edição a tela abre
       inteira, sem a dobra, porque o evento já respondeu a essas perguntas.
-    - **Tipo de evento**: três cartões compactos (radiogroup), com ícone, título e exemplos de evento: **Show ou
-      festa** ("Show, festa, peça ou stand-up"), **Festival ou congresso** ("Festival, feira, congresso ou
-      convenção") e **Exposição ou temporada** ("Exposição, visita, tour ou peça em cartaz"). ~~A linha com o
-      traço de confirmado dizendo o que cada um define~~ saiu no mesmo dia (cartão grande demais). O escolhido
-      fica com o anel da marca, por dentro do cartão (por fora, a coluna cortava a borda do primeiro), e o ícone
-      em `bg-brand-solid`. São três e só três porque o produto já sabe que é entretenimento (EVT-50); no futebol
-      o campo não existe (um dia, sempre). Obrigatório: criar sem escolher diz "Escolha o tipo de evento.", entre
-      o local e o Quando na ordem dos erros.
-    - **O tipo desenha o campo de data** (EVT-88, EVT-174): "Show ou festa" dá **uma data** com "Começa às" e
-      "Termina às" (o mesmo desenho do futebol); "Festival ou congresso" dá o início e o fim em dias diferentes;
-      "Exposição ou temporada" abre o Quando com início e fim e já traz a caixa das sessões, com a primeira
-      sessão sendo o próprio início (EVT-98). O botão "Dividir em sessões" dentro do Quando continua existindo
-      nos dois primeiros e, clicado, passa o tipo para "Exposição ou temporada": é o mesmo estado, dito de dois
-      lugares.
-    - **O tipo palpita a categoria**: "Festival ou congresso" põe **Festivais**; "Exposição ou temporada", **Feiras
-      e exposições**; "Show ou festa" não palpita (show, festa e stand-up são três categorias). O palpite segue a
-      regra de dono de EVT-189: vale com a categoria vazia ou ainda com o palpite anterior; escolhida pela
-      pessoa, o tipo não mexe mais.
-    - **O título voa para a faixa** (no jeito do título grande do iOS): o nome gruda no alto e, rolando, diminui
-      de 48 px para os 16 px da faixa e desliza para dentro dela, no compasso da rolagem (0 com o nome no lugar,
-      1 quando ele chega). O fundo da faixa se forma na segunda metade; o nome da própria faixa assume no fim,
-      no mesmo lugar e tamanho; depois o tipo, o local e os programas entram um de cada vez, deslizando de onde
-      o nome está. O resto da abertura passa por baixo da faixa, que tem fundo meio transparente e desfoque e
-      para antes da coluna do pôster. Clicar na faixa, ou rolar de volta, devolve o título grande. Com "reduzir
-      movimento", a troca é de uma vez, sem a passagem. ~~A abertura inteira esmaecendo enquanto a faixa
-      aparecia~~ (primeira versão do mesmo dia) foi trocada por isto.
+    - **Como serão as datas do seu evento?** (copy do Victor, 18/12/2026; antes "Tipo de evento"): três cartões
+      (radiogroup), cada um com ícone de calendário, título, o que quer dizer e um exemplo:
+      **Data única** ("O evento acontece em um dia, com ingresso para essa data." / "Exemplo: um show em 15 de
+      março."), **Datas específicas** ("O público compra ingresso para o dia que quiser." / "Exemplo: um festival
+      nos dias 10, 11 e 12 de abril, com ingressos por dia.") e **Temporada** ("Ofereça ingressos para várias
+      datas ao longo de um período." / "Exemplo: visitas a um museu durante o mês de julho."). Lado a lado quando
+      a seção tem 768 px ou mais; abaixo disso, um embaixo do outro. O escolhido fica com o anel da marca, por
+      dentro do cartão (por fora, a coluna cortava a borda do primeiro), e o ícone em `bg-brand-solid`. São três
+      e só três porque o produto já sabe que é entretenimento (EVT-50); no futebol o campo não existe (um dia,
+      sempre). Obrigatório: criar sem escolher diz "Escolha como serão as datas do evento.", entre o local e o
+      Quando na ordem dos erros. ~~Os cartões que nomeavam o evento (Show ou festa, Festival ou congresso,
+      Exposição ou temporada, com exemplos de evento)~~ e, antes deles, ~~a linha com o traço de confirmado~~
+      saíram no mesmo dia.
+    - **O cartão desenha o campo de data** (EVT-88, EVT-174): "Data única" dá **uma data** com "Começa às" e
+      "Termina às" (o mesmo desenho do futebol); "Temporada" dá o início e o fim em dias diferentes; "Datas
+      específicas" abre o Quando com início e fim e, dito o início, a caixa das sessões, com a primeira sessão
+      sendo o próprio início (EVT-98); antes do início a caixa não aparece (abria vazia). O botão "Dividir em
+      sessões" dentro do Quando continua existindo nos outros dois e, clicado, passa a escolha para "Datas
+      específicas": é o mesmo estado, dito de dois lugares.
+    - **O cartão palpita a categoria, a do seu exemplo**: "Datas específicas" (o festival) põe **Festivais**;
+      "Temporada" (o museu), **Feiras e exposições**; "Data única" não palpita (o show é um entre muitos eventos
+      de um dia). O palpite segue a regra de dono de EVT-189: vale com a categoria vazia ou ainda com o palpite
+      anterior; escolhida pela pessoa, o cartão não mexe mais.
+    - **Rolada a dobra, a abertura se recolhe num cartão** (mockup do Victor, 18/12/2026): no alto da página, no
+      fluxo dela e na largura da coluna do formulário, um cartão (`rounded-2xl`, `bg-primary`, anel `secondary`,
+      como as seções) com o nome em destaque e, uma linha cada, o tipo (ícone de calendário), o local (pino) e os
+      programas de membros, quando houver. O Quando vem logo embaixo; o pôster fica na coluna da direita, no alto.
+      **A troca é um degrau, não uma rolagem**: o primeiro giro para baixo com o fim da abertura à vista (em tela
+      baixa, a página rola pela abertura até lá), ou arrastar para cima no celular, ou PageDown, seta para baixo
+      e espaço fora de campo de digitar, troca a tela sem rolar a página, e a página fica no topo. No topo, com o
+      cartão, o gesto contrário (giro para cima, arrastar para baixo, PageUp, seta para cima, Home) ou o clique no
+      cartão abre a abertura de novo. Durante a troca (550 ms) a rolagem trava, e cada giro da inércia do
+      trackpad estende a trava até o gesto acabar, com teto de 1,4 s ("se eu fizer um scroll forte eu passo pela
+      animação; trava nessa transição"). Giro dentro de lista, calendário ou janela não troca nada. Como rede
+      para o que não é giro (barra de rolagem arrastada), passar 120 px da dobra também recolhe.
+    - **A troca anima peça por peça**, pela View Transitions API do navegador: o nome, o título do tipo
+      escolhido, o local e os programas têm o mesmo `view-transition-name` nas duas telas, e cada um vai do lugar
+      e do tamanho de lá para os daqui (o nome encolhe pela altura, preso à esquerda); a parte 2 sobe de depois
+      da dobra até embaixo do cartão, e o pôster desliza inteiro em vez de aparecer duas vezes. A tela antiga
+      some em 0,2 s e a nova entra em 0,38 s. Sem a API, ou com "reduzir movimento", a troca é de uma vez.
+      Pular para um erro de um campo da abertura (o nome, o local, o tipo) abre a abertura antes.
+    - ~~A faixa grudada no topo, com o título encolhendo no compasso da rolagem até ela~~ e, antes dela, ~~a
+      abertura inteira esmaecendo~~: as duas primeiras versões do mesmo dia, substituídas pelo cartão do mockup.
+      O código delas fica comentado em `components/resumo-da-abertura.tsx` e `pages/CriarEvento.tsx`.
       _(components/resumo-da-abertura.tsx, components/tipo-de-evento.tsx, pages/CriarEvento.tsx,
       components/periodo-do-evento.tsx)_
 - **EVT-188 (ajuste)** O Programa de membros marca com **caixa de marcar à esquerda** de cada item da lista

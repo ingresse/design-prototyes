@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
 import { useMapasDaOrganizacao } from "../../components/mapas-da-organizacao";
+import { flushSync } from "react-dom";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { AnimatePresence, motion } from "motion/react";
@@ -251,13 +252,25 @@ type Erros = Partial<
     Record<"mandante" | "visitante" | "campeonato" | "programa" | "modalidade" | "categoria" | "nome" | "local" | "inicio" | "fim" | "descricao" | "quantidade" | "meias" | "limite" | "video" | "instagram" | "sessoes" | "mapa" | "recorrencia" | "tipoDeEvento", string>
 >;
 
-/** A categoria que cada tipo de evento palpita (EVT-213). "Show ou festa" não palpita: são três categorias. */
-const CATEGORIA_DO_TIPO: Record<TipoDeEvento, string> = { dia: "", continuo: "festivais", sessoes: "feiras-e-exposicoes" };
+/**
+ * A categoria que cada forma de data palpita (EVT-213), a do exemplo do cartão: Datas específicas (o festival)
+ * põe Festivais, Temporada (o museu) põe Feiras e exposições. Data única não palpita: o show do exemplo é um entre
+ * muitos eventos de um dia. Antes, com os cartões que nomeavam o evento:
+ * `{ dia: "", continuo: "festivais", sessoes: "feiras-e-exposicoes" }`.
+ */
+const CATEGORIA_DO_TIPO: Record<TipoDeEvento, string> = { dia: "", continuo: "feiras-e-exposicoes", sessoes: "festivais" };
 
-/** Onde o nome gruda, em px abaixo do topo: a altura do nome dentro da faixa (EVT-213). */
-const TOPO_DO_NOME = 22;
-/** O menor caminho do título até a faixa, para a passagem não virar um salto quando o nome já está no alto. */
-const PASSAGEM_MINIMA = 80;
+/** Quanto o fim da abertura precisa subir além da dobra para ela se recolher no cartão (EVT-213). */
+const MARGEM_PARA_RECOLHER = 120;
+/** Quanto dura a troca entre a abertura e o cartão, em ms (o CSS da transição usa o mesmo número). */
+const DURACAO_DA_TROCA = 550;
+/** O máximo que a trava da rolagem pode durar depois da troca, mesmo com giros chegando sem parar. */
+const TETO_DA_TRAVA = 1400;
+// Da faixa grudada, substituída no mesmo dia:
+// /** Onde o nome gruda, em px abaixo do topo: a altura do nome dentro da faixa (EVT-213). */
+// const TOPO_DO_NOME = 22;
+// /** O menor caminho do título até a faixa, para a passagem não virar um salto quando o nome já está no alto. */
+// const PASSAGEM_MINIMA = 80;
 
 /** A primeira sessão é a data e a hora de início do evento (EVT-98). Sem hora ainda, o cronograma nasce vazio. */
 const primeiraSessaoDe = (f: Formulario): SessaoExtra[] =>
@@ -327,7 +340,8 @@ function validar(f: Formulario, inicial?: Formulario): Erros {
         return e;
     }
     // Sem tipo de evento não há campo de data desenhado (EVT-213); o futebol não pergunta.
-    if (!f.tipoDefinido && f.tipo !== "futebol") e.tipoDeEvento = "Escolha o tipo de evento.";
+    // Antes "Escolha o tipo de evento.", com os cartões que nomeavam o evento.
+    if (!f.tipoDefinido && f.tipo !== "futebol") e.tipoDeEvento = "Escolha como serão as datas do evento.";
     if (!f.inicio) e.inicio = f.tipo === "futebol" ? "Escolha o dia do jogo." : "Escolha quando o evento começa.";
     // Em sessões não há horário geral: o que vale é ter ao menos uma sessão (EVT-98).
     if (f.inicio && !emSessoes(f)) {
@@ -744,9 +758,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
      * próprio início, como já era; em "um dia" o fim vai para o mesmo dia do início.
      */
     const escolherTipoDeEvento = (escolhido: TipoDeEvento) => {
-        // O tipo também palpita a categoria, quando ela é só dele (EVT-213). "Show ou festa" não palpita: show,
-        // festa e stand-up são três categorias. O palpite vale enquanto o campo ainda é da máquina (EVT-189): a
-        // pessoa escolheu, ninguém mexe mais.
+        // O tipo também palpita a categoria, a do exemplo do cartão (EVT-213). "Data única" não palpita. O palpite
+        // vale enquanto o campo ainda é da máquina (EVT-189): a pessoa escolheu, ninguém mexe mais.
         const sugestao = CATEGORIA_DO_TIPO[escolhido];
         const palpitar = !!sugestao && comCategoria(f.tipo) && (!f.categoriaId || f.categoriaId === sugeridos.current.categorias[0]);
         if (palpitar) sugeridos.current.categorias = [sugestao, ...sugeridos.current.categorias.slice(1)];
@@ -764,56 +777,205 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [f.formato, f.tipo, f.sessoesExtras.length, inicioCompleto]);
 
-    // Clicar na faixa volta para a abertura, como rolar até o topo faria.
-    const voltarAoTopo = () =>
-        window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     // A primeira parte respondida: o nome e o tipo de evento. Sem eles não há como desenhar o resto (EVT-213).
     const parte1Pronta = editando || (!!f.nome.trim() && (f.tipo === "futebol" || f.tipoDefinido));
     /*
-     * O título voando para a faixa do topo (EVT-213), no jeito do título grande do iOS: a rolagem é que anima. O
-     * nome é grudento; `--abertura-p` vai de 0, com ele no lugar dele, a 1, quando ele chega à altura da faixa. No
-     * caminho ele diminui de 48 para 16 px e desliza para dentro dela; ao chegar, o nome da própria faixa assume
-     * e as outras informações entram uma depois da outra. A variável é escrita direto no nó, sem passar pelo
-     * React, para a conta não custar um render por quadro; só o "a faixa já responde ao clique" é estado.
+     * A abertura se recolhe no cartão (EVT-213, mockup do Victor em 18/12/2026). Rolada a primeira dobra, a
+     * abertura inteira dá lugar ao resumo no alto da página, a página volta ao topo e o Quando vem logo embaixo
+     * do cartão. No topo, rolar para cima (roda, trackpad ou arrastar no celular), ou clicar no cartão, abre a
+     * abertura de novo. A troca é feita dentro de `document.startViewTransition` (nativo do navegador): o nome, o
+     * título do tipo, o local e os programas têm o mesmo `view-transition-name` nas duas telas, e cada um vai do
+     * lugar e do tamanho de lá para os daqui. Sem a API, ou com "reduzir movimento", a troca é de uma vez.
+     * Na edição não há abertura para recolher: o evento já respondeu a ela.
      */
-    const marcoDoNome = useRef<HTMLDivElement>(null);
     const colunaDaAbertura = useRef<HTMLDivElement>(null);
     const telaRef = useRef<HTMLDivElement>(null);
-    const [aberturaFora, setAberturaFora] = useState(false);
+    const [recolhida, setRecolhida] = useState(false);
+    const mostrarResumo = recolhida && !editando && parte1Pronta;
+    // Os ouvintes de rolagem são montados uma vez só e leem o estado do momento por aqui.
+    const estadoDaAbertura = useRef({ recolhida: mostrarResumo, pode: !editando && parte1Pronta, travadaAte: 0, travaLimite: 0 });
+    estadoDaAbertura.current.recolhida = mostrarResumo;
+    estadoDaAbertura.current.pode = !editando && parte1Pronta;
+    /*
+     * A troca é um degrau, e não uma rolagem (pedido do Victor: "se eu fizer um scroll forte eu passo pela
+     * animação; trava nessa transição"). O gesto que pede a troca não rola a página, e durante a troca a rolagem
+     * fica travada: cada giro que chega (a inércia do trackpad continua mandando giros por mais de um segundo)
+     * estende a trava um pouco, até o gesto acabar, com um teto para ninguém ficar preso rolando sem parar.
+     */
+    // Começa a trava de uma troca: o teto conta a partir daqui e não anda mais.
+    const travarRolagem = (ms: number) => {
+        const estado = estadoDaAbertura.current;
+        const agora = performance.now();
+        estado.travadaAte = agora + ms;
+        estado.travaLimite = agora + ms + TETO_DA_TRAVA;
+    };
+    const trocarAbertura = (recolher: boolean) => {
+        const estado = estadoDaAbertura.current;
+        if (estado.recolhida === recolher || (recolher && !estado.pode)) return;
+        travarRolagem(DURACAO_DA_TROCA + 150);
+        const aplicar = () => {
+            flushSync(() => setRecolhida(recolher));
+            window.scrollTo(0, 0);
+        };
+        type Transicao = { ready: Promise<void>; finished: Promise<void>; updateCallbackDone: Promise<void> };
+        const doc = document as Document & { startViewTransition?: (atualizar: () => void) => Transicao };
+        if (doc.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            // Com a aba em segundo plano o navegador desiste da animação (a troca acontece mesmo assim) e rejeita
+            // as promessas dela; sem o catch, isso vira erro no console.
+            const t = doc.startViewTransition(aplicar);
+            [t.ready, t.finished, t.updateCallbackDone].forEach((p) => p?.catch(() => {}));
+        } else aplicar();
+    };
+    const trocarAberturaRef = useRef(trocarAbertura);
+    trocarAberturaRef.current = trocarAbertura;
     useEffect(() => {
-        const marco = marcoDoNome.current;
         const tela = telaRef.current;
-        if (!marco || !tela) return;
+        if (!tela) return;
+        const estado = estadoDaAbertura.current;
         let pedido = 0;
-        const menosMovimento = window.matchMedia("(prefers-reduced-motion: reduce)");
+        const travada = () => {
+            const agora = performance.now();
+            return agora < estado.travadaAte && agora < estado.travaLimite;
+        };
+        // A abertura terminou na tela: o fim dela já está à vista, e descer daqui é pedir a parte 2. Em tela baixa,
+        // onde ela não cabe, a página rola por ela normalmente até o fim aparecer.
+        const noFimDaAbertura = () => {
+            const coluna = colunaDaAbertura.current;
+            return !!coluna && coluna.getBoundingClientRect().bottom <= window.innerHeight + 1;
+        };
+        // Giro dentro de lista, calendário ou janela é deles, não da página.
+        const eDeOutroLugar = (alvo: EventTarget | null) =>
+            alvo instanceof Element && !!alvo.closest('[role="listbox"], [role="dialog"], [role="menu"], [role="grid"], [data-placement]');
+        const pedir = (recolher: boolean, e: Event) => {
+            e.preventDefault();
+            trocarAberturaRef.current(recolher);
+        };
         const medir = () => {
             pedido = 0;
-            const topo = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bs-header-offset")) || 0;
-            // Onde a abertura começa na página: ela vai dali até a dobra, e o resto só começa depois dela.
             const coluna = colunaDaAbertura.current;
-            if (coluna) tela.style.setProperty("--abertura-topo", `${Math.round(coluna.getBoundingClientRect().top + window.scrollY)}px`);
-            // O marco fica onde o nome estaria sem grudar. Do lugar dele na página até a altura da faixa é o caminho.
-            const caminho = Math.max(PASSAGEM_MINIMA, marco.getBoundingClientRect().top + window.scrollY - (topo + TOPO_DO_NOME));
-            const bruto = Math.min(1, Math.max(0, window.scrollY / caminho));
-            // Quem pede menos movimento troca de uma vez, sem a passagem contínua.
-            const p = menosMovimento.matches ? (bruto > 0.5 ? 1 : 0) : bruto;
-            tela.style.setProperty("--abertura-p", p.toFixed(3));
-            setAberturaFora((antes) => (p > (antes ? 0.35 : 0.65) ? true : false));
+            if (!coluna || estado.recolhida) return;
+            // Onde a abertura começa na página: ela vai dali até a dobra, e o resto só começa depois dela.
+            tela.style.setProperty("--abertura-topo", `${Math.round(coluna.getBoundingClientRect().top + window.scrollY)}px`);
+            // Rede de segurança para o que não é giro (a barra de rolagem arrastada, um "ir para" do navegador):
+            // passou da dobra, recolhe.
+            if (estado.pode && !travada() && coluna.getBoundingClientRect().bottom < window.innerHeight - MARGEM_PARA_RECOLHER) trocarAberturaRef.current(true);
         };
         const aoRolar = () => {
             if (!pedido) pedido = requestAnimationFrame(medir);
         };
+        const aoGirar = (e: WheelEvent) => {
+            if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || eDeOutroLugar(e.target)) return;
+            // Em troca, ou ainda com a inércia do gesto que a pediu: o giro morre aqui e a trava se estende.
+            if (travada()) {
+                e.preventDefault();
+                // Mais um giro da mesma inércia: a trava espera ele passar, sem mexer no teto.
+                estado.travadaAte = Math.max(estado.travadaAte, performance.now() + 160);
+                return;
+            }
+            if (!estado.recolhida && estado.pode && e.deltaY > 0 && noFimDaAbertura()) pedir(true, e);
+            else if (estado.recolhida && e.deltaY < 0 && window.scrollY <= 0) pedir(false, e);
+        };
+        let toqueAnterior: number | null = null;
+        const aoTocar = (e: TouchEvent) => {
+            toqueAnterior = e.touches[0]?.clientY ?? null;
+        };
+        const aoArrastar = (e: TouchEvent) => {
+            const y = e.touches[0]?.clientY;
+            if (toqueAnterior === null || y === undefined || eDeOutroLugar(e.target)) return;
+            const passo = toqueAnterior - y; // positivo: o dedo sobe, a página desceria
+            if (travada()) {
+                e.preventDefault();
+                return;
+            }
+            if (Math.abs(passo) < 12) return;
+            toqueAnterior = y;
+            if (!estado.recolhida && estado.pode && passo > 0 && noFimDaAbertura()) pedir(true, e);
+            else if (estado.recolhida && passo < 0 && window.scrollY <= 0) pedir(false, e);
+        };
+        // Teclado: as teclas que rolam a página fazem o mesmo degrau, fora de campo de digitar.
+        const aoTeclar = (e: KeyboardEvent) => {
+            const alvo = e.target as HTMLElement | null;
+            if (alvo?.closest('input, textarea, select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="dialog"], [role="grid"]')) return;
+            const desce = e.key === "PageDown" || e.key === "ArrowDown" || (e.key === " " && !e.shiftKey);
+            const sobe = e.key === "PageUp" || e.key === "ArrowUp" || e.key === "Home" || (e.key === " " && e.shiftKey);
+            if (!desce && !sobe) return;
+            if (travada()) {
+                e.preventDefault();
+                return;
+            }
+            if (!estado.recolhida && estado.pode && desce && noFimDaAbertura()) pedir(true, e);
+            else if (estado.recolhida && sobe && window.scrollY <= 0) pedir(false, e);
+        };
         medir();
         window.addEventListener("scroll", aoRolar, { passive: true });
         window.addEventListener("resize", aoRolar);
+        window.addEventListener("wheel", aoGirar, { passive: false });
+        window.addEventListener("touchstart", aoTocar, { passive: true });
+        window.addEventListener("touchmove", aoArrastar, { passive: false });
+        window.addEventListener("keydown", aoTeclar);
         return () => {
             if (pedido) cancelAnimationFrame(pedido);
             window.removeEventListener("scroll", aoRolar);
             window.removeEventListener("resize", aoRolar);
+            window.removeEventListener("wheel", aoGirar);
+            window.removeEventListener("touchstart", aoTocar);
+            window.removeEventListener("touchmove", aoArrastar);
+            window.removeEventListener("keydown", aoTeclar);
         };
-        // Sem `bannerNaColuna` aqui: ela é declarada depois, e ler antes quebra a tela (TDZ). A virada de largura
-        // já chega pelo "resize".
-    }, [parte1Pronta]);
+    }, []);
+
+    // A primeira versão do mesmo dia, substituída pelo cartão do mockup: o título grudava no alto e encolhia com
+    // a rolagem até uma faixa fixa no topo. Fica comentada enquanto a decisão não fecha.
+    // // Clicar na faixa volta para a abertura, como rolar até o topo faria.
+    // const voltarAoTopo = () =>
+    //     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    // // A primeira parte respondida: o nome e o tipo de evento. Sem eles não há como desenhar o resto (EVT-213).
+    // const parte1Pronta = editando || (!!f.nome.trim() && (f.tipo === "futebol" || f.tipoDefinido));
+    // /*
+    //  * O título voando para a faixa do topo (EVT-213), no jeito do título grande do iOS: a rolagem é que anima. O
+    //  * nome é grudento; `--abertura-p` vai de 0, com ele no lugar dele, a 1, quando ele chega à altura da faixa. No
+    //  * caminho ele diminui de 48 para 16 px e desliza para dentro dela; ao chegar, o nome da própria faixa assume
+    //  * e as outras informações entram uma depois da outra. A variável é escrita direto no nó, sem passar pelo
+    //  * React, para a conta não custar um render por quadro; só o "a faixa já responde ao clique" é estado.
+    //  */
+    // const marcoDoNome = useRef<HTMLDivElement>(null);
+    // const colunaDaAbertura = useRef<HTMLDivElement>(null);
+    // const telaRef = useRef<HTMLDivElement>(null);
+    // const [aberturaFora, setAberturaFora] = useState(false);
+    // useEffect(() => {
+    //     const marco = marcoDoNome.current;
+    //     const tela = telaRef.current;
+    //     if (!marco || !tela) return;
+    //     let pedido = 0;
+    //     const menosMovimento = window.matchMedia("(prefers-reduced-motion: reduce)");
+    //     const medir = () => {
+    //         pedido = 0;
+    //         const topo = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bs-header-offset")) || 0;
+    //         // Onde a abertura começa na página: ela vai dali até a dobra, e o resto só começa depois dela.
+    //         const coluna = colunaDaAbertura.current;
+    //         if (coluna) tela.style.setProperty("--abertura-topo", `${Math.round(coluna.getBoundingClientRect().top + window.scrollY)}px`);
+    //         // O marco fica onde o nome estaria sem grudar. Do lugar dele na página até a altura da faixa é o caminho.
+    //         const caminho = Math.max(PASSAGEM_MINIMA, marco.getBoundingClientRect().top + window.scrollY - (topo + TOPO_DO_NOME));
+    //         const bruto = Math.min(1, Math.max(0, window.scrollY / caminho));
+    //         // Quem pede menos movimento troca de uma vez, sem a passagem contínua.
+    //         const p = menosMovimento.matches ? (bruto > 0.5 ? 1 : 0) : bruto;
+    //         tela.style.setProperty("--abertura-p", p.toFixed(3));
+    //         setAberturaFora((antes) => (p > (antes ? 0.35 : 0.65) ? true : false));
+    //     };
+    //     const aoRolar = () => {
+    //         if (!pedido) pedido = requestAnimationFrame(medir);
+    //     };
+    //     medir();
+    //     window.addEventListener("scroll", aoRolar, { passive: true });
+    //     window.addEventListener("resize", aoRolar);
+    //     return () => {
+    //         if (pedido) cancelAnimationFrame(pedido);
+    //         window.removeEventListener("scroll", aoRolar);
+    //         window.removeEventListener("resize", aoRolar);
+    //     };
+    //     // Sem `bannerNaColuna` aqui: ela é declarada depois, e ler antes quebra a tela (TDZ). A virada de largura
+    //     // já chega pelo "resize".
+    // }, [parte1Pronta]);
 
     // A caixa das sessões não nasce aberta (18/12/2026, reunião com o Wander: "eu não colocaria de cara
     // porque a maioria dos eventos não tem sessões; eu deixaria um acionável aí para poder falar
@@ -980,6 +1142,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             meias: "campo-meias",
             limite: "campo-limite",
         };
+        // Campo da abertura com ela recolhida no cartão: abre antes de ir até ele (EVT-213).
+        const naAbertura: (keyof Erros)[] = ["nome", "mandante", "visitante", "campeonato", "modalidade", "local", "tipoDeEvento"];
+        if (naAbertura.includes(campo) && estadoDaAbertura.current.recolhida) {
+            travarRolagem(600);
+            flushSync(() => setRecolhida(false));
+        }
         const el = alvo[campo] ? document.getElementById(alvo[campo]!) : null;
         el?.scrollIntoView({ behavior: "smooth", block: "center" });
         (el?.matches("input, textarea, button") ? el : el?.querySelector<HTMLElement>("input, textarea, button"))?.focus({ preventScroll: true });
@@ -1431,7 +1599,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             ? (programas.find((p) => p.id === f.programasMembrosIds[0])?.label ?? f.programasMembrosIds[0])
             : `${f.programasMembrosIds.length} selecionados`;
     const campoProgramaDeMembros = (
-        <div id="campo-programa">
+        <div id="campo-programa" style={f.programasMembrosIds.length ? { viewTransitionName: "abertura-programa" } : undefined}>
             <MultiSelect
                 label="Programa de membros (Opcional)"
                 tooltip="Ao selecioná-los, os planos de cada programa poderão ser usados para configurar a visibilidade dos ingressos."
@@ -1473,7 +1641,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     {cabecalho}
                 </div>
 
-                {/* Os campos da abertura encolhidos numa faixa, enquanto a pessoa rola o resto (EVT-213). */}
+                {/* A faixa grudada no topo, substituída no mesmo dia pelo cartão no fluxo (EVT-213):
                 <ResumoDaAbertura
                     visivel={aberturaFora && parte1Pronta}
                     nome={f.nome}
@@ -1482,7 +1650,17 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     programa={f.programasMembrosIds.length ? textoDosProgramas : ""}
                     larguraDoPoster={bannerNaColuna ? (editando ? "340px" : larguraDaColuna(f.banner ? 1 + f.bannersExtras.length : 0)) : null}
                     onVoltar={voltarAoTopo}
-                />
+                /> */}
+                {/* O compasso da troca entre a abertura e o cartão (EVT-213). O nome muda de tamanho pela altura e fica
+                    preso à esquerda, para o texto encolher sem esticar. Com "reduzir movimento" a troca nem anima. */}
+                <style>{`
+                    ::view-transition-group(abertura-nome), ::view-transition-group(abertura-tipo),
+                    ::view-transition-group(abertura-local), ::view-transition-group(abertura-programa),
+                    ::view-transition-group(parte-2), ::view-transition-group(capa) { animation-duration: ${DURACAO_DA_TROCA}ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+                    ::view-transition-old(abertura-nome), ::view-transition-new(abertura-nome) { height: 100%; width: auto; }
+                    ::view-transition-old(root) { animation-duration: 200ms; animation-timing-function: ease-out; }
+                    ::view-transition-new(root) { animation-duration: 380ms; animation-timing-function: ease-out; }
+                `}</style>
 
                 {/* Alert do DS, não um aviso feito à mão (UI-DS-001). O erro começa pelo que fazer (EVT-46). */}
                 <Surgir visivel={opcoes.status === "erro"} gap={24}>
@@ -1529,36 +1707,41 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     <div
                         ref={colunaDaAbertura}
                         // Os campos ficam no alto, com o pôster, como a tela de início aprovada pelo Victor; a altura que sobra
-                        // fica embaixo deles e só serve para empurrar a parte 2 para depois da dobra.
+                        // fica embaixo deles e só serve para empurrar a parte 2 para depois da dobra. Recolhida no cartão, a
+                        // coluna tem só a altura dele, e o Quando vem logo embaixo.
                         className="relative flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-start-1"
-                        style={editando ? undefined : { minHeight: "calc(100dvh - var(--abertura-topo, 10rem) - 2rem)" }}
+                        style={editando || mostrarResumo ? undefined : { minHeight: "calc(100dvh - var(--abertura-topo, 10rem) - 2rem)" }}
                     >
                         {/* Abaixo do desktop, o pôster vem antes do nome, pequeno e centralizado; a galeria embaixo dele (EVT-80, EVT-185, EVT-191). */}
                         {!bannerNaColuna && <CampoBanner {...propsDoBanner} compacto />}
 
+                        {mostrarResumo ? (
+                            <ResumoDaAbertura
+                                nome={f.nome}
+                                tipo={f.tipo === "futebol" ? null : f.tipoDefinido ? (f.formato === "recorrente" ? "sessoes" : f.formato) : null}
+                                local={f.local ? [f.local.nome, f.local.cidade].filter(Boolean).join(", ") : ""}
+                                programa={f.programasMembrosIds.length ? textoDosProgramas : ""}
+                                onAbrir={() => trocarAbertura(false)}
+                            />
+                        ) : (
+                        <>
+
                         {/* O nome é o título da página: um campo sem caixa, no tamanho de título, 48 px no desktop largo (EVT-85, EVT-87, EVT-182).
                             Uma caixa de digitar em todo tipo de evento: no futebol ela já chega escrita pelo confronto, e a dica diz isso
                             enquanto os times não foram escolhidos, mas quem precisar renomear escreve por cima (EVT-200). */}
-                        {/* O marco não ocupa lugar (a margem negativa come o espaço entre os campos) e não gruda: diz onde o
-                            nome estaria, para medir o caminho dele até a faixa. */}
+                        {/* O nome grudava no alto e encolhia com a rolagem até a faixa (substituído no mesmo dia, EVT-213):
                         <div ref={marcoDoNome} aria-hidden="true" className="-mb-8 h-0" />
-                        <div
-                            className={cx("sticky z-20 flex flex-col gap-1.5", aberturaFora && "pointer-events-none")}
-                            style={{ top: `calc(var(--bs-header-offset, 0px) + ${TOPO_DO_NOME}px)` }}
-                            data-erro={erros.nome ? "" : undefined}
-                        >
+                        <div className={cx("sticky z-20 flex flex-col gap-1.5", aberturaFora && "pointer-events-none")}
+                            style={{ top: `calc(var(--bs-header-offset, 0px) + ${TOPO_DO_NOME}px)` }}>
+                            <div className="[--encolher:0.333] md:[--encolher:0.556] lg:[--encolher:0.667]"
+                                style={{ transformOrigin: "left top",
+                                    transform: "translateX(calc(16px * var(--abertura-p, 0))) scale(calc(1 - var(--encolher) * var(--abertura-p, 0)))",
+                                    opacity: "calc(5 - 5 * var(--abertura-p, 0))" }}> */}
+                        <div className="flex flex-col gap-1.5" data-erro={erros.nome ? "" : undefined}>
                             {/* Nome comprido quebra em quantas linhas precisar, inteiro, sem reticências (EVT-186). O nome continua
                                 sendo uma linha só: Enter não quebra e quebra colada vira espaço (CEV-04). */}
-                            {/* O voo: de 48 px (36 no md, 24 no celular) para os 16 px do nome da faixa, deslizando o recuo
-                                dela; perto do fim passa a vez para o nome da faixa, que nasce no mesmo lugar e tamanho. */}
-                            <div
-                                className="[--encolher:0.333] md:[--encolher:0.556] lg:[--encolher:0.667]"
-                                style={{
-                                    transformOrigin: "left top",
-                                    transform: "translateX(calc(16px * var(--abertura-p, 0))) scale(calc(1 - var(--encolher) * var(--abertura-p, 0)))",
-                                    opacity: "calc(5 - 5 * var(--abertura-p, 0))",
-                                }}
-                            >
+                            {/* O nome é o mesmo do cartão do resumo: na troca de tela ele vai daqui até lá (EVT-213). */}
+                            <div className="w-fit max-w-full" style={{ viewTransitionName: "abertura-nome" }}>
                             <AriaTextField
                                 aria-label="Nome do evento"
                                 // Ao abrir a tela, o cursor já está no nome — no futebol ele começa no mandante (EVT-87).
@@ -1664,7 +1847,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         <section className="flex w-full flex-col gap-4 md:flex-row md:items-start md:gap-0">
                             <div className="flex min-w-0 flex-1 flex-col gap-3">
                                 <h2 className="text-lg font-semibold text-primary">Onde</h2>
-                                <div id="campo-local" data-erro={erros.local ? "" : undefined}>
+                                <div id="campo-local" data-erro={erros.local ? "" : undefined} style={f.local ? { viewTransitionName: "abertura-local" } : undefined}>
                                     <CampoLocal valor={f.local} onChange={(v) => set("local", v)} erro={erros.local} />
                                 </div>
                             </div>
@@ -1684,12 +1867,15 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 <CampoTipoDeEvento valor={f.tipoDefinido ? (f.formato === "recorrente" ? "sessoes" : (f.formato as TipoDeEvento)) : null} onChange={escolherTipoDeEvento} erro={erros.tipoDeEvento} />
                             </div>
                         )}
+                        </>
+                        )}
                     </div>
 
                     {/* Segunda parte (EVT-213): o Quando, que o tipo de evento desenha, e o resto do formulário.
                         Só existe depois que a abertura está respondida: sem nome e sem tipo não há o que abrir. */}
                     <Surgir visivel={parte1Pronta} gap={32} className="relative min-w-0 lg:col-start-1 lg:row-start-2">
-                      <div className="flex min-w-0 flex-col gap-8">
+                      {/* Na troca de tela, a parte 2 sobe de depois da dobra até embaixo do cartão, e desce de volta. */}
+                      <div className="flex min-w-0 flex-col gap-8" style={{ viewTransitionName: "parte-2" }}>
                         <Secao titulo="Quando">
                             <div id="campo-quando" className="flex flex-col gap-4" data-erro={erros.inicio || erros.fim || erros.sessoes || erros.recorrencia ? "" : undefined}>
                                 {/* Como o evento acontece, antes dos dias: um período, várias sessões ou, no show ou festa,
@@ -1798,7 +1984,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             sessão já nasce da data e da hora de início, e o botão dali cria as outras. Desde
                             18/12/2026 a caixa só existe depois do "Dividir em sessões"; antes era
                             `visivel={f.tipo !== "futebol" && (inicioCompleto || emSessoes(f))}`. */}
-                        <Surgir visivel={f.tipo !== "futebol" && f.formato === "sessoes"} gap={32}>
+                        {/* Escolhidas as "Datas específicas" antes do início, a caixa abria vazia: ela espera a primeira
+                            sessão, que nasce do início (antes, `visivel={f.tipo !== "futebol" && f.formato === "sessoes"}`). */}
+                        <Surgir visivel={f.tipo !== "futebol" && f.formato === "sessoes" && (inicioCompleto || f.sessoesExtras.length > 0)} gap={32}>
                             {/* Caixa sem título (18/12/2026): a primeira linha já é uma sessão com a data e a hora, e um
                                 "Sessões" em cima só repetiria o que se vê. Mesmo cartão das seções, sem o cabeçalho. */}
                             <section className="flex flex-col gap-5 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
@@ -2099,7 +2287,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 // da altura da tela, para o endereço, o pôster 3:4 e a galeria caberem acima da barra de ações.
                                 editando ? "w-[340px]" : "min-w-64",
                             )}
-                            style={editando ? undefined : { width: larguraDaColuna(f.banner ? 1 + f.bannersExtras.length : 0) }}
+                            // Com nome próprio na troca entre a abertura e o cartão (EVT-213), o pôster desliza para o lugar em
+                            // vez de aparecer duas vezes, uma sumindo e outra nascendo.
+                            style={editando ? undefined : { width: larguraDaColuna(f.banner ? 1 + f.bannersExtras.length : 0), viewTransitionName: "capa" }}
                         >
                             <CampoBanner {...propsDoBanner} />
                         </aside>
