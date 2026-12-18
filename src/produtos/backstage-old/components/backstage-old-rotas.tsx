@@ -63,7 +63,6 @@ import { Transacoes2 } from "../relatorios/pages/Transacoes2";
 import { Transacoes3 } from "../relatorios/pages/Transacoes3";
 import { Transferencias } from "../relatorios/pages/Transferencias";
 import { VendasPorGrupo } from "../relatorios/pages/VendasPorGrupo";
-import { ControleDeEntradaRota } from "../controle-de-entrada/pages/controle-de-entrada";
 import { ControleDeEntradaV2Rota } from "../controle-de-entrada/pages/controle-de-entrada-v2";
 import { ExperimentoImportacao } from "../importacao-em-lote/components/ui-importacao";
 import { ImportarPlanilha } from "../importacao-em-lote/pages/importar-planilha";
@@ -109,10 +108,10 @@ export function BackstageOldRotas() {
                                         <Route path="equipe-de-operacao/v3/criar" element={<CriarGrupoV3 />} />
                                         <Route path="equipe-de-operacao/v3/:grupoId" element={<DetalheGrupoV3 />} />
                                         <Route path="equipe-de-operacao/v3/:grupoId/editar" element={<CriarGrupoV3 />} />
-                                        {/* Controle de entrada: uma versão só (a antiga V3). Os links das versões antigas levam para ela. */}
-                                        <Route path="controle-de-entrada" element={<ControleDeEntradaRota />} />
-                                        {/* V2 (17/12/2026): seleção de eventos obrigatória e busca centralizada. Link próprio, fora do menu, até ser validada. */}
-                                        <Route path="controle-de-entrada-v2" element={<ControleDeEntradaV2Rota />} />
+                                        {/* Controle de entrada (18/12/2026): a V2 virou a versão única, no link e no menu. A versão anterior fica no código só como referência, sem rota.
+                                            Os links antigos (…/controle-de-entrada-v2, …/v2, …/v3) levam para ela. */}
+                                        <Route path="controle-de-entrada" element={<ControleDeEntradaV2Rota />} />
+                                        <Route path="controle-de-entrada-v2" element={<Navigate to="/backstage-old/controle-de-entrada" replace />} />
                                         <Route path="controle-de-entrada/*" element={<Navigate to="/backstage-old/controle-de-entrada" replace />} />
                                         {/* Experimento: criar ingressos automaticamente por planilha, na tela de Ingressos do evento "Seleção Feminina em Campo". */}
                                         <Route path="importacao-em-lote" element={<ExperimentoImportacao />}>

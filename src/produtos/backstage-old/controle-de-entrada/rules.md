@@ -1,10 +1,9 @@
 # Controle de entrada: regras
 
-> **Rota:** `/backstage-old/controle-de-entrada`. Os links antigos (`…/v2`, `…/v2/evento`, `…/v3`) levam para ela.
-> **Nova V2 (17/12/2026):** `/backstage-old/controle-de-entrada-v2`, link próprio, fora do menu, para validar antes de substituir a versão em uso (regras CE2 no fim).
+> **Rota:** `/backstage-old/controle-de-entrada`, com a **V2** (regras CE2 no fim) desde 18/12/2026 (pedido da designer: uma versão só). Os links antigos (`…/controle-de-entrada-v2`, `…/v2`, `…/v2/evento`, `…/v3`) levam para ela.
+> **Versão anterior (CEV3), só referência:** o código fica no projeto (`pages/controle-de-entrada.tsx` e os componentes que só ela usa), sem rota, para comparação. As regras CEN, CEV2 e CEV3 abaixo descrevem essa versão; a V2 herda delas o que as CE2 não mudam.
 > **No menu:** menu da organização › Entrada. O menu do evento voltou a ter só "Gerenciamento de cotas" (sem o grupo Operação).
-> **Versão em uso:** uma só, desde 14/12/2026: a antiga V3 (CEV3), que segue para validação e teste. A V1 e a V2 foram apagadas do código; as regras CEN e CEV2 abaixo ficam porque a tela atual herda delas tudo o que a V3 não muda.
-> **Revisado em:** 2026-12-17
+> **Revisado em:** 2026-12-18
 
 ## O que é
 
@@ -159,7 +158,7 @@ agente de Writing (ux-copy).
 
 - **CEV3-20 · Muitas sessões no card e na faixa (16/12/2026).** Os horários ficam em fila, em ordem, numa linha só, até onde a largura deixa (medida na tela, recalcula ao redimensionar). Quando não cabem todos, o último espaço vira "+N" (aria "Ver mais N sessões", tooltip "Ver todas as sessões"), que abre um menu do DS (Dropdown) com título "Todas as sessões" e todas as sessões, escolha única com check. Sessão ainda fechada aparece desabilitada no menu com "Abre às 16h". A sessão escolhida nunca some: entra no lugar do último horário à vista. O menu é estreito (só horários). No celular, dentro do evento, vale a mesma fila com "+N" (no lugar da faixa de rolagem lateral); tocar numa sessão fechada abre o modal que explica quando ela abre. Cenários: "Evento com 12 sessões" e "12 sessões, escolhida pela lista". Exceção nos dados: as sessões do Planetário abrem a entrada juntas (campo `abre` da sessão); os outros eventos seguem a regra das 2 h antes.
 
-## Nova V2: seleção de eventos obrigatória e busca centralizada (17/12/2026)
+## V2, versão em uso desde 18/12/2026: seleção de eventos obrigatória e busca (17/12/2026)
 
 Feedback da review de 17/12/2026 com Viviane Ferreira e Jeferson Assis: buscar em todos os eventos sem escolher antes
 deixa o operador validar, sem querer, um ingresso de um evento em que não devia estar operando. A V2 vive ao lado da
@@ -191,7 +190,7 @@ versão em uso (`pages/controle-de-entrada-v2.tsx`), com dados próprios em `dat
 - Antifraude: que motivo a operação pode ver (hoje só "Bloqueado" e procurar o atendimento) e se há canal de desbloqueio na portaria.
 - Revenda: o anúncio retirado libera a validação na hora? (simulado assim.)
 - Logs de busca por nome, CPF e código: fora do escopo, a aprofundar com Operações.
-- Quando a V2 substituir a versão em uso: menu, links antigos e regras CEV3 que deixam de valer.
+- (18/12/2026) A V2 substituiu a versão em uso no link e no menu; os links antigos levam para ela. Falta revisar quais regras CEV3 deixam de valer de vez (hoje valem só como referência da versão anterior).
 
 ## Hipóteses do experimento
 
