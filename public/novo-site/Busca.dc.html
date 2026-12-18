@@ -368,6 +368,7 @@ html[data-pagina="esportes"] main { max-width: none !important; padding: 0 0 var
 .esp-busca-c svg { flex: 0 0 auto; width: var(--size-icon-md); height: var(--size-icon-md); }
 .esp-busca-c input { flex: 1 1 auto; min-width: 0; min-height: var(--size-control-lg); border: 0 !important; background: transparent !important; outline: none !important; box-shadow: none !important; padding: 0; font-size: var(--font-size-body); color: var(--color-field-fg); -webkit-appearance: none; appearance: none; }
 .esp-busca-c input::placeholder { color: var(--color-field-placeholder); opacity: 1; }
+.esp-busca-c input:focus, .esp-busca-c input:focus-visible { outline: none !important; box-shadow: none !important; } /* um foco só: o anel é o da barra (.esp-busca:focus-within) */
 .esp-busca-c input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
 .esp-busca .bp { flex: 0 0 auto; }
 .esp-ajuda { margin: 0; font-size: var(--font-size-small); color: var(--color-text-secondary); }

@@ -10,10 +10,19 @@
    window.IngresseParticulas.criar(canvas, { cor, densidade, escala, parada, ciclo, repeticoes }) -> { cor(novaCor), parar() }
    ciclo: duração de cada figura em ms (16000, como no Backstage); menor troca mais rápido.
    repeticoes: multiplica as frequências da placa (1, como no Backstage); 2 = o dobro de células da figura em cada direção.
+   forca: multiplica o chute das partículas onde a placa vibra (1, como no Backstage); menor = andam mais devagar até as linhas.
+   tremor: o passo mínimo, em fração da tela (0.002, como no Backstage); é o quanto a partícula treme já na linha nodal. Menor = linha
+     mais fina e parada (em tela larga, 0.002 dá uns 4 px por quadro e a linha vira poeira).
+   assentar: passos dados antes do primeiro quadro, em blocos que não travam a página (0); com uns 80, a figura já aparece formada em
+     vez de nascer de uma nuvem.
+   semBorda: tira a linha nodal da borda da tela, onde as partículas se empilhavam numa faixa escura (false, como no Backstage).
    A cor muda sem reiniciar a figura, misturando em 250 ms (como o hover do banner da criação de evento). */
 (function () {
   if (window.IngresseParticulas) return;
   var MAX = 24000, MIN = 2000, PX_POR_PARTICULA = 14, V = 0.02, PASSO_MINIMO = 0.002, CICLO_MS = 16000, PARADA = 0.72, TROCA_DE_COR_MS = 250;
+  // semBorda: a placa de Chladni tem linha nodal na própria borda (seno zero em 0 e 1), e as partículas se empilham ali numa faixa
+  // escura. Deslocar a figura por uma fração que não bate com nenhuma célula tira a linha da borda.
+  var DESLOCAMENTO = 0.137;
   var MODOS = [[3, 5, 1, 1], [4, 7, 1, -1], [2, 5, 1, 1], [5, 8, -1, 1], [3, 8, 1, 1], [4, 6, 1, -1]];
   function suavizar(t) { return t * t * (3 - 2 * t); }
   function lerCor(cor) {
@@ -37,6 +46,7 @@
   function criar(canvas, opt) {
     opt = opt || {};
     var densidade = opt.densidade || 1, escala = opt.escala || 1, parada = opt.parada == null ? PARADA : opt.parada, ciclo = opt.ciclo || CICLO_MS, repeticoes = opt.repeticoes || 1;
+    var forca = V * (opt.forca == null ? 1 : opt.forca), tremor = opt.tremor == null ? PASSO_MINIMO : opt.tremor, assentar = opt.assentar || 0, semBorda = !!opt.semBorda;
     var corPedida = opt.cor || 'rgba(255,255,255,0.15)';
     var ctx;
     try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
@@ -70,12 +80,14 @@
       modo = { m: mix(de.m, para.m), n: mix(de.n, para.n), a: mix(de.a, para.a), b: mix(de.b, para.b), mx: mix(de.mx, para.mx), nx: mix(de.nx, para.nx) };
     }
     function chladni(x, y) {
+      if (semBorda) { x += DESLOCAMENTO; y += DESLOCAMENTO; }
       return modo.a * Math.sin(Math.PI * modo.nx * x) * Math.sin(Math.PI * modo.m * y) + modo.b * Math.sin(Math.PI * modo.mx * x) * Math.sin(Math.PI * modo.n * y);
     }
-    function passo() {
+    function passo(chute) {
+      chute = chute || forca;
       for (var i = 0; i < total; i++) {
-        var amp = V * Math.abs(chladni(xs[i], ys[i]));
-        if (amp <= PASSO_MINIMO) amp = PASSO_MINIMO;
+        var amp = chute * Math.abs(chladni(xs[i], ys[i]));
+        if (amp <= tremor) amp = tremor;
         var nx = xs[i] + (rand() * 2 - 1) * amp, ny = ys[i] + (rand() * 2 - 1) * amp;
         xs[i] = nx < 0 ? 0 : nx > 1 ? 1 : nx; ys[i] = ny < 0 ? 0 : ny > 1 ? 1 : ny;
       }
@@ -99,7 +111,18 @@
       try { definirModo(tempo); passo(); pintar(tempo); if (rodando) quadro = requestAnimationFrame(desenhar); }
       catch (e) { rodando = false; }
     }
-    function iniciar() { if (rodando || reduzir || !vivo || !visivel || document.hidden) return; rodando = true; quadro = requestAnimationFrame(desenhar); }
+    var assentando = false;
+    function iniciar() { if (rodando || assentando || reduzir || !vivo || !visivel || document.hidden) return; rodando = true; quadro = requestAnimationFrame(desenhar); }
+    // assentar aos poucos: blocos de 12 passos com o chute cheio do Backstage (forma a figura com menos passos), soltando a página entre um
+    // bloco e outro; a tela fica vazia até a figura estar pronta. Tudo de uma vez travava a abertura da Home por uns 600 ms.
+    function assentarAosPoucos(restantes) {
+      if (!vivo) return;
+      var n = Math.min(12, restantes); // ~35 ms por bloco com 86 mil partículas (a Home): abaixo do limite de tarefa longa
+      try { for (var a = 0; a < n; a++) passo(V); } catch (e) { restantes = n; }
+      restantes -= n;
+      if (restantes > 0) setTimeout(function () { assentarAosPoucos(restantes); }, 0);
+      else { assentando = false; iniciar(); }
+    }
     function parar() { rodando = false; cancelAnimationFrame(quadro); }
 
     redimensionar();
@@ -110,7 +133,10 @@
     else visivel = true;
 
     if (reduzir) { try { for (var k = 0; k < 600; k++) passo(); pintar(); } catch (e) { /* decoração: falhar não leva a tela junto */ } }
-    else iniciar();
+    else {
+      if (assentar > 0) { assentando = true; assentarAosPoucos(assentar); }
+      else iniciar();
+    }
 
     return {
       cor: function (nova) { corPedida = nova; if (reduzir) pintar(); },

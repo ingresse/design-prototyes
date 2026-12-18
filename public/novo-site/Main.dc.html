@@ -282,6 +282,7 @@
 .hb-lupa { display: inline-flex; flex: 0 0 auto; color: var(--color-field-placeholder); }
 .hb-in { flex: 1 1 auto; min-width: 0; min-height: var(--size-control-lg); border: 0 !important; background: transparent !important; outline: none !important; box-shadow: none !important; padding: 0; font-size: var(--font-size-body); color: var(--color-field-fg); -webkit-appearance: none; appearance: none; }
 .hb-in::placeholder { color: var(--color-field-placeholder); opacity: 1; }
+.hb-bar .hb-in:focus, .hb-bar .hb-in:focus-visible { outline: none !important; box-shadow: none !important; } /* um foco só: o anel é o da barra (.hb-bar:focus-within); sem isto o anel de todo input:focus-visible da identidade-v1 aparecia também por dentro */
 .hb-in::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
 .hb-ir { flex: 0 0 auto; min-height: var(--size-control-md); padding: 0 var(--space-6); }
 </style>

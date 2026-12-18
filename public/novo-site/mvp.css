@@ -119,10 +119,15 @@ html[data-modo="mvp"][data-pagina="home"] :is(#mvp-gn-h, #mvp-rv-h) { margin: 0;
    lado, de margem a margem da página) e na altura (--mvp-fy vezes o lado). Os dois fatores são razões sem unidade: a envergadura das cartas giradas (±7° e os deslocamentos das posições 1 e 2
    acima), então nada vaza para os lados nem cria rolagem horizontal. A frase de apoio (.mvp-hero__desc) sai no celular (display: none: nem aparece nem é lida); no desktop segue. */
 @media (max-width: 767px) {
+  /* 01/12/2026 (pedido do Victor: pilha maior e mais longe do cabeçalho): a pilha ocupa a largura da página (o conjunto girado vai de
+     margem a margem, --mvp-fx) e começa space-6 depois do cabeçalho; a altura sai da largura (aspect-ratio), não do que sobra da tela.
+     Em celular com uns 660 px de altura visível, o botão «Ver evento» e os controles vêm logo depois de uma rolagem curta; em celular
+     mais alto, o herói segue enchendo a tela (min-height) e a pilha fica no meio da sobra. A reserva do texto (--mvp-txt-alt) vem medida
+     pelo mvp.js (reservarTexto); os 18,5rem ficam de reserva sem script. */
   .mvp-hero { --mvp-txt-alt: 18.5rem; --mvp-fx: 1.24; --mvp-fy: 1.18; grid-template-rows: minmax(var(--space-13), 1fr) auto auto; row-gap: var(--space-4);
-    min-height: calc(100vh - var(--size-control-lg) - var(--space-5) - var(--space-4)); min-height: calc(100svh - var(--size-control-lg) - var(--space-5) - var(--space-4)); }
-  .mvp-hero__pilha { width: auto; aspect-ratio: auto; margin: 0; align-self: stretch; container-type: size; } /* o herói alinha ao fim; um contêiner de tamanho não tem altura própria, então a célula estica */
-  .mvp-hero__carta { --mvp-lado: min(calc(100cqw / var(--mvp-fx)), calc(100cqh / var(--mvp-fy))); inset: 0; margin: auto; width: var(--mvp-lado); height: var(--mvp-lado); translate: calc(var(--mvp-lado) * 0.007) calc(var(--mvp-lado) * -0.06); } /* a carta de trás desce 9% e o conjunto girado pesa 0,7% do lado mais para a esquerda: a caixa sobe e anda um pouco para a direita para o conjunto (com as cartas de trás) ficar centrado na célula */
+    min-height: calc(100vh - var(--size-control-lg) - var(--space-5) + var(--size-control-md)); min-height: calc(100svh - var(--size-control-lg) - var(--space-5) + var(--size-control-md)); }
+  .mvp-hero__pilha { width: auto; aspect-ratio: calc(var(--mvp-fx) / var(--mvp-fy)); margin: var(--space-6) 0 0; align-self: center; container-type: inline-size; } /* altura pela largura: cabe o conjunto girado inteiro (--mvp-fy) */
+  .mvp-hero__carta { --mvp-lado: calc(100cqw / var(--mvp-fx)); inset: 0; margin: auto; width: var(--mvp-lado); height: var(--mvp-lado); translate: calc(var(--mvp-lado) * 0.007) calc(var(--mvp-lado) * -0.06); } /* a carta de trás desce 9% e o conjunto girado pesa 0,7% do lado mais para a esquerda: a caixa sobe e anda um pouco para a direita para o conjunto (com as cartas de trás) ficar centrado na célula */
   .mvp-hero__titulo { --mvp-titulo-alt: 104; }
   .mvp-hero__bloco { gap: var(--space-2); }
   .mvp-hero__cta { margin-top: var(--space-1); }
@@ -369,6 +374,15 @@ html[data-modo="mvp"] .rp-grupo__lista { justify-content: center; row-gap: var(-
 .mvp-hero__bloco[data-estado="entra"] { filter: none; }
 .mvp-hero__bloco[data-estado="sai"] { filter: blur(6px); transition: opacity 240ms var(--motion-ease-exit), filter 240ms var(--motion-ease-exit); }
 .mvp-hero__txt > .mvp-hero__cta { position: absolute; left: 0; bottom: 0; z-index: 2; margin: 0; }
+/* desktop: o texto e o botão ficam centralizados na altura do banner (o mesmo centro da pilha de pôsteres), em vez de presos ao pé,
+   onde subiam ou desciam conforme o tamanho do título. O mvp.js mede o texto e põe o botão logo abaixo dele (--mvp-cta-baixo). */
+@media (min-width: 1024px) {
+  .mvp-hero__bloco { justify-content: center; }
+  .mvp-hero__txt > .mvp-hero__cta { bottom: var(--mvp-cta-baixo, 0px); transition: bottom var(--motion-duration-slow, 480ms) var(--motion-ease-move, ease); }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .mvp-hero__txt > .mvp-hero__cta { transition: none; }
+}
 
 /* tag: revelação horizontal (entra da esquerda, sai para a direita), sem desfoque */
 .mvp-hero__selo { clip-path: inset(0 0 0 0); animation: mvp-selo-entra 420ms var(--motion-ease-enter) 160ms backwards; }

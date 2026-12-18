@@ -153,9 +153,41 @@
     function reservarCta() {
       var b = txt.querySelector('.mvp-hero__bloco:not([data-estado="sai"])');
       var gap = b ? parseFloat(getComputedStyle(b).rowGap) || 0 : 0;
-      txt.style.setProperty('--mvp-cta-reserva', (cta.offsetHeight + gap) + 'px');
+      var reserva = cta.offsetHeight + gap;
+      txt.style.setProperty('--mvp-cta-reserva', reserva + 'px');
+      // desktop (1024px ou mais): texto e botão centralizados na altura do banner, qualquer que seja o tamanho do título. O bloco
+      // centraliza o texto acima da reserva (mvp.css) e o botão sobe até logo abaixo dele. Nos layouts empilhados o botão segue no pé.
+      var baixo = 0;
+      if (b && b.firstElementChild && window.matchMedia('(min-width: 1024px)').matches) {
+        // posição de layout (offsetTop), não a da tela: data e descrição entram subindo (translateY) e enganariam a medida
+        var f = b.firstElementChild, l = b.lastElementChild;
+        var conteudo = l.offsetTop + l.offsetHeight - f.offsetTop;
+        baixo = Math.max(0, (txt.clientHeight - reserva - conteudo) / 2);
+      }
+      txt.style.setProperty('--mvp-cta-baixo', baixo + 'px');
     }
     window.addEventListener('resize', reservarCta);
+    /* design-prototypes: no celular (até 767 px) a altura reservada ao texto é a do destaque mais alto da sequência, medida com o título
+       já ajustado, no lugar dos 18,5rem fixos do mvp.css (sobravam uns 30 px). O que sobra vai para a pilha, que não muda de tamanho de
+       um destaque para outro. Mede fora da tela (invisível, inerte) e apaga a medição na hora. */
+    var mqCel = window.matchMedia('(max-width: 767px)');
+    function reservarTexto() {
+      if (!mqCel.matches) { txt.style.removeProperty('--mvp-txt-alt'); return; }
+      var medida = document.createElement('div'), maior = 0;
+      medida.style.cssText = 'position:absolute;inset:0;visibility:hidden;pointer-events:none';
+      medida.setAttribute('aria-hidden', 'true'); medida.inert = true;
+      txt.appendChild(medida);
+      try {
+        for (var i = 0; i < n; i++) {
+          var b = bloco(itens[i], 'esq');
+          b.setAttribute('data-estado', 'fica'); b.style.position = 'static';
+          medida.appendChild(b);
+          ajustar(b.querySelector('.mvp-hero__titulo'));
+          maior = Math.max(maior, b.offsetHeight);
+        }
+      } finally { medida.remove(); }
+      if (maior > 0) txt.style.setProperty('--mvp-txt-alt', Math.ceil(maior) + 'px');
+    }
     var txt = raiz.querySelector('[data-txt]'), pilha = raiz.querySelector('[data-pilha]'), num = raiz.querySelector('[data-num]'), prog = raiz.querySelector('[data-prog]'), bPausa = raiz.querySelector('[data-pausa]');
     raiz.style.setProperty('--mvp-dur', dur + 'ms');
 
@@ -219,13 +251,27 @@
        ao texto, com o botão «Ver evento» no pé), que tem a mesma altura em todo destaque: a pilha não pula quando o nome muda de tamanho.
        Desloca a pilha com translate; no celular, empilhado, não mexe. */
     var mqLado = window.matchMedia('(min-width: 1024px)');
+    /* O que fica centralizado é o conjunto VISÍVEL dos cartões, não só a caixa do da frente: os de trás vão girados e deslocados para
+       baixo (mvp.css, data-pos 1 e 2), então a pilha parecia mais baixa que o texto. desvioPilha = centro do conjunto menos o centro
+       da caixa, medido com os cartões parados (em movimento, fica a última medida). */
+    var desvioPilha = 0;
+    function medirDesvio() {
+      var cs = pilha.querySelectorAll('.mvp-hero__carta:is([data-pos="0"], [data-pos="1"], [data-pos="2"])');
+      if (!cs.length) return;
+      for (var i = 0; i < cs.length; i++) if (cs[i].getAnimations && cs[i].getAnimations().length) return;
+      var rp = pilha.getBoundingClientRect(), topo = Infinity, pe = -Infinity;
+      for (var j = 0; j < cs.length; j++) { var r = cs[j].getBoundingClientRect(); topo = Math.min(topo, r.top); pe = Math.max(pe, r.bottom); }
+      desvioPilha = (topo + pe) / 2 - (rp.top + rp.height / 2);
+    }
     function centrarPilha() {
       if (!mqLado.matches) { pilha.style.translate = ''; return; }
-      var rt = txt.getBoundingClientRect(), topo = rt.top, pe = rt.bottom;
-      var atualY = parseFloat((pilha.style.translate || '0 0').split(' ')[1]) || 0, rp = pilha.getBoundingClientRect();
-      var centroPilha = rp.top + rp.height / 2 - atualY;
-      pilha.style.translate = '0 ' + Math.round((topo + pe) / 2 - centroPilha) + 'px';
+      medirDesvio();
+      // posições de layout (offsetTop), que não incluem o translate: a medida vale mesmo com a pilha no meio da transição
+      var centroTxt = txt.offsetTop + txt.offsetHeight / 2, centroPilha = pilha.offsetTop + pilha.offsetHeight / 2 + desvioPilha;
+      pilha.style.translate = '0 ' + Math.round(centroTxt - centroPilha) + 'px';
     }
+    // depois que os cartões assentam (entrada ou troca), mede de novo: a primeira medida pode ter sido com eles em movimento
+    pilha.addEventListener('transitionend', function (ev) { if (ev.target !== pilha && ev.propertyName === 'transform') centrarPilha(); });
     function reiniciarProg() { prog.style.animation = 'none'; void prog.offsetWidth; prog.style.animation = ''; }
     function agendar() {
       clearTimeout(timer);
@@ -251,6 +297,7 @@
       reservarCta();
       ajustar(novo.querySelector('.mvp-hero__titulo'));
       centrarPilha(novo);
+      reservarCta(); // de novo: ajustar() muda o tamanho do título, e o botão acompanha a altura nova
       requestAnimationFrame(function () { requestAnimationFrame(function () { novo.setAttribute('data-estado', 'fica'); }); });
       // pilha: a carta de cima sai voando por um lado, as de trás sobem e uma nova entra no fundo
       var cartas = pilha.querySelectorAll('.mvp-hero__carta:not([data-pos="sai"])');
@@ -326,10 +373,11 @@
     })();
     var tRes = 0;
     var blocoAtual = function () { return txt.querySelector('.mvp-hero__bloco:not([data-estado="sai"])'); };
-    window.addEventListener('resize', function () { clearTimeout(tRes); tRes = setTimeout(function () { var b = blocoAtual(); if (b) { ajustar(b.querySelector('.mvp-hero__titulo')); centrarPilha(b); } }, 120); });
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { var b = blocoAtual(); if (b) { ajustar(b.querySelector('.mvp-hero__titulo')); centrarPilha(b); } });
+    window.addEventListener('resize', function () { clearTimeout(tRes); tRes = setTimeout(function () { var b = blocoAtual(); if (b) { ajustar(b.querySelector('.mvp-hero__titulo')); centrarPilha(b); reservarCta(); } reservarTexto(); }, 120); });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { var b = blocoAtual(); if (b) { ajustar(b.querySelector('.mvp-hero__titulo')); centrarPilha(b); reservarCta(); } reservarTexto(); });
     pintarPausa();
     ir(0, 1);
+    reservarTexto();
   }
 
   /* ------------------------------------------------------------------ 3. cabeçalho sobre o topo */
@@ -388,9 +436,9 @@
     setTimeout(chamar, 300); setTimeout(chamar, 1500); // o tema do site pode chegar depois do primeiro desenho
   }
   /* design-prototypes: área limpa no centro da primeira dobra (as partículas só aparecem ao redor). Medida em pixels da dobra: o retângulo
-     base (14% das laterais, 13% do topo, 66% da altura) cresce 88 px para cima e para cada lado e 32 px para baixo; borda desfocada (feGaussianBlur).
+     base (14% das laterais, 13% do topo, 66% da altura) cresce 150 px para cada lado, 120 px para cima e 64 px para baixo (antes 88, 88 e 32); borda desfocada (feGaussianBlur).
      Vai para --mvp-buraco, que o mvp.css soma ao degradê de baixo. Refaz ao redimensionar. */
-  var BURACO_EXTRA = { cima: 56 + 32, lados: 56 + 32, baixo: 32 };
+  var BURACO_EXTRA = { cima: 120, lados: 150, baixo: 64 };
   function mascaraDoTopo(cv) {
     var feito = '';
     function desenhar() {
@@ -719,7 +767,11 @@
       // troca de destaque as partículas puxam para o vermelho da marca e voltam (o papel que o «excitar» da areia fazia). Sem o script, a areia.
       if (cv && window.IngresseParticulas) {
         var corBase = corDoTema(topo, 0.22), corMarca = 'rgba(' + MARCA.join(',') + ',0.5)', pulsando = false; // mais opacas que as de «Para produtores»
-        var campo = window.IngresseParticulas.criar(cv, { cor: corBase, densidade: 3.6, parada: 0, ciclo: 4000, repeticoes: 2 }), tVolta = 0; // quatro vezes as de «Para produtores»; parada 0: a figura nunca para; ciclo 4 s: troca 4x mais rápido que no Backstage (16 s); repeticoes 2: o dobro de células da figura em cada direção
+        // linhas com ruído, não nuvem de partículas: a figura fica parada 90% de um ciclo de 30 s, ou seja, troca uma vez a cada 30 s em
+        // 3 s (antes nunca parava e trocava a cada 4 s), e o tremor na linha é 1/5 do Backstage (em tela larga o padrão dava uns 4 px e a linha virava poeira). O chute segue o do
+        // Backstage: com menos força as partículas demoram a voltar às linhas depois de cada troca e a nuvem dura mais. A figura já nasce
+        // formada (assentar) e sem a faixa escura na borda da tela (semBorda). Densidade e repetições como antes.
+        var campo = window.IngresseParticulas.criar(cv, { cor: corBase, densidade: 3.6, repeticoes: 2, parada: 0.9, ciclo: 30000, tremor: 0.0004, assentar: 80, semBorda: true }), tVolta = 0;
         aoMudarTema(function () { corBase = corDoTema(topo, 0.22); if (!pulsando) campo.cor(corBase); });
         areia = { excitar: function () { if (reduz()) return; pulsando = true; campo.cor(corMarca); clearTimeout(tVolta); tVolta = setTimeout(function () { pulsando = false; campo.cor(corBase); }, 700); } };
         mascaraDoTopo(cv);
