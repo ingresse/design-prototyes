@@ -158,7 +158,7 @@ function CardSelecao({
         <div
             className={cx(
                 "relative flex flex-col gap-3 rounded-xl bg-primary p-3 ring-1 ring-border-secondary ring-inset transition duration-100 ease-linear hover:bg-primary_hover has-[[data-card]:focus-visible]:outline-2 has-[[data-card]:focus-visible]:outline-offset-2 has-[[data-card]:focus-visible]:outline-focus-ring",
-                marcado && "bg-secondary ring-2 ring-fg-primary hover:bg-secondary",
+                marcado && "bg-secondary ring-2 ring-fg-tertiary hover:bg-secondary",
             )}
         >
             <div className="flex items-center gap-3">
