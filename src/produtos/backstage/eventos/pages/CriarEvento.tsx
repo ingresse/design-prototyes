@@ -722,11 +722,15 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             const primeira = a.sessoesExtras.length === 0 && /^\d{2}:\d{2}$/.test(hora) ? [{ id: Date.now(), valor: a.inicio.slice(0, 16), fim: "" }] : a.sessoesExtras;
             return { ...a, formato: "sessoes" as const, sessoesExtras: primeira };
         });
-    useEffect(() => {
-        if (editando || f.tipo === "futebol" || f.formato === "sessoes" || !inicioCompleto) return;
-        abrirSessoes();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [editando, f.tipo, f.formato, inicioCompleto]);
+    // A caixa das sessões não nasce aberta (18/12/2026, reunião com o Wander: "eu não colocaria de cara
+    // porque a maioria dos eventos não tem sessões; eu deixaria um acionável aí para poder falar
+    // 'adicionar sessões', e viria com isso daí após o clique; toma muito espaço da tela e talvez eu nem
+    // precise dela"). Quem divide em sessões sabe que divide. Era um efeito que abria sozinho assim que o
+    // início ficava completo:
+    // useEffect(() => {
+    //     if (editando || f.tipo === "futebol" || f.formato === "sessoes" || !inicioCompleto) return;
+    //     abrirSessoes();
+    // }, [editando, f.tipo, f.formato, inicioCompleto]);
 
     const descricaoEmTexto = useMemo(() => paragrafosDoHtml(f.descricao).join("\n\n"), [f.descricao]);
     // Categoria, subcategoria, gênero e o que o público vai viver se preenchem sozinhos a partir do nome e do
@@ -1605,13 +1609,25 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         }}
                                     />
                                 )}
+
+                                {/* O acionador das sessões, embaixo dos horários (18/12/2026, pedido do Victor:
+                                    "a sessão só aparece via ativador, então primeiro tenho que ter um botão para
+                                    dividir em sessões"; reunião do mesmo dia com o Wander). Some assim que a caixa
+                                    abre, e no futebol não existe. */}
+                                <Surgir visivel={f.tipo !== "futebol" && inicioCompleto && f.formato !== "sessoes"} gap={16}>
+                                    <Button size="sm" color="secondary" iconLeading={Plus} onClick={abrirSessoes}>
+                                        {f.tipo === "esportivo" ? "Dividir em largadas" : "Dividir em sessões"}
+                                    </Button>
+                                </Surgir>
                             </div>
                         </Secao>
 
                         {/* As sessões em caixa própria, embaixo e fora do Quando (18/12/2026, pedido do Victor):
                             primeiro se diz quando o evento inteiro acontece, depois como ele se divide. A primeira
-                            sessão já nasce da data e da hora de início, e o botão dali cria as outras. */}
-                        <Surgir visivel={f.tipo !== "futebol" && (inicioCompleto || emSessoes(f))} gap={32}>
+                            sessão já nasce da data e da hora de início, e o botão dali cria as outras. Desde
+                            18/12/2026 a caixa só existe depois do "Dividir em sessões"; antes era
+                            `visivel={f.tipo !== "futebol" && (inicioCompleto || emSessoes(f))}`. */}
+                        <Surgir visivel={f.tipo !== "futebol" && f.formato === "sessoes"} gap={32}>
                             {/* Caixa sem título (18/12/2026): a primeira linha já é uma sessão com a data e a hora, e um
                                 "Sessões" em cima só repetiria o que se vê. Mesmo cartão das seções, sem o cabeçalho. */}
                             <section className="flex flex-col gap-5 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">

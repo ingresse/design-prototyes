@@ -136,18 +136,22 @@ export function PeriodoDoEvento(props: PeriodoDoEventoProps) {
  */
 function InicioEFim(props: PeriodoDoEventoProps) {
     const { inicio, fim, onChange, erroInicio, erroFim, semHorarios = false, complemento, horasSugeridas = 4, fimSegueInicio = true, onFimAjustado, umDia = false } = props;
-    const sugerido = fimSegueInicio && !!hora(fim);
+    // O fim não se sugere mais a partir do início (18/12/2026, pedido do Victor: "quando eu digito a data de
+    // início, não deve sugerir a de fim automaticamente"). Era `const sugerido = fimSegueInicio && !!hora(fim)`,
+    // com a dica "Fim sugerido N h depois do início. Ajuste se precisar." (EVT-67, EVT-174). Fica só o aviso da
+    // virada, que fala do que está escrito.
     const virada = terminaNoDiaSeguinte(inicio, fim) ? dicaDaVirada(fim) : null;
     const minimo = primeiroDiaEscolhivel(inicio).toString();
-    const dicaDoFim = erroFim ?? [sugerido ? `Fim sugerido ${horasSugeridas} h depois do início. Ajuste se precisar.` : null, virada].filter(Boolean).join(" ");
+    const dicaDoFim = erroFim ?? virada ?? "";
 
-    // O dia de início leva o fim junto quando ele ficaria para trás, ainda não existe, ou o evento é de um dia.
+    // O dia de início só mexe no fim para não deixá-lo para trás, ou quando o evento é de um dia (futebol).
+    // Fim vazio continua vazio: antes ele nascia no mesmo dia, com a hora sugerida
+    // (`const horaDoFim = hora(fim) || (h && fimSegueInicio ? horaFimSugerida(h, horasSugeridas) : "")`).
     const mudarDiaDeInicio = (d: string) => {
         const diaDoFim = dia(fim);
         const h = hora(inicio);
-        const horaDoFim = hora(fim) || (h && fimSegueInicio ? horaFimSugerida(h, horasSugeridas) : "");
-        const fimVaiJunto = umDia || !diaDoFim || diaDoFim < d;
-        onChange(juntar(d, h), fimVaiJunto ? juntar(d, horaDoFim) : fim);
+        const fimVaiJunto = umDia || (!!diaDoFim && diaDoFim < d);
+        onChange(juntar(d, h), fimVaiJunto ? juntar(d, hora(fim)) : fim);
     };
 
     return (
@@ -161,7 +165,9 @@ function InicioEFim(props: PeriodoDoEventoProps) {
                                 label="Hora de início"
                                 rotuloOculto
                                 valor={hora(inicio)}
-                                onChange={(h) => onChange(juntar(dia(inicio), h), fimSegueInicio && h ? juntar(dia(fim) || dia(inicio), horaFimSugerida(h, horasSugeridas)) : fim)}
+                                // A hora de início não sugere mais a de fim (18/12/2026). Era
+                                // `fimSegueInicio && h ? juntar(dia(fim) || dia(inicio), horaFimSugerida(h, horasSugeridas)) : fim`.
+                                onChange={(h) => onChange(juntar(dia(inicio), h), fim)}
                                 isInvalid={!!erroInicio && !!dia(inicio)}
                             />
                         )
