@@ -3,7 +3,7 @@
 > **Rotas:** `/backstage/eventos`, `/backstage/eventos/novo`, `/backstage/informacoes-evento`, `/backstage/evento/visao-geral`
 > **No menu:** Backstage › rail da organização (ou barra do topo na shell "Novo") › Eventos. Visão geral: menu do evento › Visão geral (primeira opção, BKS-07). Informações do evento: Visão geral › "Editar informações" (EVT-137).
 > **Versão em uso:** única (`eventos/`)
-> **Revisado em:** 2026-12-17 (treze ajustes da reunião de 16/12 com a Viviane, copiados do Backstage real: EVT-197 a EVT-204)
+> **Revisado em:** 2026-12-20 (EVT-217: a escolha de datas sai da ficha e as sessões entram por um interruptor)
 
 Este arquivo é a fonte da verdade do comportamento da feature. Mudou uma regra no código, mude
 aqui no mesmo commit. Achou divergência entre código e este arquivo, registre em **Em aberto**
@@ -471,8 +471,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       ("Nome do evento"). Embaixo, ~~**um cartão só** (os tokens das seções: `bg-primary`, anel `secondary`,
       `rounded-2xl`)~~ **as linhas soltas na página, sem cartão nem padding em volta** (pedido do Victor no mesmo
       dia: "e se tira essa box gigante também, tirando o padding"), alinhadas ao nome, uma para cada pergunta,
-      separadas por divisor: **Onde** (pino), **Datas**
-      (calendário) e **Quando** (relógio). Cada linha tem o ícone e o rótulo do DS em cima e os campos embaixo;
+      separadas por divisor: **Onde** (pino), ~~**Datas**
+      (calendário)~~ (saiu em EVT-217) e **Quando** (relógio). Cada linha tem o ícone e o rótulo do DS em cima e os campos embaixo;
       a partir do `sm` os campos começam na coluna do rótulo, com o ícone sozinho na margem, como na ficha do
       Luma. A primeira linha começa no respiro do nome e a última termina no do botão. Saíram os títulos soltos
       ("Onde", a pergunta das datas, "Quando"). No futebol a ficha tem só Onde e
@@ -485,35 +485,37 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       SEFAZ ficava do lado do campo"): a partir do `md` ele é uma terceira coluna da linha, com o rótulo na altura
       do "Onde" e a caixa na altura do local, da mesma altura do cartão dele; abaixo do `md`, desce para baixo do
       local (EVT-202). A coluna só existe com o campo à vista, então sem Salvador a busca ocupa a linha inteira.
-    - **Datas**: o rádio com ícone do DS (`RadioGroupIconSimple`), ~~uma opção por linha~~ **as três lado a
+    - ~~**Datas**: o rádio com ícone do DS (`RadioGroupIconSimple`), ~~uma opção por linha~~ **as três lado a
       lado** quando a linha tem 42 rem ou mais (pedido do Victor no mesmo dia: "coloca o seletor de datas aos
       lados"; cabe em 1440 e 1280, e abaixo disso elas ficam uma embaixo da outra), com título e uma frase
       só: Data única ("Um dia, com hora para começar e terminar."), Datas específicas ("Dias escolhidos, com
       ingresso para cada dia.") e Temporada ("Um período, com ingresso para qualquer dia dele."). O exemplo de
       cada cartão saiu. Os cartões feitos à mão ficam no arquivo como `CampoTipoDeEventoAntigo`. O grupo tem o
-      nome do rótulo "Datas".
-    - **A Data única chega escolhida** (o NN/g recomenda opção padrão; o GOV.UK, não; o mercado abre nela:
+      nome do rótulo "Datas".~~ A linha saiu em EVT-217; o rádio fica comentado na página.
+    - ~~**A Data única chega escolhida** (o NN/g recomenda opção padrão; o GOV.UK, não; o mercado abre nela:
       Eventbrite, Posh, Ticket Tailor e Meetup). O Quando fica à vista desde o começo, e a escolha obrigatória de
       EVT-213 deixa de acontecer na criação. A Data única não palpita categoria (EVT-213), então a escolha padrão
-      não mexe na categoria; o palpite continua quando a pessoa escolhe Datas específicas ou Temporada.
+      não mexe na categoria; o palpite continua quando a pessoa escolhe Datas específicas ou Temporada.~~ Sem
+      escolha desde EVT-217, e o palpite de categoria saiu junto.
     - **Quando**: duas linhas, **Início** e **Fim**, ligadas por um traço com dois pontos (cheio no início,
       vazado no fim), com a data e a hora em campos separados (UI-FRM-008), cada um da largura do que cabe nele
-      (a data com 12 rem a partir do `sm`, a hora com 7 rem). Na Data única o Fim tem só a hora, e no lugar da
-      data diz "No mesmo dia" ou "No dia seguinte", quando a hora de fim é antes da de início (EVT-129). No
+      (a data com 12 rem a partir do `sm`, a hora com 7 rem). Na ~~Data única~~ **no futebol** (EVT-217) o Fim
+      tem só a hora, e no lugar da data diz "No mesmo dia" ou "No dia seguinte", quando a hora de fim é antes da
+      de início (EVT-129). No
       celular o rótulo da linha sobe para cima dos campos, e a data cresce até a hora.
     - **A frase que relê o período**, embaixo das duas linhas, com o dia da semana: "Sábado, 20 de março de 2027,
       das 22:00 às 03:30 do dia seguinte." na Data única; "De sábado, 20 de março, às 22:00, a domingo, 21 de
       março de 2027, às 03:30." nos outros. Só aparece com o dia de início escrito; o ano só quando não é o
       corrente. É o que confirma que a data escrita é o dia certo sem abrir o calendário (a frase do Pixsellz
       no Pinterest). Substitui a dica da virada embaixo do fim.
-    - **Trocar a Data única por outra opção leva o fim para o dia seguinte** quando ele passa da meia-noite: na
+    - ~~**Trocar a Data única por outra opção leva o fim para o dia seguinte** quando ele passa da meia-noite: na
       Data única o fim mora no mesmo dia, só com a hora, e "22:00 às 03:30" viraria um período que acaba antes de
-      começar.
+      começar.~~ Desde EVT-217 é sair do futebol que leva o fim para o dia seguinte.
     - **O botão de continuar** é o primário grande, na largura da coluna, logo embaixo da ficha, como o "Criar
       evento" do Luma: fecha a ficha. O rótulo continua dizendo o destino (EVT-215).
     - **A troca para o cartão do resumo** continua a de EVT-213 e EVT-214: o nome, o local e o tipo escolhido
-      viajam; a ficha e o botão somem subindo. O título do tipo escolhido ganha o nome da troca por CSS, porque
-      o rádio do DS não deixa estilizar o título.
+      viajam; a ficha e o botão somem subindo. ~~O título do tipo escolhido ganha o nome da troca por CSS, porque
+      o rádio do DS não deixa estilizar o título.~~ Sem o tipo desde EVT-217.
     - O desenho de antes (os blocos soltos, os cartões em três colunas, o SEFAZ ao lado, as duplas de data e
       hora) fica comentado em `pages/CriarEvento.tsx`, e `InicioEFim` continua em `periodo-do-evento.tsx`.
     - **Pesquisa que embasou** (20/12/2026): W3C WAI, NN/g e GOV.UK sobre placeholder não ser rótulo; Baymard
@@ -525,6 +527,40 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       separadas).
       _(pages/CriarEvento.tsx, components/periodo-do-evento.tsx, components/tipo-de-evento.tsx,
       components/campo-sefaz.tsx)_
+
+### Sem escolha de datas (20/12/2026, EVT-217)
+
+- **EVT-217** **A linha Datas sai da ficha, e as sessões entram por um interruptor** (pedido do Victor em
+  20/12/2026: "mesmo o evento acontecendo em um dia ou vários, eu posso criar sessões; o evento recorrente
+  acontece para eventos que têm várias sessões em vários dias, é para ser algo muito escalável"; plano aprovado
+  com "Pode implementar").
+    - **Todo evento tem início e fim**, num dia ou em vários. Data única, Datas específicas e Temporada não diziam
+      nada que o Quando não diga, e a Temporada (um ingresso para qualquer dia do período) é um evento de vários
+      dias com uma sessão só. A ficha fica com **Onde** e **Quando** em todos os tipos, como já era no futebol.
+    - **O Fim tem data em todo tipo, menos no futebol**, que é de um dia (EVT-174). Vale o que está nos campos:
+      22:00 às 03:30 com a mesma data termina antes de começar, e o Continuar diz "O fim está antes do início. Se
+      vai até a madrugada, escolha o dia seguinte." O início não sugere o fim (pedido de 18/12/2026); o calendário
+      do fim abre no mês do início, que é o primeiro dia que ele aceita, e escrever a hora do fim com a data vazia
+      põe nela a data do início.
+    - **A frase que relê o período** diz a data uma vez só quando o fim é no mesmo dia ("Sábado, 20 de março de
+      2027, das 20:00 às 23:30."). Com o fim antes do início ela relê só o começo ("Começa sábado, 20 de março de
+      2027, às 20:00."), para não afirmar um período que não existe.
+    - **"Dividir em sessões"** ("Dividir em largadas" no esportivo) é o `Toggle` do DS embaixo da frase, alinhado
+      aos rótulos Início e Fim, com o apoio "Cada sessão tem horário e ingressos próprios." Começa desligado: a
+      maioria dos eventos tem um horário só (Wander, 18/12/2026). Ligado, o botão vira "Continuar para as
+      sessões" e a parte 2 abre na seção Sessões com a primeira já criada no início do evento (EVT-215).
+      Desligado, o evento tem uma sessão só; as sessões ficam guardadas no formulário (ligar de novo as traz de
+      volta), mas só são gravadas com ele ligado. É o caminho de volta que o "Dividir em sessões" de 18/12 não
+      tinha. No futebol e no evento recorrente gravado, ele não aparece.
+    - **O cartão do resumo perde a linha do tipo**, e com ela a troca `abertura-tipo` da regra de CSS.
+    - **Na edição**, o evento gravado de um horário só volta com a data do fim escrita, mesmo na madrugada
+      seguinte; o gravado em sessões volta com o interruptor ligado.
+    - **Quando o recorrente voltar** (EVT-207, `MOSTRAR_RECORRENTE`), a escolha volta com duas opções, Evento
+      único e Evento recorrente, só no entretenimento, como no Eventbrite.
+    - O rádio das datas, a validação "Escolha como serão as datas do evento." e o `formato: "dia"` fora do
+      futebol ficam comentados em `pages/CriarEvento.tsx`; `CampoTipoDeEvento` e `escolherTipoDeEvento` continuam
+      no código, sem uso.
+      _(pages/CriarEvento.tsx, components/periodo-do-evento.tsx)_
 
 ### Editar evento (Informações do evento, `/backstage/informacoes-evento`)
 - **EVT-120** Informações do evento é o formulário da criação (os mesmos blocos e campos do tipo do evento), preenchido com o evento em contexto, dentro do evento (rail à esquerda), com "Visão geral" para voltar desde 22/11/2026 (a tela saiu do menu, BKS-07; antes não tinha voltar). O link de compra saiu desta tela em 20/11/2026 (EVT-21 e EVT-22 ficam sem lugar na tela). O banner, fixo ao rolar, gruda abaixo da barra do topo (antes o topo dele sumia sob ela). Título da primeira seção na edição: EVT-156. _(pages/InformacoesEvento.tsx, pages/CriarEvento.tsx, `EditarEvento`)_
@@ -588,6 +624,14 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ## Em aberto
 
+### De 20/12/2026 (EVT-217)
+
+- **Desligar o "Dividir em sessões" na edição descarta as sessões gravadas** ao salvar, sem aviso, como já
+  acontecia trocando Datas específicas por Data única. Falta decidir se evento com venda pode voltar a ter um
+  horário só.
+- **Em sessões, a hora de início e a de fim do evento não são conferidas** (vale a das sessões, EVT-98), mas
+  continuam à vista e editáveis desde 18/12/2026. Falta decidir se elas somem, viram só leitura ou passam a valer.
+
 ### De 20/12/2026 (EVT-167)
 
 - ~~**O tipo `show` tem dois nomes no Backstage.** Em Eventos ele voltou a ser **Entretenimento** (menu "Criar evento", título da criação e menu do título), mas o vazio de Categorias e tags ainda diz "Criar show ou festa" e explica que "show ou festa escolhe entre as outras" (`categorias/pages/categorias.tsx`, `categorias/rules.md` CAT-43). Comentários e regras antigas também chamam o tipo de "show ou festa". Falta decidir se Categorias acompanha.~~ Resolvido no mesmo dia: Categorias e tags também diz Entretenimento (CAT-43). Comentários e regras antigas ainda chamam o tipo de "show ou festa"; leia como o tipo `show`.
@@ -599,8 +643,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
   fim é no outro dia. Falta decidir se o resumo passa a usar a frase.
 - **O nome acessível da busca de local é "Local do evento"**, e o rótulo visível da linha é "Onde". Pela WCAG
   2.5.3, o nome deveria conter o texto visível.
-- **A Data única pré-escolhida** segue o NN/g e o mercado; o GOV.UK recomenda não pré-escolher. Validar com
-  produtores se alguém cria evento de várias datas sem perceber a escolha.
+- ~~**A Data única pré-escolhida** segue o NN/g e o mercado; o GOV.UK recomenda não pré-escolher. Validar com
+  produtores se alguém cria evento de várias datas sem perceber a escolha.~~ A escolha saiu em EVT-217.
 
 ### De 20/12/2026 (EVT-215)
 

@@ -140,7 +140,8 @@ const porExtenso = (d: string, comAno: boolean) =>
  * O período relido numa frase, com o dia da semana (EVT-216): é o que confirma que o 20 de março escolhido é mesmo
  * o sábado do show, sem abrir o calendário. O ano só aparece quando não é o corrente, e uma vez só.
  * "Sábado, 20 de março de 2027, das 20:00 às 23:30." ou "De sábado, 20 de março, às 20:00, a domingo, 21 de março,
- * às 04:00." Sem o dia de início, não há o que reler.
+ * às 04:00." Sem o dia de início, não há o que reler. Com a data de fim escrita e igual à de início, a frase diz a
+ * data uma vez só, como na Data única (EVT-217).
  */
 export function fraseDoPeriodo(inicio: string, fim: string, umDia: boolean): string | null {
     const [d1, h1, d2, h2] = [dia(inicio), hora(inicio), dia(fim), hora(fim)];
@@ -155,7 +156,15 @@ export function fraseDoPeriodo(inicio: string, fim: string, umDia: boolean): str
     const anoNoFim = !!d2 && d2.slice(0, 4) !== anoAtual;
     const anoNoInicio = d1.slice(0, 4) !== anoAtual && (!d2 || d2.slice(0, 4) !== d1.slice(0, 4));
     const comeco = `${porExtenso(d1, anoNoInicio)}${h1 ? `, às ${h1}` : ""}`;
-    if (!d2) return `Começa ${comeco}.`;
+    // Com o fim antes do início a frase não relê o fim: o erro do Continuar diz o que fazer (EVT-217).
+    // Sem o fim na frase, o ano do início não pode ir para ele.
+    if (!d2 || (h1 && h2 && `${d2}T${h2}` <= `${d1}T${h1}`) || d2 < d1) return `Começa ${porExtenso(d1, d1.slice(0, 4) !== anoAtual)}${h1 ? `, às ${h1}` : ""}.`;
+    // Começo e fim no mesmo dia, uma data só (EVT-217): "Quarta-feira, 23 de dezembro, das 20:00 às 23:00."
+    if (d1 === d2) {
+        const base = maiuscula(porExtenso(d1, d1.slice(0, 4) !== anoAtual));
+        if (h1 && h2) return `${base}, das ${h1} às ${h2}.`;
+        return h1 ? `${base}, às ${h1}.` : `${base}.`;
+    }
     return `De ${comeco}, a ${porExtenso(d2, anoNoFim)}${h2 ? `, às ${h2}` : ""}.`;
 }
 
