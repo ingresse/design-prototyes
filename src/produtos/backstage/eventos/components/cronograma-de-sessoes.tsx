@@ -7,7 +7,7 @@ import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Tag, TagGroup, TagList } from "@/components/base/tags/tags";
 import { cx } from "@/utils/cx";
-import { SeletorDeHora } from "../../components/campos-de-data-e-hora";
+import { horaCompleta, SeletorDeHora } from "../../components/campos-de-data-e-hora";
 
 /*
  * Cronograma de sessões (EVT-89, EVT-175). Desde 18/12/2026, no desenho que saiu das referências do Pinterest
@@ -111,10 +111,14 @@ export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item }: Cr
     const horariosDe = (d: string) => sessoes.filter((s) => s.valor.slice(0, 10) === d).sort((a, b) => a.valor.localeCompare(b.valor));
 
     const repetida = !!rascunho?.hora && sessoes.some((s) => s.valor === `${rascunho.dia}T${rascunho.hora}`);
-    const confirmar = () => {
+    /* O campo de hora só manda a hora ao sair dele (20/12/2026, campos com máscara): o Enter traz o que está
+       escrito. Era: const confirmar = () => { if (!rascunho) return; if (!rascunho.hora || repetida) ... } */
+    const confirmar = (escrita?: string) => {
         if (!rascunho) return;
-        if (!rascunho.hora || repetida) return setRascunho({ ...rascunho, tentou: true });
-        onChange([...sessoes, { id: Date.now(), valor: `${rascunho.dia}T${rascunho.hora}`, fim: "" }]);
+        const hora = escrita ?? rascunho.hora;
+        const jaExiste = !!hora && sessoes.some((s) => s.valor === `${rascunho.dia}T${hora}`);
+        if (!hora || jaExiste) return setRascunho({ ...rascunho, hora, tentou: true });
+        onChange([...sessoes, { id: Date.now(), valor: `${rascunho.dia}T${hora}`, fim: "" }]);
         setRascunho(null);
     };
     const novaNoDia = (d: string) => setRascunho({ dia: d, hora: "", tentou: false });
@@ -185,14 +189,15 @@ function LinhaDoDia({
     onRemover: (id: number) => void;
     onNovoHorario: () => void;
     onRascunho: (hora: string) => void;
-    onConfirmar: () => void;
+    onConfirmar: (escrita?: string) => void;
     onDescartar: () => void;
 }) {
     const campo = useRef<HTMLDivElement>(null);
     // O campo nasce com o cursor nele, um quadro depois de aparecer (CEV-20).
     useEffect(() => {
         if (!rascunho) return;
-        const id = requestAnimationFrame(() => campo.current?.querySelector<HTMLElement>('[role="spinbutton"]')?.focus());
+        // Era '[role="spinbutton"]', antes dos campos com máscara (20/12/2026).
+        const id = requestAnimationFrame(() => campo.current?.querySelector<HTMLElement>("input")?.focus());
         return () => cancelAnimationFrame(id);
     }, [!!rascunho]);
     const erro = rascunho?.tentou ? (repetida ? `Já existe uma ${item} nesse dia e horário.` : "Escolha o horário de início.") : repetida ? `Já existe uma ${item} nesse dia e horário.` : null;
@@ -228,14 +233,15 @@ function LinhaDoDia({
                                 if (e.key !== "Enter") return;
                                 e.preventDefault();
                                 e.stopPropagation();
-                                onConfirmar();
+                                const escrita = e.target instanceof HTMLInputElement ? horaCompleta(e.target.value) : "";
+                                onConfirmar(escrita || undefined);
                             }}
                             onKeyDown={(e) => {
                                 if (e.key === "Escape" && !e.defaultPrevented) onDescartar();
                             }}
                         >
                             <SeletorDeHora label={`Horário de início da nova ${item}`} rotuloOculto tamanho="sm" valor={rascunho.hora} onChange={onRascunho} isInvalid={!!erro} className="w-28" />
-                            <ButtonUtility icon={Check} size="sm" color="secondary" tooltip={`Confirmar ${item}`} onClick={onConfirmar} />
+                            <ButtonUtility icon={Check} size="sm" color="secondary" tooltip={`Confirmar ${item}`} onClick={() => onConfirmar()} />
                             <ButtonUtility icon={XClose} size="sm" color="tertiary" tooltip="Descartar" onClick={onDescartar} />
                         </div>
                     ) : vazio ? (

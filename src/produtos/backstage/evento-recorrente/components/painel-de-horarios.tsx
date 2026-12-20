@@ -205,7 +205,8 @@ export function PainelDeHorarios({
                                         requestAnimationFrame(() => {
                                             const linha = document.querySelector<HTMLElement>(`[data-data-id="${id}"]`);
                                             linha?.scrollIntoView({ behavior: "smooth", block: "center" });
-                                            linha?.querySelector<HTMLElement>("[data-horario-id] [role='spinbutton'], input[role='switch'], input[type='checkbox']")?.focus({ preventScroll: true });
+                                            // Era "[data-horario-id] [role='spinbutton']", antes dos campos com máscara (20/12/2026).
+                                            linha?.querySelector<HTMLElement>("[data-horario-id] input, input[role='switch'], input[type='checkbox']")?.focus({ preventScroll: true });
                                         });
                                     }}
                                     onVoltarAoPadrao={(dia) => setRascunho((r) => voltarAoPadrao(r, dia))}

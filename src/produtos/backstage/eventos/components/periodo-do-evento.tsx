@@ -178,7 +178,7 @@ function LinhasDoPeriodo(props: PeriodoDoEventoProps) {
     const { inicio, fim, onChange, erroInicio, erroFim, semHorarios = false, complemento, onFimAjustado, umDia = false } = props;
     const minimo = primeiroDiaEscolhivel(inicio).toString();
     const virada = terminaNoDiaSeguinte(inicio, fim);
-    const frase = fraseDoPeriodo(inicio, fim, umDia);
+    // const frase = fraseDoPeriodo(inicio, fim, umDia);
 
     // O dia de início só mexe no fim para não deixá-lo para trás, ou quando o evento é de um dia.
     const mudarDiaDeInicio = (d: string) => {
@@ -236,8 +236,9 @@ function LinhasDoPeriodo(props: PeriodoDoEventoProps) {
                     {!semHorarios && <SeletorDeHora label="Hora de fim" rotuloOculto valor={hora(fim)} onChange={mudarHoraDeFim} isInvalid={!!erroFim} className={LARGURA_DA_HORA} />}
                 </LinhaDoPeriodo>
             </div>
-            {/* Alinhada aos rótulos, e não aos pontos: a frase fecha as duas linhas, não abre uma terceira. */}
-            {frase && <p className="pl-5.5 text-sm text-tertiary">{frase}</p>}
+            {/* A frase que relia o período saiu em 20/12/2026 (pedido do Victor: "o texto 'Quarta-feira, 23 de dezembro,
+                das 00:00 às 01:15.' não precisa"); `fraseDoPeriodo` continua no arquivo. Era, alinhada aos rótulos:
+            {frase && <p className="pl-5.5 text-sm text-tertiary">{frase}</p>} */}
             {complemento}
         </div>
     );

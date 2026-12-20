@@ -35,6 +35,7 @@ import { categoriaDoEvento, doMapa, registrarCriacao, TAG_POR_ID, TAGS, tagsVali
 import { cx } from "@/utils/cx";
 import { BackstageLayout, prepararGuiaDoEventoNovo } from "../../components/Backstage";
 import { DescricaoRica, paragrafosDoHtml } from "../../components/descricao-rica";
+import { DividirEmSessoes } from "../components/dividir-em-sessoes";
 import { useOrganizacaoAtual } from "../../organizacoes/data/organizacao-atual";
 import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
 import { CampoDeParticulas } from "../../components/campo-de-particulas";
@@ -264,7 +265,8 @@ type Erros = Partial<
  * O que a primeira parte pergunta (EVT-215): o nome (ou os times), a modalidade, o local, como serão as datas e as
  * próprias datas. O Continuar confere só estes; as sessões ficam com a segunda parte.
  */
-const CAMPOS_DA_ABERTURA: (keyof Erros)[] = ["nome", "mandante", "visitante", "campeonato", "modalidade", "local", "tipoDeEvento", "inicio", "fim", "recorrencia"];
+// As sessões entraram na primeira parte em 20/12/2026: o cronograma abre embaixo do Início e do Fim. Era sem "sessoes".
+const CAMPOS_DA_ABERTURA: (keyof Erros)[] = ["nome", "mandante", "visitante", "campeonato", "modalidade", "local", "tipoDeEvento", "inicio", "fim", "sessoes", "recorrencia"];
 const daAbertura = (e: Erros): Erros => Object.fromEntries(Object.entries(e).filter(([k]) => CAMPOS_DA_ABERTURA.includes(k as keyof Erros))) as Erros;
 
 /**
@@ -1203,7 +1205,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             local: "campo-local",
             descricao: "campo-sobre",
             instagram: "campo-instagram",
-            // As sessões abrem a segunda parte desde EVT-215.
+            // As sessões abriam a segunda parte desde EVT-215; desde 20/12/2026 ficam embaixo do Início e do Fim.
             sessoes: "campo-sessoes",
             recorrencia: "campo-quando",
             quantidade: "campo-quantidade",
@@ -1290,12 +1292,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             return q;
         });
     // O botão diz o que vem depois (NN/g, wizards: rótulo descritivo, em vez de um "Próximo" genérico).
-    const rotuloDoContinuar =
-        f.tipo !== "futebol" && f.formato === "sessoes"
-            ? f.tipo === "esportivo"
-                ? "Continuar para as largadas"
-                : "Continuar para as sessões"
-            : "Continuar para descrição e venda";
+    // As sessões ficam na primeira parte desde 20/12/2026, então o que vem é sempre a descrição e a venda. Era:
+    // f.tipo !== "futebol" && f.formato === "sessoes" ? (f.tipo === "esportivo" ? "Continuar para as largadas" : "Continuar para as sessões") : "Continuar para descrição e venda"
+    const rotuloDoContinuar = "Continuar para descrição e venda";
 
     /**
      * O cursor está dentro do nome?
@@ -2273,16 +2272,39 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 {/* As sessões entram por um interruptor (EVT-217): a maioria dos eventos tem um horário só
                                     (Wander, 18/12/2026), e desligar volta atrás, o que o botão de 18/12 não deixava. Alinhado
                                     aos rótulos Início e Fim, como a frase. */}
+                                {/* O interruptor saiu no mesmo dia (pedido do Victor: "esse toggle não me convence"): interruptor
+                                    é para ajuste que vale na hora, e esta escolha só vale no Continuar (NN/g). Era:
                                 {f.tipo !== "futebol" && !ehRecorrente(f) && (
                                     <Toggle
                                         size="sm"
-                                        // O Toggle do DS tem a largura do texto (w-max): no celular o apoio passava da coluna.
                                         className="max-w-full pl-5.5"
                                         label={f.tipo === "esportivo" ? "Dividir em largadas" : "Dividir em sessões"}
                                         hint={f.tipo === "esportivo" ? "Cada largada tem horário e ingressos próprios." : "Cada sessão tem horário e ingressos próprios."}
                                         isSelected={f.formato === "sessoes"}
                                         onChange={alternarSessoes}
                                     />
+                                )} */}
+                                {/* O botão abre o próprio cronograma aqui, embaixo das datas (20/12/2026, pedido do Victor:
+                                    "o botão dividir em sessões pode ser o que já mostra as configurações na tela"). Antes ele
+                                    virava a etiqueta "Em sessões", e o cronograma ficava para a segunda parte. */}
+                                {f.tipo !== "futebol" && !ehRecorrente(f) && (
+                                    <DividirEmSessoes ligado={f.formato === "sessoes"} esportivo={f.tipo === "esportivo"} onMudar={alternarSessoes}>
+                                        <div id="campo-sessoes" className="flex flex-col gap-2" data-erro={erros.sessoes ? "" : undefined}>
+                                            {f.inicio ? (
+                                                <CronogramaDeSessoes
+                                                    inicio={f.inicio}
+                                                    // Sem fim ainda, o cronograma mostra só o dia de início.
+                                                    fim={f.fim || f.inicio}
+                                                    sessoes={f.sessoesExtras}
+                                                    onChange={(sessoesExtras) => set("sessoesExtras", sessoesExtras)}
+                                                    item={itemDoCronograma}
+                                                />
+                                            ) : (
+                                                <p className="text-sm text-tertiary">Os dias aparecem aqui quando o início tiver data.</p>
+                                            )}
+                                            {erros.sessoes && <p className="text-sm text-error-primary">{erros.sessoes}</p>}
+                                        </div>
+                                    </DividirEmSessoes>
                                 )}
                             </LinhaDaFicha>
                         </div>
@@ -2327,12 +2349,14 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             `visivel={f.tipo !== "futebol" && (inicioCompleto || emSessoes(f))}`. */}
                         {/* Escolhidas as "Datas específicas" antes do início, a caixa abria vazia: ela espera a primeira
                             sessão, que nasce do início (antes, `visivel={f.tipo !== "futebol" && f.formato === "sessoes"}`). */}
+                        {/* A caixa das sessões saiu da segunda parte em 20/12/2026: o "Dividir em sessões" abre o cronograma
+                            na primeira, embaixo do Início e do Fim. Era:
                         <Surgir visivel={f.tipo !== "futebol" && f.formato === "sessoes" && (inicioCompleto || f.sessoesExtras.length > 0)} gap={32}>
-                            {/* Caixa sem título (18/12/2026): a primeira linha já é uma sessão com a data e a hora, e um
-                                "Sessões" em cima só repetiria o que se vê. Mesmo cartão das seções, sem o cabeçalho. */}
-                            {/* Com título desde EVT-215: a caixa abre a segunda parte, longe dos dias, e o Continuar
+                            {/ * Caixa sem título (18/12/2026): a primeira linha já é uma sessão com a data e a hora, e um
+                                "Sessões" em cima só repetiria o que se vê. Mesmo cartão das seções, sem o cabeçalho. * /}
+                            {/ * Com título desde EVT-215: a caixa abre a segunda parte, longe dos dias, e o Continuar
                                 prometeu "as sessões". Antes, colada no Quando, ela era um cartão sem cabeçalho:
-                            <section className="flex flex-col gap-5 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6"> */}
+                            <section className="flex flex-col gap-5 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6"> * /}
                             <Secao titulo={f.tipo === "esportivo" ? "Largadas" : "Sessões"}>
                                 <div id="campo-sessoes" className="flex flex-col gap-4" data-erro={erros.sessoes ? "" : undefined}>
                                     {f.formato === "sessoes" ? (
@@ -2345,15 +2369,15 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                 onChange={(sessoesExtras) => set("sessoesExtras", sessoesExtras)}
                                                 item={itemDoCronograma}
                                             />
-                                            {/* O convite do cronograma saiu (18/12/2026), então o erro se diz aqui, com ou sem sessão. */}
+                                            {/ * O convite do cronograma saiu (18/12/2026), então o erro se diz aqui, com ou sem sessão. * /}
                                             {erros.sessoes && <p className="text-sm text-error-primary">{erros.sessoes}</p>}
-                                            {/* Saiu em 18/12/2026 o "Voltar para um horário só": o evento sempre tem sessões, e a
-                                                primeira é o próprio início, então não há a que voltar. */}
+                                            {/ * Saiu em 18/12/2026 o "Voltar para um horário só": o evento sempre tem sessões, e a
+                                                primeira é o próprio início, então não há a que voltar. * /}
                                         </>
                                     ) : null}
                                 </div>
                             </Secao>
-                        </Surgir>
+                        </Surgir> */}
 
                         <Secao titulo="Sobre o evento">
                             <CampoSelect label="Idade mínima" opcoes={IDADES} valor={f.idadeMinima} onChange={(v) => set("idadeMinima", v)} />

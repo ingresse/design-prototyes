@@ -457,7 +457,7 @@ export function CampoRecorrencia({
         // Abrir um dia fechado traz os horários do primeiro dia aberto: quase sempre é o mesmo horário.
         const novos = atuais.length ? [...atuais, novoHorario(atuais)] : primeiroAberto ? comIdsNovos(primeiroAberto) : [{ id: novoId("hor"), ...HORARIO_PADRAO }];
         setDia(d, novos);
-        focar(`[data-horario-id="${novos.at(-1)!.id}"] [role="spinbutton"]`);
+        focar(`[data-horario-id="${novos.at(-1)!.id}"] input`); // era [role="spinbutton"], antes dos campos com máscara
     };
     const copiarDoDia = (d: DiaDaSemana) => {
         const origem = valor.semana[d];
@@ -476,7 +476,7 @@ export function CampoRecorrencia({
     const adicionarData = () => {
         const id = novoId("data");
         set("datasEspeciais", [...valor.datasEspeciais, { id, dia: "", horarios: [] }]);
-        focar(`[data-data-id="${id}"] [role="spinbutton"]`);
+        focar(`[data-data-id="${id}"] input`); // era [role="spinbutton"], antes dos campos com máscara
     };
     /** Abrir uma data fechada traz os horários do dia da semana dela: quase sempre só um pedaço muda. */
     const abrirData = (x: DataEspecial) => {
@@ -486,7 +486,7 @@ export function CampoRecorrencia({
     const adicionarHorarioNaData = (x: DataEspecial) => {
         const novo = novoHorario(x.horarios);
         setData(x.id, { horarios: [...x.horarios, novo] });
-        focar(`[data-horario-id="${novo.id}"] [role="spinbutton"]`);
+        focar(`[data-horario-id="${novo.id}"] input`); // era [role="spinbutton"], antes dos campos com máscara
     };
 
     if (somenteLeitura) {

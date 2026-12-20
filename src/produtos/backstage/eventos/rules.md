@@ -3,7 +3,7 @@
 > **Rotas:** `/backstage/eventos`, `/backstage/eventos/novo`, `/backstage/informacoes-evento`, `/backstage/evento/visao-geral`
 > **No menu:** Backstage › rail da organização (ou barra do topo na shell "Novo") › Eventos. Visão geral: menu do evento › Visão geral (primeira opção, BKS-07). Informações do evento: Visão geral › "Editar informações" (EVT-137).
 > **Versão em uso:** única (`eventos/`)
-> **Revisado em:** 2026-12-20 (EVT-217: a escolha de datas sai da ficha e as sessões entram por um interruptor)
+> **Revisado em:** 2026-12-20 (EVT-218: o "Dividir em sessões" abre o cronograma na ficha, sai a frase do período e data e hora viram campos com máscara)
 
 Este arquivo é a fonte da verdade do comportamento da feature. Mudou uma regra no código, mude
 aqui no mesmo commit. Achou divergência entre código e este arquivo, registre em **Em aberto**
@@ -503,11 +503,11 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       tem só a hora, e no lugar da data diz "No mesmo dia" ou "No dia seguinte", quando a hora de fim é antes da
       de início (EVT-129). No
       celular o rótulo da linha sobe para cima dos campos, e a data cresce até a hora.
-    - **A frase que relê o período**, embaixo das duas linhas, com o dia da semana: "Sábado, 20 de março de 2027,
+    - ~~**A frase que relê o período**, embaixo das duas linhas, com o dia da semana: "Sábado, 20 de março de 2027,
       das 22:00 às 03:30 do dia seguinte." na Data única; "De sábado, 20 de março, às 22:00, a domingo, 21 de
       março de 2027, às 03:30." nos outros. Só aparece com o dia de início escrito; o ano só quando não é o
       corrente. É o que confirma que a data escrita é o dia certo sem abrir o calendário (a frase do Pixsellz
-      no Pinterest). Substitui a dica da virada embaixo do fim.
+      no Pinterest). Substitui a dica da virada embaixo do fim.~~ Saiu em EVT-218.
     - ~~**Trocar a Data única por outra opção leva o fim para o dia seguinte** quando ele passa da meia-noite: na
       Data única o fim mora no mesmo dia, só com a hora, e "22:00 às 03:30" viraria um período que acaba antes de
       começar.~~ Desde EVT-217 é sair do futebol que leva o fim para o dia seguinte.
@@ -542,16 +542,17 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       vai até a madrugada, escolha o dia seguinte." O início não sugere o fim (pedido de 18/12/2026); o calendário
       do fim abre no mês do início, que é o primeiro dia que ele aceita, e escrever a hora do fim com a data vazia
       põe nela a data do início.
-    - **A frase que relê o período** diz a data uma vez só quando o fim é no mesmo dia ("Sábado, 20 de março de
+    - ~~**A frase que relê o período** diz a data uma vez só quando o fim é no mesmo dia ("Sábado, 20 de março de
       2027, das 20:00 às 23:30."). Com o fim antes do início ela relê só o começo ("Começa sábado, 20 de março de
-      2027, às 20:00."), para não afirmar um período que não existe.
-    - **"Dividir em sessões"** ("Dividir em largadas" no esportivo) é o `Toggle` do DS embaixo da frase, alinhado
+      2027, às 20:00."), para não afirmar um período que não existe.~~ A frase saiu em EVT-218.
+    - ~~**"Dividir em sessões"** ("Dividir em largadas" no esportivo) é o `Toggle` do DS embaixo da frase, alinhado
       aos rótulos Início e Fim, com o apoio "Cada sessão tem horário e ingressos próprios." Começa desligado: a
       maioria dos eventos tem um horário só (Wander, 18/12/2026). Ligado, o botão vira "Continuar para as
-      sessões" e a parte 2 abre na seção Sessões com a primeira já criada no início do evento (EVT-215).
-      Desligado, o evento tem uma sessão só; as sessões ficam guardadas no formulário (ligar de novo as traz de
-      volta), mas só são gravadas com ele ligado. É o caminho de volta que o "Dividir em sessões" de 18/12 não
-      tinha. No futebol e no evento recorrente gravado, ele não aparece.
+      sessões" e a parte 2 abre na seção Sessões com a primeira já criada no início do evento (EVT-215).~~
+      Substituído por EVT-218 no mesmo dia. Continua valendo: desligado, o evento tem uma sessão só; as sessões
+      ficam guardadas no formulário (ligar de novo as traz de volta), mas só são gravadas com ele ligado. É o
+      caminho de volta que o "Dividir em sessões" de 18/12 não tinha. No futebol e no evento recorrente gravado,
+      ele não aparece.
     - **O cartão do resumo perde a linha do tipo**, e com ela a troca `abertura-tipo` da regra de CSS.
     - **Na edição**, o evento gravado de um horário só volta com a data do fim escrita, mesmo na madrugada
       seguinte; o gravado em sessões volta com o interruptor ligado.
@@ -561,6 +562,37 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       futebol ficam comentados em `pages/CriarEvento.tsx`; `CampoTipoDeEvento` e `escolherTipoDeEvento` continuam
       no código, sem uso.
       _(pages/CriarEvento.tsx, components/periodo-do-evento.tsx)_
+
+### Sessões na ficha e campos com máscara (20/12/2026, EVT-218)
+
+- **EVT-218** **O "Dividir em sessões" abre o cronograma na própria ficha** (pedidos do Victor em 20/12/2026:
+  "esse toggle não me convence", "o texto 'Quarta-feira, 23 de dezembro, das 00:00 às 01:15.' não precisa" e "o
+  botão dividir em sessões pode ser o que já mostra as configurações na tela"; plano aprovado com "Pode
+  implementar").
+    - **Sai a frase que relia o período** embaixo do Início e do Fim, em todos os tipos. `fraseDoPeriodo`
+      continua em `components/periodo-do-evento.tsx`, sem uso.
+    - **"Dividir em sessões"** ("Dividir em largadas" no esportivo) é um `Button` link-gray com o +, alinhado aos
+      rótulos Início e Fim: é uma ação, não um ajuste que vale na hora, então não é interruptor (NN/g). Clicado,
+      o cronograma das sessões (EVT-175, o mesmo da parte 2) abre no lugar dele, deslizando a altura (`Surgir`,
+      240 ms, sem movimento com "reduzir movimento"), com o título "Sessões" ("Largadas") e um X, "Voltar para um
+      horário só", que fecha o cronograma sem apagar as sessões. A primeira sessão já nasce do início do evento;
+      sem data de início, o lugar diz "Os dias aparecem aqui quando o início tiver data.". O foco vai para o "+"
+      do primeiro dia ao abrir e volta para o botão ao fechar.
+    - **A parte 2 perde a seção Sessões** e abre em "Sobre o evento"; o Continuar diz sempre "Continuar para
+      descrição e venda". O erro das sessões ("Adicione ao menos uma sessão.") passa a contar no Continuar da
+      primeira parte, embaixo do cronograma. A caixa antiga fica comentada em `pages/CriarEvento.tsx`.
+    - **Data e hora são campos de texto com máscara** (`CampoData` e `SeletorDeHora`, compartilhados no
+      Backstage): cursor, seleção e apagar como em qualquer campo; as barras e os dois-pontos entram sozinhos
+      ("29012027" vira 29/01/2027, "2030" vira 20:30) e o celular abre o teclado numérico. A data tem o ícone de
+      calendário à esquerda; tocar no campo abre o calendário do DS, que acompanha o que é digitado, e escolher
+      um dia preenche e fecha. Ano com dois dígitos vira deste século ao sair ("27" é 2027). Data que não existe
+      (31/02/2027) ou incompleta fica com a borda de erro. Na hora, digitar filtra a lista de 15 em 15 minutos
+      pelo começo do horário ("2" mostra 02:00 a 02:45 e 20:00 a 23:45; "20" mostra 20:00 a 20:45); sem nada
+      igual, a lista some e vale o digitado; ao sair, "20" vira 20:00 e "20:3" vira 20:30. Abrir sem digitar
+      mostra a lista inteira rolada até a hora do campo. No cronograma, o Enter confirma o que está escrito. As
+      versões em segmentos ficam no arquivo como `CampoDataEmSegmentos` e `SeletorDeHoraEmSegmentos`.
+      _(pages/CriarEvento.tsx, components/dividir-em-sessoes.tsx, components/periodo-do-evento.tsx,
+      components/cronograma-de-sessoes.tsx, ../components/campos-de-data-e-hora.tsx)_
 
 ### Editar evento (Informações do evento, `/backstage/informacoes-evento`)
 - **EVT-120** Informações do evento é o formulário da criação (os mesmos blocos e campos do tipo do evento), preenchido com o evento em contexto, dentro do evento (rail à esquerda), com "Visão geral" para voltar desde 22/11/2026 (a tela saiu do menu, BKS-07; antes não tinha voltar). O link de compra saiu desta tela em 20/11/2026 (EVT-21 e EVT-22 ficam sem lugar na tela). O banner, fixo ao rolar, gruda abaixo da barra do topo (antes o topo dele sumia sob ela). Título da primeira seção na edição: EVT-156. _(pages/InformacoesEvento.tsx, pages/CriarEvento.tsx, `EditarEvento`)_
@@ -624,6 +656,14 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ## Em aberto
 
+### De 20/12/2026 (EVT-218)
+
+- **Uma data que não existe apaga a hora ao lado**: o período guarda data e hora juntas (`juntar` em
+  `components/periodo-do-evento.tsx`), e a data inválida ou incompleta conta como vazia ao sair do campo. Com os
+  segmentos, só apagar a data fazia isso. Falta decidir se a hora fica guardada à parte até a data voltar.
+- **O cartão do resumo não diz que o evento tem sessões** ("De 20 a 22 de março de 2027"), agora que elas não
+  aparecem mais na parte 2. Falta decidir se o cartão ganha o número de sessões.
+
 ### De 20/12/2026 (EVT-217)
 
 - **Desligar o "Dividir em sessões" na edição descarta as sessões gravadas** ao salvar, sem aviso, como já
@@ -638,9 +678,9 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ### De 20/12/2026 (EVT-216)
 
-- **O cartão do resumo e a frase da ficha dizem o período de jeitos diferentes**: a frase tem o dia da semana e
+- ~~**O cartão do resumo e a frase da ficha dizem o período de jeitos diferentes**: a frase tem o dia da semana e
   "do dia seguinte"; o resumo (`textoDoQuando`) diz "20 de março de 2027, das 22:00 às 03:30", sem dizer que o
-  fim é no outro dia. Falta decidir se o resumo passa a usar a frase.
+  fim é no outro dia. Falta decidir se o resumo passa a usar a frase.~~ A frase saiu em EVT-218.
 - **O nome acessível da busca de local é "Local do evento"**, e o rótulo visível da linha é "Onde". Pela WCAG
   2.5.3, o nome deveria conter o texto visível.
 - ~~**A Data única pré-escolhida** segue o NN/g e o mercado; o GOV.UK recomenda não pré-escolher. Validar com
