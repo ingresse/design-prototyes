@@ -214,7 +214,14 @@ export function AccordionDasAvancadas({ semCaixa = false, ...props }: Parameters
                             ? "rounded-none bg-transparent [&>button]:px-0 [&>button]:hover:bg-transparent [&_[role=region]]:border-t-0 [&_[role=region]]:bg-transparent [&_[role=region]]:px-0"
                             : "bg-primary",
                     )}
-                    trigger={<span className={cx("block py-1 text-lg font-semibold text-primary", !semCaixa && "pl-1 md:pl-2")}>Configurações avançadas</span>}
+                    // Com a linha que diz por que estão fechadas (critique de 20/12/2026, UI-FRM-006): o opcional e raro
+                    // recolhido diz que já vem preenchido. Era só o título.
+                    trigger={
+                        <span className={cx("flex flex-col gap-0.5 py-1 text-left", !semCaixa && "pl-1 md:pl-2")}>
+                            <span className="text-lg font-semibold text-primary">Configurações avançadas</span>
+                            <span className="text-sm text-tertiary">Já vêm preenchidas. Mude só se precisar.</span>
+                        </span>
+                    }
                 >
                     <div className={cx(!semCaixa && "px-1 md:px-2")}>
                         <LinhasDasAvancadas {...props} />

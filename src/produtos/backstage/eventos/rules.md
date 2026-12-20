@@ -684,7 +684,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       apoio no ícone de ajuda e "Mais opções" colado, abrindo os limites por tipo (EVT-178). O rótulo é o da linha.
       Por alguns minutos foi um campo curto com menos e mais, e voltou no mesmo dia (pedido do Victor: "O limite por
       usuário antigo era melhor, porque é uma configuração mais complicada").
-    - **Ingressos à venda**: "Total, com as meias" e "Meias-entradas" lado a lado, curtos, com o Decreto 13.108 no
+    - **Ingressos colocados à venda** (era "Ingressos à venda"; pedido do Victor no mesmo dia): "Total, com as meias" e "Meias-entradas" lado a lado, curtos, com o Decreto 13.108 no
       ícone de ajuda do total. Embaixo das meias, quanto elas são do total ("25% do total"). Só informa: nenhum
       número é sugerido, porque a conta dos 40% é controversa (parecer do Procon-MG) e o teste de 17/12 usou 2.000 de
       8.000.
@@ -708,7 +708,13 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
           de lugar no mesmo tempo e na mesma curva (o `troca` do `Surgir`), e o que vem embaixo anda numa direção só:
           com o "+" sumindo de uma vez a tela pulava, e com a saída atrasada ela passava do ponto e voltava.
     - **A Moeda vai para as Configurações avançadas**, como primeira linha, já em "Real brasileiro (R$)": quase
-      nunca muda. Sem limite nem quantidade, o esportivo fica sem a seção Venda, e a seção Mapa deixa de existir.
+      nunca muda. O título do accordion ganha a linha "Já vêm preenchidas. Mude só se precisar." (UI-FRM-006). Sem limite nem quantidade, o esportivo fica sem a seção Venda, e a seção Mapa deixa de existir.
+    - **Do critique de 20/12/2026** (ingresse-design-critique, aplicado no mesmo dia):
+        - "+ Categoria secundária" entra deslizando quando a principal é escolhida e troca de lugar com o campo no
+          `troca` do `Surgir`; antes surgia e sumia de uma vez e o que vinha embaixo pulava 36 px (UI-VIS-008).
+        - O erro da categoria ("Escolha a categoria do evento.") entra e sai deslizando, como o dos campos do DS.
+        - O editor da descrição na ficha se chama "Descrição", o rótulo que se vê (WCAG 2.5.3); antes o leitor de
+          tela dizia "Como você descreveria seu evento?". Fora da ficha a pergunta continua sendo o rótulo.
     - Fontes: NN/g (simplificar a entrada, reduzir a carga cognitiva), Baymard (largura do campo na medida da
       resposta), `research/2026-11-08-accordion-em-formularios.md` (accordion só para o opcional).
       _(pages/CriarEvento.tsx, components/escolhas-da-ficha.tsx, components/classificacao-indicativa.tsx,
@@ -779,6 +785,13 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ### De 20/12/2026 (EVT-222)
 
+- **A régua da base ainda pede cartão** (critique de 20/12/2026): UI-VIS-019 e UI-FRM-006 dizem que cada seção do
+  formulário é um cartão e que o opcional recolhe no Accordion do DS. A ficha contínua tira o cartão e usa o "+". Vale
+  a decisão do Victor; a régua muda pelo PR em `ingresse/ingresse-design-skills`
+  (`skills/ingresse-design/references/formularios.md`, "Um nível de contêiner"), que ainda não foi aberto.
+- **Hipótese sem dado: o que fica atrás do "+" é raro.** Programa de membros, mapa do lugar e categoria secundária
+  ficam escondidos porque se supõe que poucos eventos os usam. Para confirmar: a parte dos eventos criados nos
+  últimos 12 meses que tem cada um, no banco. Se algum passar de metade, ele volta a ficar à vista.
 - **Os atalhos de tag seguem o catálogo, não o uso**: o pedido era "as mais usadas na categoria", mas o protótipo
   não sabe quantos eventos usam cada tag. Falta o dado do banco.
 - **O Limite por usuário pode vir preenchido com o do último evento da organização?** Pergunta de negócio sem

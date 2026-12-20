@@ -1839,7 +1839,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             <div id="campo-sobre" className="flex flex-col gap-1.5" data-erro={erros.descricao ? "" : undefined}>
                 <DescricaoRica
                     key={versaoDoRascunho}
-                    label="Como você descreveria seu evento?"
+                    // Na ficha, o nome do editor é o rótulo da linha, "Descrição" (critique de 20/12/2026, WCAG 2.5.3):
+                    // quem fala com o computador diz o que vê. Fora dela, a pergunta continua sendo o rótulo.
+                    label={naFicha ? "Descrição" : "Como você descreveria seu evento?"}
                 ocultarLabel={naFicha}
                     valor={f.descricao}
                     onChange={(html) => {
@@ -2697,12 +2699,16 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                             isDisabled={esperando.categoria}
                                                             isInvalid={!esperando.categoria && !!erros.categoria}
                                                         />
-                                                        {erros.categoria && !esperando.categoria && <p className="text-sm text-error-primary">{erros.categoria}</p>}
+                                                        {/* O erro entra deslizando, como o dos campos do DS (critique de 20/12/2026, UI-VIS-008). Era
+                                                            `{erros.categoria && !esperando.categoria && <p …>{erros.categoria}</p>}`. */}
+                                                        <Surgir visivel={!!erros.categoria && !esperando.categoria} gap={6}>
+                                                            <p className="text-sm text-error-primary">{erros.categoria}</p>
+                                                        </Surgir>
                                                     </div>
                                                 </CampoSugerindo>
                                                 {/* A secundária é opcional e rara: fica atrás do "+" e abre como lista, para não repetir as dez
                                                     pílulas embaixo das primeiras. */}
-                                                <Surgir visivel={secundariaAberta} gap={16}>
+                                                <Surgir visivel={secundariaAberta} gap={16} troca>
                                                     <div id="campo-secundaria" className="sm:max-w-xs">
                                                         <CampoSugerindo rotulo="Categoria secundária (Opcional)" texto="Vendo se cabe uma segunda categoria…" sugerindo={esperando.subcategoria}>
                                                             <CampoSelect
@@ -2723,11 +2729,16 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                         </CampoSugerindo>
                                                     </div>
                                                 </Surgir>
-                                                {!secundariaAberta && f.categoriaId && (
-                                                    <Button size="sm" color="link-gray" iconLeading={Plus} onClick={() => abrir("secundaria", "#campo-secundaria button")} className="self-start">
-                                                        Categoria secundária
-                                                    </Button>
-                                                )}
+                                                {/* O "+" entra deslizando quando a principal é escolhida e troca de lugar com o campo
+                                                    (critique de 20/12/2026, UI-VIS-008): antes ele surgia e sumia de uma vez, e o que vinha
+                                                    embaixo pulava 36 px. Era `{!secundariaAberta && f.categoriaId && (<Button …/>)}`. */}
+                                                <Surgir visivel={!secundariaAberta && !!f.categoriaId} gap={16} troca>
+                                                    <div className="flex">
+                                                        <Button size="sm" color="link-gray" iconLeading={Plus} onClick={() => abrir("secundaria", "#campo-secundaria button")}>
+                                                            Categoria secundária
+                                                        </Button>
+                                                    </div>
+                                                </Surgir>
                                             </LinhaDaFicha>
                                         )}
 
@@ -2861,7 +2872,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             )}
 
                                             {comQuantidade(f.tipo) && (
-                                                <LinhaDaFicha solta icone={Ticket01} rotulo="Ingressos à venda" id="rotulo-ingressos" grupo>
+                                                <LinhaDaFicha solta icone={Ticket01} rotulo="Ingressos colocados à venda" id="rotulo-ingressos" grupo>
+                                                    {/* "Colocados à venda", as palavras do Decreto 13.108 (pedido do Victor no mesmo dia). Era "Ingressos à venda". */}
                                                     <div className="flex flex-wrap items-start gap-4">
                                                         <div id="campo-quantidade" data-erro={erros.quantidade ? "" : undefined} className="w-40">
                                                             <Input
