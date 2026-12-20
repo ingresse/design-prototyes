@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Label } from "@/components/base/input/label";
 import { cx } from "@/utils/cx";
@@ -35,6 +35,7 @@ export function CampoSugerindo({
     ocultarRotulo = false,
     texto,
     sugerindo,
+    linhasDe,
     children,
 }: {
     id?: string;
@@ -43,24 +44,50 @@ export function CampoSugerindo({
     ocultarRotulo?: boolean;
     texto: string;
     sugerindo: boolean;
+    /**
+     * Seletor dos itens de um campo que quebra em linhas (as pílulas da categoria). Com ele, o skeleton cobre cada
+     * linha de itens, do primeiro ao último, e não a caixa inteira: a sobra à direita da última pílula fica de fora
+     * (20/12/2026, pedido do Victor: "no caso da categoria o efeito pegue linha por linha para não cobrir partes sem
+     * categorias").
+     */
+    linhasDe?: string;
     children: ReactNode;
 }) {
+    const caixa = useRef<HTMLDivElement>(null);
+    const { linhas, largura } = useLinhas(caixa, linhasDe, sugerindo);
     return (
         <div id={id} className="flex min-w-0 flex-col gap-1.5">
             {!ocultarRotulo && <Label>{rotulo}</Label>}
-            <div className="relative rounded-lg">
+            <div ref={caixa} className="relative rounded-lg">
                 {children}
                 <AnimatePresence>
                     {sugerindo && (
                         <motion.div
                             aria-hidden="true"
-                            className="campo-sugerindo-esqueleto pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
+                            className={cx(
+                                "pointer-events-none absolute inset-0",
+                                !linhasDe && "campo-sugerindo-esqueleto overflow-hidden rounded-lg",
+                            )}
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
                             transition={{ duration: emSegundos(DURACAO.base), ease: CURVA.entrada }}
                         >
-                            <BrilhoNoCompasso />
+                            {linhasDe ? (
+                                linhas.map((l) => (
+                                    <div
+                                        key={l.y}
+                                        className="campo-sugerindo-esqueleto absolute overflow-hidden rounded-lg"
+                                        style={{ left: l.x, top: l.y, width: l.largura, height: l.altura }}
+                                    >
+                                        {/* O brilho anda na largura do campo inteiro, não na da linha: assim ele passa
+                                            pelas linhas e pelos outros campos no mesmo lugar. */}
+                                        <BrilhoNoCompasso inicio={-l.x} largura={largura} />
+                                    </div>
+                                ))
+                            ) : (
+                                <BrilhoNoCompasso />
+                            )}
                         </motion.div>
                     )}
                 </AnimatePresence>
@@ -82,9 +109,59 @@ const VOLTA_DO_BRILHO_MS = 1600;
  * andava na sua hora. Com o atraso negativo contado do relógio da página, todos passam juntos, como uma luz só
  * atravessando o formulário.
  */
-function BrilhoNoCompasso() {
+function BrilhoNoCompasso({ inicio, largura }: { inicio?: number; largura?: number }) {
     const [atraso] = useState(() => -(Number(document.timeline?.currentTime ?? performance.now()) % VOLTA_DO_BRILHO_MS));
-    return <span className="campo-sugerindo-brilho absolute inset-0 motion-reduce:hidden" style={{ animationDelay: `${atraso}ms` }} />;
+    const naLinha = largura !== undefined;
+    return (
+        <span
+            className={cx("campo-sugerindo-brilho absolute motion-reduce:hidden", naLinha ? "inset-y-0" : "inset-0")}
+            style={{ animationDelay: `${atraso}ms`, ...(naLinha ? { left: inicio, width: largura } : {}) }}
+        />
+    );
+}
+
+interface Linha {
+    x: number;
+    y: number;
+    largura: number;
+    altura: number;
+}
+
+/**
+ * As linhas dos itens dentro da caixa, medidas enquanto o skeleton está à vista: os itens com o mesmo topo são uma
+ * linha, do primeiro ao último. Mede de novo quando a caixa muda de largura (as pílulas quebram em outro lugar).
+ */
+function useLinhas(caixa: RefObject<HTMLDivElement | null>, seletor: string | undefined, ativo: boolean) {
+    const [medida, setMedida] = useState<{ linhas: Linha[]; largura: number }>({ linhas: [], largura: 0 });
+    useLayoutEffect(() => {
+        const raiz = caixa.current;
+        if (!seletor || !ativo || !raiz) return;
+        const medir = () => {
+            const base = raiz.getBoundingClientRect();
+            const porTopo = new Map<number, Linha>();
+            for (const item of raiz.querySelectorAll<HTMLElement>(seletor)) {
+                const r = item.getBoundingClientRect();
+                const y = Math.round(r.top - base.top);
+                const x = r.left - base.left;
+                const fim = r.right - base.left;
+                const linha = porTopo.get(y);
+                if (!linha) {
+                    porTopo.set(y, { x, y, largura: fim - x, altura: r.height });
+                    continue;
+                }
+                const comeco = Math.min(linha.x, x);
+                linha.largura = Math.max(linha.x + linha.largura, fim) - comeco;
+                linha.x = comeco;
+                linha.altura = Math.max(linha.altura, r.height);
+            }
+            setMedida({ linhas: [...porTopo.values()], largura: base.width });
+        };
+        medir();
+        const observador = new ResizeObserver(medir);
+        observador.observe(raiz);
+        return () => observador.disconnect();
+    }, [caixa, seletor, ativo]);
+    return medida;
 }
 
 /** A borda que anda no contorno do campo (EVT-189), trocada pelo skeleton em 20/12/2026. Sem uso. */

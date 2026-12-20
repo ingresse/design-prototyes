@@ -2694,7 +2694,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
 
                                         {comCategoria(f.tipo) && (
                                             <LinhaDaFicha solta icone={Tag01} rotulo="Categoria" id="rotulo-categoria">
-                                                <CampoSugerindo id="campo-categoria" rotulo="Categoria" ocultarRotulo texto="Encontrando a categoria ideal…" sugerindo={esperando.categoria}>
+                                                <CampoSugerindo id="campo-categoria" rotulo="Categoria" ocultarRotulo texto="Encontrando a categoria ideal…" sugerindo={esperando.categoria} linhasDe='[role="radiogroup"] > *'>
                                                     <div data-erro={erros.categoria && !esperando.categoria ? "" : undefined} className="flex flex-col gap-1.5">
                                                         <PilulasDeEscolha
                                                             rotulo="Categoria principal"
