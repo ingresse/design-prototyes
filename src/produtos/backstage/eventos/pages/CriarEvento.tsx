@@ -13,7 +13,30 @@ import {
     TextArea as AriaTextArea,
     TextField as AriaTextField,
 } from "react-aria-components";
-import { ArrowRight, AtSign, Calendar, CheckCircle, ChevronDown, ChevronRight, Clock, LinkExternal01, Loading01, MagicWand02, MarkerPin01, MarkerPin02, XClose, Plus } from "@untitledui/icons";
+import {
+    AlignLeft,
+    ArrowRight,
+    AtSign,
+    Calendar,
+    CheckCircle,
+    ChevronDown,
+    ChevronRight,
+    Clock,
+    LinkExternal01,
+    Loading01,
+    MagicWand02,
+    Map01,
+    MarkerPin01,
+    MarkerPin02,
+    MusicNote01,
+    Plus,
+    ShoppingCart01,
+    Stars02,
+    Tag01,
+    Ticket01,
+    UserCheck01,
+    XClose,
+} from "@untitledui/icons";
 import { AlertFloating } from "@/components/application/alerts/alerts";
 import { Tab, TabList, Tabs } from "@/components/application/tabs/tabs";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
@@ -39,7 +62,8 @@ import { DividirEmSessoes } from "../components/dividir-em-sessoes";
 import { useOrganizacaoAtual } from "../../organizacoes/data/organizacao-atual";
 import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
 import { CampoDeParticulas } from "../../components/campo-de-particulas";
-import { AccordionDasAvancadas } from "../components/configuracoes-avancadas-do-evento";
+import { AccordionDasAvancadas, LinhaDeConfiguracao } from "../components/configuracoes-avancadas-do-evento";
+import { CampoDeQuantidade, EscolhaDeIdade, PilulasDeEscolha } from "../components/escolhas-da-ficha";
 import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
 import { CURVA, CURVA_CSS, DURACAO, Surgir, TextoQueTroca, emSegundos, useTransicao } from "../components/movimento";
 import { ResumoDaAbertura, textoDoQuando } from "../components/resumo-da-abertura";
@@ -285,6 +309,12 @@ const CATEGORIA_DO_TIPO: Record<TipoDeEvento, string> = { dia: "", continuo: "fe
  * das duas partes continua aqui; `true` volta com ele.
  */
 const EM_DUAS_PARTES = false;
+
+/**
+ * Ficha contínua (EVT-222, 20/12/2026): Sobre o evento e Venda em linhas da ficha, sem cartão e sem divisor, com o
+ * opcional atrás de um "+" e a moeda nas configurações avançadas. Desligada, volta o desenho em cartões de EVT-199.
+ */
+const FICHA_CONTINUA = true;
 
 /** Quanto o fim da abertura precisa subir além da dobra para ela se recolher no cartão (EVT-213). */
 const MARGEM_PARA_RECOLHER = 120;
@@ -796,6 +826,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // Subcategoria: "Nenhuma" para voltar atrás e a mesma lista, sem a principal (EVT-172, EVT-189).
     const opcoesDeSubcategoria: Opcao[] = [NENHUMA_SUBCATEGORIA, ...opcoesDeCategoria.filter((c) => c.id !== f.categoriaId)];
     const [maisLimites, setMaisLimites] = useState(() => Object.values(inicial.limitesPorTipo).some(Boolean));
+    // O que a pessoa abriu pelo "+" na ficha contínua (EVT-222).
+    const [abertos, setAbertos] = useState({ secundaria: false, instagram: false, programa: false, mapa: false });
     const meiasAcimaDoTotal = inteiroPositivo(f.quantidadeTotal) && /^\d+$/.test(f.quantidadeMeias) && Number(f.quantidadeMeias) > Number(f.quantidadeTotal);
     // Trocar o formato leva os dias escolhidos junto: do período para o recorrente e de volta (EVT-171).
     const trocarFormato = (formato: Formulario["formato"]) =>
@@ -1737,10 +1769,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const erroDaRegra = ehRecorrente(f) ? erroDoFormulario(f) : null;
 
     // Instagram do evento, opcional (EVT-168): embaixo do banner no desktop; no fim de "Sobre o evento" abaixo dele.
-    const campoInstagram = (
-        <div id="campo-instagram" data-erro={erros.instagram ? "" : undefined}>
+    // Na ficha contínua (EVT-222) o rótulo é o da linha, e o campo fica na largura de um @perfil.
+    const campoDoInstagram = (naFicha: boolean) => (
+        <div id="campo-instagram" data-erro={erros.instagram ? "" : undefined} className={naFicha ? "sm:max-w-sm" : undefined}>
             <Input
-                label="Instagram do evento (Opcional)"
+                label={naFicha ? undefined : "Instagram do evento (Opcional)"}
+                aria-label={naFicha ? "Instagram do evento" : undefined}
                 icon={AtSign}
                 autoComplete="off"
                 value={f.instagram}
@@ -1751,6 +1785,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             />
         </div>
     );
+    const campoInstagram = campoDoInstagram(false);
 
     const carregando = opcoes.status === "carregando";
     const listaVazia = carregando ? "Carregando…" : "Selecione";
@@ -1789,6 +1824,116 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 {(item) => <MultiSelect.Item id={item.id} label={item.label} selectionIndicator="checkbox" selectionIndicatorAlign="left" />}
             </MultiSelect>
         </div>
+    );
+
+    // A descrição com o aprimorar embaixo, no cartão (EVT-204) ou na linha da ficha (EVT-222), onde o rótulo é o da linha.
+    const campoDescricao = (naFicha: boolean) => (
+            <div id="campo-sobre" className="flex flex-col gap-1.5" data-erro={erros.descricao ? "" : undefined}>
+                <DescricaoRica
+                    key={versaoDoRascunho}
+                    label="Como você descreveria seu evento?"
+                ocultarLabel={naFicha}
+                    valor={f.descricao}
+                    onChange={(html) => {
+                        setF((a) => ({ ...a, descricao: html }));
+                        // O editor avisa ao montar de novo, com o mesmo texto normalizado: só mexida de verdade apaga a dica.
+                        if (textoCorrido(html) !== textoCorrido(ultimoRascunho.current ?? "")) setTextoGerado(false);
+                        // Texto novo é outro assunto: o aviso de que o aprimorar falhou não fica pendurado nele.
+                        if (aprimorarFalhou) setAprimorarFalhou(false);
+                    }}
+                    modelo={<ModeloDaDescricao tipo={f.tipo} />}
+                    erro={erros.descricao}
+                    ocupado={!!etapaDoRascunho}
+                    sobreACaixa={<AvisoDoRascunho etapa={etapaDoRascunho} />}
+                    revelar={versaoDoRascunho > 0}
+                />
+                {/* Embaixo da caixa, fora do texto: no canto de dentro o botão cobriria a última linha e a alça
+                    de redimensionar. À esquerda, o que aconteceu com o texto; à direita, o botão. */}
+                <div className="flex items-start justify-between gap-3">
+                    <p className="text-sm text-tertiary">
+                        {/* Só o que aconteceu com o texto. O convite para escrever saiu (EVT-212): o
+                            botão desabilitado ao lado já diz que falta escrever, e a frase enchia a
+                            linha com o óbvio em todo evento novo. */}
+                        {aprimorarFalhou
+                            ? "Não deu para aprimorar agora. Seu texto continua como estava."
+                            : textoGerado && !erros.descricao
+                              ? "Aprimorado com o que você escreveu. Edite à vontade."
+                              : null}
+                    </p>
+                    <div className="flex shrink-0 items-center gap-1">
+                        {textoGerado && !aprimorarFalhou && antesDoRascunho.current !== null && (
+                            <Button size="sm" color="link-gray" onClick={voltarAoQueEscrevi}>
+                                Voltar ao que escrevi
+                            </Button>
+                        )}
+                        <Button
+                            size="sm"
+                            color="link-gray"
+                            iconLeading={MagicWand02}
+                            onClick={() => void aprimorarDescricao()}
+                            isDisabled={!descricaoEmTexto.trim() || !!etapaDoRascunho}
+                        >
+                            {textoGerado ? "Aprimorar de novo" : "Aprimorar descrição"}
+                        </Button>
+                    </div>
+                </div>
+            </div>
+    );
+
+    // Ficha contínua (EVT-222): o opcional abre pelo "+". Com valor, o campo já nasce aberto: a edição, o rascunho e a
+    // leitura automática mostram o que têm, e campo com erro não fica escondido.
+    // A secundária não abre só porque a leitura está procurando: na edição a leitura roda ao abrir, e o campo abria e
+    // fechava sem a pessoa fazer nada. Abre quando a leitura a preenche.
+    const secundariaAberta = abertos.secundaria || !!f.subcategoriaId;
+    const instagramAberto = abertos.instagram || !!f.instagram || !!erros.instagram;
+    const programaAberto = abertos.programa || f.programasMembrosIds.length > 0;
+    const mapaAberto = abertos.mapa || !!f.mapaImagem || !!f.mapaId || !!erros.mapa;
+    // Esportivo não tem limite nem quantidade: fica sem a Venda.
+    const temVenda = comLimite(f.tipo) || comQuantidade(f.tipo);
+    const abrir = (qual: keyof typeof abertos, foco: string) => {
+        setAbertos((a) => ({ ...a, [qual]: true }));
+        // O foco vai para o campo que abriu, e não se perde com o botão que sumiu.
+        requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(foco)?.focus({ preventScroll: true })));
+    };
+    // Quanto do total as meias são: só informa (EVT-222). Sem sugestão de número: a regra dos 40% é controversa (parecer
+    // do Procon-MG) e o teste de 17/12 usou 2.000 de 8.000.
+    const parteDasMeias =
+        inteiroPositivo(f.quantidadeTotal) && /^\d+$/.test(f.quantidadeMeias) && Number(f.quantidadeMeias) > 0 && !meiasAcimaDoTotal
+            ? `${new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 }).format(Number(f.quantidadeMeias) / Number(f.quantidadeTotal))} do total`
+            : undefined;
+    // Na ficha as linhas se separam pelo próprio respiro (`py-4`), e não por `gap`: ele vai dentro do que desliza.
+    const linhaDoMapa = (
+        <Surgir visivel={mapaAberto}>
+            <div className="py-4">
+            <LinhaDaFicha solta icone={Map01} rotulo="Mapa do lugar (Opcional)" id="rotulo-mapa">
+                <div id="campo-mapa" data-erro={erros.mapa ? "" : undefined}>
+                    <CampoDoMapa
+                        tipo={f.mapaTipo}
+                        imagem={f.mapaImagem}
+                        mapaId={f.mapaId}
+                        mapas={mapasDaOrg}
+                        carregando={carregando}
+                        erro={erros.mapa}
+                        onTipo={(v) => set("mapaTipo", v)}
+                        onImagem={(img) => set("mapaImagem", img)}
+                        onMapa={(v) => set("mapaId", v)}
+                    />
+                </div>
+            </LinhaDaFicha>
+            </div>
+        </Surgir>
+    );
+    const botaoDoMapa = (
+        <Button
+            size="sm"
+            color="link-gray"
+            iconLeading={Plus}
+            aria-label="Adicionar o mapa do lugar"
+            onClick={() => abrir("mapa", "#campo-mapa button, #campo-mapa input")}
+            className="self-start"
+        >
+            Mapa do lugar
+        </Button>
     );
 
     const conteudoDoLayout = editando
@@ -2181,7 +2326,32 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             diz quem vê os ingressos, não quem é o evento, e a primeira parte ficou com o que o define. No
                             esportivo continua aqui; no futebol, com os times.
                         {f.tipo !== "futebol" && <Grade>{campoProgramaDeMembros}</Grade>} */}
-                        {f.tipo === "esportivo" && <Grade>{campoProgramaDeMembros}</Grade>}
+                        {/* Na ficha contínua (EVT-222) o programa volta para debaixo do nome também no entretenimento (pedido do
+                            Victor em 20/12/2026: "Programa de membros depois do nome em entretenimento"), atrás de um "+", como
+                            os outros opcionais; no esportivo, o mesmo "+", para o mesmo campo não ter dois jeitos. */}
+                        {FICHA_CONTINUA ? (
+                            f.tipo !== "futebol" && (
+                                <>
+                                    <Surgir visivel={programaAberto} gap={32}>
+                                        <div className="sm:max-w-sm">{campoProgramaDeMembros}</div>
+                                    </Surgir>
+                                    {!programaAberto && (
+                                        <Button
+                                            size="sm"
+                                            color="link-gray"
+                                            iconLeading={Plus}
+                                            aria-label="Adicionar programa de membros"
+                                            onClick={() => abrir("programa", "#campo-programa button.w-full")}
+                                            className="self-start"
+                                        >
+                                            Programa de membros
+                                        </Button>
+                                    )}
+                                </>
+                            )
+                        ) : (
+                            f.tipo === "esportivo" && <Grade>{campoProgramaDeMembros}</Grade>
+                        )}
 
 {/* A ficha do evento (EVT-216, pedido do Victor em 20/12/2026: "a forma como os campos aparecem e estão dispostos
                             não me agrada"): Onde, Datas e Quando num cartão só, uma linha para cada, separadas por divisor, com
@@ -2243,7 +2413,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             tirando o padding"): as linhas ficam soltas na página, só com o divisor entre elas, e alinhadas ao
                             nome. Era
                             `className="flex flex-col divide-y divide-secondary rounded-2xl bg-primary px-5 ring-1 ring-secondary md:px-6"`. */}
-                        <div className="flex flex-col divide-y divide-secondary">
+                        {/* Sem divisor na ficha contínua (EVT-222): as linhas se agrupam pelo espaço. */}
+                        <div className={cx("flex flex-col", !FICHA_CONTINUA && "divide-y divide-secondary")}>
                             {/* O código SEFAZ voltou para o lado do local no mesmo dia (pedido do Victor: "gostava no estilo
                                 anterior, em que o código SEFAZ ficava do lado do campo"): a linha fica mais baixa, e o rótulo
                                 dele mora na linha do "Onde". Continua sendo o local que faz a pergunta existir (EVT-202). */}
@@ -2265,6 +2436,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 <div id="campo-local" data-erro={erros.local ? "" : undefined} style={f.local ? { viewTransitionName: "abertura-local" } : undefined}>
                                     <CampoLocal valor={f.local} onChange={(v) => set("local", v)} erro={erros.local} />
                                 </div>
+                                {/* O mapa é do lugar, então mora perto do Onde (EVT-222, pedido do Victor em 20/12/2026: "mapa
+                                    vira 'mapa do lugar' perto do onde"). Antes era a seção Mapa, depois da Venda. */}
+                                {FICHA_CONTINUA && !mapaAberto && botaoDoMapa}
                                 {/* O código SEFAZ embaixo do local, e não ao lado (EVT-216): ao lado ele espremia o endereço e
                                     pedia um ajuste de altura para os dois rótulos se alinharem. Continua sendo o local que
                                     faz a pergunta existir (EVT-202).
@@ -2276,6 +2450,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     empilhado
                                 /> */}
                             </LinhaDaFicha>
+                            {FICHA_CONTINUA && linhaDoMapa}
                             {/* A linha Datas saiu em EVT-217 (20/12/2026, pedido do Victor): um dia ou vários, qualquer evento
                                 pode ter sessões, então a escolha entre Data única, Datas específicas e Temporada não dizia
                                 nada que o Quando e o "Dividir em sessões" não digam. Volta quando o recorrente voltar, com
@@ -2355,10 +2530,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         Continuar. Antes (EVT-213) ela nascia com o nome e o tipo ditos, depois da dobra:
                     <Surgir visivel={parte2Visivel} gap={32} className="relative min-w-0 lg:col-start-1 lg:row-start-2"> */}
                     {mostrarParte2 && (
-                    <div className="relative min-w-0 lg:col-start-1 lg:row-start-2">
+                    // Na ficha contínua (EVT-222), os 48 px entre as seções também separam a ficha do Sobre o evento.
+                    <div className={cx("relative min-w-0 lg:col-start-1 lg:row-start-2", FICHA_CONTINUA && "mt-4")}>
                       {/* Na troca de tela, a parte 2 sobe aparecendo, e desce sumindo na volta. É ela que recebe o foco
                           depois do Continuar. */}
-                      <div ref={parte2Ref} tabIndex={-1} role="region" aria-label="Detalhes do evento" className="flex min-w-0 flex-col gap-8 outline-hidden" style={{ viewTransitionName: "parte-2" }}>
+                      <div ref={parte2Ref} tabIndex={-1} role="region" aria-label="Detalhes do evento" className={cx("flex min-w-0 flex-col outline-hidden", FICHA_CONTINUA ? "gap-12" : "gap-8")} style={{ viewTransitionName: "parte-2" }}>
                         {/* O Quando subiu para a primeira parte em 20/12/2026 (EVT-215), logo abaixo de como serão as datas
                             (o miolo dele é o `campoQuando`). O "Dividir em sessões" que ficava embaixo dos horários saiu no
                             mesmo dia: repetia o cartão "Datas específicas", o mesmo estado dito de dois lugares, e com o
@@ -2408,6 +2584,207 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             </Secao>
                         </Surgir> */}
 
+                        {FICHA_CONTINUA ? (
+                            <>
+                                {/* Ficha contínua (EVT-222, 20/12/2026, pedido do Victor: o Onde e o Quando têm "visuais muito
+                                    melhores que o restante, que parece um formulário extenso e cansativo de responder"). O resto da
+                                    criação vira linhas da ficha, sem cartão e sem divisor, com os mesmos dados: escolha curta à vista
+                                    em vez de lista (NN/g), campo na largura da resposta (Baymard) e o opcional atrás de um "+". O
+                                    desenho de antes continua no outro lado deste ternário, com FICHA_CONTINUA desligada. */}
+                                <Secao titulo="Sobre o evento" cartao={false}>
+                                    <div className="flex flex-col gap-8">
+                                        <LinhaDaFicha solta icone={UserCheck01} rotulo="Idade mínima" id="rotulo-idade">
+                                            <EscolhaDeIdade valor={f.idadeMinima} onChange={(v) => set("idadeMinima", v)} rotuladoPor="rotulo-idade" />
+                                        </LinhaDaFicha>
+
+                                        {comCategoria(f.tipo) && (
+                                            <LinhaDaFicha solta icone={Tag01} rotulo="Categoria" id="rotulo-categoria">
+                                                <CampoSugerindo id="campo-categoria" rotulo="Categoria" ocultarRotulo texto="Encontrando a categoria ideal…" sugerindo={esperando.categoria}>
+                                                    <div data-erro={erros.categoria && !esperando.categoria ? "" : undefined} className="flex flex-col gap-1.5">
+                                                        <PilulasDeEscolha
+                                                            rotulo="Categoria principal"
+                                                            opcoes={opcoesDeCategoria}
+                                                            valor={f.categoriaId}
+                                                            // Trocar a principal pela que estava na secundária deixaria a mesma categoria duas vezes: a secundária sai.
+                                                            onChange={(v) => setF((a) => ({ ...a, categoriaId: v, subcategoriaId: a.subcategoriaId === v ? "" : a.subcategoriaId }))}
+                                                            isDisabled={esperando.categoria}
+                                                            isInvalid={!esperando.categoria && !!erros.categoria}
+                                                        />
+                                                        {erros.categoria && !esperando.categoria && <p className="text-sm text-error-primary">{erros.categoria}</p>}
+                                                    </div>
+                                                </CampoSugerindo>
+                                                {/* A secundária é opcional e rara: fica atrás do "+" e abre como lista, para não repetir as dez
+                                                    pílulas embaixo das primeiras. */}
+                                                <Surgir visivel={secundariaAberta} gap={16}>
+                                                    <div id="campo-secundaria" className="sm:max-w-xs">
+                                                        <CampoSugerindo rotulo="Categoria secundária (Opcional)" texto="Vendo se cabe uma segunda categoria…" sugerindo={esperando.subcategoria}>
+                                                            <CampoSelect
+                                                                label="Categoria secundária (Opcional)"
+                                                                ocultarLabel
+                                                                opcoes={opcoesDeSubcategoria}
+                                                                valor={f.subcategoriaId}
+                                                                onChange={(v) => set("subcategoriaId", v === NENHUMA_SUBCATEGORIA.id ? "" : v)}
+                                                                placeholder={
+                                                                    esperando.subcategoria
+                                                                        ? "Vendo se cabe uma segunda categoria…"
+                                                                        : f.categoriaId
+                                                                          ? "Escolha a secundária"
+                                                                          : "Escolha a principal primeiro"
+                                                                }
+                                                                isDisabled={!f.categoriaId || esperando.subcategoria}
+                                                            />
+                                                        </CampoSugerindo>
+                                                    </div>
+                                                </Surgir>
+                                                {!secundariaAberta && f.categoriaId && (
+                                                    <Button size="sm" color="link-gray" iconLeading={Plus} onClick={() => abrir("secundaria", "#campo-secundaria button")} className="self-start">
+                                                        Categoria secundária
+                                                    </Button>
+                                                )}
+                                            </LinhaDaFicha>
+                                        )}
+
+                                        {/* Gênero e o que o público vai viver: a busca continua, e embaixo dela as primeiras que cabem no
+                                            evento, para escolher num toque. */}
+                                        {f.tipo === "show" && (
+                                            <>
+                                                <LinhaDaFicha solta icone={MusicNote01} rotulo="Gênero musical (Opcional)" id="rotulo-genero">
+                                                    <CampoSugerindo rotulo="Gênero musical (Opcional)" ocultarRotulo texto="Descobrindo o que vai tocar…" sugerindo={esperando.genero}>
+                                                        <CampoDeTags
+                                                            rotulo="Gênero musical (Opcional)"
+                                                            grupos={["genero"]}
+                                                            placeholder={esperando.genero ? "Descobrindo o que vai tocar…" : "Busque o gênero"}
+                                                            vazio="Nenhum gênero com esse nome."
+                                                            isDisabled={esperando.genero}
+                                                            atalhos
+                                                            categoria={f.categoriaId}
+                                                            {...propsDasTags}
+                                                        />
+                                                    </CampoSugerindo>
+                                                </LinhaDaFicha>
+                                                <LinhaDaFicha solta icone={Stars02} rotulo="O que o público vai viver (Opcional)" id="rotulo-vivido">
+                                                    <CampoSugerindo rotulo="O que o público vai viver (Opcional)" ocultarRotulo texto="Vendo o que o público vai viver…" sugerindo={esperando.vivido}>
+                                                        <CampoDeTags
+                                                            rotulo="O que o público vai viver (Opcional)"
+                                                            grupos={["ocasiao", "sazonal", "comodidade"]}
+                                                            placeholder={esperando.vivido ? "Vendo o que o público vai viver…" : "Busque o que o evento tem"}
+                                                            vazio="Nada com esse nome."
+                                                            isDisabled={esperando.vivido}
+                                                            atalhos
+                                                            categoria={f.categoriaId}
+                                                            {...propsDasTags}
+                                                        />
+                                                    </CampoSugerindo>
+                                                </LinhaDaFicha>
+                                            </>
+                                        )}
+
+                                        <LinhaDaFicha solta icone={AlignLeft} rotulo="Descrição" id="rotulo-descricao">
+                                            {campoDescricao(true)}
+                                        </LinhaDaFicha>
+
+                                        <Surgir visivel={instagramAberto} gap={32}>
+                                            <LinhaDaFicha solta icone={AtSign} rotulo="Instagram (Opcional)" id="rotulo-instagram">
+                                                {campoDoInstagram(true)}
+                                            </LinhaDaFicha>
+                                        </Surgir>
+                                        {!instagramAberto && (
+                                            <div className="flex flex-wrap gap-x-6 gap-y-2 sm:pl-8">
+                                                <Button size="sm" color="link-gray" iconLeading={Plus} aria-label="Adicionar o Instagram do evento" onClick={() => abrir("instagram", "#campo-instagram input")}>
+                                                    Instagram
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </div>
+                                </Secao>
+
+                                {/* Venda: o limite em cima e as quantidades do Decreto 13.108 depois, como decidido com a Viviane
+                                    (EVT-199). A moeda foi para as configurações avançadas: vem em real e quase nunca muda. */}
+                                {temVenda && (
+                                    <Secao titulo="Venda" cartao={false}>
+                                        <div className="flex flex-col gap-8">
+                                            {comLimite(f.tipo) && (
+                                                <LinhaDaFicha solta icone={ShoppingCart01} rotulo="Limite por usuário" id="rotulo-limite">
+                                                    <div id="campo-limite" data-erro={erros.limite ? "" : undefined} className="flex flex-wrap items-start gap-x-4 gap-y-2">
+                                                        <CampoDeQuantidade
+                                                            rotulo="Limite por usuário"
+                                                            ocultarRotulo
+                                                            valor={f.limitePorUsuario}
+                                                            onChange={(v) => set("limitePorUsuario", v)}
+                                                            erro={erros.limite}
+                                                        />
+                                                        <Button
+                                                            size="sm"
+                                                            color="link-gray"
+                                                            aria-expanded={maisLimites}
+                                                            onClick={() => setMaisLimites((v) => !v)}
+                                                            iconTrailing={<ChevronDown data-icon className={cx("size-4 transition duration-150 ease-out", maisLimites && "rotate-180")} />}
+                                                            className="h-10"
+                                                        >
+                                                            Mais opções
+                                                        </Button>
+                                                    </div>
+                                                    {/* "Mais opções": os limites por tipo de ingresso, no lugar; vazio segue o limite geral (EVT-178). */}
+                                                    <Surgir visivel={maisLimites} gap={16}>
+                                                        <div className="flex flex-col gap-2">
+                                                            <div className="grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
+                                                                {TIPOS_DE_LIMITE.filter((x) => !x.soFutebol || f.tipo === "futebol").map((x) => (
+                                                                    <Input
+                                                                        key={x.id}
+                                                                        label={`${x.label} (Opcional)`}
+                                                                        inputMode="numeric"
+                                                                        autoComplete="off"
+                                                                        value={f.limitesPorTipo[x.id] ?? ""}
+                                                                        onChange={(v) => setF((a) => ({ ...a, limitesPorTipo: { ...a.limitesPorTipo, [x.id]: v.replace(/\D/g, "") } }))}
+                                                                        placeholder={f.limitePorUsuario || "Geral"}
+                                                                    />
+                                                                ))}
+                                                            </div>
+                                                            <p className="text-sm text-tertiary">Vazio segue o limite por usuário.</p>
+                                                        </div>
+                                                    </Surgir>
+                                                </LinhaDaFicha>
+                                            )}
+
+                                            {comQuantidade(f.tipo) && (
+                                                <LinhaDaFicha solta icone={Ticket01} rotulo="Ingressos à venda" id="rotulo-ingressos" grupo>
+                                                    <div className="flex flex-wrap items-start gap-4">
+                                                        <div id="campo-quantidade" data-erro={erros.quantidade ? "" : undefined} className="w-40">
+                                                            <Input
+                                                                label="Total, com as meias"
+                                                                tooltip="O Decreto 13.108 obriga a mostrar na página do evento quantos ingressos foram colocados à venda e quantos são meia-entrada."
+                                                                inputMode="numeric"
+                                                                autoComplete="off"
+                                                                value={comMilhar(f.quantidadeTotal)}
+                                                                onChange={(v) => set("quantidadeTotal", v.replace(/\D/g, ""))}
+                                                                placeholder="0"
+                                                                isInvalid={!!erros.quantidade}
+                                                                hint={erros.quantidade}
+                                                            />
+                                                        </div>
+                                                        <div id="campo-meias" data-erro={erros.meias ? "" : undefined} className="w-40">
+                                                            <Input
+                                                                label="Meias-entradas"
+                                                                inputMode="numeric"
+                                                                autoComplete="off"
+                                                                value={comMilhar(f.quantidadeMeias)}
+                                                                onChange={(v) => set("quantidadeMeias", v.replace(/\D/g, ""))}
+                                                                placeholder="0"
+                                                                // Meias acima do total acusa na hora, sem esperar o Criar. Dentro do total, a
+                                                                // parte que elas são dele: só informa, sem sugerir número (EVT-222).
+                                                                isInvalid={!!erros.meias || meiasAcimaDoTotal}
+                                                                hint={erros.meias ?? (meiasAcimaDoTotal ? "As meias não podem passar do total." : parteDasMeias)}
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                </LinhaDaFicha>
+                                            )}
+                                        </div>
+                                    </Secao>
+                                )}
+                            </>
+                        ) : (
+                            <>
                         <Secao titulo="Sobre o evento">
                             <CampoSelect label="Idade mínima" opcoes={IDADES} valor={f.idadeMinima} onChange={(v) => set("idadeMinima", v)} />
 
@@ -2475,55 +2852,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             {/* "Sobre o evento" (EVT-204): o editor rico em todo tipo de evento, com a barra de formatação dentro
                                 da caixa (EVT-86) e o modelo do que se espera desenhado em cinza enquanto ela está vazia. Quem
                                 escreve é o produtor; embaixo, o aprimorar melhora o que já está escrito. */}
-                            <div id="campo-sobre" className="flex flex-col gap-1.5" data-erro={erros.descricao ? "" : undefined}>
-                                <DescricaoRica
-                                    key={versaoDoRascunho}
-                                    label="Como você descreveria seu evento?"
-                                    valor={f.descricao}
-                                    onChange={(html) => {
-                                        setF((a) => ({ ...a, descricao: html }));
-                                        // O editor avisa ao montar de novo, com o mesmo texto normalizado: só mexida de verdade apaga a dica.
-                                        if (textoCorrido(html) !== textoCorrido(ultimoRascunho.current ?? "")) setTextoGerado(false);
-                                        // Texto novo é outro assunto: o aviso de que o aprimorar falhou não fica pendurado nele.
-                                        if (aprimorarFalhou) setAprimorarFalhou(false);
-                                    }}
-                                    modelo={<ModeloDaDescricao tipo={f.tipo} />}
-                                    erro={erros.descricao}
-                                    ocupado={!!etapaDoRascunho}
-                                    sobreACaixa={<AvisoDoRascunho etapa={etapaDoRascunho} />}
-                                    revelar={versaoDoRascunho > 0}
-                                />
-                                {/* Embaixo da caixa, fora do texto: no canto de dentro o botão cobriria a última linha e a alça
-                                    de redimensionar. À esquerda, o que aconteceu com o texto; à direita, o botão. */}
-                                <div className="flex items-start justify-between gap-3">
-                                    <p className="text-sm text-tertiary">
-                                        {/* Só o que aconteceu com o texto. O convite para escrever saiu (EVT-212): o
-                                            botão desabilitado ao lado já diz que falta escrever, e a frase enchia a
-                                            linha com o óbvio em todo evento novo. */}
-                                        {aprimorarFalhou
-                                            ? "Não deu para aprimorar agora. Seu texto continua como estava."
-                                            : textoGerado && !erros.descricao
-                                              ? "Aprimorado com o que você escreveu. Edite à vontade."
-                                              : null}
-                                    </p>
-                                    <div className="flex shrink-0 items-center gap-1">
-                                        {textoGerado && !aprimorarFalhou && antesDoRascunho.current !== null && (
-                                            <Button size="sm" color="link-gray" onClick={voltarAoQueEscrevi}>
-                                                Voltar ao que escrevi
-                                            </Button>
-                                        )}
-                                        <Button
-                                            size="sm"
-                                            color="link-gray"
-                                            iconLeading={MagicWand02}
-                                            onClick={() => void aprimorarDescricao()}
-                                            isDisabled={!descricaoEmTexto.trim() || !!etapaDoRascunho}
-                                        >
-                                            {textoGerado ? "Aprimorar de novo" : "Aprimorar descrição"}
-                                        </Button>
-                                    </div>
-                                </div>
-                            </div>
+                            {campoDescricao(false)}
 
                             {/* O Instagram fecha o cartão, em qualquer largura (EVT-212, revendo EVT-168): na coluna do
                                 banner ele passava batido, porque ali só o banner chama atenção e quem desce o formulário
@@ -2662,6 +2991,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 />
                             </div>
                         </Secao>
+                            </>
+                        )}
 
                         {/* Configurações avançadas: um accordion no fim da página, fechado (17/12/2026), como o Backstage
                             faz no cadastro, inline, e não num slideout. Sem "Confirmar" aqui dentro: cada mudança desce
@@ -2673,6 +3004,26 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             onMudar={(campo, novo) => setF((a) => ({ ...a, avancado: { ...a.avancado, [campo]: novo } }))}
                             futebol={f.tipo === "futebol"}
                             assentoMarcado={f.tipo === "futebol" && f.mapaTipo === "assentos"}
+                            // Na ficha contínua (EVT-222) o accordion fica sem caixa, como as seções, e a moeda mora nele: vem
+                            // em real e quase nunca muda.
+                            semCaixa={FICHA_CONTINUA}
+                            extras={
+                                FICHA_CONTINUA ? (
+                                    <LinhaDeConfiguracao titulo="Moeda">
+                                        {/* Moeda com o nome em português e sem a sigla ao lado (CEV-36). */}
+                                        <CampoSelect
+                                            label="Moeda"
+                                            ocultarLabel
+                                            opcoes={(opcoes.dados?.moedas ?? []).map(({ id, label }) => ({ id, label }))}
+                                            valor={f.moeda}
+                                            onChange={(v) => set("moeda", v)}
+                                            placeholder={listaVazia}
+                                            isDisabled={carregando}
+                                            className="w-full @2xl:w-56"
+                                        />
+                                    </LinhaDeConfiguracao>
+                                ) : undefined
+                            }
                         />
                       </div>
                     </div>
@@ -2896,7 +3247,13 @@ function CampoDeTags({
     escolhidas: todas,
     datas,
     onMudar,
+    atalhos: comAtalhos = false,
+    categoria,
 }: {
+    /** Atalhos embaixo da caixa (EVT-222): as primeiras do catálogo que cabem no evento, para escolher num toque. */
+    atalhos?: boolean;
+    /** A categoria principal: o atalho não oferece tag que só vale em outra. */
+    categoria?: string;
     rotulo: string;
     /** Os grupos do catálogo que este campo mostra. */
     grupos: string[];
@@ -2929,70 +3286,105 @@ function CampoDeTags({
                 .map((t) => ({ id: t.id, label: t.nome, icon: iconeDaTag(t.id, t.grupo), supportingText: grupos.length > 1 ? GRUPO_DA_TAG[t.grupo] : undefined })),
         [escolhidas.join(), busca, datas.inicio, datas.fim],
     );
+    // Os atalhos seguem a ordem do catálogo, não o uso: o protótipo não tem quantos eventos usam cada tag (EVT-222, em
+    // aberto). Com mais de um grupo, um pouco de cada, para o primeiro grupo não tomar todos os lugares.
+    const atalhos = useMemo(() => {
+        if (!comAtalhos) return [];
+        const cabem = TAGS.filter(
+            (t) =>
+                grupos.includes(t.grupo) &&
+                // Sem data, nenhuma sazonal: Réveillon e Carnaval como atalho de um evento ainda sem dia é ruído.
+                (t.grupo !== "sazonal" || !!datas.inicio) &&
+                !escolhidas.includes(t.id) &&
+                !TAGS_SO_DE_ESPORTE.has(t.id) &&
+                (!t.categorias || !categoria || t.categorias.includes(categoria)) &&
+                tagsValidas([{ id: t.id }], datas).length > 0,
+        );
+        const porGrupo = Math.ceil(5 / grupos.length);
+        return grupos.flatMap((g) => cabem.filter((t) => t.grupo === g).slice(0, porGrupo)).slice(0, 5);
+    }, [comAtalhos, escolhidas.join(), categoria, datas.inicio, datas.fim]);
     const fichas = escolhidas.map((id) => {
         const t = TAG_POR_ID.get(id);
         return { id, nome: t?.nome ?? id, Icone: iconeDaTag(id, t?.grupo ?? "") };
     });
 
     return (
-        <AriaComboBox
-            aria-label={rotulo}
-            allowsEmptyCollection
-            // Abre ao focar ou clicar no campo, sem precisar digitar (EVT-160).
-            menuTrigger="focus"
-            inputValue={texto}
-            onInputChange={setTexto}
-            selectedKey={null}
-            defaultFilter={() => true}
-            isDisabled={isDisabled}
-            onSelectionChange={(k) => {
-                if (k == null) return;
-                mudar([...escolhidas, String(k)]);
-                setTexto("");
-            }}
-        >
-            <div
-                ref={caixaRef}
-                onClick={() => !isDisabled && inputRef.current?.focus()}
-                className={cx(
-                    "relative flex min-h-11 w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg bg-primary px-3 py-2 shadow-xs ring-1 ring-primary transition duration-100 ease-linear ring-inset focus-within:ring-2 focus-within:ring-brand",
-                    isDisabled && "cursor-not-allowed opacity-50",
-                )}
+        <div className="flex flex-col gap-2">
+            <AriaComboBox
+                aria-label={rotulo}
+                allowsEmptyCollection
+                // Abre ao focar ou clicar no campo, sem precisar digitar (EVT-160).
+                menuTrigger="focus"
+                inputValue={texto}
+                onInputChange={setTexto}
+                selectedKey={null}
+                defaultFilter={() => true}
+                isDisabled={isDisabled}
+                onSelectionChange={(k) => {
+                    if (k == null) return;
+                    mudar([...escolhidas, String(k)]);
+                    setTexto("");
+                }}
             >
-                {/* O contexto zerado não é detalhe: sem ele o X de cada ficha herda o papel de abrir a lista. */}
-                <AriaButtonContext.Provider value={{}}>
-                    {fichas.map((t) => (
-                        <span key={t.id} className="flex min-w-0 items-center gap-1 rounded-md bg-primary py-0.5 pr-1 pl-1.5 ring-1 ring-primary ring-inset">
-                            <t.Icone aria-hidden="true" className="size-4 shrink-0 text-fg-quaternary" />
-                            <span className="truncate text-sm font-medium whitespace-nowrap text-secondary select-none">{t.nome}</span>
-                            <TagCloseX size="md" isDisabled={isDisabled} aria-label={`Tirar ${t.nome}`} onPress={() => mudar(escolhidas.filter((id) => id !== t.id))} />
-                        </span>
-                    ))}
-                </AriaButtonContext.Provider>
-                <AriaInput
-                    ref={inputRef}
-                    // Com fichas na caixa, o convite já foi atendido: repeti-lo ao lado delas só enche a linha.
-                    placeholder={fichas.length ? "" : placeholder}
-                    onKeyDown={(e) => {
-                        if (e.key === "Backspace" && !texto && escolhidas.length) mudar(escolhidas.slice(0, -1));
-                    }}
-                    className="min-w-24 flex-1 appearance-none bg-transparent text-md text-primary outline-hidden placeholder:text-placeholder disabled:cursor-not-allowed"
-                />
-            </div>
-            <Popover size="md" triggerRef={caixaRef} placement="bottom start">
-                <AriaListBox
-                    items={sugestoes}
-                    className="size-full outline-hidden"
-                    renderEmptyState={() => <p className="px-3 py-2 text-sm text-tertiary">{vazio}</p>}
-                >
-                    {(item) => (
-                        <Select.Item id={item.id} supportingText={item.supportingText} icon={item.icon}>
-                            {item.label}
-                        </Select.Item>
+                <div
+                    ref={caixaRef}
+                    onClick={() => !isDisabled && inputRef.current?.focus()}
+                    className={cx(
+                        "relative flex min-h-11 w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg bg-primary px-3 py-2 shadow-xs ring-1 ring-primary transition duration-100 ease-linear ring-inset focus-within:ring-2 focus-within:ring-brand",
+                        isDisabled && "cursor-not-allowed opacity-50",
                     )}
-                </AriaListBox>
-            </Popover>
-        </AriaComboBox>
+                >
+                    {/* O contexto zerado não é detalhe: sem ele o X de cada ficha herda o papel de abrir a lista. */}
+                    <AriaButtonContext.Provider value={{}}>
+                        {fichas.map((t) => (
+                            <span key={t.id} className="flex min-w-0 items-center gap-1 rounded-md bg-primary py-0.5 pr-1 pl-1.5 ring-1 ring-primary ring-inset">
+                                <t.Icone aria-hidden="true" className="size-4 shrink-0 text-fg-quaternary" />
+                                <span className="truncate text-sm font-medium whitespace-nowrap text-secondary select-none">{t.nome}</span>
+                                <TagCloseX size="md" isDisabled={isDisabled} aria-label={`Tirar ${t.nome}`} onPress={() => mudar(escolhidas.filter((id) => id !== t.id))} />
+                            </span>
+                        ))}
+                    </AriaButtonContext.Provider>
+                    <AriaInput
+                        ref={inputRef}
+                        // Com fichas na caixa, o convite já foi atendido: repeti-lo ao lado delas só enche a linha.
+                        placeholder={fichas.length ? "" : placeholder}
+                        onKeyDown={(e) => {
+                            if (e.key === "Backspace" && !texto && escolhidas.length) mudar(escolhidas.slice(0, -1));
+                        }}
+                        className="min-w-24 flex-1 appearance-none bg-transparent text-md text-primary outline-hidden placeholder:text-placeholder disabled:cursor-not-allowed"
+                    />
+                </div>
+                <Popover size="md" triggerRef={caixaRef} placement="bottom start">
+                    <AriaListBox
+                        items={sugestoes}
+                        className="size-full outline-hidden"
+                        renderEmptyState={() => <p className="px-3 py-2 text-sm text-tertiary">{vazio}</p>}
+                    >
+                        {(item) => (
+                            <Select.Item id={item.id} supportingText={item.supportingText} icon={item.icon}>
+                                {item.label}
+                            </Select.Item>
+                        )}
+                    </AriaListBox>
+                </Popover>
+            </AriaComboBox>
+            {/* Enquanto a leitura automática procura, os atalhos somem: o campo está bloqueado. */}
+            {atalhos.length > 0 && !isDisabled && (
+                <div role="group" aria-label={`Sugestões para ${rotulo.replace(" (Opcional)", "")}`} className="flex flex-wrap gap-2">
+                    {atalhos.map((t) => (
+                        <AriaButton
+                            key={t.id}
+                            aria-label={`Adicionar ${t.nome}`}
+                            onPress={() => mudar([...escolhidas, t.id])}
+                            className="flex cursor-pointer items-center gap-1 rounded-md py-1 pr-2 pl-1.5 text-sm font-medium text-secondary ring-1 ring-primary outline-focus-ring ring-inset transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
+                        >
+                            <Plus aria-hidden="true" className="size-4 shrink-0 text-fg-quaternary" />
+                            {t.nome}
+                        </AriaButton>
+                    ))}
+                </div>
+            )}
+        </div>
     );
 }
 
@@ -3081,18 +3473,28 @@ const LinhaDaFicha = ({
     id,
     grupo = false,
     aoLado,
+    solta = false,
     children,
 }: {
     icone: FC<{ className?: string }>;
     rotulo: string;
     id: string;
     grupo?: boolean;
+    /** Sem o respiro próprio: quem a contém separa as linhas com `gap` (as seções da ficha contínua, EVT-222). */
+    solta?: boolean;
     aoLado?: ReactNode;
     children: ReactNode;
 }) => (
     // <div className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 gap-y-3 py-5 md:py-6">
     // Sem o cartão em volta, a primeira linha começa colada ao respiro do nome e a última termina no do botão.
-    <div className={cx("grid grid-cols-[2rem_minmax(0,1fr)] gap-y-3 py-5 first:pt-0 last:pb-0 md:py-6", aoLado != null && "md:grid-cols-[2rem_minmax(0,1fr)_auto]")}>
+    // Sem divisor (EVT-222), 32 px entre as linhas: o espaço agrupa. Com divisor eram 40 e 48 (`py-5 md:py-6`).
+    <div
+        className={cx(
+            "grid grid-cols-[2rem_minmax(0,1fr)] gap-y-3",
+            !solta && (FICHA_CONTINUA ? "py-4 first:pt-0 last:pb-0" : "py-5 first:pt-0 last:pb-0 md:py-6"),
+            aoLado != null && "md:grid-cols-[2rem_minmax(0,1fr)_auto]",
+        )}
+    >
         <Icone aria-hidden="true" className="size-5 self-center text-fg-quaternary" />
         <Label id={id} elementType="span" className="self-center">
             {rotulo}

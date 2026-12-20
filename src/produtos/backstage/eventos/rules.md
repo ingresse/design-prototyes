@@ -3,7 +3,7 @@
 > **Rotas:** `/backstage/eventos`, `/backstage/eventos/novo`, `/backstage/informacoes-evento`, `/backstage/evento/visao-geral`
 > **No menu:** Backstage › rail da organização (ou barra do topo na shell "Novo") › Eventos. Visão geral: menu do evento › Visão geral (primeira opção, BKS-07). Informações do evento: Visão geral › "Editar informações" (EVT-137).
 > **Versão em uso:** única (`eventos/`)
-> **Revisado em:** 2026-12-20 (EVT-221: o futebol ganha o mesmo Quando do entretenimento, com data no fim e "Dividir em sessões")
+> **Revisado em:** 2026-12-20 (EVT-222: Sobre o evento e Venda viram linhas da ficha, sem cartão e sem divisor, com o opcional atrás de um "+")
 
 Este arquivo é a fonte da verdade do comportamento da feature. Mudou uma regra no código, mude
 aqui no mesmo commit. Achou divergência entre código e este arquivo, registre em **Em aberto**
@@ -146,7 +146,7 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 - **EVT-180** Show ou festa: o campo Tags (EVT-127) se divide em dois (desde 14/12/2026, CEV-30): **Gênero musical (Opcional)**, ~~uma escolha só (escolher outro troca), que só aparece nas categorias de música (CAT-18) ou sem categoria~~ vários, em qualquer categoria (desde 14/12/2026, EVT-189), e **O que o público vai viver (Opcional)**, com ocasião, sazonais e comodidades, várias. ~~A leitura automática (EVT-128) sugere no máximo um gênero, e só com o campo de gênero vazio.~~ A leitura automática segue EVT-189. As duas listas gravam em `evento.tags`. _(pages/CriarEvento.tsx)_
 - **EVT-181** Data ou hora de início que já passou (desde 14/12/2026, CEV-16): "A data de início já passou." ou "O horário de início já passou.". Na edição só conta se a pessoa mexeu no início: evento antigo não fica preso à própria data. _(pages/CriarEvento.tsx)_
 - **EVT-182** Cabeçalho compacto na criação (desde 14/12/2026, pedido do Victor com os prints da especificação CEV): o título de verdade da página é o nome do evento (EVT-87), então o título da tela ("Criar evento de futebol", "Criar show ou festa") é menor: "← Eventos" é o voltar sm, na linha do sino e do Guia, e o título vem colado embaixo, em 24 px em qualquer largura. É uma exceção a BKS-101 e BKS-102 (`backstage/rules.md`). A edição (Informações do evento) segue o cabeçalho padrão. _(pages/CriarEvento.tsx, ../components/cabecalho-da-pagina.tsx `compacto`)_ O nome do evento (e o confronto do futebol) sobe na mesma medida: 24 px no celular, 36 px a partir de md e 48 px a partir de lg, na criação e na edição.
-- **EVT-183** **Venda** como na especificação (desde 14/12/2026, pedido do Victor com os prints CEV p-12, p-13 e f-08): ~~em show ou festa e no esportivo, "Quantidade de ingressos" em cima (EVT-173) e uma linha separando; depois, Moeda e Limite por usuário lado a lado (no esportivo, só a Moeda), com "Mais opções" grudado no limite (EVT-178), e **Programa de membros (Opcional)** embaixo, fora do futebol (no futebol ele fica com os times, EVT-176).~~ Invertida em 17/12/2026 (EVT-199) e sem o programa de membros, que subiu para debaixo do nome (EVT-198): Moeda e Limite por usuário em cima, lado a lado (no esportivo, só a Moeda), com "Mais opções" grudado no limite (EVT-178); uma linha; e "Quantidade de ingressos" por último (EVT-173). No entretenimento, desde 20/12/2026, o **Programa de membros (Opcional)** fecha o primeiro bloco, embaixo da Moeda e do Limite (EVT-215). A Moeda mostra só o nome, sem a sigla ao lado (CEV-36). O programa fora do futebol grava em `Evento.programaMembrosId` (no futebol, em `partida`); no produto real é `membership_provider_ids`, de várias escolhas, e aqui é uma só. A Política saiu da criação (EVT-84). A linha entre a quantidade e o resto vem do print e contraria o "agrupar por espaço, sem divisores" das outras seções: confirmar. _(pages/CriarEvento.tsx, @/plataforma modelo.ts)_
+- **EVT-183** **Venda** como na especificação (desde 14/12/2026, pedido do Victor com os prints CEV p-12, p-13 e f-08): ~~em show ou festa e no esportivo, "Quantidade de ingressos" em cima (EVT-173) e uma linha separando; depois, Moeda e Limite por usuário lado a lado (no esportivo, só a Moeda), com "Mais opções" grudado no limite (EVT-178), e **Programa de membros (Opcional)** embaixo, fora do futebol (no futebol ele fica com os times, EVT-176).~~ Invertida em 17/12/2026 (EVT-199) e sem o programa de membros, que subiu para debaixo do nome (EVT-198): Moeda e Limite por usuário em cima, lado a lado (no esportivo, só a Moeda), com "Mais opções" grudado no limite (EVT-178); uma linha; e "Quantidade de ingressos" por último (EVT-173). No entretenimento, desde 20/12/2026, o **Programa de membros (Opcional)** fecha o primeiro bloco, embaixo da Moeda e do Limite (EVT-215). A Moeda mostra só o nome, sem a sigla ao lado (CEV-36). O programa fora do futebol grava em `Evento.programaMembrosId` (no futebol, em `partida`); no produto real é `membership_provider_ids`, de várias escolhas, e aqui é uma só. A Política saiu da criação (EVT-84). A linha entre a quantidade e o resto vem do print e contraria o "agrupar por espaço, sem divisores" das outras seções: confirmar. Na ficha contínua (EVT-222) a linha saiu, a Moeda foi para as configurações avançadas e o programa de membros voltou para debaixo do nome, atrás de um "+". _(pages/CriarEvento.tsx, @/plataforma modelo.ts)_
 - **EVT-184** **Mapa (Opcional)** com dois caminhos lado a lado (desde 14/12/2026, CEV-38, prints p-15 e m-04): "Clique para enviar uma imagem" ("Uma imagem, sem escolher lugar") e "Escolha ou cadastre um mapa" ("Quem compra escolhe área ou assento"), separados por "ou"; no celular, um embaixo do outro, com o "ou" entre duas linhas. ~~A imagem aceita arrastar e, enviada, aparece inteira com o nome, Trocar e Remover; remover volta às duas opções.~~ Desde 17/12/2026 os dois caminhos moram dentro de um quadro só, que é o mesmo cheio ou vazio (EVT-203). **"Escolha ou cadastre um mapa" fica bloqueado** (pedido do Victor em 14/12/2026): vai abrir um slideout de seleção do mapa de assentos, que ainda não existe. Evento que já tem mapa de assentos segue mostrando a lista dos mapas publicados, com "Cadastrar um mapa" (Mapas numa aba nova) e o X para voltar às opções. _(components/campo-do-mapa.tsx, pages/CriarEvento.tsx)_
 - **EVT-185** **Pôster** (desde 14/12/2026, CEV-07 e CEV-39, prints p-01, f-01 e m-02): 3:4 (1080 × 1440) no lugar do 4:5. Em cima dele, assim que há nome e categoria, o **endereço da página**, só leitura: `ingresse.com/<categoria>/<nome>` (no futebol a categoria é "futebol"; no show ou festa, a principal; sem acento, minúsculo e com hífen), com o fim em destaque, cortado com reticências, e **Copiar** ("Link copiado."). O olho da prévia da especificação ainda não existe. Enviado o banner, a imagem ocupa o quadro ~~e as ações ficam sobre ela, embaixo; com mouse, aparecem no hover ou no foco, e no toque ficam sempre. As miniaturas dos outros banners seguem logo abaixo (EVT-164)~~ (desde 14/12/2026, o rodapé e a galeria de EVT-191). No desktop, a largura da coluna sai da altura da tela ~~com o fator 0,75 do 3:4~~ (desde 14/12/2026, contando também as linhas da galeria, EVT-191). _(components/campo-banner.tsx, pages/CriarEvento.tsx)_
 - **EVT-186** **Nome do evento quebra linha** (desde 14/12/2026, pedido do Victor: "quebra de linha sem elipses"): nome comprido aparece inteiro, em quantas linhas precisar, sem reticências nem rolagem de lado, na criação e na edição. O campo cresce com o texto (`field-sizing: content` do navegador; no Safari e no Firefox, a altura acompanha o texto e a largura da tela). Continua sendo uma linha só no dado (CEV-04): Enter não quebra, e quebra de linha colada vira espaço. O confronto do futebol já quebrava. _(pages/CriarEvento.tsx)_
@@ -657,6 +657,51 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       o jogo carrega o fim com a data dele.
       _(pages/CriarEvento.tsx)_
 
+### A ficha contínua (20/12/2026, EVT-222)
+
+- **EVT-222** **Sobre o evento e Venda falam a língua da ficha** (pedido do Victor em 20/12/2026: o Onde e o Quando
+  "tem visuais muito melhores que o restante, que parece um formulário extenso e cansativo de responder"; e "pense
+  como posso chegar ao mesmo resultado de informações preenchidas usando outros tipos de campo, organização e
+  afins"). Os mesmos dados de antes, com menos trabalho para preencher. Vale na criação e na edição, nos três tipos.
+  O desenho em cartões continua no código, atrás de `FICHA_CONTINUA`.
+    - **Linhas da ficha, sem cartão e sem divisor.** Cada pergunta é uma linha como as do Onde e do Quando (EVT-216):
+      o ícone na margem, o rótulo e o campo embaixo. As seções mantêm o título e perdem o cartão; o accordion das
+      Configurações avançadas também perde a caixa e o recuo. Nenhum divisor, nem entre as linhas da ficha: 32 px
+      entre as linhas e 48 px entre as seções, a ficha inclusive (antes 40 a 48 px com divisor entre as linhas e
+      32 px entre as seções).
+    - **Idade mínima** vira a fileira das seis caixas da classificação indicativa (L, 10, 12, 14, 16 e 18), um toque
+      escolhe. Só a escolhida tem a cor oficial e o nome embaixo ("Livre", "14 anos"); as outras ficam cinza (pedido
+      do Victor no mesmo dia: "deixa só a opção selecionada colorida, as outras ficam cinza"). Antes era uma lista.
+    - **Categoria** (show ou festa) vira pílulas com ícone, as dez à vista. A escolhida segue o padrão de item
+      selecionado do Backstage (BKS-123): sólida, preta com texto branco no claro e o inverso no escuro. A
+      secundária, opcional e rara, fica atrás de "+ Categoria secundária" e abre como lista; já nasce aberta quando
+      tem valor. A borda que anda da leitura automática (EVT-189) continua nas duas.
+    - **Gênero musical e O que o público vai viver** mantêm a busca e ganham, embaixo, até cinco atalhos de um toque
+      ("+ Pagode"). Os atalhos seguem a ordem do catálogo, um pouco de cada grupo, sem as que só valem em outra
+      categoria e sem sazonal enquanto o evento não tem data. Somem enquanto a leitura automática procura.
+    - **Descrição** continua o editor rico com o aprimorar (EVT-204), sob o rótulo "Descrição".
+    - **Limite por usuário** vem antes das quantidades (EVT-199) e vira um campo curto com menos e mais, que também
+      aceita as setas do teclado; "Mais opções" continua abrindo os limites por tipo (EVT-178).
+    - **Ingressos à venda**: "Total, com as meias" e "Meias-entradas" lado a lado, curtos, com o Decreto 13.108 no
+      ícone de ajuda do total. Embaixo das meias, quanto elas são do total ("25% do total"). Só informa: nenhum
+      número é sugerido, porque a conta dos 40% é controversa (parecer do Procon-MG) e o teste de 17/12 usou 2.000 de
+      8.000.
+    - **O opcional atrás de um "+", perto do que ele completa** (pedido do Victor no mesmo dia: "Gostei de alguns
+      campos escondidos, mas podemos aproveitar isso para posicionar melhor as coisas"):
+        - "+ Programa de membros" logo depois do nome, no entretenimento e no esportivo (no futebol ele segue com os
+          times, EVT-176). Volta para onde EVT-198 o pôs; tinha descido para a Venda em EVT-215.
+        - "+ Mapa do lugar" dentro do Onde, embaixo do local; aberto, vira a linha "Mapa do lugar" logo depois do Onde.
+          Antes era a seção Mapa, depois da Venda (EVT-184).
+        - "+ Instagram" no fim do Sobre.
+        - O campo abre deslizando, com o foco nele, e nasce aberto quando tem valor ou erro.
+    - **A Moeda vai para as Configurações avançadas**, como primeira linha, já em "Real brasileiro (R$)": quase
+      nunca muda. Sem limite nem quantidade, o esportivo fica sem a seção Venda, e a seção Mapa deixa de existir.
+    - Fontes: NN/g (simplificar a entrada, reduzir a carga cognitiva), Baymard (largura do campo na medida da
+      resposta), `research/2026-11-08-accordion-em-formularios.md` (accordion só para o opcional).
+      _(pages/CriarEvento.tsx, components/escolhas-da-ficha.tsx, components/classificacao-indicativa.tsx,
+      components/campo-sugerindo.tsx, components/configuracoes-avancadas-do-evento.tsx,
+      ../components/descricao-rica.tsx)_
+
 ### Editar evento (Informações do evento, `/backstage/informacoes-evento`)
 - **EVT-120** Informações do evento é o formulário da criação (os mesmos blocos e campos do tipo do evento), preenchido com o evento em contexto, dentro do evento (rail à esquerda), com "Visão geral" para voltar desde 22/11/2026 (a tela saiu do menu, BKS-07; antes não tinha voltar). O link de compra saiu desta tela em 20/11/2026 (EVT-21 e EVT-22 ficam sem lugar na tela). O banner, fixo ao rolar, gruda abaixo da barra do topo (antes o topo dele sumia sob ela). Título da primeira seção na edição: EVT-156. _(pages/InformacoesEvento.tsx, pages/CriarEvento.tsx, `EditarEvento`)_
 - **EVT-121** O formulário abre com o que está gravado: tipo (travado, EVT-163), nome, categoria, tags, local e cidade, entradas do local (EVT-166), vídeo (EVT-165; desde 14/12/2026 sem campo na tela, o link antigo só é mantido), banners adicionais como recortes inteiros na galeria (EVT-164, EVT-191), programas de membros (EVT-188), dias e horários (uma sessão, direto; várias, em sessões), moeda, idade mínima, descrição, capa (como recorte inteiro), mapa, configurações avançadas e, no futebol, a partida. _(pages/CriarEvento.tsx, `formularioDoEvento`)_
@@ -719,11 +764,22 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ## Em aberto
 
+### De 20/12/2026 (EVT-222)
+
+- **Os atalhos de tag seguem o catálogo, não o uso**: o pedido era "as mais usadas na categoria", mas o protótipo
+  não sabe quantos eventos usam cada tag. Falta o dado do banco.
+- **O Limite por usuário pode vir preenchido com o do último evento da organização? E o Instagram, do perfil da
+  organização?** Perguntas de negócio sem resposta; os dois nascem vazios.
+- **O apoio do limite saiu**: "Quantos itens uma pessoa pode comprar neste evento." morava no ícone de ajuda do campo
+  (EVT-178), e o campo curto não tem rótulo próprio. Falta ver se faz falta.
+- **As Configurações avançadas ainda têm divisor entre as linhas**: o miolo ficou fora do EVT-222 e é o mesmo de
+  Itens (ITM-66).
+
 ### De 20/12/2026 (EVT-220)
 
-- **A ficha e as seções falam duas línguas na mesma página**: a ficha tem as linhas soltas, sem título e sem
+- ~~**A ficha e as seções falam duas línguas na mesma página**: a ficha tem as linhas soltas, sem título e sem
   cartão (EVT-216), e Sobre o evento, Venda e Mapa têm título e cartão. Separadas em duas partes isso não se via
-  junto. Falta decidir se uma acompanha a outra.
+  junto. Falta decidir se uma acompanha a outra.~~ As seções viraram linhas da ficha em EVT-222.
 - **O Criar evento com erro não leva o foco**: rola até o primeiro campo marcado e o foco fica no botão (EVT-60),
   enquanto o Continuar levava o foco ao primeiro erro. Falta decidir se o Criar evento passa a levar.
 

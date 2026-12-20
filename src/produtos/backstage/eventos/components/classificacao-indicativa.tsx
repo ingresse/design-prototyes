@@ -6,7 +6,7 @@ import type { FC } from "react";
  * campo depois de escolher (ícone do item no Select do DS).
  */
 
-const CLASSIFICACOES: Record<string, { sigla: string; fundo: string; texto: string; nome: string }> = {
+export const CLASSIFICACOES: Record<string, { sigla: string; fundo: string; texto: string; nome: string }> = {
     "0": { sigla: "L", fundo: "#0C9447", texto: "#FFFFFF", nome: "Livre" },
     "10": { sigla: "10", fundo: "#0F7DC2", texto: "#FFFFFF", nome: "10 anos" },
     "12": { sigla: "12", fundo: "#F8C411", texto: "#1D1815", nome: "12 anos" },

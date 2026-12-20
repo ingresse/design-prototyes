@@ -1,0 +1,177 @@
+import type { FC, ReactNode } from "react";
+import { Minus, Plus } from "@untitledui/icons";
+import {
+    Button as AriaButton,
+    Group as AriaGroup,
+    Input as AriaInput,
+    NumberField as AriaNumberField,
+    Radio as AriaRadio,
+    RadioGroup as AriaRadioGroup,
+} from "react-aria-components";
+import { HintText } from "@/components/base/input/hint-text";
+import { Label } from "@/components/base/input/label";
+import { cx } from "@/utils/cx";
+import { CLASSIFICACOES } from "./classificacao-indicativa";
+
+/*
+ * Os campos de escolha das linhas da ficha (20/12/2026, EVT-222, pedido do Victor: o resto da criação "parece um
+ * formulário extenso e cansativo de responder"). Com poucas opções curtas, todas ficam à vista e um toque escolhe,
+ * em vez de abrir uma lista (NN/g, EAS: simplificar a entrada). Compostos do DS: o RadioGroup e o NumberField do
+ * React Aria com o Label, o HintText e os tokens do DS.
+ */
+
+/**
+ * A idade mínima: as seis caixas da classificação indicativa numa fileira. Só a escolhida tem a cor oficial
+ * (ClassInd) e o nome embaixo; as outras ficam cinza (20/12/2026, pedido do Victor: "deixa só a opção selecionada
+ * colorida, as outras ficam cinza"). Antes todas tinham cor, apagadas, e o nome ficava ao lado da fileira.
+ */
+export function EscolhaDeIdade({ valor, onChange, rotuladoPor }: { valor: string; onChange: (v: string) => void; rotuladoPor: string }) {
+    return (
+        // `pb-6`: o lugar do nome embaixo da caixa, reservado para a fileira não pular quando a escolha muda.
+        <AriaRadioGroup aria-labelledby={rotuladoPor} orientation="horizontal" value={valor} onChange={onChange} className="flex items-start gap-2 pb-6">
+            {Object.entries(CLASSIFICACOES).map(([id, c]) => (
+                <AriaRadio key={id} value={id} aria-label={c.nome} className="group relative flex cursor-pointer flex-col items-center outline-hidden">
+                    {({ isSelected, isFocusVisible }) => (
+                        <>
+                            <span
+                                aria-hidden="true"
+                                className={cx(
+                                    "flex size-10 items-center justify-center rounded-lg text-md font-bold tabular-nums transition duration-150 ease-out",
+                                    isSelected
+                                        ? "ring-2 ring-brand-solid ring-offset-2 ring-offset-bg-primary"
+                                        : "bg-secondary text-quaternary ring-1 ring-secondary ring-inset group-hover:bg-secondary_hover group-hover:text-tertiary",
+                                    isFocusVisible && "outline-2 outline-offset-4 outline-focus-ring",
+                                )}
+                                style={isSelected ? { backgroundColor: c.fundo, color: c.texto } : undefined}
+                            >
+                                {c.sigla}
+                            </span>
+                            {/* O nome de todas existe, e só o da escolhida aparece: a troca é um fade, sem pulo. */}
+                            <span
+                                aria-hidden="true"
+                                className={cx(
+                                    "pointer-events-none absolute top-full mt-1.5 text-sm font-medium whitespace-nowrap text-secondary transition-opacity duration-150 ease-out",
+                                    isSelected ? "opacity-100" : "opacity-0",
+                                )}
+                            >
+                                {c.nome}
+                            </span>
+                        </>
+                    )}
+                </AriaRadio>
+            ))}
+        </AriaRadioGroup>
+    );
+}
+
+/**
+ * Uma escolha entre opções com ícone, em pílulas que quebram linha (a categoria). `isDisabled` bloqueia enquanto a
+ * leitura automática procura a sugestão (EVT-189).
+ */
+export function PilulasDeEscolha({
+    rotulo,
+    opcoes,
+    valor,
+    onChange,
+    isDisabled = false,
+    isInvalid = false,
+}: {
+    rotulo: string;
+    opcoes: { id: string; label: string; icon?: FC<{ className?: string }> }[];
+    valor: string;
+    onChange: (v: string) => void;
+    isDisabled?: boolean;
+    isInvalid?: boolean;
+}) {
+    return (
+        <AriaRadioGroup
+            aria-label={rotulo}
+            orientation="horizontal"
+            value={valor || null}
+            onChange={onChange}
+            isDisabled={isDisabled}
+            isInvalid={isInvalid}
+            className={cx("flex flex-wrap gap-2", isDisabled && "opacity-50")}
+        >
+            {opcoes.map((o) => (
+                <AriaRadio
+                    key={o.id}
+                    value={o.id}
+                    className={({ isSelected, isFocusVisible, isHovered }) =>
+                        cx(
+                            "flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold whitespace-nowrap ring-inset transition duration-100 ease-linear disabled:cursor-not-allowed",
+                            // A escolhida no padrão do Backstage para item selecionado (BKS-123, o do ButtonGroup): sólida de
+                            // marca, preta com texto branco no claro e o inverso no escuro.
+                            isSelected
+                                ? cx("bg-brand-solid text-white ring-1 ring-brand-solid", isHovered && "bg-brand-solid_hover ring-brand-solid_hover")
+                                : cx("text-secondary ring-1", isInvalid ? "ring-error" : "ring-primary", isHovered && "bg-primary_hover"),
+                            isFocusVisible && "outline-2 outline-offset-2 outline-focus-ring",
+                        )
+                    }
+                >
+                    {({ isSelected }) => (
+                        <>
+                            {o.icon && <o.icon aria-hidden="true" className={cx("size-4 shrink-0", isSelected ? "text-current" : "text-fg-quaternary")} />}
+                            {o.label}
+                        </>
+                    )}
+                </AriaRadio>
+            ))}
+        </AriaRadioGroup>
+    );
+}
+
+/**
+ * Um número pequeno com o − e o + nas pontas (o limite por usuário): o NumberField do React Aria, que também aceita
+ * as setas do teclado, com a caixa do Input do DS. Vazio vale "" para o formulário.
+ */
+export function CampoDeQuantidade({
+    rotulo,
+    ocultarRotulo = false,
+    valor,
+    onChange,
+    minimo = 1,
+    erro,
+    dica,
+    className,
+}: {
+    rotulo: string;
+    ocultarRotulo?: boolean;
+    valor: string;
+    onChange: (v: string) => void;
+    minimo?: number;
+    erro?: string;
+    dica?: ReactNode;
+    className?: string;
+}) {
+    const botao =
+        "flex h-full w-10 shrink-0 cursor-pointer items-center justify-center text-fg-quaternary outline-hidden transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover focus-visible:bg-primary_hover disabled:cursor-not-allowed disabled:opacity-50";
+    return (
+        <AriaNumberField
+            aria-label={ocultarRotulo ? rotulo : undefined}
+            value={valor === "" ? Number.NaN : Number(valor)}
+            onChange={(n) => onChange(Number.isNaN(n) ? "" : String(Math.max(minimo, Math.round(n))))}
+            minValue={minimo}
+            isInvalid={!!erro}
+            formatOptions={{ maximumFractionDigits: 0 }}
+            className={cx("flex flex-col gap-1.5", className)}
+        >
+            {!ocultarRotulo && <Label>{rotulo}</Label>}
+            <AriaGroup
+                className={cx(
+                    "flex h-10 w-36 items-stretch overflow-hidden rounded-lg bg-primary shadow-xs ring-1 ring-inset transition duration-100 ease-linear focus-within:ring-2",
+                    erro ? "ring-error_subtle focus-within:ring-error" : "ring-primary focus-within:ring-brand",
+                )}
+            >
+                <AriaButton slot="decrement" className={botao}>
+                    <Minus aria-hidden="true" className="size-4" />
+                </AriaButton>
+                <AriaInput className="w-full min-w-0 bg-transparent text-center text-md text-primary tabular-nums outline-hidden" />
+                <AriaButton slot="increment" className={botao}>
+                    <Plus aria-hidden="true" className="size-4" />
+                </AriaButton>
+            </AriaGroup>
+            {(erro || dica) && <HintText isInvalid={!!erro}>{erro ?? dica}</HintText>}
+        </AriaNumberField>
+    );
+}

@@ -24,10 +24,25 @@ const CAMADAS = [
  * entra e sai é só o traço, e o traço abraça só a caixa, não o rótulo. O campo de dentro vem sem rótulo
  * visível (com `aria-label`), bloqueado e com o que está sendo procurado no lugar do placeholder.
  */
-export function CampoSugerindo({ id, rotulo, texto, sugerindo, children }: { id?: string; rotulo: string; texto: string; sugerindo: boolean; children: ReactNode }) {
+export function CampoSugerindo({
+    id,
+    rotulo,
+    ocultarRotulo = false,
+    texto,
+    sugerindo,
+    children,
+}: {
+    id?: string;
+    rotulo: string;
+    /** Na linha da ficha (EVT-222) o rótulo é o da linha, e o campo de dentro tem o seu `aria-label`. */
+    ocultarRotulo?: boolean;
+    texto: string;
+    sugerindo: boolean;
+    children: ReactNode;
+}) {
     return (
         <div id={id} className="flex min-w-0 flex-col gap-1.5">
-            <Label>{rotulo}</Label>
+            {!ocultarRotulo && <Label>{rotulo}</Label>}
             <div className="relative rounded-lg">
                 {children}
                 {/* Acende e apaga em fade; o traço já está andando quando aparece. `overflow-hidden` corta a metade

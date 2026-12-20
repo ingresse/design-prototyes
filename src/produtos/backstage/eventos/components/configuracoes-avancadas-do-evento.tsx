@@ -3,6 +3,7 @@ import { AccordionComponent as Accordion } from "@/components/application/accord
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Select } from "@/components/base/select/select";
 import { Toggle } from "@/components/base/toggle/toggle";
+import { cx } from "@/utils/cx";
 import type { ConfiguracoesAvancadas } from "@/plataforma";
 import { useOpcoesEvento } from "../data/opcoes-evento";
 
@@ -21,6 +22,12 @@ interface Opcao {
     id: string;
     label: string;
 }
+
+export const LinhaDeConfiguracao = ({ titulo, descricao, children }: { titulo: string; descricao?: string; children: ReactNode }) => (
+    <Linha titulo={titulo} descricao={descricao}>
+        {children}
+    </Linha>
+);
 
 const Linha = ({ titulo, descricao, children }: { titulo: string; descricao?: string; children: ReactNode }) => (
     <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:gap-8">
@@ -76,7 +83,10 @@ export function LinhasDasAvancadas({
     onMudar,
     futebol,
     assentoMarcado,
+    extras,
 }: {
+    /** Linhas da criação que moram aqui antes das do ingresso (a Moeda, desde EVT-222). */
+    extras?: ReactNode;
     valor: ConfiguracoesAvancadas;
     onMudar: <K extends keyof ConfiguracoesAvancadas>(campo: K, novo: ConfiguracoesAvancadas[K]) => void;
     /** Acesso por face só existe no futebol (ITM-88). */
@@ -91,6 +101,7 @@ export function LinhasDasAvancadas({
     // espaço com a coluna do banner, e um breakpoint de janela as deixaria lado a lado num espaço que não dá.
     return (
         <div className="@container flex flex-col divide-y divide-secondary">
+            {extras}
             <Linha titulo="Compras em diferentes grupos de ingressos" descricao="Um mesmo pedido pode ter ingressos de grupos diferentes.">
                 <Escolha
                     rotulo="Compras em diferentes grupos de ingressos"
@@ -172,7 +183,7 @@ export function LinhasDasAvancadas({
  * o último da tela e o que ele abre nasce abaixo da dobra, então sem a rolagem o clique parece não ter feito
  * nada. Fechar não rola. Com "reduzir movimento", a rolagem é instantânea, como a altura.
  */
-export function AccordionDasAvancadas(props: Parameters<typeof LinhasDasAvancadas>[0]) {
+export function AccordionDasAvancadas({ semCaixa = false, ...props }: Parameters<typeof LinhasDasAvancadas>[0] & { semCaixa?: boolean }) {
     const caixa = useRef<HTMLElement>(null);
 
     const aoClicar = (e: MouseEvent<HTMLElement>) => {
@@ -188,16 +199,24 @@ export function AccordionDasAvancadas(props: Parameters<typeof LinhasDasAvancada
 
     return (
         // `scroll-mb-24`: a barra fixa de ações não cobre o fim do bloco quando a página rola até ele.
-        <section ref={caixa} onClick={aoClicar} className="scroll-mb-24 rounded-2xl bg-primary ring-1 ring-secondary">
+        // Sem caixa na criação desde EVT-222: as seções de lá não têm cartão, e um só no fim parecia rodapé.
+        <section ref={caixa} onClick={aoClicar} className={cx("scroll-mb-24", !semCaixa && "rounded-2xl bg-primary ring-1 ring-secondary")}>
             <Accordion>
                 {/* O gatilho do Accordion tem 16 px de recuo: com 4 px (8 px no desktop) a mais, o título alinha
                     com o das outras seções. */}
                 <Accordion.Item
                     value="avancadas"
-                    className="rounded-2xl border-0 bg-primary"
-                    trigger={<span className="block py-1 pl-1 text-lg font-semibold text-primary md:pl-2">Configurações avançadas</span>}
+                    // Sem caixa (EVT-222), o título encosta na margem como o das outras seções, sem fundo no hover, e o
+                    // painel perde o recuo, o fundo e a linha de cima: as linhas de dentro ficam soltas na página.
+                    className={cx(
+                        "rounded-2xl border-0",
+                        semCaixa
+                            ? "rounded-none bg-transparent [&>button]:px-0 [&>button]:hover:bg-transparent [&_[role=region]]:border-t-0 [&_[role=region]]:bg-transparent [&_[role=region]]:px-0"
+                            : "bg-primary",
+                    )}
+                    trigger={<span className={cx("block py-1 text-lg font-semibold text-primary", !semCaixa && "pl-1 md:pl-2")}>Configurações avançadas</span>}
                 >
-                    <div className="px-1 md:px-2">
+                    <div className={cx(!semCaixa && "px-1 md:px-2")}>
                         <LinhasDasAvancadas {...props} />
                     </div>
                 </Accordion.Item>

@@ -103,6 +103,8 @@ const Barra = () => (
 
 interface DescricaoRicaProps {
     label: string;
+    /** O rótulo só para leitor de tela: a linha da ficha já diz o que é (EVT-222). */
+    ocultarLabel?: boolean;
     /** HTML do editor; vazio quando não há texto. */
     valor: string;
     onChange: (html: string) => void;
@@ -129,7 +131,7 @@ interface DescricaoRicaProps {
     revelar?: boolean;
 }
 
-export function DescricaoRica({ label, valor, onChange, placeholder, isRequired, erro, hint, className, ocupado = false, sobreACaixa, modelo, revelar = false }: DescricaoRicaProps) {
+export function DescricaoRica({ label, ocultarLabel = false, valor, onChange, placeholder, isRequired, erro, hint, className, ocupado = false, sobreACaixa, modelo, revelar = false }: DescricaoRicaProps) {
     // React 18 não tem a prop `inert`: vai por atributo. Bloqueia clique, foco e leitor de tela de uma vez.
     const caixaRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -182,7 +184,10 @@ export function DescricaoRica({ label, valor, onChange, placeholder, isRequired,
                 "[&_[data-resize-handle=top-right]]:translate-x-1/2 [&_[data-resize-handle=top-right]]:-translate-y-1/2 [&_[data-resize-handle=top-right]]:cursor-nesw-resize [&_[data-resize-handle=bottom-left]]:-translate-x-1/2 [&_[data-resize-handle=bottom-left]]:translate-y-1/2 [&_[data-resize-handle=bottom-left]]:cursor-nesw-resize",
             )}
         >
-            <TextEditor.Label isRequired={isRequired}>{label}</TextEditor.Label>
+            {/* Na linha da ficha da criação (EVT-222) o rótulo visível é o da linha; este fica para o leitor de tela. */}
+            <TextEditor.Label isRequired={isRequired} className={ocultarLabel ? "sr-only" : undefined}>
+                {label}
+            </TextEditor.Label>
             {/* A revelação pega a caixa inteira, a barra junto; o rótulo fica de fora. */}
             <div className="relative isolate">
                 <motion.div
