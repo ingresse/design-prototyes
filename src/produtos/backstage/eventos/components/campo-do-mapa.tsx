@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useRef, useState, type DragEvent, type FC, type SyntheticEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type FC, type SyntheticEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Crop01, Grid01, LinkExternal01, RefreshCw01, Trash01, UploadCloud02, XClose } from "@untitledui/icons";
+import { Crop01, Grid01, LinkExternal01, RefreshCw01, SearchLg, Trash01, UploadCloud02, XClose } from "@untitledui/icons";
 import { toast } from "sonner";
 import { Button as AriaButton, Heading as AriaHeading } from "react-aria-components";
 import type { PercentCrop } from "react-image-crop";
@@ -8,6 +8,7 @@ import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/mod
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { CloseButton } from "@/components/base/buttons/close-button";
+import { ComboBox } from "@/components/base/select/combobox";
 import { Select } from "@/components/base/select/select";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 // import { Surgir } from "@/components/foundations/transicao";
@@ -35,6 +36,14 @@ export interface ImagemDoMapa {
     url: string;
     dataUrl: string;
 }
+
+/**
+ * Acima disto a lista de mapas de assentos ganha busca, como o programa de membros (critique de 20/12/2026,
+ * UI-LST-001): uma organização com dezenas de mapas rolava uma lista longa.
+ */
+const LIMIAR_DA_BUSCA = 7;
+/** Sem acento e em minúsculas, para "estadio" achar "Estádio". */
+const paraBusca = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export interface MapaDeAssentos {
     id: string;
@@ -96,8 +105,8 @@ export function CampoDoMapa({
     onImagem: (imagem: ImagemDoMapa | null) => void;
     onMapa: (id: string) => void;
     /**
-     * Sem o lixo no quadro do mapa: quem remove é o "Remover mapa do lugar" embaixo do campo, na ficha contínua do
-     * Criar evento (EVT-222), que fecha o bloco inteiro. Com os dois, seriam dois "Remover mapa" com efeitos diferentes.
+     * Sem o lixo no quadro do mapa. Fora de uso desde o mesmo dia em que nasceu (EVT-222): o Victor pediu o lixo de
+     * volta, para quem quiser trocar a imagem pelo mapa de assentos, e ele passou a se chamar "Remover imagem".
      */
     semRemover?: boolean;
 }) {
@@ -124,6 +133,19 @@ export function CampoDoMapa({
     const [aRecortar, setARecortar] = useState<{ nome: string; url: string; mime: string } | null>(null);
     /** Remover o mapa pergunta antes, como a capa (EVT-141) e como o Backstage. */
     const [removendo, setRemovendo] = useState(false);
+
+    const comBusca = mapas.length > LIMIAR_DA_BUSCA;
+    const rotuloDe = (id: string) => mapas.find((m) => m.id === id)?.label ?? "";
+    // O texto da busca começa com o mapa escolhido e volta para ele quando a escolha muda de fora (a edição carregando).
+    const [busca, setBusca] = useState(() => rotuloDe(mapaId));
+    useEffect(() => setBusca(rotuloDe(mapaId)), [mapaId, mapas.length]); // eslint-disable-line react-hooks/exhaustive-deps
+    const mapasDaBusca = useMemo(() => {
+        const t = paraBusca(busca.trim());
+        // Com o nome do escolhido no campo, a lista mostra todos: abrir de novo é para trocar.
+        if (!t || busca === rotuloDe(mapaId)) return mapas;
+        return mapas.filter((m) => paraBusca(m.label).includes(t));
+    }, [busca, mapas, mapaId]); // eslint-disable-line react-hooks/exhaustive-deps
+    const semResultado = comBusca && !!busca.trim() && mapasDaBusca.length === 0;
 
     const semEscolha = tipo === "imagem" && !imagem;
     /** O mapa na tela, já sem as opções saindo: é quando o quadro toma o cartão. */
@@ -186,7 +208,8 @@ export function CampoDoMapa({
     useEffect(() => {
         if (tipo !== "assentos" || !focarLista.current) return;
         focarLista.current = false;
-        lista.current?.querySelector<HTMLButtonElement>("button")?.focus();
+        // Com busca, o cursor vai para o texto, e a lista abre ao focar.
+        lista.current?.querySelector<HTMLElement>(comBusca ? "input" : "button")?.focus();
     }, [tipo]);
 
     return (
@@ -212,7 +235,9 @@ export function CampoDoMapa({
                 <div
                     className={cx(
                         "relative flex w-full items-center justify-center overflow-hidden",
-                        "min-h-56 rounded-xl border bg-secondary sm:h-44 sm:min-h-0",
+                        // O fundo do campo de texto, `bg-primary` (20/12/2026, pedido do Victor: "o fundo do mapa pode ter a
+                        // mesma cor do fundo do input de texto"), como o local logo acima. Era `bg-secondary`.
+                        "min-h-56 rounded-xl border bg-primary sm:h-44 sm:min-h-0",
                         "transition-[height] motion-reduce:transition-none",
                         semEscolha ? "border-dashed border-primary" : "border-solid border-primary",
                         // O quadro não muda de altura quando o mapa entra: a imagem é que se encaixa nele (EVT-209).
@@ -249,22 +274,54 @@ export function CampoDoMapa({
                 <div className="flex flex-col gap-3">
                     <div className="flex items-start gap-2">
                         <div ref={lista} className="min-w-0 flex-1">
-                            <Select
-                                label="Mapa de assentos"
-                                placeholder={carregando ? "Carregando…" : "Escolha o mapa"}
-                                items={mapas}
-                                selectedKey={mapaId || null}
-                                onSelectionChange={(k) => k != null && onMapa(String(k))}
-                                isDisabled={carregando}
-                                isInvalid={!!erro}
-                                hint={erro ?? (mapas.length === 0 && !carregando ? "A organização ainda não tem mapa publicado." : undefined)}
-                            >
-                                {(item) => (
-                                    <Select.Item id={item.id} supportingText={item.supportingText}>
-                                        {item.label}
-                                    </Select.Item>
-                                )}
-                            </Select>
+                            {comBusca ? (
+                                <ComboBox
+                                    label="Mapa de assentos"
+                                    placeholder={carregando ? "Carregando…" : "Busque o mapa"}
+                                    icon={SearchLg}
+                                    shortcut={false}
+                                    allowsEmptyCollection
+                                    defaultFilter={() => true}
+                                    inputValue={busca}
+                                    onInputChange={setBusca}
+                                    selectedKey={mapaId || null}
+                                    onSelectionChange={(k) => {
+                                        if (k == null) return;
+                                        onMapa(String(k));
+                                        setBusca(rotuloDe(String(k)));
+                                    }}
+                                    // Saiu sem escolher: volta para o mapa escolhido (ou vazio), sem texto solto no campo.
+                                    onBlur={() => setBusca(rotuloDe(mapaId))}
+                                    items={mapasDaBusca}
+                                    status={semResultado ? "Nenhum mapa com esse nome" : undefined}
+                                    isDisabled={carregando}
+                                    isInvalid={!!erro}
+                                    hint={erro}
+                                >
+                                    {(item) => (
+                                        <Select.Item id={item.id} supportingText={item.supportingText}>
+                                            {item.label}
+                                        </Select.Item>
+                                    )}
+                                </ComboBox>
+                            ) : (
+                                <Select
+                                    label="Mapa de assentos"
+                                    placeholder={carregando ? "Carregando…" : "Escolha o mapa"}
+                                    items={mapas}
+                                    selectedKey={mapaId || null}
+                                    onSelectionChange={(k) => k != null && onMapa(String(k))}
+                                    isDisabled={carregando}
+                                    isInvalid={!!erro}
+                                    hint={erro ?? (mapas.length === 0 && !carregando ? "A organização ainda não tem mapa publicado." : undefined)}
+                                >
+                                    {(item) => (
+                                        <Select.Item id={item.id} supportingText={item.supportingText}>
+                                            {item.label}
+                                        </Select.Item>
+                                    )}
+                                </Select>
+                            )}
                         </div>
                         {/* Alinhado ao campo, abaixo do rótulo. */}
                         <ButtonUtility
@@ -362,8 +419,9 @@ function EscolhaDoMapa({ onEscolher, escolha }: { onEscolher: (lado: "imagem" | 
                                 className={cx(
                                     "flex size-full cursor-pointer flex-col items-center justify-center gap-3 rounded-lg px-4 py-4 text-center sm:py-6",
                                     "outline-hidden transition-colors duration-100",
-                                    // O cartão da seção é claro; o passo de hover aqui é o da superfície de baixo.
-                                    "hover:bg-secondary_hover focus-visible:ring-2 focus-visible:ring-focus-ring",
+                                    // O hover é o passo do fundo do quadro, `bg-primary` (era `hover:bg-secondary_hover`, do
+                                    // tempo do fundo `bg-secondary`).
+                                    "hover:bg-primary_hover focus-visible:ring-2 focus-visible:ring-focus-ring",
                                     "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent",
                                 )}
                             >
@@ -421,7 +479,9 @@ function MapaEscolhido({ imagem, aparecer, onTrocar, onRemover }: { imagem: Imag
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-primary">{imagem.nome}</span>
                 <span className="flex shrink-0 items-center gap-1 sm:pr-2">
                     <ButtonUtility icon={RefreshCw01} color="tertiary" size="sm" tooltip="Trocar mapa" onClick={onTrocar} />
-                    {onRemover && <ButtonUtility icon={Trash01} color="tertiary" size="sm" tooltip="Remover mapa" onClick={onRemover} />}
+                    {/* "Remover imagem", e não "Remover mapa" (20/12/2026): na ficha contínua o "Remover mapa do lugar" fecha o
+                        bloco, e este tira só a imagem, para quem quiser trocá-la pelo mapa de assentos. */}
+                    {onRemover && <ButtonUtility icon={Trash01} color="tertiary" size="sm" tooltip="Remover imagem" onClick={onRemover} />}
                 </span>
             </div>
         </div>

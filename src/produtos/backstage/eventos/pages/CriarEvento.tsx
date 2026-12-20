@@ -1961,8 +1961,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         onTipo={(v) => set("mapaTipo", v)}
                         onImagem={(img) => set("mapaImagem", img)}
                         onMapa={(v) => set("mapaId", v)}
-                        // Quem remove é o botão de baixo: dois "Remover mapa" com efeitos diferentes confundiriam.
-                        semRemover
+                        // O lixo do quadro voltou no mesmo dia (pedido do Victor: "coloca o botão para remover para quem quiser
+                        // trocar a imagem pelo mapa"), como "Remover imagem". Era `semRemover`.
                     />
                 </div>
             </div>
