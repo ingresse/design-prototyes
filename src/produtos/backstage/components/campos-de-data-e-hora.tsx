@@ -179,6 +179,10 @@ interface SeletorDeHoraProps {
     rotuloOculto?: boolean;
     tamanho?: "sm" | "md";
     className?: string;
+    /** Nasce com o cursor e a lista aberta (o horário novo do cronograma de sessões). */
+    abrirAoMontar?: boolean;
+    /** Sem hora no campo, a lista abre rolada até esta (`HH:mm`), em vez do começo do dia. */
+    perto?: string;
 }
 
 /**
@@ -657,7 +661,7 @@ const combina = (h: string, texto: string) => h.startsWith(texto) || (/^\d$/.tes
  * tocar fora fecham. Ao sair, o que foi digitado se completa ("20" é 20:00); hora que não existe fica com a borda
  * de erro. Composto do DS: Label, HintText, o Popover e o SelectItem do Select.
  */
-export function SeletorDeHora({ label, valor, onChange, isRequired, isInvalid, hint, rotuloOculto, tamanho = "md", className }: SeletorDeHoraProps) {
+export function SeletorDeHora({ label, valor, onChange, isRequired, isInvalid, hint, rotuloOculto, tamanho = "md", className, abrirAoMontar, perto }: SeletorDeHoraProps) {
     const grupo = useRef<HTMLDivElement>(null);
     const idDaLista = useId();
     // O Popover do DS não repassa a ref: a caixa da lista se acha pelo id da lista dentro dela.
@@ -692,7 +696,13 @@ export function SeletorDeHora({ label, valor, onChange, isRequired, isInvalid, h
     // chegam alguns quadros depois do popover: tenta até eles aparecerem.
     useEffect(() => {
         if (!mostrarLista) return;
-        const alvo = filtrando ? itens[0] : valor ? (HORAS_DA_LISTA.find((h) => h >= valor) ?? HORAS_DA_LISTA.at(-1)) : HORAS_DA_LISTA[0];
+        const alvo = filtrando
+            ? itens[0]
+            : valor
+              ? (HORAS_DA_LISTA.find((h) => h >= valor) ?? HORAS_DA_LISTA.at(-1))
+              : perto
+                ? (HORAS_DA_LISTA.find((h) => h >= perto) ?? HORAS_DA_LISTA.at(-1))
+                : HORAS_DA_LISTA[0];
         let quadro = 0;
         let pedido = 0;
         const rolar = () => {
@@ -715,6 +725,17 @@ export function SeletorDeHora({ label, valor, onChange, isRequired, isInvalid, h
         setFiltrando(false);
         setAberta(true);
     };
+    useEffect(() => {
+        if (!abrirAoMontar) return;
+        // Um quadro depois de aparecer, para o popover achar o campo já no lugar.
+        const pedido = requestAnimationFrame(() => {
+            entrada.current?.focus({ preventScroll: true });
+            setFiltrando(false);
+            setAberta(true);
+        });
+        return () => cancelAnimationFrame(pedido);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     const escolher = (h: string) => {
         setTexto(h);
         setErrada(false);
@@ -798,10 +819,20 @@ export function SeletorDeHora({ label, valor, onChange, isRequired, isInvalid, h
                             setAberta(false);
                         }
                         if (e.key === "Tab") setAberta(false);
-                        if (e.key === "Enter" && aberta) {
-                            // Enter com uma opção só na lista escolhe ela.
-                            if (filtrando && itens.length === 1) escolher(itens[0]);
-                            else setAberta(false);
+                        // Era: com a lista aberta, Enter escolhia a opção única ou só fechava a lista.
+                        if (e.key === "Enter") {
+                            // Enter com uma opção só na lista escolhe ela; senão vale o que está escrito, completado
+                            // ("22" é 22:00), sem esperar sair do campo (o cronograma de sessões não tem confirmar).
+                            if (aberta && filtrando && itens.length === 1) escolher(itens[0]);
+                            else {
+                                if (texto) {
+                                    const h = horaCompleta(texto);
+                                    if (h) setTexto(h);
+                                    setErrada(!h);
+                                    emitir(h);
+                                }
+                                setAberta(false);
+                            }
                         }
                     }}
                     className={cx(

@@ -3,7 +3,7 @@
 > **Rotas:** `/backstage/eventos`, `/backstage/eventos/novo`, `/backstage/informacoes-evento`, `/backstage/evento/visao-geral`
 > **No menu:** Backstage › rail da organização (ou barra do topo na shell "Novo") › Eventos. Visão geral: menu do evento › Visão geral (primeira opção, BKS-07). Informações do evento: Visão geral › "Editar informações" (EVT-137).
 > **Versão em uso:** única (`eventos/`)
-> **Revisado em:** 2026-12-20 (EVT-218: o "Dividir em sessões" abre o cronograma na ficha, sai a frase do período e data e hora viram campos com máscara)
+> **Revisado em:** 2026-12-20 (EVT-219: o "Dividir em sessões" vira checkbox no eixo dos pontos, e cada sessão vira um campo de hora sempre editável)
 
 Este arquivo é a fonte da verdade do comportamento da feature. Mudou uma regra no código, mude
 aqui no mesmo commit. Achou divergência entre código e este arquivo, registre em **Em aberto**
@@ -571,13 +571,13 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
   implementar").
     - **Sai a frase que relia o período** embaixo do Início e do Fim, em todos os tipos. `fraseDoPeriodo`
       continua em `components/periodo-do-evento.tsx`, sem uso.
-    - **"Dividir em sessões"** ("Dividir em largadas" no esportivo) é um `Button` link-gray com o +, alinhado aos
+    - ~~**"Dividir em sessões"** ("Dividir em largadas" no esportivo) é um `Button` link-gray com o +, alinhado aos
       rótulos Início e Fim: é uma ação, não um ajuste que vale na hora, então não é interruptor (NN/g). Clicado,
       o cronograma das sessões (EVT-175, o mesmo da parte 2) abre no lugar dele, deslizando a altura (`Surgir`,
       240 ms, sem movimento com "reduzir movimento"), com o título "Sessões" ("Largadas") e um X, "Voltar para um
-      horário só", que fecha o cronograma sem apagar as sessões. A primeira sessão já nasce do início do evento;
-      sem data de início, o lugar diz "Os dias aparecem aqui quando o início tiver data.". O foco vai para o "+"
-      do primeiro dia ao abrir e volta para o botão ao fechar.
+      horário só", que fecha o cronograma sem apagar as sessões.~~ Virou checkbox em EVT-219. Continua valendo:
+      a primeira sessão já nasce do início do evento; sem data de início, o lugar diz "Os dias aparecem aqui
+      quando o início tiver data.".
     - **A parte 2 perde a seção Sessões** e abre em "Sobre o evento"; o Continuar diz sempre "Continuar para
       descrição e venda". O erro das sessões ("Adicione ao menos uma sessão.") passa a contar no Continuar da
       primeira parte, embaixo do cronograma. A caixa antiga fica comentada em `pages/CriarEvento.tsx`.
@@ -589,10 +589,40 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       (31/02/2027) ou incompleta fica com a borda de erro. Na hora, digitar filtra a lista de 15 em 15 minutos
       pelo começo do horário ("2" mostra 02:00 a 02:45 e 20:00 a 23:45; "20" mostra 20:00 a 20:45); sem nada
       igual, a lista some e vale o digitado; ao sair, "20" vira 20:00 e "20:3" vira 20:30. Abrir sem digitar
-      mostra a lista inteira rolada até a hora do campo. No cronograma, o Enter confirma o que está escrito. As
+      mostra a lista inteira rolada até a hora do campo. O Enter vale o que está escrito ("22" é 22:00). As
       versões em segmentos ficam no arquivo como `CampoDataEmSegmentos` e `SeletorDeHoraEmSegmentos`.
       _(pages/CriarEvento.tsx, components/dividir-em-sessoes.tsx, components/periodo-do-evento.tsx,
       components/cronograma-de-sessoes.tsx, ../components/campos-de-data-e-hora.tsx)_
+
+### Sessões como campos (20/12/2026, EVT-219)
+
+- **EVT-219** **"Dividir em sessões" é um checkbox, e cada sessão é um campo de hora** (pedidos do Victor em
+  20/12/2026: "use um checkbox onde a caixa fica alinhada com as bolinhas de início e fim", "essa interação para
+  adicionar e editar horário ainda não me pegou", "o tamanho do campo durante a edição e do badge após a edição
+  me incomoda" e "se eu não posso criar um horário durante a edição, pode tirar o botão de adição nesse meio
+  tempo"; plano aprovado com "Pode implementar").
+    - **O checkbox** fica logo abaixo do Fim, na mesma grade do Início e do Fim: a caixa (16 px) no eixo dos
+      pontos, o texto na coluna dos rótulos. É escolha que só vale no Continuar, e para isso o NN/g indica
+      checkbox, não interruptor. Marcado, o cronograma desliza para baixo dele (`Surgir`); desmarcado, fecha, e as
+      sessões ficam guardadas. O foco fica na caixa. Saíram o título "Sessões" e o X de voltar. Composto do DS: o
+      `CheckboxBase` dentro do Checkbox do React Aria.
+    - **Cada sessão é o mesmo campo de hora do Início e do Fim** (`SeletorDeHora`, 40 px de altura, 112 px de
+      largura), sempre editável: do mesmo tamanho antes e depois de mexer, sem etiqueta para ler e campo para
+      mudar (dois modos, NN/g) e sem confirmar, como no Calendly e no Cal.com. Ao lado de cada campo, o X de
+      tirar (`ButtonUtility` xs, 28 px, acima dos 24 px do WCAG 2.5.8); o foco vai para o "+" da linha.
+    - **O "+"** no fim da linha (ou "Adicionar horário", no dia vazio) cria um campo vazio com o cursor e a lista
+      aberta: no último horário do dia ou, no dia vazio, no primeiro horário que o evento já usa (lembrar as
+      escolhas anteriores, padrão "adicionar outro" do Home Office). Escolher, digitar a hora inteira ou o Enter
+      já valem. Enquanto o campo novo está sem hora, o "+" da linha some; sair dele vazio tira o campo.
+    - **A ordem fica parada enquanto o foco está na linha**, para nada trocar de lugar sob o cursor; ao sair, os
+      campos deslizam para a ordem das horas (240 ms, sem movimento com "reduzir movimento"). Esvaziar o campo de
+      uma sessão e sair da linha tira a sessão.
+    - **Horário repetido no mesmo dia**: os dois campos com a borda de erro e "Já existe uma sessão às 20:00."
+      embaixo da linha; o Continuar não passa ("Tire as sessões repetidas.", "Tire as largadas repetidas.").
+    - O cronograma de etiquetas fica no arquivo como `CronogramaDeSessoesComEtiquetas` e
+      `LinhaDoDiaComEtiquetas`, e o botão de EVT-218 como `DividirEmSessoesComBotao`.
+      _(components/dividir-em-sessoes.tsx, components/cronograma-de-sessoes.tsx, pages/CriarEvento.tsx,
+      ../components/campos-de-data-e-hora.tsx `abrirAoMontar`, `perto`)_
 
 ### Editar evento (Informações do evento, `/backstage/informacoes-evento`)
 - **EVT-120** Informações do evento é o formulário da criação (os mesmos blocos e campos do tipo do evento), preenchido com o evento em contexto, dentro do evento (rail à esquerda), com "Visão geral" para voltar desde 22/11/2026 (a tela saiu do menu, BKS-07; antes não tinha voltar). O link de compra saiu desta tela em 20/11/2026 (EVT-21 e EVT-22 ficam sem lugar na tela). O banner, fixo ao rolar, gruda abaixo da barra do topo (antes o topo dele sumia sob ela). Título da primeira seção na edição: EVT-156. _(pages/InformacoesEvento.tsx, pages/CriarEvento.tsx, `EditarEvento`)_
@@ -655,6 +685,11 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Afeta:** site (só lista publicados, via `apareceNoSite`); link de compra `/e/<slug>` e seleção (`/comprar/:id`) só vendem em privado ou publicado (`vendeNoLink`); checkout e carteiras recebem pedidos só desses eventos. O evento em contexto escolhido aqui alimenta Ingressos, Informações do evento e o cartão do menu do evento.
 
 ## Em aberto
+
+### De 20/12/2026 (EVT-219)
+
+- **A lista do horário novo abre para cima quando não cabe embaixo** e cobre as linhas de cima do cronograma,
+  inclusive os horários já escritos. Falta decidir se a página rola para dar espaço embaixo.
 
 ### De 20/12/2026 (EVT-218)
 

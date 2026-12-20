@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { Check, Plus, XClose } from "@untitledui/icons";
 import { Dialog as AriaDialog, DialogTrigger as AriaDialogTrigger, Popover as AriaPopover } from "react-aria-components";
 import { parseDate } from "@internationalized/date";
@@ -7,6 +8,7 @@ import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Tag, TagGroup, TagList } from "@/components/base/tags/tags";
 import { cx } from "@/utils/cx";
+import { CURVA, DURACAO, emSegundos } from "./movimento";
 import { horaCompleta, SeletorDeHora } from "../../components/campos-de-data-e-hora";
 
 /*
@@ -99,7 +101,218 @@ interface CronogramaProps {
     item: string;
 }
 
+/**
+ * Cronograma com cada horário sempre editável (20/12/2026, EVT-219, pedido do Victor: "essa interação para
+ * adicionar e editar horário ainda não me pegou" e "o tamanho do campo durante a edição e do badge após a edição
+ * me incomoda"). Como no Calendly e no Cal.com, cada sessão é o mesmo campo de hora do Início e do Fim, do mesmo
+ * tamanho antes e depois de mexer: sem etiqueta para ler e campo para mudar (dois modos, NN/g), sem confirmar.
+ */
 export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item }: CronogramaProps) {
+    const dias = diasEntre(inicio, fim);
+    const plural = item === "sessão" ? "sessões" : "largadas";
+    // O horário novo: o dia e o id que a sessão vai ter, para o campo continuar o mesmo (com o cursor) quando valer.
+    const [novo, setNovo] = useState<{ dia: string; id: number } | null>(null);
+    const [limite, setLimite] = useState(DIAS_POR_VEZ);
+    const visiveis = dias.slice(0, Math.max(limite, novo ? dias.indexOf(novo.dia) + 1 : 0));
+    const faltam = dias.length - visiveis.length;
+    // As mudanças podem chegar seguidas (sair do campo e sair da linha): sempre a partir da lista mais nova.
+    const atuais = useRef(sessoes);
+    atuais.current = sessoes;
+
+    const mudarHora = (id: number, dia: string, hora: string) => {
+        const lista = atuais.current;
+        if (lista.some((s) => s.id === id)) onChange(lista.map((s) => (s.id === id ? { ...s, valor: `${dia}T${hora}` } : s)));
+        else {
+            onChange([...lista, { id, valor: `${dia}T${hora}`, fim: "" }]);
+            setNovo(null);
+        }
+    };
+    const remover = (ids: number[]) => onChange(atuais.current.filter((s) => !ids.includes(s.id)));
+    const primeiraHora = sessoes.map((s) => s.valor.slice(11, 16)).sort()[0];
+
+    return (
+        <div className="flex flex-col gap-3">
+            <ul className="flex flex-col" aria-label={`${plural.charAt(0).toUpperCase()}${plural.slice(1)} por dia`}>
+                {visiveis.map((d, i) => (
+                    <LinhaDoDia
+                        key={d}
+                        d={d}
+                        item={item}
+                        ultima={i === visiveis.length - 1}
+                        horarios={sessoes.filter((s) => s.valor.slice(0, 10) === d)}
+                        novo={novo?.dia === d ? novo.id : null}
+                        // Dia ainda vazio: a lista abre no primeiro horário que o evento já usa nos outros dias.
+                        horaDosOutrosDias={primeiraHora}
+                        onMudarHora={(id, hora) => mudarHora(id, d, hora)}
+                        onRemover={remover}
+                        onNovo={() => setNovo((n) => (n?.dia === d ? n : { dia: d, id: Date.now() }))}
+                        onDescartarNovo={() => setNovo((n) => (n?.dia === d ? null : n))}
+                    />
+                ))}
+            </ul>
+
+            {faltam > 0 && (
+                <Button size="sm" color="link-gray" className="self-start" onClick={() => setLimite((n) => n + DIAS_POR_VEZ)}>
+                    {`Carregar mais (${faltam} ${faltam === 1 ? "dia" : "dias"})`}
+                </Button>
+            )}
+        </div>
+    );
+}
+
+/**
+ * Uma linha por dia: a data à esquerda, na altura dos campos, e à direita um campo de hora por sessão, cada um com
+ * o X de tirar, e o "+" no fim da fila ("Adicionar horário" por extenso, quando o dia não tem nenhuma). O "+" cria
+ * um campo vazio com o cursor e a lista aberta, rolada para depois do último horário do dia; escolher ou digitar já
+ * vale. Enquanto o foco está na linha a ordem fica parada, para nada trocar de lugar sob o cursor; ao sair, os
+ * campos deslizam para a ordem das horas, e campo deixado vazio sai.
+ */
+function LinhaDoDia({
+    d,
+    item,
+    horarios,
+    novo,
+    horaDosOutrosDias,
+    ultima,
+    onMudarHora,
+    onRemover,
+    onNovo,
+    onDescartarNovo,
+}: {
+    d: string;
+    item: string;
+    horarios: SessaoExtra[];
+    /** Id do horário novo deste dia, ainda sem hora. */
+    novo: number | null;
+    /** O primeiro horário do evento, para a lista do dia vazio abrir nele. */
+    horaDosOutrosDias?: string;
+    ultima: boolean;
+    onMudarHora: (id: number, hora: string) => void;
+    onRemover: (ids: number[]) => void;
+    onNovo: () => void;
+    onDescartarNovo: () => void;
+}) {
+    const reduzir = useReducedMotion();
+    const linha = useRef<HTMLLIElement>(null);
+    const [parada, setParada] = useState<number[] | null>(null);
+    // Campos de sessão que a pessoa esvaziou: saem quando ela sai da linha, não a cada tecla.
+    const vazios = useRef(new Set<number>());
+    const saida = useRef(0);
+    const ultimo = useRef({ onRemover, onDescartarNovo, novo });
+    ultimo.current = { onRemover, onDescartarNovo, novo };
+    useEffect(() => () => window.clearTimeout(saida.current), []);
+
+    const hora = (s: SessaoExtra) => s.valor.slice(11, 16);
+    const naOrdem = [...horarios].sort((a, b) => a.valor.localeCompare(b.valor));
+    const naTela = parada ? [...parada.flatMap((id) => horarios.filter((h) => h.id === id)), ...horarios.filter((h) => !parada.includes(h.id))] : naOrdem;
+    const campos = [...naTela.map((s) => ({ id: s.id, hora: hora(s) })), ...(novo != null ? [{ id: novo, hora: "" }] : [])];
+    const contagem = new Map<string, number>();
+    horarios.forEach((s) => contagem.set(hora(s), (contagem.get(hora(s)) ?? 0) + 1));
+    const repetida = [...contagem].find(([, n]) => n > 1)?.[0];
+    // A lista do horário novo abre no último horário do dia (o próximo vem logo embaixo) ou, no dia vazio, no
+    // primeiro que o evento já usa (lembrar as escolhas anteriores, padrão "adicionar outro" do Home Office).
+    const ultimaHora = naOrdem.at(-1) ? hora(naOrdem.at(-1)!) : horaDosOutrosDias;
+    const Item = `${item.charAt(0).toUpperCase()}${item.slice(1)}`;
+
+    // O foco passa pela lista de horários, que mora fora da linha (popover): o React leva o foco dela até aqui, e a
+    // saída só conta se nenhum foco voltar no mesmo instante.
+    const entrou = () => {
+        window.clearTimeout(saida.current);
+        setParada((p) => p ?? naOrdem.map((s) => s.id));
+    };
+    const saiu = () => {
+        window.clearTimeout(saida.current);
+        saida.current = window.setTimeout(() => {
+            const { onRemover: tirar, onDescartarNovo: descartar, novo: aindaNovo } = ultimo.current;
+            setParada(null);
+            if (vazios.current.size) {
+                tirar([...vazios.current]);
+                vazios.current.clear();
+            }
+            if (aindaNovo != null) descartar();
+        }, 0);
+    };
+    const focarNoMais = () => requestAnimationFrame(() => linha.current?.querySelector<HTMLElement>("[data-adicionar] button")?.focus());
+
+    const p = partes(d);
+    const vazio = campos.length === 0;
+    return (
+        <li
+            ref={linha}
+            onFocus={entrou}
+            onBlur={saiu}
+            className={cx("grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-4 py-3", !ultima && "border-b border-secondary")}
+            aria-label={porExtenso(d)}
+        >
+            <span className="flex h-10 items-center tabular-nums" aria-hidden="true">
+                <span className={cx("text-md", vazio ? "text-tertiary" : "text-primary")}>{`${p.semana}, ${p.numero}`}</span>
+                <span className="text-md whitespace-pre text-tertiary">{` ${p.mes}`}</span>
+            </span>
+            <div className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    {campos.map((c) => (
+                        <motion.div
+                            key={c.id}
+                            layout={reduzir ? false : "position"}
+                            transition={{ duration: emSegundos(DURACAO.base), ease: CURVA.entrada }}
+                            className="flex items-center gap-1"
+                        >
+                            <SeletorDeHora
+                                label={`${Item} em ${porExtenso(d)}`}
+                                rotuloOculto
+                                valor={c.hora}
+                                onChange={(h) => {
+                                    if (!h) {
+                                        if (c.id !== novo) vazios.current.add(c.id);
+                                        return;
+                                    }
+                                    vazios.current.delete(c.id);
+                                    onMudarHora(c.id, h);
+                                }}
+                                isInvalid={!!c.hora && c.hora === repetida}
+                                abrirAoMontar={c.id === novo}
+                                perto={ultimaHora}
+                                className="w-28"
+                            />
+                            <ButtonUtility
+                                icon={XClose}
+                                size="xs"
+                                color="tertiary"
+                                tooltip={c.hora ? `Tirar a ${item} das ${c.hora}` : "Descartar"}
+                                onClick={() => {
+                                    vazios.current.delete(c.id);
+                                    if (c.id === novo) onDescartarNovo();
+                                    else onRemover([c.id]);
+                                    focarNoMais();
+                                }}
+                            />
+                        </motion.div>
+                    ))}
+                    {/* Com um horário novo ainda sem hora, o "+" some até ele valer ou sair (pedido do Victor: "se eu não
+                        posso criar um horário durante a edição, pode tirar o botão de adição nesse meio tempo"). Antes
+                        ele ficava, e clicar nele só voltava para o campo novo. */}
+                    {novo == null && (
+                    <span data-adicionar className="flex">
+                        {vazio ? (
+                            // Sem moldura (link-gray), para começar na mesma coluna dos campos das linhas de cima.
+                            <Button size="sm" color="link-gray" iconLeading={Plus} onClick={onNovo} className="h-10">
+                                Adicionar horário
+                            </Button>
+                        ) : (
+                            <ButtonUtility icon={Plus} size="sm" color="tertiary" tooltip={`Adicionar horário em ${porExtenso(d)}`} onClick={onNovo} />
+                        )}
+                    </span>
+                    )}
+                </div>
+                {repetida && <p className="text-sm text-error-primary">{`Já existe uma ${item} às ${repetida}.`}</p>}
+            </div>
+        </li>
+    );
+}
+
+/** O cronograma com as etiquetas e o confirmar (18/12/2026 a 20/12/2026), trocado pelo de cima em EVT-219. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+function CronogramaDeSessoesComEtiquetas({ inicio, fim, sessoes, onChange, item }: CronogramaProps) {
     const dias = diasEntre(inicio, fim);
     const plural = item === "sessão" ? "sessões" : "largadas";
     // O horário que está nascendo: o dia e o que já foi digitado. Some ao confirmar ou descartar.
@@ -132,7 +345,7 @@ export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item }: Cr
                 já convida no lugar dela, e o erro de criar sem sessão se diz embaixo do cronograma. */}
             <ul className="flex flex-col" aria-label={`${plural.charAt(0).toUpperCase()}${plural.slice(1)} por dia`}>
                 {visiveis.map((d, i) => (
-                    <LinhaDoDia
+                    <LinhaDoDiaComEtiquetas
                         key={d}
                         d={d}
                         item={item}
@@ -164,9 +377,10 @@ export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item }: Cr
 
 /**
  * Uma linha por dia: a data numa coluna de largura fixa à esquerda, os horários em etiquetas à direita e, no
- * fim da fila, o "+" (ou "Adicionar horário" por extenso, quando o dia ainda não tem nenhum).
+ * fim da fila, o "+" (ou "Adicionar horário" por extenso, quando o dia ainda não tem nenhum). Trocada pela
+ * `LinhaDoDia` de campos em EVT-219.
  */
-function LinhaDoDia({
+function LinhaDoDiaComEtiquetas({
     d,
     item,
     horarios,

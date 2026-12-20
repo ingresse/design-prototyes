@@ -387,6 +387,9 @@ function validar(f: Formulario, inicial?: Formulario): Erros {
         e.sessoes = f.sessoesExtras.some((s) => !s.valor)
             ? "Preencha a data das sessões destacadas ou remova as vazias."
             : "Mova as sessões destacadas para dentro do período do evento.";
+    } else if (emSessoes(f) && new Set(f.sessoesExtras.map((s) => s.valor)).size < f.sessoesExtras.length) {
+        // Duas sessões no mesmo dia e horário (EVT-219): o cronograma marca os campos, e o Continuar não passa.
+        e.sessoes = f.tipo === "esportivo" ? "Tire as largadas repetidas." : "Tire as sessões repetidas.";
     }
     return e;
 }
