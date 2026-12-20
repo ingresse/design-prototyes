@@ -3,7 +3,7 @@
 > **Rotas:** `/backstage/eventos`, `/backstage/eventos/novo`, `/backstage/informacoes-evento`, `/backstage/evento/visao-geral`
 > **No menu:** Backstage › rail da organização (ou barra do topo na shell "Novo") › Eventos. Visão geral: menu do evento › Visão geral (primeira opção, BKS-07). Informações do evento: Visão geral › "Editar informações" (EVT-137).
 > **Versão em uso:** única (`eventos/`)
-> **Revisado em:** 2026-12-20 (EVT-219: o "Dividir em sessões" vira checkbox no eixo dos pontos, e cada sessão vira um campo de hora sempre editável)
+> **Revisado em:** 2026-12-20 (EVT-220: a criação volta a ser uma página só, como a edição, sem o Continuar, o cartão do resumo e o `?etapa=2`)
 
 Este arquivo é a fonte da verdade do comportamento da feature. Mudou uma regra no código, mude
 aqui no mesmo commit. Achou divergência entre código e este arquivo, registre em **Em aberto**
@@ -296,7 +296,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ### Ajustes de 18/12/2026 (EVT-213)
 
-- **EVT-213** **A tela em duas partes, e o tipo de evento no começo** (pedido do Victor em 18/12/2026, no porte
+- **EVT-213** **A tela em duas partes, e o tipo de evento no começo** (desligada em EVT-220: a criação é uma página
+  só, e as duas partes ficam no código atrás de `EM_DUAS_PARTES`) (pedido do Victor em 18/12/2026, no porte
   dos modelos do TicketFairy: "vamos fazer em duas partes: 1. nome, programa de membros, endereço e tipo de
   evento; 2. as outras informações").
     - **Parte 1, a abertura**: nome, programa de membros, Onde e **como serão as datas** (o tipo de evento), no alto, com o pôster na
@@ -426,22 +427,22 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       pelo Surgir; no futebol, que não tem cartões, ele vem com o título "Quando".~~ Desde EVT-216 o Quando está
       sempre à vista, na ficha, porque a Data única chega escolhida. Os cartões e as datas são uma
       decisão só: com eles em partes diferentes, o "Dividir em sessões" existia para consertar a distância.
-    - **Um botão de continuar fecha a abertura**, no fluxo da página, embaixo do Quando (não fica preso no
+    - **Um botão de continuar fecha a abertura**, (desligado em EVT-220) no fluxo da página, embaixo do Quando (não fica preso no
       rodapé; na largura da coluna desde EVT-216), com a seta à direita e o destino no nome: "Continuar para as sessões" ("para as largadas" no
       esportivo) quando o cartão é "Datas específicas", e "Continuar para descrição e venda" nos outros. Fica
       sempre habilitado: clicado com algo faltando, mostra os erros só dos campos da abertura que estavam à
       vista no clique, leva o foco ao primeiro, e o Quando que surge depois nasce sem erro. Com tudo certo, a
       abertura se recolhe no cartão (a troca de EVT-213 e EVT-214) e a parte 2 entra subindo.
-    - **O rodapé com Cancelar e Criar evento só existe na parte 2**, e entra deslizando de baixo junto com ela.
+    - **O rodapé com Cancelar e Criar evento só existe na parte 2**, (desligado em EVT-220) e entra deslizando de baixo junto com ela.
       Na abertura não há como criar o evento, só continuar.
     - **O gesto de rolar não troca mais nada** (o efeito fica comentado): rolagem que muda de tela é
       scrolljacking, e o espaço num cartão das datas em foco trocava a tela em vez de marcá-lo (critique de
       20/12/2026). Os dois sentidos da troca são clique: o botão de continuar e o cartão do resumo.
-    - **O cartão do resumo diz o que foi respondido e como mudar**: o nome, o local, o tipo e o Quando por
+    - **O cartão do resumo diz o que foi respondido e como mudar**: (desligado em EVT-220) o nome, o local, o tipo e o Quando por
       extenso ("20 de março de 2027, das 20:00 às 23:30"; "De 20 a 21 de março"; o ano só quando não é o
       corrente), cada um com seu ícone, e "Editar" com o lápis à direita do nome. O cartão inteiro é o botão
       ("…Editar nome, local e datas do evento").
-    - **A parte 2 é um endereço**: continuar põe `etapa=2` na URL e o Editar a tira, cada um com uma entrada no
+    - **A parte 2 é um endereço**: (desligado em EVT-220) continuar põe `etapa=2` na URL e o Editar a tira, cada um com uma entrada no
       histórico, então o voltar do navegador volta para a abertura e o avançar, para a parte 2. Recarregar com
       `etapa=2` e a abertura incompleta cai na abertura. Depois da troca o foco vai para a parte 2 (uma região
       "Detalhes do evento") ou, na volta, para o nome (no futebol, o time mandante). Pular para um erro da
@@ -624,6 +625,24 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       _(components/dividir-em-sessoes.tsx, components/cronograma-de-sessoes.tsx, pages/CriarEvento.tsx,
       ../components/campos-de-data-e-hora.tsx `abrirAoMontar`, `perto`)_
 
+### Uma página só (20/12/2026, EVT-220)
+
+- **EVT-220** **A criação volta a ser uma página só, como a edição** (pergunta do Victor em 20/12/2026: "ainda faz
+  sentido essa divisão em duas partes? Começo a achar que não, porque independente da configuração da primeira,
+  não gera consequência para a segunda"; plano aprovado com "Pode continuar").
+    - **Por quê**: nada da parte 2 (Sobre o evento, Venda, Mapa) muda com o que a ficha responde. Ela só lia a
+      ficha na seção Sessões, que subiu para a ficha em EVT-218; o "Aprimorar" da descrição lê o nome, o local e a
+      data, que continuam acima dele. Etapas só se pagam quando uma resposta muda a seguinte (NN/g, wizards), e
+      sem isso a divisão só cobrava o clique a mais, o cartão para voltar, o foco levado de uma parte à outra e
+      os erros que puxavam de volta para a abertura. A edição já era assim.
+    - **A tela**: a ficha (nome, Onde, Quando, banner) no alto e, embaixo, Sobre o evento, Venda e Mapa, com o
+      rodapé de Cancelar e Criar evento desde o começo, com a instrução do próximo campo que falta (EVT-93). O
+      Criar evento com algo faltando marca os campos e rola até o primeiro (EVT-60). Vale nos três tipos.
+    - **Saem**: o botão Continuar, o cartão do resumo e o `?etapa=2`. Um endereço antigo com `?etapa=2` perde a
+      etapa e abre a página inteira. O código das duas partes fica no arquivo, atrás da constante
+      `EM_DUAS_PARTES` (`false`), e `components/resumo-da-abertura.tsx` fica sem uso.
+      _(pages/CriarEvento.tsx)_
+
 ### Editar evento (Informações do evento, `/backstage/informacoes-evento`)
 - **EVT-120** Informações do evento é o formulário da criação (os mesmos blocos e campos do tipo do evento), preenchido com o evento em contexto, dentro do evento (rail à esquerda), com "Visão geral" para voltar desde 22/11/2026 (a tela saiu do menu, BKS-07; antes não tinha voltar). O link de compra saiu desta tela em 20/11/2026 (EVT-21 e EVT-22 ficam sem lugar na tela). O banner, fixo ao rolar, gruda abaixo da barra do topo (antes o topo dele sumia sob ela). Título da primeira seção na edição: EVT-156. _(pages/InformacoesEvento.tsx, pages/CriarEvento.tsx, `EditarEvento`)_
 - **EVT-121** O formulário abre com o que está gravado: tipo (travado, EVT-163), nome, categoria, tags, local e cidade, entradas do local (EVT-166), vídeo (EVT-165; desde 14/12/2026 sem campo na tela, o link antigo só é mantido), banners adicionais como recortes inteiros na galeria (EVT-164, EVT-191), programas de membros (EVT-188), dias e horários (uma sessão, direto; várias, em sessões), moeda, idade mínima, descrição, capa (como recorte inteiro), mapa, configurações avançadas e, no futebol, a partida. _(pages/CriarEvento.tsx, `formularioDoEvento`)_
@@ -686,6 +705,14 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ## Em aberto
 
+### De 20/12/2026 (EVT-220)
+
+- **A ficha e as seções falam duas línguas na mesma página**: a ficha tem as linhas soltas, sem título e sem
+  cartão (EVT-216), e Sobre o evento, Venda e Mapa têm título e cartão. Separadas em duas partes isso não se via
+  junto. Falta decidir se uma acompanha a outra.
+- **O Criar evento com erro não leva o foco**: rola até o primeiro campo marcado e o foco fica no botão (EVT-60),
+  enquanto o Continuar levava o foco ao primeiro erro. Falta decidir se o Criar evento passa a levar.
+
 ### De 20/12/2026 (EVT-219)
 
 - **A lista do horário novo abre para cima quando não cabe embaixo** e cobre as linhas de cima do cronograma,
@@ -696,8 +723,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Uma data que não existe apaga a hora ao lado**: o período guarda data e hora juntas (`juntar` em
   `components/periodo-do-evento.tsx`), e a data inválida ou incompleta conta como vazia ao sair do campo. Com os
   segmentos, só apagar a data fazia isso. Falta decidir se a hora fica guardada à parte até a data voltar.
-- **O cartão do resumo não diz que o evento tem sessões** ("De 20 a 22 de março de 2027"), agora que elas não
-  aparecem mais na parte 2. Falta decidir se o cartão ganha o número de sessões.
+- ~~**O cartão do resumo não diz que o evento tem sessões** ("De 20 a 22 de março de 2027"), agora que elas não
+  aparecem mais na parte 2. Falta decidir se o cartão ganha o número de sessões.~~ O cartão saiu em EVT-220.
 
 ### De 20/12/2026 (EVT-217)
 

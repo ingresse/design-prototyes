@@ -277,6 +277,15 @@ const daAbertura = (e: Erros): Erros => Object.fromEntries(Object.entries(e).fil
  */
 const CATEGORIA_DO_TIPO: Record<TipoDeEvento, string> = { dia: "", continuo: "feiras-e-exposicoes", sessoes: "festivais" };
 
+/**
+ * A criação em duas partes (EVT-213 a EVT-219): a abertura, que terminava no Continuar e se recolhia num cartão, e a
+ * parte 2 em `?etapa=2`. Desde 20/12/2026 (EVT-220) a criação é uma página só, como a edição: nada da parte 2 muda
+ * com o que a abertura responde (pergunta do Victor: "independente da configuração da primeira, não gera
+ * consequência para a segunda"), e etapas só se pagam quando uma resposta muda a seguinte (NN/g, wizards). O código
+ * das duas partes continua aqui; `true` volta com ele.
+ */
+const EM_DUAS_PARTES = false;
+
 /** Quanto o fim da abertura precisa subir além da dobra para ela se recolher no cartão (EVT-213). */
 const MARGEM_PARA_RECOLHER = 120;
 /** Quanto dura a troca entre a abertura e o cartão, em ms (o CSS da transição usa o mesmo número). Era 550 até o
@@ -852,9 +861,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const colunaDaAbertura = useRef<HTMLDivElement>(null);
     const telaRef = useRef<HTMLDivElement>(null);
     const [recolhida, setRecolhida] = useState(false);
-    const mostrarResumo = recolhida && !editando && parte1Pronta;
-    // A segunda parte só existe depois do Continuar (EVT-215); na edição a tela abre inteira.
-    const mostrarParte2 = editando || mostrarResumo;
+    // const mostrarResumo = recolhida && !editando && parte1Pronta;
+    const mostrarResumo = EM_DUAS_PARTES && recolhida && !editando && parte1Pronta;
+    // A segunda parte só existia depois do Continuar (EVT-215); na edição a tela abria inteira, e desde EVT-220 a
+    // criação também.
+    // const mostrarParte2 = editando || mostrarResumo;
+    const mostrarParte2 = editando || !EM_DUAS_PARTES || mostrarResumo;
     // Os ouvintes de rolagem são montados uma vez só e leem o estado do momento por aqui.
     const estadoDaAbertura = useRef({ recolhida: mostrarResumo, pode: !editando && parte1Pronta, travadaAte: 0, travaLimite: 0 });
     estadoDaAbertura.current.recolhida = mostrarResumo;
@@ -1250,8 +1262,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         });
     useEffect(() => {
         if (editando) return;
+        // Uma página só (EVT-220): um endereço antigo com `?etapa=2` perde a etapa e abre a página inteira.
         // Recarregou na segunda parte com a primeira em branco: volta para a primeira.
-        if (etapaNaUrl && !parte1Valida) {
+        if (etapaNaUrl && (!EM_DUAS_PARTES || !parte1Valida)) {
             setParams((p) => {
                 const q = new URLSearchParams(p);
                 q.delete("etapa");
@@ -2315,7 +2328,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         {/* O Continuar (EVT-215), no fluxo da página, logo depois da ficha, e não numa barra fixa: é a única
                             ação da primeira parte e o sinal de que existe uma segunda. O rótulo diz o que vem. Na largura da
                             coluna desde EVT-216, como o "Criar evento" do Luma: fecha a ficha. Era `className="w-full sm:w-auto"`. */}
-                        {!editando && (
+                        {/* Sem o Continuar desde EVT-220: a página é uma só, e quem fecha é o "Criar evento" do rodapé. */}
+                        {!editando && EM_DUAS_PARTES && (
                             <Button size="lg" color="primary" iconTrailing={ArrowRight} onClick={continuar} className="w-full">
                                 {rotuloDoContinuar}
                             </Button>
@@ -2672,7 +2686,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 </div>
 
                 {/* Mesmo fundo da página (UI-VIS-013); a borda separa do conteúdo que rola por baixo. Só na segunda parte
-                    (EVT-215): na primeira, "Criar evento" deixava pular a etapa, e a ação dela é o Continuar. */}
+                    (EVT-215): na primeira, "Criar evento" deixava pular a etapa, e a ação dela é o Continuar. Com a
+                    página única (EVT-220), desde o começo. */}
                 {mostrarParte2 && (
                 <footer data-barra-fixa className="sticky bottom-0 z-20 mt-auto border-t border-secondary bg-primary_alt">
                     {/* No celular, a instrução numa linha e os dois botões lado a lado, na largura toda; a partir de sm,
