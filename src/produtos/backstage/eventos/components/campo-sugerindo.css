@@ -14,17 +14,25 @@
    O bloco tem a cor do skeleton e o brilho é uma faixa que atravessa da esquerda para a direita. A faixa anda
    por `transform`, que o compositor resolve sem repintar o campo. No claro, cinza com brilho branco; no
    escuro, um degrau acima do fundo do campo, com o brilho um degrau acima dele. */
+/* Transparente desde o mesmo dia (pedido do Victor: "só deixe transparente para conseguir ver os itens atrás"):
+   o bloco e o brilho deixam passar o campo de baixo. Era `background-color: var(--esqueleto-base)`, opaco. */
 .campo-sugerindo-esqueleto {
     --esqueleto-base: var(--color-bg-secondary_alt);
     --esqueleto-brilho: var(--color-bg-primary);
-    background-color: var(--esqueleto-base);
+    --esqueleto-opacidade: 35%;
+    background-color: color-mix(in srgb, var(--esqueleto-base) var(--esqueleto-opacidade), transparent);
 }
 .dark-mode .campo-sugerindo-esqueleto {
     --esqueleto-base: var(--color-bg-secondary);
     --esqueleto-brilho: var(--color-bg-tertiary);
 }
 .campo-sugerindo-brilho {
-    background-image: linear-gradient(90deg, transparent 20%, var(--esqueleto-brilho) 50%, transparent 80%);
+    background-image: linear-gradient(
+        90deg,
+        transparent 20%,
+        color-mix(in srgb, var(--esqueleto-brilho) 55%, transparent) 50%,
+        transparent 80%
+    );
     transform: translateX(-100%);
     animation: campo-sugerindo-brilho 1.6s ease-in-out infinite;
 }
