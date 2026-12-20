@@ -305,7 +305,8 @@ const primeiraSessaoDe = (f: Formulario): SessaoExtra[] =>
     f.sessoesExtras.length === 0 && /^\d{2}:\d{2}$/.test(f.inicio.slice(11, 16)) ? [{ id: Date.now(), valor: f.inicio.slice(0, 16), fim: "" }] : f.sessoesExtras;
 
 /** Evento em sessões (num dia só ou em vários): vale o horário das sessões, não o geral (EVT-98). */
-const emSessoes = (f: Formulario) => !!f.inicio && !!f.fim && f.formato === "sessoes" && f.tipo !== "futebol";
+// Desde EVT-221 o futebol também se divide em sessões. Era `... && f.formato === "sessoes" && f.tipo !== "futebol"`.
+const emSessoes = (f: Formulario) => !!f.inicio && !!f.fim && f.formato === "sessoes";
 
 /** Índices das sessões com problema (vazia ou fora dos dias do evento). */
 const sessoesInvalidas = (f: Formulario) =>
@@ -371,7 +372,9 @@ function validar(f: Formulario, inicial?: Formulario): Erros {
     // Antes "Escolha o tipo de evento.", com os cartões que nomeavam o evento.
     // Saiu em EVT-217 com a escolha de datas, para um rascunho antigo não ficar preso nela:
     // if (!f.tipoDefinido && f.tipo !== "futebol") e.tipoDeEvento = "Escolha como serão as datas do evento.";
-    if (!f.inicio) e.inicio = f.tipo === "futebol" ? "Escolha o dia do jogo." : "Escolha quando o evento começa.";
+    // if (!f.inicio) e.inicio = f.tipo === "futebol" ? "Escolha o dia do jogo." : "Escolha quando o evento começa.";
+    // O futebol tem início e fim com data desde EVT-221: o jogo começa, como o evento.
+    if (!f.inicio) e.inicio = f.tipo === "futebol" ? "Escolha quando o jogo começa." : "Escolha quando o evento começa.";
     // Em sessões não há horário geral: o que vale é ter ao menos uma sessão (EVT-98).
     if (f.inicio && !emSessoes(f)) {
         const mexeu = !inicial || f.inicio !== inicial.inicio;
@@ -384,9 +387,11 @@ function validar(f: Formulario, inicial?: Formulario): Erros {
         // else if (horaDe(f.inicio) && fimEfetivo(f.inicio, f.fim) <= f.inicio) e.fim = "Escolha um fim depois do início.";
         // Com a data de fim escrita (EVT-217), vale o que está nos campos: 22:00 às 03:30 do mesmo dia termina antes de
         // começar, e a mensagem diz o caminho. Só no futebol, que tem um dia, a hora antes do início é no dia seguinte.
-        else if (horaDe(f.inicio) && (f.tipo === "futebol" ? fimEfetivo(f.inicio, f.fim) : f.fim) <= f.inicio)
+        // Desde EVT-221 o futebol também escreve a data do fim. Era
+        // `(f.tipo === "futebol" ? fimEfetivo(f.inicio, f.fim) : f.fim) <= f.inicio` e `f.tipo !== "futebol" && ...`.
+        else if (horaDe(f.inicio) && f.fim <= f.inicio)
             e.fim =
-                f.tipo !== "futebol" && f.fim.slice(0, 10) === f.inicio.slice(0, 10)
+                f.fim.slice(0, 10) === f.inicio.slice(0, 10)
                     ? "O fim está antes do início. Se vai até a madrugada, escolha o dia seguinte."
                     : "Escolha um fim depois do início.";
     }
@@ -605,8 +610,11 @@ function formularioDoEvento(e: EventoDoBanco): Formulario {
         // fim: fimNoFormulario(primeira?.inicio ?? e.data.slice(0, 16), (e.fim ?? ultimaFim ?? primeira?.fim ?? "").slice(0, 16), varias),
         // formato: e.recorrencia ? "recorrente" : varias ? "sessoes" : (primeira?.inicio ?? e.data).slice(0, 10) === (e.fim ?? ultimaFim ?? primeira?.fim ?? e.data).slice(0, 10) ? "dia" : "continuo",
         // Desde EVT-217 só o futebol é de um dia: nos outros tipos o fim volta com a data dele, mesmo na madrugada seguinte.
-        fim: fimNoFormulario(primeira?.inicio ?? e.data.slice(0, 16), (e.fim ?? ultimaFim ?? primeira?.fim ?? "").slice(0, 16), varias || (e.tipo ?? "show") !== "futebol"),
-        formato: e.recorrencia ? "recorrente" : varias ? "sessoes" : (e.tipo ?? "show") === "futebol" ? "dia" : "continuo",
+        // fim: fimNoFormulario(primeira?.inicio ?? e.data.slice(0, 16), (e.fim ?? ultimaFim ?? primeira?.fim ?? "").slice(0, 16), varias || (e.tipo ?? "show") !== "futebol"),
+        // formato: e.recorrencia ? "recorrente" : varias ? "sessoes" : (e.tipo ?? "show") === "futebol" ? "dia" : "continuo",
+        // Desde EVT-221 o futebol também tem o fim com a data dele e pode ter sessões.
+        fim: fimNoFormulario(primeira?.inicio ?? e.data.slice(0, 16), (e.fim ?? ultimaFim ?? primeira?.fim ?? "").slice(0, 16), true),
+        formato: e.recorrencia ? "recorrente" : varias ? "sessoes" : "continuo",
         tipoDefinido: true,
         sessoesExtras: varias ? sessoes.map((s, i) => ({ id: i + 1, valor: s.inicio.slice(0, 16), fim: s.fim?.slice(11, 16) ?? "" })) : [],
         moeda: e.moeda ?? "BRL",
@@ -834,7 +842,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     };
     // Em "várias datas", a primeira sessão é a data e a hora de início do evento, dita de uma vez ou mais tarde.
     useEffect(() => {
-        if (f.formato !== "sessoes" || f.tipo === "futebol" || f.sessoesExtras.length > 0 || !inicioCompleto) return;
+        if (f.formato !== "sessoes" || f.sessoesExtras.length > 0 || !inicioCompleto) return;
         setF((a) => ({ ...a, sessoesExtras: primeiraSessaoDe(a) }));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [f.formato, f.tipo, f.sessoesExtras.length, inicioCompleto]);
@@ -1178,9 +1186,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             // Recorrente é formato só do show ou festa: os dias voltam para um período.
             if (para !== "show" && a.formato === "recorrente") b = { ...b, formato: "continuo", inicio: a.inicio || a.periodoInicio, fim: a.fim || a.periodoFim };
             // Futebol é um dia só (EVT-174): fica o primeiro dia, com os horários que já havia.
-            if (para === "futebol") b = { ...b, formato: "dia", fim: b.inicio && b.fim ? `${b.inicio.slice(0, 10)}${b.fim.slice(10)}` : b.fim };
-            // Saindo do futebol, o fim ganha a data dele (EVT-217): a madrugada vira o dia seguinte escrito.
-            else if (a.tipo === "futebol") b = { ...b, formato: "continuo", fim: fimEfetivo(b.inicio, b.fim) };
+            // Desde EVT-221 o futebol tem o mesmo horário dos outros tipos, e trocar de tipo não mexe nas datas. Era:
+            // if (para === "futebol") b = { ...b, formato: "dia", fim: b.inicio && b.fim ? `${b.inicio.slice(0, 10)}${b.fim.slice(10)}` : b.fim };
+            // // Saindo do futebol, o fim ganha a data dele (EVT-217): a madrugada vira o dia seguinte escrito.
+            // else if (a.tipo === "futebol") b = { ...b, formato: "continuo", fim: fimEfetivo(b.inicio, b.fim) };
+            // Um rascunho que ainda está no dia só do futebol de antes ganha a data do fim.
+            if (b.formato === "dia") b = { ...b, formato: "continuo", fim: fimEfetivo(b.inicio, b.fim) };
             return b;
         });
         setParams({ tipo: para }, { replace: true });
@@ -1293,7 +1304,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         }
         // A primeira sessão é o início do evento (EVT-98). Quem a criava era o "Dividir em sessões", no clique; sem
         // ele, o Continuar faz isso ao abrir a caixa das sessões, se ela ainda estiver vazia.
-        if (f.formato === "sessoes" && f.tipo !== "futebol" && f.sessoesExtras.length === 0) setF((a) => ({ ...a, sessoesExtras: primeiraSessaoDe(a) }));
+        if (f.formato === "sessoes" && f.sessoesExtras.length === 0) setF((a) => ({ ...a, sessoesExtras: primeiraSessaoDe(a) }));
         setParams((p) => {
             const q = new URLSearchParams(p);
             q.set("etapa", "2");
@@ -1853,8 +1864,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     // O tipo de evento desenha o campo (EVT-213): "Um dia" vira uma data com hora de
                     // começar e de terminar, como no futebol, que é sempre de um dia (EVT-174).
                     // umDia={f.tipo === "futebol" || f.formato === "dia"}
-                    // Desde EVT-217 o fim tem data em todo tipo, menos no futebol.
-                    umDia={f.tipo === "futebol"}
+                    // Desde EVT-217 o fim tem data em todo tipo, menos no futebol; desde EVT-221, no futebol também.
+                    // umDia={f.tipo === "futebol"}
                     horasSugeridas={f.tipo === "futebol" ? 2 : 4}
                     fimSegueInicio={f.fimSugerido}
                     onFimAjustado={() => set("fimSugerido", false)}
@@ -2303,7 +2314,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 {/* O botão abre o próprio cronograma aqui, embaixo das datas (20/12/2026, pedido do Victor:
                                     "o botão dividir em sessões pode ser o que já mostra as configurações na tela"). Antes ele
                                     virava a etiqueta "Em sessões", e o cronograma ficava para a segunda parte. */}
-                                {f.tipo !== "futebol" && !ehRecorrente(f) && (
+                                {/* No futebol também desde EVT-221. Era `{f.tipo !== "futebol" && !ehRecorrente(f) && (`. */}
+                                {!ehRecorrente(f) && (
                                     <DividirEmSessoes ligado={f.formato === "sessoes"} esportivo={f.tipo === "esportivo"} onMudar={alternarSessoes}>
                                         <div id="campo-sessoes" className="flex flex-col gap-2" data-erro={erros.sessoes ? "" : undefined}>
                                             {f.inicio ? (
