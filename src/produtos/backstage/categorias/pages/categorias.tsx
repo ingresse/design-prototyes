@@ -138,7 +138,8 @@ function AbaCategorias({
                     <h2 id="titulo-categorias" className="text-lg font-semibold text-primary">
                         Categorias
                     </h2>
-                    <p className="max-w-[72ch] text-md text-tertiary">Uma por evento. Futebol e evento esportivo já nascem com a sua; show ou festa escolhe entre as outras.</p>
+                    {/* <p className="max-w-[72ch] text-md text-tertiary">Uma por evento. Futebol e evento esportivo já nascem com a sua; show ou festa escolhe entre as outras.</p> */}
+                    <p className="max-w-[72ch] text-md text-tertiary">Uma por evento. Futebol e evento esportivo já nascem com a sua; entretenimento escolhe entre as outras.</p>
                 </div>
                 <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                     {categorias.map((c) => {
@@ -220,7 +221,8 @@ function AbaEventos({ classificados, categorias, filtro, onFiltro }: { classific
                 texto="Os eventos aparecem aqui com a categoria e as tags de cada um."
                 acao={
                     <Button size="md" iconLeading={Plus} href="/backstage/eventos/novo?tipo=show">
-                        Criar show ou festa
+                        {/* Criar show ou festa */}
+                        Criar evento de entretenimento
                     </Button>
                 }
             />

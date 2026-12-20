@@ -3,7 +3,7 @@
 > **Rotas:** `/backstage/categorias`
 > **No menu:** sem item de menu por enquanto; abre pela rota.
 > **Versão em uso:** única (`categorias/`)
-> **Revisado em:** 2026-12-14 (rótulo Show ou festa, CAT-43)
+> **Revisado em:** 2026-12-20 (rótulo Entretenimento, CAT-43)
 
 Este arquivo é a fonte da verdade do comportamento da feature. Mudou uma regra no código, mude
 aqui no mesmo commit. Achou divergência entre código e este arquivo, registre em **Em aberto**
@@ -64,7 +64,7 @@ A leitura do banner usa o `claude -p` logado na máquina de quem roda o `npm run
 ### Estados
 - **CAT-40** Carregando o banco: esqueleto de dez cartões em Categorias e tags; linhas pulsando em Eventos (BKS-116). _(pages/categorias.tsx)_
 - ~~**CAT-41** Nenhum evento: "Nenhum evento ainda", com "Criar show ou festa". Busca ou categoria sem evento: "Nenhum evento encontrado para essa busca ou categoria." dentro do cartão, com "Limpar busca", que apaga a busca e volta para "Todas as categorias" (BKS-118). _(pages/categorias.tsx)_~~ Substituída por CAT-43 em 23/11/2026.
-- **CAT-43** Nenhum evento: "Nenhum evento ainda", com "Criar evento de entretenimento" (o tipo `show` se chama Entretenimento desde 23/11/2026, `eventos/rules.md` EVT-167; o subtítulo da página diz "entretenimento escolhe entre as outras"). Busca ou categoria sem evento: "Nenhum evento encontrado para essa busca ou categoria." dentro do cartão, com "Limpar busca", que apaga a busca e volta para "Todas as categorias" (BKS-118). _(pages/categorias.tsx)_ Desde 14/12/2026 o tipo voltou a se chamar Show ou festa (`eventos/rules.md` EVT-167): o botão é "Criar show ou festa" e o subtítulo diz "show ou festa escolhe entre as outras".
+- **CAT-43** Nenhum evento: "Nenhum evento ainda", com "Criar evento de entretenimento" (o tipo `show` se chama Entretenimento desde 23/11/2026, `eventos/rules.md` EVT-167; o subtítulo da página diz "entretenimento escolhe entre as outras"). Busca ou categoria sem evento: "Nenhum evento encontrado para essa busca ou categoria." dentro do cartão, com "Limpar busca", que apaga a busca e volta para "Todas as categorias" (BKS-118). _(pages/categorias.tsx)_ ~~Desde 14/12/2026 o tipo voltou a se chamar Show ou festa (`eventos/rules.md` EVT-167): o botão é "Criar show ou festa" e o subtítulo diz "show ou festa escolhe entre as outras".~~ Desde 20/12/2026 o tipo voltou a se chamar Entretenimento (`eventos/rules.md` EVT-167): o botão é "Criar evento de entretenimento" e o subtítulo diz "entretenimento escolhe entre as outras".
 
 ## Depende de / afeta
 
