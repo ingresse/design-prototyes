@@ -380,6 +380,12 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       menu, rodapé, o fundo do cartão) troca o velho pelo novo no mesmo compasso, e fica parado e inteiro. O
       fundo do cartão não tem nome próprio na troca: com nome, o Chrome o pintava por cima do nome e do tipo
       durante a viagem.
+    - **As barras fixas ficam por cima de quem viaja** (pedido do Victor em 20/12/2026: "os itens passam por
+      cima da barra inferior e não por trás"): a camada da troca é pintada acima da página inteira, então o
+      rodapé (Cancelar e Criar evento) e a barra do topo do celular ganham nome próprio na troca, acima das
+      peças que viajam. A parte 2 sobe por trás do rodapé, e no celular o nome desce por trás da barra do topo.
+      As duas barras do topo do `BackstageLayout` carregam `data-barra-do-topo` (celular e desktop) para a página
+      poder achá-las. _(pages/CriarEvento.tsx, ../components/Backstage.tsx)_
     - **A parte 2 é desenhada aos pedaços** (`useDeferredValue`): o cartão escolhido responde na hora e a parte
       2, que nasce depois da dobra, é desenhada entre os quadros.
     - **Cartões das datas**: o anel, o fundo e a cor do ícone mudam em 150 ms, ease-out; o erro embaixo deles

@@ -636,7 +636,7 @@ const MobileTopBar = ({ menu, onMenu, showEventContext, telaDeEvento }: { menu: 
     const evento = useEventoAtual();
     const alternar = (m: Exclude<MenuMobile, null>) => onMenu(menu === m ? null : m);
     return (
-        <header className="sticky top-0 z-40 md:hidden">
+        <header data-barra-do-topo="celular" className="sticky top-0 z-40 md:hidden">
             <div className="flex h-14 items-center justify-between border-b border-secondary bg-primary py-3 pr-3 pl-4">
                 <BrandLogo className="h-5" />
                 <span className="flex items-center gap-1">
@@ -1668,7 +1668,7 @@ const OrgTopBar = ({ activeProducer, telaDeEvento }: { activeProducer?: string; 
     const nav = useNavDaOrganizacao(freepass);
     return (
         // Sem fundo próprio: a barra tem a cor da página (opaca só para o conteúdo não aparecer por baixo ao rolar) e uma borda de baixo bem próxima do fundo (BKS-85).
-        <header className="sticky top-0 z-30 hidden border-b border-tertiary bg-primary_alt md:block">
+        <header data-barra-do-topo="desktop" className="sticky top-0 z-30 hidden border-b border-tertiary bg-primary_alt md:block">
             {/* Logo à esquerda e ações à direita; o menu fica no centro exato da tela, por posição absoluta,
                 para não deslocar quando os lados têm larguras diferentes (BKS-80). */}
             <div className="relative flex h-16 items-center justify-between gap-3 px-4 md:px-6">

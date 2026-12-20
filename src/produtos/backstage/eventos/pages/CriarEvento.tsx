@@ -1680,6 +1680,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                       nome e do tipo durante a viagem);
                     - o resto da página (cabeçalho, menu, rodapé) troca o velho pelo novo no mesmo compasso, então fica
                       parado e inteiro (antes o velho sumia em 200 ms e o novo entrava em 380 ms, e o rodapé apagava no meio).
+                    - as barras fixas (o rodapé com Cancelar e Criar evento, e a barra do topo) têm nome próprio e ficam
+                      por cima de tudo o que viaja: sem isso, a parte 2 subia por cima do rodapé, e não por trás dele
+                      (visto pelo Victor em 20/12/2026), porque a camada da troca é pintada acima da página inteira.
                     O nome muda de tamanho pela altura e fica preso à esquerda, para o texto encolher sem esticar. Com
                     "reduzir movimento" a troca nem anima. */}
                 <style>{`
@@ -1700,6 +1703,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     ::view-transition-old(abertura-campos) { animation: vt-sai-subindo ${DURACAO.rapida}ms ${CURVA_CSS.saida} both; }
                     ::view-transition-new(abertura-campos) { animation: vt-entra-descendo ${DURACAO.base}ms ${CURVA_CSS.entrada} 160ms both; }
                     ::view-transition-old(root), ::view-transition-new(root) { animation-duration: ${DURACAO.base}ms; }
+                    footer[data-barra-fixa] { view-transition-name: criacao-rodape; }
+                    [data-barra-do-topo="desktop"] { view-transition-name: barra-do-topo; }
+                    [data-barra-do-topo="celular"] { view-transition-name: barra-do-topo-celular; }
+                    ::view-transition-group(criacao-rodape), ::view-transition-group(barra-do-topo),
+                    ::view-transition-group(barra-do-topo-celular) { z-index: 1; }
                     @keyframes vt-some { to { opacity: 0; } }
                     @keyframes vt-surge { from { opacity: 0; } }
                     @keyframes vt-sai-subindo { to { opacity: 0; transform: translateY(-16px) scale(0.98); } }
