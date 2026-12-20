@@ -13,7 +13,7 @@ import {
     TextArea as AriaTextArea,
     TextField as AriaTextField,
 } from "react-aria-components";
-import { AtSign, CheckCircle, ChevronDown, ChevronRight, LinkExternal01, Loading01, MagicWand02, MarkerPin02, XClose, Plus } from "@untitledui/icons";
+import { ArrowRight, AtSign, CheckCircle, ChevronDown, ChevronRight, LinkExternal01, Loading01, MagicWand02, MarkerPin02, XClose, Plus } from "@untitledui/icons";
 import { AlertFloating } from "@/components/application/alerts/alerts";
 import { Tab, TabList, Tabs } from "@/components/application/tabs/tabs";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
@@ -40,7 +40,7 @@ import { CampoDeParticulas } from "../../components/campo-de-particulas";
 import { AccordionDasAvancadas } from "../components/configuracoes-avancadas-do-evento";
 import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
 import { CURVA_CSS, DURACAO, Surgir, TextoQueTroca, useTransicao } from "../components/movimento";
-import { ResumoDaAbertura } from "../components/resumo-da-abertura";
+import { ResumoDaAbertura, textoDoQuando } from "../components/resumo-da-abertura";
 import { CampoTipoDeEvento, type TipoDeEvento } from "../components/tipo-de-evento";
 import { fimEfetivo, horaFimSugerida, PeriodoDoEvento } from "../components/periodo-do-evento";
 import { IDADES_COM_CLASSIFICACAO } from "../components/classificacao-indicativa";
@@ -252,6 +252,13 @@ const hojeLocal = () => {
 type Erros = Partial<
     Record<"mandante" | "visitante" | "campeonato" | "programa" | "modalidade" | "categoria" | "nome" | "local" | "inicio" | "fim" | "descricao" | "quantidade" | "meias" | "limite" | "video" | "instagram" | "sessoes" | "mapa" | "recorrencia" | "tipoDeEvento", string>
 >;
+
+/**
+ * O que a primeira parte pergunta (EVT-215): o nome (ou os times), a modalidade, o local, como serão as datas e as
+ * próprias datas. O Continuar confere só estes; as sessões ficam com a segunda parte.
+ */
+const CAMPOS_DA_ABERTURA: (keyof Erros)[] = ["nome", "mandante", "visitante", "campeonato", "modalidade", "local", "tipoDeEvento", "inicio", "fim", "recorrencia"];
+const daAbertura = (e: Erros): Erros => Object.fromEntries(Object.entries(e).filter(([k]) => CAMPOS_DA_ABERTURA.includes(k as keyof Erros))) as Erros;
 
 /**
  * A categoria que cada forma de data palpita (EVT-213), a do exemplo do cartão: Datas específicas (o festival)
@@ -685,7 +692,7 @@ export function EditarEvento({ cabecalho }: { cabecalho?: ReactNode }) {
 
 function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEvento; titulo: string; evento?: EventoDoBanco; cabecalho?: ReactNode }) {
     const navigate = useNavigate();
-    const [, setParams] = useSearchParams();
+    const [paramsDaTela, setParams] = useSearchParams();
     const organizacao = useOrganizacaoAtual();
     const opcoes = useOpcoesEvento();
     // Mapas de assentos: os mapas interativos da organização, publicados e não arquivados (MAP-30).
@@ -695,6 +702,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const [inicial, setInicial] = useState<Formulario>(() => (evento ? formularioDoEvento(evento) : { ...INICIAL, tipo }));
     const [f, setF] = useState<Formulario>(inicial);
     const [tentou, setTentou] = useState(false);
+    // Tentou continuar com algo faltando na primeira parte (EVT-215): os erros dela aparecem, os da segunda não. Só os
+    // dos campos que estavam à vista no clique: as datas que surgem depois de escolher o cartão nascem sem erro.
+    const [pendentesNoContinuar, setPendentesNoContinuar] = useState<(keyof Erros)[]>([]);
     const [confirmarSaida, setConfirmarSaida] = useState(false);
     // Para onde a pessoa ia quando a confirmação abriu (link do menu, por exemplo); sem destino, é o Cancelar/voltar.
     const [destinoDaSaida, setDestinoDaSaida] = useState<string | null>(null);
@@ -723,7 +733,13 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         ...validar(x, editando ? inicial : undefined),
         ...(x.tipo === "futebol" && campeonatoSolto ? { campeonato: "Escolha um campeonato da lista." } : {}),
     });
-    const erros = useMemo(() => (tentou ? validarTudo(f) : {}), [f, tentou, campeonatoSolto]);
+    // const erros = useMemo(() => (tentou ? validarTudo(f) : {}), [f, tentou, campeonatoSolto]);
+    const erros = useMemo(() => {
+        if (tentou) return validarTudo(f);
+        if (!pendentesNoContinuar.length) return {};
+        const todos = validarTudo(f);
+        return Object.fromEntries(pendentesNoContinuar.filter((k) => todos[k]).map((k) => [k, todos[k]])) as Erros;
+    }, [f, tentou, pendentesNoContinuar, campeonatoSolto]);
     // Show ou festa: as 10 categorias do mapa do Grupo que o banco tem, na ordem dele, com o nome e o ícone do
     // Backstage (EVT-97, EVT-189).
     const todasAsCategorias = useColecao("categorias");
@@ -787,7 +803,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
      * clique no cartão (medido em 20/12/2026). Adiada, o React desenha o cartão escolhido primeiro e a parte 2
      * depois, aos pedaços entre os quadros. Ela nasce depois da dobra, então ninguém vê o atraso (EVT-214).
      */
-    const parte2Visivel = useDeferredValue(parte1Pronta);
+    // const parte2Visivel = useDeferredValue(parte1Pronta);
+    // A primeira parte inteira respondida, datas inclusive: é o que o Continuar exige (EVT-215).
+    const parte1Valida = Object.keys(daAbertura(validarTudo(f))).length === 0;
     /*
      * A abertura se recolhe no cartão (EVT-213, mockup do Victor em 18/12/2026). Rolada a primeira dobra, a
      * abertura inteira dá lugar ao resumo no alto da página, a página volta ao topo e o Quando vem logo embaixo
@@ -801,6 +819,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const telaRef = useRef<HTMLDivElement>(null);
     const [recolhida, setRecolhida] = useState(false);
     const mostrarResumo = recolhida && !editando && parte1Pronta;
+    // A segunda parte só existe depois do Continuar (EVT-215); na edição a tela abre inteira.
+    const mostrarParte2 = editando || mostrarResumo;
     // Os ouvintes de rolagem são montados uma vez só e leem o estado do momento por aqui.
     const estadoDaAbertura = useRef({ recolhida: mostrarResumo, pode: !editando && parte1Pronta, travadaAte: 0, travaLimite: 0 });
     estadoDaAbertura.current.recolhida = mostrarResumo;
@@ -818,13 +838,14 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         estado.travadaAte = agora + ms;
         estado.travaLimite = agora + ms + TETO_DA_TRAVA;
     };
-    const trocarAbertura = (recolher: boolean) => {
+    const trocarAbertura = (recolher: boolean, depois?: () => void) => {
         const estado = estadoDaAbertura.current;
         if (estado.recolhida === recolher || (recolher && !estado.pode)) return;
         travarRolagem(DURACAO_DA_TROCA + 150);
         const aplicar = () => {
             flushSync(() => setRecolhida(recolher));
             window.scrollTo(0, 0);
+            depois?.();
         };
         type Transicao = { ready: Promise<void>; finished: Promise<void>; updateCallbackDone: Promise<void> };
         const doc = document as Document & { startViewTransition?: (atualizar: () => void) => Transicao };
@@ -837,101 +858,107 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     };
     const trocarAberturaRef = useRef(trocarAbertura);
     trocarAberturaRef.current = trocarAbertura;
-    useEffect(() => {
-        const tela = telaRef.current;
-        if (!tela) return;
-        const estado = estadoDaAbertura.current;
-        let pedido = 0;
-        const travada = () => {
-            const agora = performance.now();
-            return agora < estado.travadaAte && agora < estado.travaLimite;
-        };
-        // A abertura terminou na tela: o fim dela já está à vista, e descer daqui é pedir a parte 2. Em tela baixa,
-        // onde ela não cabe, a página rola por ela normalmente até o fim aparecer.
-        const noFimDaAbertura = () => {
-            const coluna = colunaDaAbertura.current;
-            return !!coluna && coluna.getBoundingClientRect().bottom <= window.innerHeight + 1;
-        };
-        // Giro dentro de lista, calendário ou janela é deles, não da página.
-        const eDeOutroLugar = (alvo: EventTarget | null) =>
-            alvo instanceof Element && !!alvo.closest('[role="listbox"], [role="dialog"], [role="menu"], [role="grid"], [data-placement]');
-        const pedir = (recolher: boolean, e: Event) => {
-            e.preventDefault();
-            trocarAberturaRef.current(recolher);
-        };
-        const medir = () => {
-            pedido = 0;
-            const coluna = colunaDaAbertura.current;
-            if (!coluna || estado.recolhida) return;
-            // Onde a abertura começa na página: ela vai dali até a dobra, e o resto só começa depois dela.
-            tela.style.setProperty("--abertura-topo", `${Math.round(coluna.getBoundingClientRect().top + window.scrollY)}px`);
-            // Rede de segurança para o que não é giro (a barra de rolagem arrastada, um "ir para" do navegador):
-            // passou da dobra, recolhe.
-            if (estado.pode && !travada() && coluna.getBoundingClientRect().bottom < window.innerHeight - MARGEM_PARA_RECOLHER) trocarAberturaRef.current(true);
-        };
-        const aoRolar = () => {
-            if (!pedido) pedido = requestAnimationFrame(medir);
-        };
-        const aoGirar = (e: WheelEvent) => {
-            if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || eDeOutroLugar(e.target)) return;
-            // Em troca, ou ainda com a inércia do gesto que a pediu: o giro morre aqui e a trava se estende.
-            if (travada()) {
-                e.preventDefault();
-                // Mais um giro da mesma inércia: a trava espera ele passar, sem mexer no teto.
-                estado.travadaAte = Math.max(estado.travadaAte, performance.now() + 160);
-                return;
-            }
-            if (!estado.recolhida && estado.pode && e.deltaY > 0 && noFimDaAbertura()) pedir(true, e);
-            else if (estado.recolhida && e.deltaY < 0 && window.scrollY <= 0) pedir(false, e);
-        };
-        let toqueAnterior: number | null = null;
-        const aoTocar = (e: TouchEvent) => {
-            toqueAnterior = e.touches[0]?.clientY ?? null;
-        };
-        const aoArrastar = (e: TouchEvent) => {
-            const y = e.touches[0]?.clientY;
-            if (toqueAnterior === null || y === undefined || eDeOutroLugar(e.target)) return;
-            const passo = toqueAnterior - y; // positivo: o dedo sobe, a página desceria
-            if (travada()) {
-                e.preventDefault();
-                return;
-            }
-            if (Math.abs(passo) < 12) return;
-            toqueAnterior = y;
-            if (!estado.recolhida && estado.pode && passo > 0 && noFimDaAbertura()) pedir(true, e);
-            else if (estado.recolhida && passo < 0 && window.scrollY <= 0) pedir(false, e);
-        };
-        // Teclado: as teclas que rolam a página fazem o mesmo degrau, fora de campo de digitar.
-        const aoTeclar = (e: KeyboardEvent) => {
-            const alvo = e.target as HTMLElement | null;
-            if (alvo?.closest('input, textarea, select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="dialog"], [role="grid"]')) return;
-            const desce = e.key === "PageDown" || e.key === "ArrowDown" || (e.key === " " && !e.shiftKey);
-            const sobe = e.key === "PageUp" || e.key === "ArrowUp" || e.key === "Home" || (e.key === " " && e.shiftKey);
-            if (!desce && !sobe) return;
-            if (travada()) {
-                e.preventDefault();
-                return;
-            }
-            if (!estado.recolhida && estado.pode && desce && noFimDaAbertura()) pedir(true, e);
-            else if (estado.recolhida && sobe && window.scrollY <= 0) pedir(false, e);
-        };
-        medir();
-        window.addEventListener("scroll", aoRolar, { passive: true });
-        window.addEventListener("resize", aoRolar);
-        window.addEventListener("wheel", aoGirar, { passive: false });
-        window.addEventListener("touchstart", aoTocar, { passive: true });
-        window.addEventListener("touchmove", aoArrastar, { passive: false });
-        window.addEventListener("keydown", aoTeclar);
-        return () => {
-            if (pedido) cancelAnimationFrame(pedido);
-            window.removeEventListener("scroll", aoRolar);
-            window.removeEventListener("resize", aoRolar);
-            window.removeEventListener("wheel", aoGirar);
-            window.removeEventListener("touchstart", aoTocar);
-            window.removeEventListener("touchmove", aoArrastar);
-            window.removeEventListener("keydown", aoTeclar);
-        };
-    }, []);
+    /*
+     * Desde 20/12/2026 (EVT-215) a rolagem não troca mais de tela: quem troca é o botão Continuar, no fim da
+     * primeira parte, e o Editar do cartão. A rolagem que trocava a tela era scrolljacking (NN/g): nada dizia que
+     * rolar avançava, o Espaço num botão focado disparava a troca e o foco caía no corpo da página. O degrau pela
+     * rolagem, pelo arrastar e pelas teclas fica aqui, comentado, enquanto a decisão não fecha.
+     */
+    // useEffect(() => {
+    //     const tela = telaRef.current;
+    //     if (!tela) return;
+    //     const estado = estadoDaAbertura.current;
+    //     let pedido = 0;
+    //     const travada = () => {
+    //         const agora = performance.now();
+    //         return agora < estado.travadaAte && agora < estado.travaLimite;
+    //     };
+    //     // A abertura terminou na tela: o fim dela já está à vista, e descer daqui é pedir a parte 2. Em tela baixa,
+    //     // onde ela não cabe, a página rola por ela normalmente até o fim aparecer.
+    //     const noFimDaAbertura = () => {
+    //         const coluna = colunaDaAbertura.current;
+    //         return !!coluna && coluna.getBoundingClientRect().bottom <= window.innerHeight + 1;
+    //     };
+    //     // Giro dentro de lista, calendário ou janela é deles, não da página.
+    //     const eDeOutroLugar = (alvo: EventTarget | null) =>
+    //         alvo instanceof Element && !!alvo.closest('[role="listbox"], [role="dialog"], [role="menu"], [role="grid"], [data-placement]');
+    //     const pedir = (recolher: boolean, e: Event) => {
+    //         e.preventDefault();
+    //         trocarAberturaRef.current(recolher);
+    //     };
+    //     const medir = () => {
+    //         pedido = 0;
+    //         const coluna = colunaDaAbertura.current;
+    //         if (!coluna || estado.recolhida) return;
+    //         // Onde a abertura começa na página: ela vai dali até a dobra, e o resto só começa depois dela.
+    //         tela.style.setProperty("--abertura-topo", `${Math.round(coluna.getBoundingClientRect().top + window.scrollY)}px`);
+    //         // Rede de segurança para o que não é giro (a barra de rolagem arrastada, um "ir para" do navegador):
+    //         // passou da dobra, recolhe.
+    //         if (estado.pode && !travada() && coluna.getBoundingClientRect().bottom < window.innerHeight - MARGEM_PARA_RECOLHER) trocarAberturaRef.current(true);
+    //     };
+    //     const aoRolar = () => {
+    //         if (!pedido) pedido = requestAnimationFrame(medir);
+    //     };
+    //     const aoGirar = (e: WheelEvent) => {
+    //         if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || eDeOutroLugar(e.target)) return;
+    //         // Em troca, ou ainda com a inércia do gesto que a pediu: o giro morre aqui e a trava se estende.
+    //         if (travada()) {
+    //             e.preventDefault();
+    //             // Mais um giro da mesma inércia: a trava espera ele passar, sem mexer no teto.
+    //             estado.travadaAte = Math.max(estado.travadaAte, performance.now() + 160);
+    //             return;
+    //         }
+    //         if (!estado.recolhida && estado.pode && e.deltaY > 0 && noFimDaAbertura()) pedir(true, e);
+    //         else if (estado.recolhida && e.deltaY < 0 && window.scrollY <= 0) pedir(false, e);
+    //     };
+    //     let toqueAnterior: number | null = null;
+    //     const aoTocar = (e: TouchEvent) => {
+    //         toqueAnterior = e.touches[0]?.clientY ?? null;
+    //     };
+    //     const aoArrastar = (e: TouchEvent) => {
+    //         const y = e.touches[0]?.clientY;
+    //         if (toqueAnterior === null || y === undefined || eDeOutroLugar(e.target)) return;
+    //         const passo = toqueAnterior - y; // positivo: o dedo sobe, a página desceria
+    //         if (travada()) {
+    //             e.preventDefault();
+    //             return;
+    //         }
+    //         if (Math.abs(passo) < 12) return;
+    //         toqueAnterior = y;
+    //         if (!estado.recolhida && estado.pode && passo > 0 && noFimDaAbertura()) pedir(true, e);
+    //         else if (estado.recolhida && passo < 0 && window.scrollY <= 0) pedir(false, e);
+    //     };
+    //     // Teclado: as teclas que rolam a página fazem o mesmo degrau, fora de campo de digitar.
+    //     const aoTeclar = (e: KeyboardEvent) => {
+    //         const alvo = e.target as HTMLElement | null;
+    //         if (alvo?.closest('input, textarea, select, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="dialog"], [role="grid"]')) return;
+    //         const desce = e.key === "PageDown" || e.key === "ArrowDown" || (e.key === " " && !e.shiftKey);
+    //         const sobe = e.key === "PageUp" || e.key === "ArrowUp" || e.key === "Home" || (e.key === " " && e.shiftKey);
+    //         if (!desce && !sobe) return;
+    //         if (travada()) {
+    //             e.preventDefault();
+    //             return;
+    //         }
+    //         if (!estado.recolhida && estado.pode && desce && noFimDaAbertura()) pedir(true, e);
+    //         else if (estado.recolhida && sobe && window.scrollY <= 0) pedir(false, e);
+    //     };
+    //     medir();
+    //     window.addEventListener("scroll", aoRolar, { passive: true });
+    //     window.addEventListener("resize", aoRolar);
+    //     window.addEventListener("wheel", aoGirar, { passive: false });
+    //     window.addEventListener("touchstart", aoTocar, { passive: true });
+    //     window.addEventListener("touchmove", aoArrastar, { passive: false });
+    //     window.addEventListener("keydown", aoTeclar);
+    //     return () => {
+    //         if (pedido) cancelAnimationFrame(pedido);
+    //         window.removeEventListener("scroll", aoRolar);
+    //         window.removeEventListener("resize", aoRolar);
+    //         window.removeEventListener("wheel", aoGirar);
+    //         window.removeEventListener("touchstart", aoTocar);
+    //         window.removeEventListener("touchmove", aoArrastar);
+    //         window.removeEventListener("keydown", aoTeclar);
+    //     };
+    // }, []);
 
     // A primeira versão do mesmo dia, substituída pelo cartão do mockup: o título grudava no alto e encolhia com
     // a rolagem até uma faixa fixa no topo. Fica comentada enquanto a decisão não fecha.
@@ -1145,23 +1172,97 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             local: "campo-local",
             descricao: "campo-sobre",
             instagram: "campo-instagram",
-            sessoes: "campo-quando",
+            // As sessões abrem a segunda parte desde EVT-215.
+            sessoes: "campo-sessoes",
             recorrencia: "campo-quando",
             quantidade: "campo-quantidade",
             meias: "campo-meias",
             limite: "campo-limite",
         };
         // Campo da abertura com ela recolhida no cartão: abre antes de ir até ele (EVT-213).
-        const naAbertura: (keyof Erros)[] = ["nome", "mandante", "visitante", "campeonato", "modalidade", "local", "tipoDeEvento"];
-        if (naAbertura.includes(campo) && estadoDaAbertura.current.recolhida) {
+        // const naAbertura: (keyof Erros)[] = ["nome", "mandante", "visitante", "campeonato", "modalidade", "local", "tipoDeEvento"];
+        // As datas moram na primeira parte desde EVT-215.
+        if (CAMPOS_DA_ABERTURA.includes(campo) && estadoDaAbertura.current.recolhida) {
             travarRolagem(600);
             flushSync(() => setRecolhida(false));
+            setParams((p) => {
+                const q = new URLSearchParams(p);
+                q.delete("etapa");
+                return q;
+            }, { replace: true });
         }
         const el = alvo[campo] ? document.getElementById(alvo[campo]!) : null;
         el?.scrollIntoView({ behavior: "smooth", block: "center" });
         (el?.matches("input, textarea, button") ? el : el?.querySelector<HTMLElement>("input, textarea, button"))?.focus({ preventScroll: true });
     };
     const transicao = useTransicao();
+
+    /*
+     * As duas partes são etapas de verdade (EVT-215): a segunda tem a sua entrada no histórico (`?etapa=2`), então o
+     * voltar do navegador volta para a primeira, sem perder nada, e o avançar leva de novo à segunda. A URL é quem
+     * manda; a troca de tela (com a animação de EVT-213 e EVT-214) acompanha a URL.
+     */
+    const etapaNaUrl = paramsDaTela.get("etapa") === "2";
+    const parte2Ref = useRef<HTMLDivElement>(null);
+    // Depois da troca, o foco vai para onde a pessoa continua: o começo da segunda parte ou o primeiro campo da
+    // primeira. Sem isso o elemento focado sumia e o foco caía no corpo da página (critique de 20/12/2026).
+    const focarDepoisDaTroca = (recolher: boolean) => () =>
+        requestAnimationFrame(() => {
+            if (recolher) return parte2Ref.current?.focus({ preventScroll: true });
+            const primeiro = f.tipo === "futebol" ? document.getElementById("campo-mandante") : campoDoNome.current;
+            (primeiro?.matches("input, textarea") ? primeiro : primeiro?.querySelector<HTMLElement>("input, textarea"))?.focus({ preventScroll: true });
+        });
+    useEffect(() => {
+        if (editando) return;
+        // Recarregou na segunda parte com a primeira em branco: volta para a primeira.
+        if (etapaNaUrl && !parte1Valida) {
+            setParams((p) => {
+                const q = new URLSearchParams(p);
+                q.delete("etapa");
+                return q;
+            }, { replace: true });
+            return;
+        }
+        if (etapaNaUrl !== estadoDaAbertura.current.recolhida) trocarAbertura(etapaNaUrl, focarDepoisDaTroca(etapaNaUrl));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [etapaNaUrl]);
+    /**
+     * O Continuar (EVT-215): sempre habilitado. Com algo faltando na primeira parte, os erros dela aparecem e a
+     * página vai até o primeiro; com tudo dito, a segunda parte entra.
+     */
+    const continuar = () => {
+        const pendentes = daAbertura(validarTudo(f));
+        // As datas só contam depois de escolhido o cartão que as desenha (no futebol, sempre).
+        const aVista = (k: keyof Erros) => !["inicio", "fim", "recorrencia"].includes(k) || f.tipo === "futebol" || f.tipoDefinido;
+        const faltando = ORDEM.filter((k) => pendentes[k] && aVista(k));
+        if (faltando.length) {
+            setPendentesNoContinuar(faltando);
+            irParaCampo(faltando[0]);
+            return;
+        }
+        // A primeira sessão é o início do evento (EVT-98). Quem a criava era o "Dividir em sessões", no clique; sem
+        // ele, o Continuar faz isso ao abrir a caixa das sessões, se ela ainda estiver vazia.
+        if (f.formato === "sessoes" && f.tipo !== "futebol" && f.sessoesExtras.length === 0) setF((a) => ({ ...a, sessoesExtras: primeiraSessaoDe(a) }));
+        setParams((p) => {
+            const q = new URLSearchParams(p);
+            q.set("etapa", "2");
+            return q;
+        });
+    };
+    // O Editar do cartão: volta para a primeira parte, com uma entrada nova no histórico, como um link.
+    const editarAbertura = () =>
+        setParams((p) => {
+            const q = new URLSearchParams(p);
+            q.delete("etapa");
+            return q;
+        });
+    // O botão diz o que vem depois (NN/g, wizards: rótulo descritivo, em vez de um "Próximo" genérico).
+    const rotuloDoContinuar =
+        f.tipo !== "futebol" && f.formato === "sessoes"
+            ? f.tipo === "esportivo"
+                ? "Continuar para as largadas"
+                : "Continuar para as sessões"
+            : "Continuar para descrição e venda";
 
     /**
      * O cursor está dentro do nome?
@@ -1635,6 +1736,109 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         ? { activeSection: "informacoes-evento" as const, activeItem: "informacoes-gerais" as const }
         : { activeProducer: "eventos", showEventContext: false };
 
+    // O Quando (EVT-215): mora na primeira parte, logo abaixo de como serão as datas, e é o mesmo na edição.
+    const campoQuando = (
+        <div id="campo-quando" className="flex flex-col gap-4" data-erro={erros.inicio || erros.fim || erros.recorrencia ? "" : undefined}>
+            {/* Como o evento acontece, antes dos dias: um período, várias sessões ou, no show ou festa,
+                recorrente (EVT-98, EVT-171). O futebol é um dia só, sem abas (EVT-174). Na edição, o
+                recorrente não troca de formato nem vira recorrente.
+                Sem rótulo em cima das abas (EVT-212): "Quando" já diz do que o cartão trata, e um
+                segundo título dentro dele era uma frase a mais para ler antes de escolher. */}
+            {/* As abas e os seus textos de apoio saíram em 18/12/2026: no lugar delas, a caixa
+                "Dividir em sessões" logo abaixo dos dias (EVT-98). O recorrente está desligado
+                (MOSTRAR_RECORRENTE), e volta a precisar de um controle próprio quando ligar.
+                Enquanto a decisão não fecha, o que saiu fica aqui:
+                <div className="flex flex-col gap-3">
+                    <Tabs selectedKey={f.formato} onSelectionChange={(k) => trocarFormato(k as Formulario["formato"])}>
+                        <TabList type="underline" size="sm" aria-label="Como o evento acontece">
+                            <Tab id="continuo">Um período</Tab>
+                            <Tab id="sessoes">{f.tipo === "esportivo" ? "Várias largadas" : "Várias sessões"}</Tab>
+                            {MOSTRAR_RECORRENTE && f.tipo === "show" && !editando && <Tab id="recorrente">Recorrente</Tab>}
+                        </TabList>
+                    </Tabs>
+                    <p className="text-sm text-tertiary">
+                        {f.formato === "continuo" ? "Acontece uma vez, com um começo e um fim. Quem compra vê um horário só." : "Cada sessão tem o seu horário de início e os seus ingressos. Quem compra escolhe a sessão."}
+                    </p>
+                </div>
+            */}
+
+            {ehRecorrente(f) ? (
+                // Recorrente: o mesmo campo de dias e, depois, horários por dia da semana, duração e datas especiais (REC-10 a REC-13).
+                editando ? (
+                    <CampoRecorrencia valor={f} onChange={(regra) => setF((a) => ({ ...a, ...regra }))} mostrarErros={tentou} somenteLeitura />
+                ) : (
+                    <>
+                        <div data-erro={erroDaRegra?.campo === "periodo" && tentou ? "" : undefined}>
+                            <PeriodoDoEvento
+                                inicio={f.periodoInicio}
+                                fim={f.periodoFim}
+                                onChange={(inicio, fim) => {
+                                    setF((a) => diasDaRegraMudados(a, inicio.slice(0, 10), fim.slice(0, 10)));
+                                    // Com os dias, os horários são obrigatórios: o painel abre sozinho até a primeira configuração.
+                                    if (!f.horariosConfigurados) setHorariosAbertos({});
+                                }}
+                                // Já configurados, mudar os dias avisa antes de confirmar: o novo total e as datas especiais que saem.
+                                avisoAoAplicar={(d1, d2) => (f.horariosConfigurados ? avisoDosDiasDaRegra(f, d1, d2) : null)}
+                                semHorarios
+                                erroInicio={tentou && erroDaRegra?.campo === "periodo" ? erroDaRegra.texto : undefined}
+                            />
+                        </div>
+                        {/* Os horários se editam no painel (REC-18); aqui fica o resumo, com o calendário do mês, só depois dos dias. */}
+                        <ResumoDosHorarios valor={f} configurado={f.horariosConfigurados} mostrarErros={tentou} onEditar={(dia) => setHorariosAbertos({ dia })} />
+                        <PainelDeHorarios
+                            aberto={!!horariosAbertos}
+                            valor={f}
+                            diaInicial={horariosAbertos?.dia}
+                            onConcluir={(horarios) => {
+                                setF((a) => ({ ...a, ...horarios, horariosConfigurados: true }));
+                                setHorariosAbertos(null);
+                            }}
+                            onFechar={() => setHorariosAbertos(null)}
+                        />
+                    </>
+                )
+            ) : (
+                // Dias como passagem de ida e volta, depois os horários (EVT-88); no futebol, um dia só (EVT-174).
+                <PeriodoDoEvento
+                    inicio={f.inicio}
+                    fim={f.fim}
+                    // O tipo de evento desenha o campo (EVT-213): "Um dia" vira uma data com hora de
+                    // começar e de terminar, como no futebol, que é sempre de um dia (EVT-174).
+                    umDia={f.tipo === "futebol" || f.formato === "dia"}
+                    horasSugeridas={f.tipo === "futebol" ? 2 : 4}
+                    fimSegueInicio={f.fimSugerido}
+                    onFimAjustado={() => set("fimSugerido", false)}
+                    // Sessões fora do novo período saem junto. Antes:
+                    // onChange={(inicio, fim) =>
+                    //     setF((a) => ({ ...a, inicio, fim, sessoesExtras: a.sessoesExtras.filter((x) => x.valor.slice(0, 10) >= inicio.slice(0, 10) && x.valor.slice(0, 10) <= fim.slice(0, 10)) }))
+                    // }
+                    // Só com o período inteiro e em ordem (EVT-215): enquanto o ano do fim é digitado ele passa por 0002,
+                    // 0020 e 0202, um período que acaba antes de começar, e a primeira sessão saía junto sem voltar.
+                    onChange={(inicio, fim) =>
+                        setF((a) => {
+                            const [d1, d2] = [inicio.slice(0, 10), fim.slice(0, 10)];
+                            if (!d1 || !d2 || d2 < d1) return { ...a, inicio, fim };
+                            return { ...a, inicio, fim, sessoesExtras: a.sessoesExtras.filter((x) => x.valor.slice(0, 10) >= d1 && x.valor.slice(0, 10) <= d2) };
+                        })
+                    }
+                    erroInicio={erros.inicio}
+                    erroFim={erros.fim}
+                    // Em sessões os horários do evento continuam à vista (18/12/2026): primeiro se diz quando o
+                    // evento inteiro começa e termina, depois se divide em sessões. Antes era
+                    // `semHorarios={f.formato === "sessoes" && f.tipo !== "futebol"}`, e eles saíam deslizando.
+                    avisoAoAplicar={(d1, d2) => {
+                        // Encurtar os dias tira as sessões que ficam fora: avisa antes de confirmar.
+                        if (f.formato !== "sessoes") return null;
+                        const fora = f.sessoesExtras.filter((x) => x.valor.slice(0, 10) < d1 || x.valor.slice(0, 10) > d2).length;
+                        if (!fora) return null;
+                        const nome = f.tipo === "esportivo" ? (fora === 1 ? "largada fica" : "largadas ficam") : fora === 1 ? "sessão fica" : "sessões ficam";
+                        return `${fora} ${nome} fora destes dias e ${fora === 1 ? "sai" : "saem"} ao confirmar.`;
+                    }}
+                />
+            )}
+        </div>
+    );
+
     return (
         <BackstageLayout {...conteudoDoLayout}>
             <div ref={telaRef} className="flex w-full min-w-0 flex-1 flex-col gap-8 overflow-x-clip">
@@ -1708,6 +1912,14 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     [data-barra-do-topo="celular"] { view-transition-name: barra-do-topo-celular; }
                     ::view-transition-group(criacao-rodape), ::view-transition-group(barra-do-topo),
                     ::view-transition-group(barra-do-topo-celular) { z-index: 1; }
+                    ::view-transition-new(parte-2):only-child { animation: vt-entra-subindo ${DURACAO.base}ms ${CURVA_CSS.entrada} 120ms both; }
+                    ::view-transition-old(parte-2):only-child { animation: vt-sai-descendo ${DURACAO.rapida}ms ${CURVA_CSS.saida} both; }
+                    ::view-transition-new(criacao-rodape):only-child { animation: vt-rodape-entra ${DURACAO.base}ms ${CURVA_CSS.entrada} 160ms both; }
+                    ::view-transition-old(criacao-rodape):only-child { animation: vt-rodape-sai ${DURACAO.rapida}ms ${CURVA_CSS.saida} both; }
+                    @keyframes vt-entra-subindo { from { opacity: 0; transform: translateY(24px); } }
+                    @keyframes vt-sai-descendo { to { opacity: 0; transform: translateY(24px); } }
+                    @keyframes vt-rodape-entra { from { transform: translateY(100%); } }
+                    @keyframes vt-rodape-sai { to { transform: translateY(100%); } }
                     @keyframes vt-some { to { opacity: 0; } }
                     @keyframes vt-surge { from { opacity: 0; } }
                     @keyframes vt-sai-subindo { to { opacity: 0; transform: translateY(-16px) scale(0.98); } }
@@ -1762,7 +1974,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         // fica embaixo deles e só serve para empurrar a parte 2 para depois da dobra. Recolhida no cartão, a
                         // coluna tem só a altura dele, e o Quando vem logo embaixo.
                         className="relative flex min-w-0 flex-col gap-8 lg:col-start-1 lg:row-start-1"
-                        style={editando || mostrarResumo ? undefined : { minHeight: "calc(100dvh - var(--abertura-topo, 10rem) - 2rem)" }}
+                        // A abertura ocupava a tela inteira, até a dobra, para a parte 2 nascer depois dela (EVT-213); desde
+                        // EVT-215 a parte 2 só existe depois do Continuar, e a primeira parte tem a altura dos campos.
+                        // style={editando || mostrarResumo ? undefined : { minHeight: "calc(100dvh - var(--abertura-topo, 10rem) - 2rem)" }}
                     >
                         {/* Abaixo do desktop, o pôster vem antes do nome, pequeno e centralizado; a galeria embaixo dele (EVT-80, EVT-185, EVT-191). */}
                         {!bannerNaColuna && <CampoBanner {...propsDoBanner} compacto />}
@@ -1772,8 +1986,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 nome={f.nome}
                                 tipo={f.tipo === "futebol" ? null : f.tipoDefinido ? (f.formato === "recorrente" ? "sessoes" : f.formato) : null}
                                 local={f.local ? [f.local.nome, f.local.cidade].filter(Boolean).join(", ") : ""}
-                                programa={f.programasMembrosIds.length ? textoDosProgramas : ""}
-                                onAbrir={() => trocarAbertura(false)}
+                                // O cartão resume a primeira parte: no entretenimento o programa mora na Venda desde EVT-215.
+                                programa={f.tipo !== "show" && f.programasMembrosIds.length ? textoDosProgramas : ""}
+                                quando={textoDoQuando(f.inicio, f.fim, f.tipo === "futebol" || f.formato === "dia")}
+                                // onAbrir={() => trocarAbertura(false)}
+                                onAbrir={editarAbertura}
                             />
                         ) : (
                         <>
@@ -1893,7 +2110,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         {/* Programa de membros logo abaixo do nome, fora do futebol (nele já fica com os times): é o que
                             decide quais planos enxergam os ingressos, não como o evento vende, e na Venda ele ficava
                             longe da pergunta que o explica (reunião de 16/12 com a Viviane, EVT-198). */}
-                        {f.tipo !== "futebol" && <Grade>{campoProgramaDeMembros}</Grade>}
+                        {/* No entretenimento ele desceu para a Venda em 20/12/2026 (pedido do Victor, EVT-215): é opcional e
+                            diz quem vê os ingressos, não quem é o evento, e a primeira parte ficou com o que o define. No
+                            esportivo continua aqui; no futebol, com os times.
+                        {f.tipo !== "futebol" && <Grade>{campoProgramaDeMembros}</Grade>} */}
+                        {f.tipo === "esportivo" && <Grade>{campoProgramaDeMembros}</Grade>}
 
                         {/* Onde: um campo só, sem cartão, como no layout novo. As entradas do local saíram do cadastro (EVT-166).
                             O código SEFAZ mora aqui dentro, na mesma linha do endereço a partir do md: é o local que faz a
@@ -1915,11 +2136,33 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             />
                         </section>
 
-                        {/* Tipo de evento (EVT-213): fecha a primeira parte e desenha o campo de data da segunda.
-                            O futebol não pergunta: é sempre de um dia (EVT-174). */}
-                        {f.tipo !== "futebol" && (
-                            <div id="campo-tipo-de-evento" data-erro={erros.tipoDeEvento ? "" : undefined}>
-                                <CampoTipoDeEvento valor={f.tipoDefinido ? (f.formato === "recorrente" ? "sessoes" : (f.formato as TipoDeEvento)) : null} onChange={escolherTipoDeEvento} erro={erros.tipoDeEvento} />
+                        {/* Tipo de evento (EVT-213) e, logo embaixo, as datas que ele desenha (EVT-215): a mesma decisão, numa
+                            etapa só. Antes o tipo fechava a primeira parte e as datas abriam a segunda, e o "Dividir em
+                            sessões" de lá mudava o cartão de cá. O futebol não pergunta o tipo: é sempre de um dia
+                            (EVT-174), e o Quando tem título próprio. */}
+                        {f.tipo !== "futebol" ? (
+                            <div className="flex flex-col gap-6">
+                                <div id="campo-tipo-de-evento" data-erro={erros.tipoDeEvento ? "" : undefined}>
+                                    <CampoTipoDeEvento valor={f.tipoDefinido ? (f.formato === "recorrente" ? "sessoes" : (f.formato as TipoDeEvento)) : null} onChange={escolherTipoDeEvento} erro={erros.tipoDeEvento} />
+                                </div>
+                                <Surgir visivel={f.tipoDefinido || editando} gap={24}>
+                                    {campoQuando}
+                                </Surgir>
+                            </div>
+                        ) : (
+                            <section className="flex flex-col gap-3">
+                                <h2 className="text-lg font-semibold text-primary">Quando</h2>
+                                {campoQuando}
+                            </section>
+                        )}
+
+                        {/* O Continuar (EVT-215), no fluxo da página, logo depois da última pergunta, e não numa barra fixa:
+                            é a única ação da primeira parte e o sinal de que existe uma segunda. O rótulo diz o que vem. */}
+                        {!editando && (
+                            <div>
+                                <Button size="lg" color="primary" iconTrailing={ArrowRight} onClick={continuar} className="w-full sm:w-auto">
+                                    {rotuloDoContinuar}
+                                </Button>
                             </div>
                         )}
                         </div>
@@ -1927,113 +2170,25 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         )}
                     </div>
 
-                    {/* Segunda parte (EVT-213): o Quando, que o tipo de evento desenha, e o resto do formulário.
-                        Só existe depois que a abertura está respondida: sem nome e sem tipo não há o que abrir. */}
-                    <Surgir visivel={parte2Visivel} gap={32} className="relative min-w-0 lg:col-start-1 lg:row-start-2">
-                      {/* Na troca de tela, a parte 2 sobe de depois da dobra até embaixo do cartão, e desce de volta. */}
-                      <div className="flex min-w-0 flex-col gap-8" style={{ viewTransitionName: "parte-2" }}>
-                        <Secao titulo="Quando">
-                            <div id="campo-quando" className="flex flex-col gap-4" data-erro={erros.inicio || erros.fim || erros.sessoes || erros.recorrencia ? "" : undefined}>
-                                {/* Como o evento acontece, antes dos dias: um período, várias sessões ou, no show ou festa,
-                                    recorrente (EVT-98, EVT-171). O futebol é um dia só, sem abas (EVT-174). Na edição, o
-                                    recorrente não troca de formato nem vira recorrente.
-                                    Sem rótulo em cima das abas (EVT-212): "Quando" já diz do que o cartão trata, e um
-                                    segundo título dentro dele era uma frase a mais para ler antes de escolher. */}
-                                {/* As abas e os seus textos de apoio saíram em 18/12/2026: no lugar delas, a caixa
-                                    "Dividir em sessões" logo abaixo dos dias (EVT-98). O recorrente está desligado
-                                    (MOSTRAR_RECORRENTE), e volta a precisar de um controle próprio quando ligar.
-                                    Enquanto a decisão não fecha, o que saiu fica aqui:
-                                    <div className="flex flex-col gap-3">
-                                        <Tabs selectedKey={f.formato} onSelectionChange={(k) => trocarFormato(k as Formulario["formato"])}>
-                                            <TabList type="underline" size="sm" aria-label="Como o evento acontece">
-                                                <Tab id="continuo">Um período</Tab>
-                                                <Tab id="sessoes">{f.tipo === "esportivo" ? "Várias largadas" : "Várias sessões"}</Tab>
-                                                {MOSTRAR_RECORRENTE && f.tipo === "show" && !editando && <Tab id="recorrente">Recorrente</Tab>}
-                                            </TabList>
-                                        </Tabs>
-                                        <p className="text-sm text-tertiary">
-                                            {f.formato === "continuo" ? "Acontece uma vez, com um começo e um fim. Quem compra vê um horário só." : "Cada sessão tem o seu horário de início e os seus ingressos. Quem compra escolhe a sessão."}
-                                        </p>
-                                    </div>
-                                */}
+                    {/* Segunda parte (EVT-215): as sessões, quando há, e o resto do formulário. Só existe depois do
+                        Continuar. Antes (EVT-213) ela nascia com o nome e o tipo ditos, depois da dobra:
+                    <Surgir visivel={parte2Visivel} gap={32} className="relative min-w-0 lg:col-start-1 lg:row-start-2"> */}
+                    {mostrarParte2 && (
+                    <div className="relative min-w-0 lg:col-start-1 lg:row-start-2">
+                      {/* Na troca de tela, a parte 2 sobe aparecendo, e desce sumindo na volta. É ela que recebe o foco
+                          depois do Continuar. */}
+                      <div ref={parte2Ref} tabIndex={-1} role="region" aria-label="Detalhes do evento" className="flex min-w-0 flex-col gap-8 outline-hidden" style={{ viewTransitionName: "parte-2" }}>
+                        {/* O Quando subiu para a primeira parte em 20/12/2026 (EVT-215), logo abaixo de como serão as datas
+                            (o miolo dele é o `campoQuando`). O "Dividir em sessões" que ficava embaixo dos horários saiu no
+                            mesmo dia: repetia o cartão "Datas específicas", o mesmo estado dito de dois lugares, e com o
+                            cartão logo acima um controle só basta. Era assim (18/12/2026, pedido do Victor e reunião com o
+                            Wander):
+                            <Surgir visivel={f.tipo !== "futebol" && inicioCompleto && f.formato !== "sessoes"} gap={16}>
+                                <Button size="sm" color="secondary" iconLeading={Plus} onClick={abrirSessoes}>
+                                    {f.tipo === "esportivo" ? "Dividir em largadas" : "Dividir em sessões"}
+                                </Button>
+                            </Surgir> */}
 
-                                {ehRecorrente(f) ? (
-                                    // Recorrente: o mesmo campo de dias e, depois, horários por dia da semana, duração e datas especiais (REC-10 a REC-13).
-                                    editando ? (
-                                        <CampoRecorrencia valor={f} onChange={(regra) => setF((a) => ({ ...a, ...regra }))} mostrarErros={tentou} somenteLeitura />
-                                    ) : (
-                                        <>
-                                            <div data-erro={erroDaRegra?.campo === "periodo" && tentou ? "" : undefined}>
-                                                <PeriodoDoEvento
-                                                    inicio={f.periodoInicio}
-                                                    fim={f.periodoFim}
-                                                    onChange={(inicio, fim) => {
-                                                        setF((a) => diasDaRegraMudados(a, inicio.slice(0, 10), fim.slice(0, 10)));
-                                                        // Com os dias, os horários são obrigatórios: o painel abre sozinho até a primeira configuração.
-                                                        if (!f.horariosConfigurados) setHorariosAbertos({});
-                                                    }}
-                                                    // Já configurados, mudar os dias avisa antes de confirmar: o novo total e as datas especiais que saem.
-                                                    avisoAoAplicar={(d1, d2) => (f.horariosConfigurados ? avisoDosDiasDaRegra(f, d1, d2) : null)}
-                                                    semHorarios
-                                                    erroInicio={tentou && erroDaRegra?.campo === "periodo" ? erroDaRegra.texto : undefined}
-                                                />
-                                            </div>
-                                            {/* Os horários se editam no painel (REC-18); aqui fica o resumo, com o calendário do mês, só depois dos dias. */}
-                                            <ResumoDosHorarios valor={f} configurado={f.horariosConfigurados} mostrarErros={tentou} onEditar={(dia) => setHorariosAbertos({ dia })} />
-                                            <PainelDeHorarios
-                                                aberto={!!horariosAbertos}
-                                                valor={f}
-                                                diaInicial={horariosAbertos?.dia}
-                                                onConcluir={(horarios) => {
-                                                    setF((a) => ({ ...a, ...horarios, horariosConfigurados: true }));
-                                                    setHorariosAbertos(null);
-                                                }}
-                                                onFechar={() => setHorariosAbertos(null)}
-                                            />
-                                        </>
-                                    )
-                                ) : (
-                                    // Dias como passagem de ida e volta, depois os horários (EVT-88); no futebol, um dia só (EVT-174).
-                                    <PeriodoDoEvento
-                                        inicio={f.inicio}
-                                        fim={f.fim}
-                                        // O tipo de evento desenha o campo (EVT-213): "Um dia" vira uma data com hora de
-                                        // começar e de terminar, como no futebol, que é sempre de um dia (EVT-174).
-                                        umDia={f.tipo === "futebol" || f.formato === "dia"}
-                                        horasSugeridas={f.tipo === "futebol" ? 2 : 4}
-                                        fimSegueInicio={f.fimSugerido}
-                                        onFimAjustado={() => set("fimSugerido", false)}
-                                        onChange={(inicio, fim) =>
-                                            // Sessões fora do novo período saem junto.
-                                            setF((a) => ({ ...a, inicio, fim, sessoesExtras: a.sessoesExtras.filter((x) => x.valor.slice(0, 10) >= inicio.slice(0, 10) && x.valor.slice(0, 10) <= fim.slice(0, 10)) }))
-                                        }
-                                        erroInicio={erros.inicio}
-                                        erroFim={erros.fim}
-                                        // Em sessões os horários do evento continuam à vista (18/12/2026): primeiro se diz quando o
-                                        // evento inteiro começa e termina, depois se divide em sessões. Antes era
-                                        // `semHorarios={f.formato === "sessoes" && f.tipo !== "futebol"}`, e eles saíam deslizando.
-                                        avisoAoAplicar={(d1, d2) => {
-                                            // Encurtar os dias tira as sessões que ficam fora: avisa antes de confirmar.
-                                            if (f.formato !== "sessoes") return null;
-                                            const fora = f.sessoesExtras.filter((x) => x.valor.slice(0, 10) < d1 || x.valor.slice(0, 10) > d2).length;
-                                            if (!fora) return null;
-                                            const nome = f.tipo === "esportivo" ? (fora === 1 ? "largada fica" : "largadas ficam") : fora === 1 ? "sessão fica" : "sessões ficam";
-                                            return `${fora} ${nome} fora destes dias e ${fora === 1 ? "sai" : "saem"} ao confirmar.`;
-                                        }}
-                                    />
-                                )}
-
-                                {/* O acionador das sessões, embaixo dos horários (18/12/2026, pedido do Victor:
-                                    "a sessão só aparece via ativador, então primeiro tenho que ter um botão para
-                                    dividir em sessões"; reunião do mesmo dia com o Wander). Some assim que a caixa
-                                    abre, e no futebol não existe. */}
-                                <Surgir visivel={f.tipo !== "futebol" && inicioCompleto && f.formato !== "sessoes"} gap={16}>
-                                    <Button size="sm" color="secondary" iconLeading={Plus} onClick={abrirSessoes}>
-                                        {f.tipo === "esportivo" ? "Dividir em largadas" : "Dividir em sessões"}
-                                    </Button>
-                                </Surgir>
-                            </div>
-                        </Secao>
 
                         {/* As sessões em caixa própria, embaixo e fora do Quando (18/12/2026, pedido do Victor):
                             primeiro se diz quando o evento inteiro acontece, depois como ele se divide. A primeira
@@ -2045,7 +2200,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         <Surgir visivel={f.tipo !== "futebol" && f.formato === "sessoes" && (inicioCompleto || f.sessoesExtras.length > 0)} gap={32}>
                             {/* Caixa sem título (18/12/2026): a primeira linha já é uma sessão com a data e a hora, e um
                                 "Sessões" em cima só repetiria o que se vê. Mesmo cartão das seções, sem o cabeçalho. */}
-                            <section className="flex flex-col gap-5 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
+                            {/* Com título desde EVT-215: a caixa abre a segunda parte, longe dos dias, e o Continuar
+                                prometeu "as sessões". Antes, colada no Quando, ela era um cartão sem cabeçalho:
+                            <section className="flex flex-col gap-5 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6"> */}
+                            <Secao titulo={f.tipo === "esportivo" ? "Largadas" : "Sessões"}>
                                 <div id="campo-sessoes" className="flex flex-col gap-4" data-erro={erros.sessoes ? "" : undefined}>
                                     {f.formato === "sessoes" ? (
                                         <>
@@ -2064,7 +2222,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         </>
                                     ) : null}
                                 </div>
-                            </section>
+                            </Secao>
                         </Surgir>
 
                         <Secao titulo="Sobre o evento">
@@ -2252,6 +2410,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             </div>
                                         </Surgir>
                                     )}
+                                    {/* Programa de membros, no entretenimento (EVT-215): fecha o bloco do que o produtor decide
+                                        sobre a venda, depois da moeda e do limite. Quem vê os ingressos é pergunta de venda. */}
+                                    {f.tipo === "show" && <Grade>{campoProgramaDeMembros}</Grade>}
                                 </div>
 
                                 {/* O Decreto 13.108 fecha a Venda, apartado por uma linha: o que a lei manda declarar
@@ -2331,7 +2492,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             assentoMarcado={f.tipo === "futebol" && f.mapaTipo === "assentos"}
                         />
                       </div>
-                    </Surgir>
+                    </div>
+                    )}
 
                     {bannerNaColuna && (
                         // Gruda abaixo da barra do topo, quando ela existe (`--bs-header-offset`).
@@ -2352,7 +2514,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     )}
                 </div>
 
-                {/* Mesmo fundo da página (UI-VIS-013); a borda separa do conteúdo que rola por baixo. */}
+                {/* Mesmo fundo da página (UI-VIS-013); a borda separa do conteúdo que rola por baixo. Só na segunda parte
+                    (EVT-215): na primeira, "Criar evento" deixava pular a etapa, e a ação dela é o Continuar. */}
+                {mostrarParte2 && (
                 <footer data-barra-fixa className="sticky bottom-0 z-20 mt-auto border-t border-secondary bg-primary_alt">
                     {/* No celular, a instrução numa linha e os dois botões lado a lado, na largura toda; a partir de sm,
                         tudo numa linha, com os botões à direita (EVT-139). */}
@@ -2401,6 +2565,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         </div>
                     </div>
                 </footer>
+                )}
             </div>
 
             <ModalOverlay isOpen={confirmarSaida} onOpenChange={setConfirmarSaida} isDismissable>

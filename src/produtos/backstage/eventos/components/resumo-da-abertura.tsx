@@ -1,4 +1,4 @@
-import { Calendar, MarkerPin01, Users01 } from "@untitledui/icons";
+import { Calendar, Clock, Edit01, MarkerPin01, Users01 } from "@untitledui/icons";
 import { tipoDeEvento } from "./tipo-de-evento";
 
 /*
@@ -13,40 +13,82 @@ import { tipoDeEvento } from "./tipo-de-evento";
  * leva cada uma do lugar e do tamanho de lá para o daqui, e de volta.
  */
 
+/**
+ * O quando do evento numa linha (EVT-215): um dia com os horários ("20 de março, das 22:00 às 04:00") ou do primeiro
+ * ao último dia ("De 20 a 21 de março"). O ano só aparece quando não é o deste ano.
+ */
+export function textoDoQuando(inicio: string, fim: string, umDia: boolean): string {
+    const d1 = inicio.slice(0, 10);
+    const d2 = (fim || inicio).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d1)) return "";
+    // Meio-dia, para o fuso não puxar a data para o dia anterior.
+    const data = (iso: string) => new Date(`${iso}T12:00:00`);
+    const comAno = data(d2).getFullYear() !== new Date().getFullYear();
+    const ano: Intl.DateTimeFormatOptions = comAno ? { year: "numeric" } : {};
+    const fmt = (iso: string, opcoes: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("pt-BR", opcoes).format(data(iso));
+    const hora = /^\d{2}:\d{2}$/;
+    const h1 = inicio.slice(11, 16);
+    const h2 = (fim || "").slice(11, 16);
+    if (umDia || d1 === d2 || !/^\d{4}-\d{2}-\d{2}$/.test(d2)) {
+        const horas = hora.test(h1) ? (hora.test(h2) ? `, das ${h1} às ${h2}` : `, às ${h1}`) : "";
+        return `${fmt(d1, { day: "numeric", month: "long", ...ano })}${horas}`;
+    }
+    const mesmoMes = d1.slice(0, 7) === d2.slice(0, 7);
+    return `De ${fmt(d1, mesmoMes ? { day: "numeric" } : { day: "numeric", month: "long" })} a ${fmt(d2, { day: "numeric", month: "long", ...ano })}`;
+}
+
 interface ResumoDaAberturaProps {
     nome: string;
     /** O tipo de evento (`dia`, `continuo`, `sessoes`), ou nada no futebol, que não pergunta. */
     tipo: string | null;
     local: string;
     programa: string;
+    /** As datas, já escritas (`textoDoQuando`); a primeira parte as pergunta desde EVT-215. */
+    quando?: string;
     onAbrir: () => void;
 }
 
-export function ResumoDaAbertura({ nome, tipo, local, programa, onAbrir }: ResumoDaAberturaProps) {
+export function ResumoDaAbertura({ nome, tipo, local, programa, quando, onAbrir }: ResumoDaAberturaProps) {
     const escolhido = tipo ? tipoDeEvento(tipo) : undefined;
     return (
         <button
             type="button"
             onClick={onAbrir}
-            aria-label={`${nome.trim() || "Evento sem nome"}. Editar nome, local e tipo do evento`}
-            className="flex w-full flex-col items-start gap-1.5 rounded-2xl bg-primary p-5 text-left ring-1 ring-secondary outline-hidden transition duration-150 ease-out hover:bg-primary_hover focus-visible:ring-2 focus-visible:ring-brand md:px-6"
+            // aria-label={`${nome.trim() || "Evento sem nome"}. Editar nome, local e tipo do evento`}
+            aria-label={`${nome.trim() || "Evento sem nome"}. Editar nome, local e datas do evento`}
+            className="group flex w-full flex-col items-start gap-1.5 rounded-2xl bg-primary p-5 text-left ring-1 ring-secondary outline-hidden transition duration-150 ease-out hover:bg-primary_hover focus-visible:ring-2 focus-visible:ring-brand md:px-6"
             // O fundo do cartão não tem nome próprio na troca: com nome, o Chrome pintava o fundo por cima do nome e do
             // tipo enquanto eles viajavam (visto quadro a quadro em 20/12/2026). Ele entra e sai com o resto da página.
             // style={{ viewTransitionName: "abertura-cartao" }}
         >
-            <span className="text-md font-semibold text-primary" style={{ viewTransitionName: "abertura-nome" }}>
-                {nome.trim() || "Evento sem nome"}
+            {/* O Editar à vista (EVT-215), como o "Alterar" do confira suas respostas do GOV.UK: antes, a edição só
+                existia no clique no cartão inteiro, sem nada que dissesse isso. O cartão continua sendo o botão. */}
+            <span className="flex w-full items-start justify-between gap-3">
+                <span className="text-md font-semibold text-primary" style={{ viewTransitionName: "abertura-nome" }}>
+                    {nome.trim() || "Evento sem nome"}
+                </span>
+                <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-secondary group-hover:text-brand-secondary_hover">
+                    <Edit01 className="size-4" />
+                    Editar
+                </span>
             </span>
+            {/* Na ordem da primeira parte desde EVT-215: o local, o tipo, as datas e os programas. */}
+            {local && (
+                <span className="flex min-w-0 items-center gap-2 text-sm text-tertiary" style={{ viewTransitionName: "abertura-local" }}>
+                    <MarkerPin01 className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                    <span className="truncate">{local}</span>
+                </span>
+            )}
             {escolhido && (
                 <span className="flex items-center gap-2 text-sm text-tertiary">
                     <Calendar className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
                     <span style={{ viewTransitionName: "abertura-tipo" }}>{escolhido.titulo}</span>
                 </span>
             )}
-            {local && (
-                <span className="flex min-w-0 items-center gap-2 text-sm text-tertiary" style={{ viewTransitionName: "abertura-local" }}>
-                    <MarkerPin01 className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
-                    <span className="truncate">{local}</span>
+            {quando && (
+                <span className="flex min-w-0 items-center gap-2 text-sm text-tertiary">
+                    <Clock className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                    <span className="truncate">{quando}</span>
                 </span>
             )}
             {programa && (
