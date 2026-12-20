@@ -33,12 +33,14 @@ const PT_BR = {
     trocaDeTipo: {
         pede: {
             futebol: "Futebol pede os times da partida.",
-            show: "Show ou festa pede a categoria; o gênero e o que o público vai viver são opcionais.",
+            // show: "Show ou festa pede a categoria; o gênero e o que o público vai viver são opcionais.",
+            show: "Entretenimento pede a categoria; o gênero e o que o público vai viver são opcionais.",
             esportivo: "Evento esportivo pede a modalidade, e as sessões viram largadas.",
         },
         guarda: {
             futebol: "Os times ficam guardados se você voltar para Futebol.",
-            show: "A categoria e as tags ficam guardadas se você voltar para Show ou festa.",
+            // show: "A categoria e as tags ficam guardadas se você voltar para Show ou festa.",
+            show: "A categoria e as tags ficam guardadas se você voltar para Entretenimento.",
             esportivo: "A modalidade fica guardada se você voltar para Evento esportivo.",
         },
         continua: "Nome, datas, local, descrição e banners continuam.",
