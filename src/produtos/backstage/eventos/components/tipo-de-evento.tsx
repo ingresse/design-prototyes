@@ -1,5 +1,6 @@
 import type { FC } from "react";
 import { Calendar, CalendarCheck01, CalendarDate } from "@untitledui/icons";
+import { RadioGroupIconSimple } from "@/components/base/radio-groups/radio-group-icon-simple";
 import { cx } from "@/utils/cx";
 import { Surgir } from "./movimento";
 
@@ -27,22 +28,20 @@ export const PERGUNTA_DAS_DATAS = "Como serão as datas do seu evento?";
  * Datas específicas é o cronograma, em que cada data tem os seus ingressos e quem compra escolhe o dia; Temporada é
  * o período, do início ao fim. Datas específicas e Temporada trocaram de lugar em relação aos cartões anteriores.
  */
-export const TIPOS_DE_EVENTO: { id: TipoDeEvento; titulo: string; descricao: string; exemplo: string; icone: FC<{ className?: string }> }[] = [
-    { id: "dia", titulo: "Data única", descricao: "O evento acontece em um dia, com ingresso para essa data.", exemplo: "Exemplo: um show em 15 de março.", icone: CalendarDate },
-    {
-        id: "sessoes",
-        titulo: "Datas específicas",
-        descricao: "O público compra ingresso para o dia que quiser.",
-        exemplo: "Exemplo: um festival nos dias 10, 11 e 12 de abril, com ingressos por dia.",
-        icone: CalendarCheck01,
-    },
-    {
-        id: "continuo",
-        titulo: "Temporada",
-        descricao: "Ofereça ingressos para várias datas ao longo de um período.",
-        exemplo: "Exemplo: visitas a um museu durante o mês de julho.",
-        icone: Calendar,
-    },
+/*
+ * Desde 20/12/2026 (EVT-216) cada opção tem uma frase só, que diz a forma das datas e o que o ingresso vale, sem o
+ * exemplo: as três opções viraram o rádio do DS, uma por linha, e três parágrafos por opção eram o que fazia a
+ * primeira parte parecer um questionário. Eram:
+ *   Data única: "O evento acontece em um dia, com ingresso para essa data." / "Exemplo: um show em 15 de março."
+ *   Datas específicas: "O público compra ingresso para o dia que quiser." / "Exemplo: um festival nos dias 10, 11
+ *   e 12 de abril, com ingressos por dia."
+ *   Temporada: "Ofereça ingressos para várias datas ao longo de um período." / "Exemplo: visitas a um museu durante
+ *   o mês de julho."
+ */
+export const TIPOS_DE_EVENTO: { id: TipoDeEvento; titulo: string; descricao: string; icone: FC<{ className?: string }> }[] = [
+    { id: "dia", titulo: "Data única", descricao: "Um dia, com hora para começar e terminar.", icone: CalendarDate },
+    { id: "sessoes", titulo: "Datas específicas", descricao: "Dias escolhidos, com ingresso para cada dia.", icone: CalendarCheck01 },
+    { id: "continuo", titulo: "Temporada", descricao: "Um período, com ingresso para qualquer dia dele.", icone: Calendar },
 ];
 
 // Os cartões anteriores, que nomeavam o evento e não as datas (substituídos no mesmo dia, 18/12/2026):
@@ -58,9 +57,35 @@ interface CampoTipoDeEventoProps {
     valor: TipoDeEvento | null;
     onChange: (valor: TipoDeEvento) => void;
     erro?: string;
+    /** O rótulo visível da linha que mostra as opções (a ficha do evento, EVT-216). Sem ele, o nome é a pergunta. */
+    rotuladoPor?: string;
 }
 
-export function CampoTipoDeEvento({ valor, onChange, erro }: CampoTipoDeEventoProps) {
+/**
+ * As três opções no rádio com ícone do DS (EVT-216), uma por linha: título, a frase e o check. A Data única chega
+ * escolhida, então o Quando já está à vista. O título da escolhida viaja até o cartão do resumo na troca de tela
+ * (EVT-213): o nome da transição vai por CSS, na página, porque o rádio do DS não deixa estilizar o título.
+ */
+export function CampoTipoDeEvento({ valor, onChange, erro, rotuladoPor }: CampoTipoDeEventoProps) {
+    return (
+        <div className="flex flex-col">
+            <RadioGroupIconSimple
+                aria-label={rotuladoPor ? undefined : PERGUNTA_DAS_DATAS}
+                aria-labelledby={rotuladoPor}
+                value={valor}
+                onChange={(v) => onChange(v as TipoDeEvento)}
+                isInvalid={!!erro}
+                items={TIPOS_DE_EVENTO.map(({ id, titulo, descricao, icone }) => ({ value: id, title: titulo, secondaryTitle: "", description: descricao, icon: icone }))}
+            />
+            <Surgir visivel={!!erro} gap={12}>
+                <p className="text-sm text-error-primary">{erro}</p>
+            </Surgir>
+        </div>
+    );
+}
+
+/** Os cartões feitos à mão, em três colunas a partir de 768 px, até 20/12/2026 (EVT-216). */
+export function CampoTipoDeEventoAntigo({ valor, onChange, erro }: CampoTipoDeEventoProps) {
     return (
         // A largura da própria seção decide as colunas: lado a lado, os três precisam de uns 260 px cada para a
         // descrição e o exemplo caberem sem virar uma tira; abaixo disso, um embaixo do outro.
@@ -68,7 +93,7 @@ export function CampoTipoDeEvento({ valor, onChange, erro }: CampoTipoDeEventoPr
             {/* <h2 className="text-lg font-semibold text-primary">Tipo de evento</h2> */}
             <h2 className="text-lg font-semibold text-primary">{PERGUNTA_DAS_DATAS}</h2>
             <div role="radiogroup" aria-label={PERGUNTA_DAS_DATAS} className="grid gap-3 @3xl:grid-cols-3">
-                {TIPOS_DE_EVENTO.map(({ id, titulo, descricao, exemplo, icone: Icone }) => {
+                {TIPOS_DE_EVENTO.map(({ id, titulo, descricao, icone: Icone }) => {
                     const ativo = valor === id;
                     return (
                         <button
@@ -94,7 +119,7 @@ export function CampoTipoDeEvento({ valor, onChange, erro }: CampoTipoDeEventoPr
                                 </span>
                                 {/* <span className="text-sm text-tertiary">{exemplos}</span> */}
                                 <span className="text-sm text-tertiary">{descricao}</span>
-                                <span className="text-sm text-tertiary">{exemplo}</span>
+                                {/* <span className="text-sm text-tertiary">{exemplo}</span> */}
                             </span>
                         </button>
                     );

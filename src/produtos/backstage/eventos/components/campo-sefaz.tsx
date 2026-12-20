@@ -56,6 +56,7 @@ export function CampoSefaz({
     local,
     isDisabled = false,
     somenteLeitura = false,
+    empilhado = false,
 }: {
     valor: string;
     onChange: (valor: string) => void;
@@ -67,9 +68,16 @@ export function CampoSefaz({
      * no estado. Fica à vista e selecionável — sumir seria esconder o que o produtor pode precisar copiar.
      */
     somenteLeitura?: boolean;
+    /**
+     * Embaixo do local em qualquer largura (a ficha do evento, EVT-216): o campo abre pela altura, com a largura do
+     * código, e o rótulo é o do DS, sem o ajuste que o alinhava com o título "Onde" ao lado.
+     */
+    empilhado?: boolean;
 }) {
     const reduzir = useReducedMotion();
-    const ladoALado = useLadoALado();
+    // const ladoALado = useLadoALado();
+    const naLarguraDoLado = useLadoALado();
+    const ladoALado = !empilhado && naLarguraDoLado;
 
     /* As duas medidas vão nos dois casos: se a tela cruzar o `md` com o campo aberto, a que não vale é zerada
        em vez de ficar presa no estilo inline. */
@@ -105,7 +113,9 @@ export function CampoSefaz({
             {localEmSalvador(local) && (
                 <motion.div
                     /* `overflow-hidden` é o que faz a abertura recortar o campo em vez de deixá-lo vazar. */
-                    className="w-full max-w-xs overflow-hidden"
+                    // className="w-full max-w-xs overflow-hidden"
+                    // Empilhado, da largura do código, a mesma do campo ao lado do endereço (EVT-216).
+                    className={empilhado ? "w-full max-w-56 overflow-hidden" : "w-full max-w-xs overflow-hidden"}
                     initial={de}
                     animate={{ ...aberto, transition: entrar }}
                     exit={{ ...de, transition: sair }}
@@ -114,10 +124,12 @@ export function CampoSefaz({
                         id="codigo-sefaz"
                         /* O rótulo recebe a linha e o respiro do título "Onde" ao lado: é o que põe os dois
                            rótulos na mesma altura e, por consequência, as duas caixas na altura do endereço. */
-                        className="w-full md:w-56 md:gap-3 md:**:data-label:leading-7"
+                        // className="w-full md:w-56 md:gap-3 md:**:data-label:leading-7"
+                        className={empilhado ? "w-full" : "w-full md:w-56 md:gap-3 md:**:data-label:leading-7"}
                         /* A caixa cresce até a altura do cartão do local, que tem nome e endereço em duas
                            linhas cortadas — por isso essa altura não varia. */
-                        wrapperClassName="md:h-[4.25rem]"
+                        // wrapperClassName="md:h-[4.25rem]"
+                        wrapperClassName={empilhado ? undefined : "md:h-[4.25rem]"}
                         label="Código SEFAZ"
                         placeholder="Associe o código aqui"
                         value={valor}

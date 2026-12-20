@@ -13,7 +13,7 @@ import {
     TextArea as AriaTextArea,
     TextField as AriaTextField,
 } from "react-aria-components";
-import { ArrowRight, AtSign, CheckCircle, ChevronDown, ChevronRight, LinkExternal01, Loading01, MagicWand02, MarkerPin02, XClose, Plus } from "@untitledui/icons";
+import { ArrowRight, AtSign, Calendar, CheckCircle, ChevronDown, ChevronRight, Clock, LinkExternal01, Loading01, MagicWand02, MarkerPin01, MarkerPin02, XClose, Plus } from "@untitledui/icons";
 import { AlertFloating } from "@/components/application/alerts/alerts";
 import { Tab, TabList, Tabs } from "@/components/application/tabs/tabs";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
@@ -21,6 +21,7 @@ import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Input, InputBase } from "@/components/base/input/input";
+import { Label } from "@/components/base/input/label";
 import { InputGroup } from "@/components/base/input/input-group";
 import { ComboBox } from "@/components/base/select/combobox";
 import { MultiSelect } from "@/components/base/select/multi-select";
@@ -199,8 +200,11 @@ const INICIAL: Omit<Formulario, "tipo"> = {
     fim: "",
     fimSugerido: true,
     sessoesExtras: [],
-    formato: "continuo",
-    tipoDefinido: false,
+    // Data única chega escolhida desde 20/12/2026 (EVT-216): o Quando fica à vista desde o começo, e é a forma de
+    // datas mais comum no mercado (Eventbrite, Posh, Ticket Tailor e Meetup abrem nela). Era
+    // `formato: "continuo", tipoDefinido: false`, com a escolha obrigatória de EVT-213.
+    formato: "dia",
+    tipoDefinido: true,
     moeda: "BRL",
     idadeMinima: "0",
     descricao: "",
@@ -783,7 +787,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         const palpitar = !!sugestao && comCategoria(f.tipo) && (!f.categoriaId || f.categoriaId === sugeridos.current.categorias[0]);
         if (palpitar) sugeridos.current.categorias = [sugestao, ...sugeridos.current.categorias.slice(1)];
         setF((a) => {
-            const b = { ...a, tipoDefinido: true, formato: escolhido, categoriaId: palpitar ? sugestao : a.categoriaId };
+            // const b = { ...a, tipoDefinido: true, formato: escolhido, categoriaId: palpitar ? sugestao : a.categoriaId };
+            // Saindo da Data única com o fim depois da meia-noite, o fim vira o do dia seguinte (EVT-216): na Data única
+            // ele mora no mesmo dia, só com a hora, e no período 22:00 às 03:30 do mesmo dia acabaria antes de começar.
+            const fim = a.formato === "dia" && escolhido !== "dia" ? fimEfetivo(a.inicio, a.fim) : a.fim;
+            const b = { ...a, fim, tipoDefinido: true, formato: escolhido, categoriaId: palpitar ? sugestao : a.categoriaId };
             if (escolhido === "dia" && a.inicio && a.fim) return { ...b, fim: `${a.inicio.slice(0, 10)}${a.fim.slice(10)}` };
             if (escolhido === "sessoes") return { ...b, sessoesExtras: primeiraSessaoDe(a) };
             return b;
@@ -1884,6 +1892,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                       nome e do tipo durante a viagem);
                     - o resto da página (cabeçalho, menu, rodapé) troca o velho pelo novo no mesmo compasso, então fica
                       parado e inteiro (antes o velho sumia em 200 ms e o novo entrava em 380 ms, e o rodapé apagava no meio).
+                    - o título do tipo escolhido ganha o nome da troca aqui, por CSS: o rádio do DS (EVT-216) não deixa
+                      estilizar o título;
                     - as barras fixas (o rodapé com Cancelar e Criar evento, e a barra do topo) têm nome próprio e ficam
                       por cima de tudo o que viaja: sem isso, a parte 2 subia por cima do rodapé, e não por trás dele
                       (visto pelo Victor em 20/12/2026), porque a camada da troca é pintada acima da página inteira.
@@ -1907,6 +1917,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     ::view-transition-old(abertura-campos) { animation: vt-sai-subindo ${DURACAO.rapida}ms ${CURVA_CSS.saida} both; }
                     ::view-transition-new(abertura-campos) { animation: vt-entra-descendo ${DURACAO.base}ms ${CURVA_CSS.entrada} 160ms both; }
                     ::view-transition-old(root), ::view-transition-new(root) { animation-duration: ${DURACAO.base}ms; }
+                    #campo-tipo-de-evento [data-selected] span[id] > span:first-child { view-transition-name: abertura-tipo; }
                     footer[data-barra-fixa] { view-transition-name: criacao-rodape; }
                     [data-barra-do-topo="desktop"] { view-transition-name: barra-do-topo; }
                     [data-barra-do-topo="celular"] { view-transition-name: barra-do-topo-celular; }
@@ -2047,7 +2058,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
 
                         {/* Tudo o que a abertura tem além do nome sai junto na troca para o cartão, e volta junto (EVT-214).
                             O local e o tipo escolhido têm nome próprio e viajam até o cartão; o resto some subindo. */}
-                        <div className="flex flex-col gap-8" style={{ viewTransitionName: "abertura-campos" }}>
+                        {/* gap-6 desde EVT-216, o respiro entre seções da régua (era gap-8). */}
+                        <div className="flex flex-col gap-6" style={{ viewTransitionName: "abertura-campos" }}>
                         {/* Futebol: os times logo abaixo do nome, lado a lado; campeonato e programa de membros embaixo. */}
                         {f.tipo === "futebol" && (
                             <div className="flex flex-col gap-4">
@@ -2116,10 +2128,16 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         {f.tipo !== "futebol" && <Grade>{campoProgramaDeMembros}</Grade>} */}
                         {f.tipo === "esportivo" && <Grade>{campoProgramaDeMembros}</Grade>}
 
-                        {/* Onde: um campo só, sem cartão, como no layout novo. As entradas do local saíram do cadastro (EVT-166).
+{/* A ficha do evento (EVT-216, pedido do Victor em 20/12/2026: "a forma como os campos aparecem e estão dispostos
+                            não me agrada"): Onde, Datas e Quando num cartão só, uma linha para cada, separadas por divisor, com
+                            o ícone e o rótulo em cima, como a ficha do Luma e o cartão do resumo. Saíram os títulos soltos
+                            ("Onde", a pergunta das datas, "Quando") e os blocos com respiros diferentes entre si. No futebol a
+                            ficha não tem Datas: ele é sempre de um dia (EVT-174). Antes, cada bloco era solto: */}
+                        {/* ANTES (até 20/12/2026, EVT-216):
+                                                {/ * Onde: um campo só, sem cartão, como no layout novo. As entradas do local saíram do cadastro (EVT-166).
                             O código SEFAZ mora aqui dentro, na mesma linha do endereço a partir do md: é o local que faz a
                             pergunta existir, e na mesma linha os dois são lidos como uma pergunta só (EVT-202). O título "Onde"
-                            fica dentro da coluna do endereço, e não acima da linha: é isso que o põe na altura do rótulo ao lado. */}
+                            fica dentro da coluna do endereço, e não acima da linha: é isso que o põe na altura do rótulo ao lado. * /}
                         <section className="flex w-full flex-col gap-4 md:flex-row md:items-start md:gap-0">
                             <div className="flex min-w-0 flex-1 flex-col gap-3">
                                 <h2 className="text-lg font-semibold text-primary">Onde</h2>
@@ -2136,10 +2154,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             />
                         </section>
 
-                        {/* Tipo de evento (EVT-213) e, logo embaixo, as datas que ele desenha (EVT-215): a mesma decisão, numa
+                        {/ * Tipo de evento (EVT-213) e, logo embaixo, as datas que ele desenha (EVT-215): a mesma decisão, numa
                             etapa só. Antes o tipo fechava a primeira parte e as datas abriam a segunda, e o "Dividir em
                             sessões" de lá mudava o cartão de cá. O futebol não pergunta o tipo: é sempre de um dia
-                            (EVT-174), e o Quando tem título próprio. */}
+                            (EVT-174), e o Quando tem título próprio. * /}
                         {f.tipo !== "futebol" ? (
                             <div className="flex flex-col gap-6">
                                 <div id="campo-tipo-de-evento" data-erro={erros.tipoDeEvento ? "" : undefined}>
@@ -2156,14 +2174,61 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             </section>
                         )}
 
-                        {/* O Continuar (EVT-215), no fluxo da página, logo depois da última pergunta, e não numa barra fixa:
-                            é a única ação da primeira parte e o sinal de que existe uma segunda. O rótulo diz o que vem. */}
+                        {/ * O Continuar (EVT-215), no fluxo da página, logo depois da última pergunta, e não numa barra fixa:
+                            é a única ação da primeira parte e o sinal de que existe uma segunda. O rótulo diz o que vem. * /}
                         {!editando && (
                             <div>
                                 <Button size="lg" color="primary" iconTrailing={ArrowRight} onClick={continuar} className="w-full sm:w-auto">
                                     {rotuloDoContinuar}
                                 </Button>
                             </div>
+                        )}
+                        */}
+                        <div className="flex flex-col divide-y divide-secondary rounded-2xl bg-primary px-5 ring-1 ring-secondary md:px-6">
+                            <LinhaDaFicha icone={MarkerPin01} rotulo="Onde" id="rotulo-onde">
+                                <div id="campo-local" data-erro={erros.local ? "" : undefined} style={f.local ? { viewTransitionName: "abertura-local" } : undefined}>
+                                    <CampoLocal valor={f.local} onChange={(v) => set("local", v)} erro={erros.local} />
+                                </div>
+                                {/* O código SEFAZ embaixo do local, e não ao lado (EVT-216): ao lado ele espremia o endereço e
+                                    pedia um ajuste de altura para os dois rótulos se alinharem. Continua sendo o local que
+                                    faz a pergunta existir (EVT-202). */}
+                                <CampoSefaz
+                                    valor={f.codigoSefaz}
+                                    onChange={(v) => set("codigoSefaz", v)}
+                                    local={f.local}
+                                    // Gravado uma vez, o código não muda: a API só sabe criar (EVT-202).
+                                    somenteLeitura={editando && !!inicial.codigoSefaz}
+                                    empilhado
+                                />
+                            </LinhaDaFicha>
+                            {f.tipo !== "futebol" && (
+                                <LinhaDaFicha icone={Calendar} rotulo="Datas" id="rotulo-datas">
+                                    <div id="campo-tipo-de-evento" data-erro={erros.tipoDeEvento ? "" : undefined}>
+                                        <CampoTipoDeEvento
+                                            valor={f.tipoDefinido ? (f.formato === "recorrente" ? "sessoes" : (f.formato as TipoDeEvento)) : null}
+                                            onChange={escolherTipoDeEvento}
+                                            erro={erros.tipoDeEvento}
+                                            rotuladoPor="rotulo-datas"
+                                        />
+                                    </div>
+                                </LinhaDaFicha>
+                            )}
+                            {/* O Quando está sempre à vista: a Data única chega escolhida (EVT-216). Um rascunho de antes, sem
+                                o tipo, mostra o Quando depois da escolha, como era. */}
+                            {(f.tipo === "futebol" || f.tipoDefinido || editando) && (
+                                <LinhaDaFicha icone={Clock} rotulo="Quando" id="rotulo-quando" grupo>
+                                    {campoQuando}
+                                </LinhaDaFicha>
+                            )}
+                        </div>
+
+                        {/* O Continuar (EVT-215), no fluxo da página, logo depois da ficha, e não numa barra fixa: é a única
+                            ação da primeira parte e o sinal de que existe uma segunda. O rótulo diz o que vem. Na largura da
+                            coluna desde EVT-216, como o "Criar evento" do Luma: fecha a ficha. Era `className="w-full sm:w-auto"`. */}
+                        {!editando && (
+                            <Button size="lg" color="primary" iconTrailing={ArrowRight} onClick={continuar} className="w-full">
+                                {rotuloDoContinuar}
+                            </Button>
                         )}
                         </div>
                         </>
@@ -2879,6 +2944,23 @@ const Secao = ({
     </section>
 );
 const Grade = ({ children }: { children: ReactNode }) => <div className="grid gap-4 md:grid-cols-2">{children}</div>;
+
+/**
+ * Uma linha da ficha do evento (EVT-216): o ícone e o rótulo do DS em cima, os campos embaixo. A partir do sm os
+ * campos começam na coluna do rótulo, com o ícone sozinho na margem, como na ficha do Luma; no celular eles ocupam a
+ * largura toda. `grupo` dá o rótulo a um conjunto de campos (o Quando); um campo só tem o próprio nome.
+ */
+const LinhaDaFicha = ({ icone: Icone, rotulo, id, grupo = false, children }: { icone: FC<{ className?: string }>; rotulo: string; id: string; grupo?: boolean; children: ReactNode }) => (
+    <div className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 gap-y-3 py-5 md:py-6">
+        <Icone aria-hidden="true" className="size-5 self-center text-fg-quaternary" />
+        <Label id={id} elementType="span" className="self-center">
+            {rotulo}
+        </Label>
+        <div role={grupo ? "group" : undefined} aria-labelledby={grupo ? id : undefined} className="col-span-2 flex min-w-0 flex-col gap-4 sm:col-span-1 sm:col-start-2">
+            {children}
+        </div>
+    </div>
+);
 
 /** Trecho de endereço: sem acento, minúsculo, com hífen no lugar de espaço e pontuação ("Noite Coral - Edição" vira "noite-coral-edicao"). */
 const emSlug = (texto: string) =>

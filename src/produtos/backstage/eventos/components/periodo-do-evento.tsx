@@ -127,7 +127,142 @@ export function PeriodoDoEvento(props: PeriodoDoEventoProps) {
     // Desde 18/12/2026 o campo é sempre início e fim, cada um com a data e a hora lado a lado. O calendário
     // de ida e volta (IntervaloDoEvento) e o de um dia (DiaDoEvento) continuam no arquivo enquanto a decisão
     // não fecha: era `props.umDia ? <DiaDoEvento {...props} /> : <IntervaloDoEvento {...props} />`.
-    return <InicioEFim {...props} />;
+    // Desde 20/12/2026 (EVT-216) as duplas viram linhas Início e Fim ligadas por um traço, com a frase que relê o
+    // período embaixo. Era `return <InicioEFim {...props} />;`.
+    return <LinhasDoPeriodo {...props} />;
+}
+
+/** "sábado, 20 de março", com o ano quando pedido. */
+const porExtenso = (d: string, comAno: boolean) =>
+    new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", ...(comAno ? { year: "numeric" } : {}) }).format(new Date(`${d}T12:00`));
+
+/**
+ * O período relido numa frase, com o dia da semana (EVT-216): é o que confirma que o 20 de março escolhido é mesmo
+ * o sábado do show, sem abrir o calendário. O ano só aparece quando não é o corrente, e uma vez só.
+ * "Sábado, 20 de março de 2027, das 20:00 às 23:30." ou "De sábado, 20 de março, às 20:00, a domingo, 21 de março,
+ * às 04:00." Sem o dia de início, não há o que reler.
+ */
+export function fraseDoPeriodo(inicio: string, fim: string, umDia: boolean): string | null {
+    const [d1, h1, d2, h2] = [dia(inicio), hora(inicio), dia(fim), hora(fim)];
+    if (!d1) return null;
+    const anoAtual = String(new Date().getFullYear());
+    const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+    if (umDia) {
+        const base = maiuscula(porExtenso(d1, d1.slice(0, 4) !== anoAtual));
+        if (h1 && h2) return `${base}, das ${h1} às ${h2}${terminaNoDiaSeguinte(inicio, fim) ? " do dia seguinte" : ""}.`;
+        return h1 ? `${base}, às ${h1}.` : `${base}.`;
+    }
+    const anoNoFim = !!d2 && d2.slice(0, 4) !== anoAtual;
+    const anoNoInicio = d1.slice(0, 4) !== anoAtual && (!d2 || d2.slice(0, 4) !== d1.slice(0, 4));
+    const comeco = `${porExtenso(d1, anoNoInicio)}${h1 ? `, às ${h1}` : ""}`;
+    if (!d2) return `Começa ${comeco}.`;
+    return `De ${comeco}, a ${porExtenso(d2, anoNoFim)}${h2 ? `, às ${h2}` : ""}.`;
+}
+
+/**
+ * Início e fim em duas linhas, como no Luma (EVT-216): o rótulo da linha à esquerda, a data e a hora em campos
+ * separados, cada um da largura do que cabe nele, e um traço com dois pontos ligando o começo ao fim. Num dia só, o
+ * fim tem só a hora, e no lugar da data a linha diz se é no mesmo dia ou no seguinte. No celular o rótulo vai para
+ * cima dos campos. Embaixo, a frase que relê o período.
+ */
+function LinhasDoPeriodo(props: PeriodoDoEventoProps) {
+    const { inicio, fim, onChange, erroInicio, erroFim, semHorarios = false, complemento, onFimAjustado, umDia = false } = props;
+    const minimo = primeiroDiaEscolhivel(inicio).toString();
+    const virada = terminaNoDiaSeguinte(inicio, fim);
+    const frase = fraseDoPeriodo(inicio, fim, umDia);
+
+    // O dia de início só mexe no fim para não deixá-lo para trás, ou quando o evento é de um dia.
+    const mudarDiaDeInicio = (d: string) => {
+        const diaDoFim = dia(fim);
+        const fimVaiJunto = umDia || (!!diaDoFim && diaDoFim < d);
+        onChange(juntar(d, hora(inicio)), fimVaiJunto ? juntar(d, hora(fim)) : fim);
+    };
+    const mudarHoraDeFim = (h: string) => {
+        onFimAjustado?.();
+        onChange(inicio, juntar(umDia ? dia(inicio) : dia(fim) || dia(inicio), h));
+    };
+
+    return (
+        <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-4">
+                <LinhaDoPeriodo rotulo="Início" ponto="cheio" erro={erroInicio}>
+                    <CampoData
+                        label="Data de início"
+                        rotuloOculto
+                        valor={dia(inicio)}
+                        onChange={mudarDiaDeInicio}
+                        minimo={minimo}
+                        isInvalid={!!erroInicio && !dia(inicio)}
+                        className={LARGURA_DA_DATA}
+                    />
+                    {!semHorarios && (
+                        <SeletorDeHora
+                            label="Hora de início"
+                            rotuloOculto
+                            valor={hora(inicio)}
+                            onChange={(h) => onChange(juntar(dia(inicio), h), fim)}
+                            isInvalid={!!erroInicio && !!dia(inicio)}
+                            className={LARGURA_DA_HORA}
+                        />
+                    )}
+                </LinhaDoPeriodo>
+                <LinhaDoPeriodo rotulo="Fim" ponto="vazado" erro={erroFim}>
+                    {umDia ? (
+                        // Num dia só a data do fim é a do início, ou a do dia seguinte quando passa da meia-noite (EVT-129).
+                        <span className={cx(LARGURA_DA_DATA, "flex h-10 items-center text-sm text-tertiary")}>{virada ? "No dia seguinte" : "No mesmo dia"}</span>
+                    ) : (
+                        <CampoData
+                            label="Data de fim"
+                            rotuloOculto
+                            valor={dia(fim)}
+                            onChange={(d) => {
+                                onFimAjustado?.();
+                                onChange(inicio, juntar(d, hora(fim)));
+                            }}
+                            minimo={dia(inicio) || minimo}
+                            isInvalid={!!erroFim && !dia(fim)}
+                            className={LARGURA_DA_DATA}
+                        />
+                    )}
+                    {!semHorarios && <SeletorDeHora label="Hora de fim" rotuloOculto valor={hora(fim)} onChange={mudarHoraDeFim} isInvalid={!!erroFim} className={LARGURA_DA_HORA} />}
+                </LinhaDoPeriodo>
+            </div>
+            {/* Alinhada aos rótulos, e não aos pontos: a frase fecha as duas linhas, não abre uma terceira. */}
+            {frase && <p className="pl-5.5 text-sm text-tertiary">{frase}</p>}
+            {complemento}
+        </div>
+    );
+}
+
+/** A data cresce no celular e tem a largura do "20 / 03 / 2027" com o calendário a partir do sm; a hora, a do "20:00". */
+const LARGURA_DA_DATA = "min-w-0 flex-1 sm:w-48 sm:flex-none";
+const LARGURA_DA_HORA = "w-28 shrink-0";
+
+/**
+ * Uma linha do período: o ponto do traço, o rótulo e os campos. O ponto do Início leva o traço até o do Fim,
+ * passando pelo erro quando há um, e fica na altura do campo (no celular, na do rótulo, que sobe).
+ */
+function LinhaDoPeriodo({ rotulo, ponto, erro, children }: { rotulo: string; ponto: "cheio" | "vazado"; erro?: string; children: ReactNode }) {
+    return (
+        <div className="relative grid grid-cols-[0.625rem_minmax(0,1fr)] gap-x-3">
+            {/* O ponto fica no meio da primeira linha da coluna: a do rótulo no celular (20 px), a do campo a partir do sm (40 px). */}
+            <span aria-hidden="true" className="flex justify-center pt-1.25 sm:pt-3.75">
+                <span className={cx("size-2.5 rounded-full", ponto === "cheio" ? "bg-fg-quaternary" : "ring-2 ring-fg-quaternary ring-inset")} />
+            </span>
+            {ponto === "cheio" && (
+                // Do pé deste ponto à cabeça do próximo, com 3 px de folga em cada um: atravessa o resto desta linha e o
+                // espaço entre as duas (gap-4).
+                <span aria-hidden="true" className="absolute top-4.5 -bottom-4.5 left-1.25 w-0 border-l border-dashed border-primary sm:top-7 sm:-bottom-7" />
+            )}
+            <div className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+                    <span className="text-sm font-medium text-secondary sm:w-10 sm:shrink-0">{rotulo}</span>
+                    <div className="flex min-w-0 items-end gap-2">{children}</div>
+                </div>
+                {erro && <p className="text-sm text-error-primary">{erro}</p>}
+            </div>
+        </div>
+    );
 }
 
 /**
