@@ -846,18 +846,22 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             return { ...a, formato };
         });
     // A data e a hora de começar já ditas: é o que faz nascer o quadro da primeira sessão.
-    const inicioCompleto = !!f.inicio.slice(0, 10) && /^\d{2}:\d{2}$/.test(f.inicio.slice(11, 16));
+    // Sem uso desde 20/12/2026, quando a primeira sessão deixou de nascer sozinha. Era:
+    // const inicioCompleto = !!f.inicio.slice(0, 10) && /^\d{2}:\d{2}$/.test(f.inicio.slice(11, 16));
     // A primeira sessão é a data e a hora de início do evento, sempre (18/12/2026, pedido do Victor): dito o
     // começo, o cronograma nasce com ela e a pessoa só soma as outras. Entrou em sessões, não volta sozinho:
     // tirar a última sessão é decisão da pessoa, e o efeito não a recria.
     const abrirSessoes = () => setF((a) => ({ ...a, tipoDefinido: true, formato: "sessoes" as const, sessoesExtras: primeiraSessaoDe(a) }));
     /**
-     * O "Dividir em sessões" (EVT-217). Ligado, a primeira sessão é o início do evento e a parte 2 abre nas Sessões;
-     * desligado, o evento tem um horário só. As sessões ficam guardadas no formulário enquanto ele está desligado
-     * (ligar de novo as traz de volta), mas só são gravadas com ele ligado.
+     * O "Dividir em sessões" (EVT-217). Marcado, o cronograma abre **sem nenhum horário** (20/12/2026, pedido do
+     * Victor: "ao marcar em Dividir em sessões, não crie o primeiro horário automaticamente"): quem cria cada sessão
+     * é a pessoa, no "Adicionar horário" do dia. Desmarcado, o evento tem um horário só. As sessões ficam guardadas
+     * no formulário enquanto ele está desmarcado (marcar de novo as traz de volta), mas só são gravadas com ele
+     * marcado. Antes, marcar criava a primeira sessão no início do evento:
+     * `ligado ? { ...a, tipoDefinido: true, formato: "sessoes", sessoesExtras: primeiraSessaoDe(a) } : ...`.
      */
     const alternarSessoes = (ligado: boolean) =>
-        setF((a) => (ligado ? { ...a, tipoDefinido: true, formato: "sessoes" as const, sessoesExtras: primeiraSessaoDe(a) } : { ...a, formato: "continuo" as const }));
+        setF((a) => (ligado ? { ...a, tipoDefinido: true, formato: "sessoes" as const } : { ...a, formato: "continuo" as const }));
     /**
      * Escolher o tipo de evento (EVT-213). É ele que diz como o campo de data abre: um dia (uma data e dois
      * horários), um período (início e fim) ou várias datas (o cronograma). Em "várias datas" a primeira sessão é o
@@ -880,12 +884,14 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             return b;
         });
     };
-    // Em "várias datas", a primeira sessão é a data e a hora de início do evento, dita de uma vez ou mais tarde.
-    useEffect(() => {
-        if (f.formato !== "sessoes" || f.sessoesExtras.length > 0 || !inicioCompleto) return;
-        setF((a) => ({ ...a, sessoesExtras: primeiraSessaoDe(a) }));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [f.formato, f.tipo, f.sessoesExtras.length, inicioCompleto]);
+    // Em "várias datas", a primeira sessão era a data e a hora de início do evento, dita de uma vez ou mais tarde.
+    // Saiu em 20/12/2026 com o pedido de não criar o primeiro horário sozinho: com ele, o cronograma vazio ganhava
+    // a sessão de volta no mesmo instante, e tirar a última era impossível. Era:
+    // useEffect(() => {
+    //     if (f.formato !== "sessoes" || f.sessoesExtras.length > 0 || !inicioCompleto) return;
+    //     setF((a) => ({ ...a, sessoesExtras: primeiraSessaoDe(a) }));
+    //     // eslint-disable-next-line react-hooks/exhaustive-deps
+    // }, [f.formato, f.tipo, f.sessoesExtras.length, inicioCompleto]);
 
     // A primeira parte respondida: o nome e o tipo de evento. Sem eles não há como desenhar o resto (EVT-213).
     const parte1Pronta = editando || (!!f.nome.trim() && (f.tipo === "futebol" || f.tipoDefinido));
