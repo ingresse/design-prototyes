@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type FC, type ReactNode } from "react";
 import { useMapasDaOrganizacao } from "../../components/mapas-da-organizacao";
 import { flushSync } from "react-dom";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
@@ -28,7 +28,7 @@ import { Select } from "@/components/base/select/select";
 import { TagCloseX } from "@/components/base/tags/base-components/tag-close-x";
 import { Popover } from "@/components/base/select/popover";
 import { Toggle } from "@/components/base/toggle/toggle";
-import { Surgir, useTransicao } from "@/components/foundations/transicao";
+// import { Surgir, useTransicao } from "@/components/foundations/transicao";
 import { atualizarEvento, useColecao, useDoc, type CategoriaLimite, type ConfiguracoesAvancadas, type EntradaDoLocal, type Evento as EventoDoBanco, type Modalidade, type TipoEvento } from "@/plataforma";
 import { categoriaDoEvento, doMapa, registrarCriacao, TAG_POR_ID, TAGS, tagsValidas } from "@/plataforma/categorias";
 import { cx } from "@/utils/cx";
@@ -39,6 +39,7 @@ import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
 import { CampoDeParticulas } from "../../components/campo-de-particulas";
 import { AccordionDasAvancadas } from "../components/configuracoes-avancadas-do-evento";
 import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
+import { CURVA_CSS, DURACAO, Surgir, TextoQueTroca, useTransicao } from "../components/movimento";
 import { ResumoDaAbertura } from "../components/resumo-da-abertura";
 import { CampoTipoDeEvento, type TipoDeEvento } from "../components/tipo-de-evento";
 import { fimEfetivo, horaFimSugerida, PeriodoDoEvento } from "../components/periodo-do-evento";
@@ -262,8 +263,10 @@ const CATEGORIA_DO_TIPO: Record<TipoDeEvento, string> = { dia: "", continuo: "fe
 
 /** Quanto o fim da abertura precisa subir além da dobra para ela se recolher no cartão (EVT-213). */
 const MARGEM_PARA_RECOLHER = 120;
-/** Quanto dura a troca entre a abertura e o cartão, em ms (o CSS da transição usa o mesmo número). */
-const DURACAO_DA_TROCA = 550;
+/** Quanto dura a troca entre a abertura e o cartão, em ms (o CSS da transição usa o mesmo número). Era 550 até o
+    movimento da tela virar uma linguagem só (EVT-214). */
+// const DURACAO_DA_TROCA = 550;
+const DURACAO_DA_TROCA = DURACAO.troca;
 /** O máximo que a trava da rolagem pode durar depois da troca, mesmo com giros chegando sem parar. */
 const TETO_DA_TRAVA = 1400;
 // Da faixa grudada, substituída no mesmo dia:
@@ -779,6 +782,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
 
     // A primeira parte respondida: o nome e o tipo de evento. Sem eles não há como desenhar o resto (EVT-213).
     const parte1Pronta = editando || (!!f.nome.trim() && (f.tipo === "futebol" || f.tipoDefinido));
+    /*
+     * A parte 2 é o formulário quase inteiro, e desenhá-la de uma vez travava um quadro de 70 ms logo depois do
+     * clique no cartão (medido em 20/12/2026). Adiada, o React desenha o cartão escolhido primeiro e a parte 2
+     * depois, aos pedaços entre os quadros. Ela nasce depois da dobra, então ninguém vê o atraso (EVT-214).
+     */
+    const parte2Visivel = useDeferredValue(parte1Pronta);
     /*
      * A abertura se recolhe no cartão (EVT-213, mockup do Victor em 18/12/2026). Rolada a primeira dobra, a
      * abertura inteira dá lugar ao resumo no alto da página, a página volta ao topo e o Quando vem logo embaixo
@@ -1651,8 +1660,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     larguraDoPoster={bannerNaColuna ? (editando ? "340px" : larguraDaColuna(f.banner ? 1 + f.bannersExtras.length : 0)) : null}
                     onVoltar={voltarAoTopo}
                 /> */}
-                {/* O compasso da troca entre a abertura e o cartão (EVT-213). O nome muda de tamanho pela altura e fica
-                    preso à esquerda, para o texto encolher sem esticar. Com "reduzir movimento" a troca nem anima. */}
+                {/* O compasso da troca entre a abertura e o cartão (EVT-213), antes da coreografia de EVT-214:
                 <style>{`
                     ::view-transition-group(abertura-nome), ::view-transition-group(abertura-tipo),
                     ::view-transition-group(abertura-local), ::view-transition-group(abertura-programa),
@@ -1660,6 +1668,42 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     ::view-transition-old(abertura-nome), ::view-transition-new(abertura-nome) { height: 100%; width: auto; }
                     ::view-transition-old(root) { animation-duration: 200ms; animation-timing-function: ease-out; }
                     ::view-transition-new(root) { animation-duration: 380ms; animation-timing-function: ease-out; }
+                `}</style> */}
+                {/* A coreografia da troca entre a abertura e o cartão (EVT-214), medida quadro a quadro em 20/12/2026:
+                    - quem viaja (o nome, o tipo, o local, os programas, o pôster e a parte 2) anda na mola, na duração da troca;
+                    - o texto que viaja passa o bastão no meio do caminho, numa janela curta, com as duas imagens esticadas
+                      na mesma caixa: as letras de lá e daqui ficam uma sobre a outra, e não se veem dois nomes (antes os
+                      dois cruzavam a troca inteira, desencontrados);
+                    - os campos que saem da abertura (programas, Onde, os cartões das datas) somem primeiro, subindo em
+                      direção ao cartão, e a parte 2 só sai um instante depois, sem passar por cima deles;
+                    - o fundo do cartão entra e sai com o resto da página (com nome próprio, o Chrome o pintava por cima do
+                      nome e do tipo durante a viagem);
+                    - o resto da página (cabeçalho, menu, rodapé) troca o velho pelo novo no mesmo compasso, então fica
+                      parado e inteiro (antes o velho sumia em 200 ms e o novo entrava em 380 ms, e o rodapé apagava no meio).
+                    O nome muda de tamanho pela altura e fica preso à esquerda, para o texto encolher sem esticar. Com
+                    "reduzir movimento" a troca nem anima. */}
+                <style>{`
+                    ::view-transition-group(abertura-nome), ::view-transition-group(abertura-tipo),
+                    ::view-transition-group(abertura-local), ::view-transition-group(abertura-programa),
+                    ::view-transition-group(capa) { animation-duration: ${DURACAO_DA_TROCA}ms; animation-timing-function: ${CURVA_CSS.mola}; }
+                    ::view-transition-group(parte-2) { animation-duration: ${DURACAO_DA_TROCA}ms; animation-timing-function: ${CURVA_CSS.mola}; animation-delay: 60ms; animation-fill-mode: both; }
+                    ::view-transition-old(abertura-nome), ::view-transition-new(abertura-nome),
+                    ::view-transition-old(abertura-tipo), ::view-transition-new(abertura-tipo) { height: 100%; width: 100%; }
+                    ::view-transition-old(abertura-nome), ::view-transition-old(abertura-tipo),
+                    ::view-transition-old(abertura-local), ::view-transition-old(abertura-programa) {
+                        animation: vt-some 120ms linear ${Math.round(DURACAO_DA_TROCA * 0.28)}ms both; mix-blend-mode: plus-lighter;
+                    }
+                    ::view-transition-new(abertura-nome), ::view-transition-new(abertura-tipo),
+                    ::view-transition-new(abertura-local), ::view-transition-new(abertura-programa) {
+                        animation: vt-surge 120ms linear ${Math.round(DURACAO_DA_TROCA * 0.28)}ms both; mix-blend-mode: plus-lighter;
+                    }
+                    ::view-transition-old(abertura-campos) { animation: vt-sai-subindo ${DURACAO.rapida}ms ${CURVA_CSS.saida} both; }
+                    ::view-transition-new(abertura-campos) { animation: vt-entra-descendo ${DURACAO.base}ms ${CURVA_CSS.entrada} 160ms both; }
+                    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: ${DURACAO.base}ms; }
+                    @keyframes vt-some { to { opacity: 0; } }
+                    @keyframes vt-surge { from { opacity: 0; } }
+                    @keyframes vt-sai-subindo { to { opacity: 0; transform: translateY(-16px) scale(0.98); } }
+                    @keyframes vt-entra-descendo { from { opacity: 0; transform: translateY(-16px) scale(0.98); } }
                 `}</style>
 
                 {/* Alert do DS, não um aviso feito à mão (UI-DS-001). O erro começa pelo que fazer (EVT-46). */}
@@ -1776,6 +1820,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             })()}
                         </div>
 
+                        {/* Tudo o que a abertura tem além do nome sai junto na troca para o cartão, e volta junto (EVT-214).
+                            O local e o tipo escolhido têm nome próprio e viajam até o cartão; o resto some subindo. */}
+                        <div className="flex flex-col gap-8" style={{ viewTransitionName: "abertura-campos" }}>
                         {/* Futebol: os times logo abaixo do nome, lado a lado; campeonato e programa de membros embaixo. */}
                         {f.tipo === "futebol" && (
                             <div className="flex flex-col gap-4">
@@ -1867,13 +1914,14 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 <CampoTipoDeEvento valor={f.tipoDefinido ? (f.formato === "recorrente" ? "sessoes" : (f.formato as TipoDeEvento)) : null} onChange={escolherTipoDeEvento} erro={erros.tipoDeEvento} />
                             </div>
                         )}
+                        </div>
                         </>
                         )}
                     </div>
 
                     {/* Segunda parte (EVT-213): o Quando, que o tipo de evento desenha, e o resto do formulário.
                         Só existe depois que a abertura está respondida: sem nome e sem tipo não há o que abrir. */}
-                    <Surgir visivel={parte1Pronta} gap={32} className="relative min-w-0 lg:col-start-1 lg:row-start-2">
+                    <Surgir visivel={parte2Visivel} gap={32} className="relative min-w-0 lg:col-start-1 lg:row-start-2">
                       {/* Na troca de tela, a parte 2 sobe de depois da dobra até embaixo do cartão, e desce de volta. */}
                       <div className="flex min-w-0 flex-col gap-8" style={{ viewTransitionName: "parte-2" }}>
                         <Secao titulo="Quando">
@@ -2307,9 +2355,13 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 <button
                                     type="button"
                                     onClick={() => irParaCampo(proximaPendencia.campo)}
-                                    className="inline-flex min-w-0 cursor-pointer items-center gap-1 text-left font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                                    className="relative inline-flex min-w-0 cursor-pointer items-center gap-1 text-left font-medium text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
                                 >
-                                    <span className="truncate sm:whitespace-normal">{proximaPendencia.texto}</span>
+                                    {/* <span className="truncate sm:whitespace-normal">{proximaPendencia.texto}</span> */}
+                                    {/* A instrução nova entra por baixo e a de antes sai por cima, em vez de trocar de uma vez (EVT-214). */}
+                                    <TextoQueTroca chave={proximaPendencia.texto}>
+                                        <span className="truncate sm:whitespace-normal">{proximaPendencia.texto}</span>
+                                    </TextoQueTroca>
                                     <ChevronRight className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
                                 </button>
                             ) : editando ? (

@@ -1,6 +1,7 @@
 import type { FC } from "react";
 import { Calendar, CalendarCheck01, CalendarDate } from "@untitledui/icons";
 import { cx } from "@/utils/cx";
+import { Surgir } from "./movimento";
 
 /*
  * Tipo de evento (EVT-213, pedido do Victor em 18/12/2026, no porte dos modelos do TicketFairy): três cartões que
@@ -78,12 +79,13 @@ export function CampoTipoDeEvento({ valor, onChange, erro }: CampoTipoDeEventoPr
                             onClick={() => onChange(id)}
                             // O anel vai por dentro: a coluna do formulário corta o que passa da borda esquerda.
                             className={cx(
-                                "flex items-start gap-3 rounded-xl bg-primary p-4 text-left outline-hidden ring-1 transition duration-100 ease-linear ring-inset focus-visible:ring-2 focus-visible:ring-brand",
+                                // Escolher anima o anel e o ícone em 150 ms, ease-out, a duração rápida do movimento da tela (EVT-214).
+                                "flex items-start gap-3 rounded-xl bg-primary p-4 text-left outline-hidden ring-1 transition duration-150 ease-out ring-inset focus-visible:ring-2 focus-visible:ring-brand motion-reduce:transition-none",
                                 ativo ? "ring-2 ring-brand" : "ring-secondary hover:ring-primary",
                             )}
                         >
-                            <span className={cx("flex size-9 shrink-0 items-center justify-center rounded-lg transition duration-100 ease-linear", ativo ? "bg-brand-solid" : "bg-secondary")}>
-                                <Icone className={cx("size-5", ativo ? "text-white" : "text-fg-quaternary")} aria-hidden="true" />
+                            <span className={cx("flex size-9 shrink-0 items-center justify-center rounded-lg transition duration-150 ease-out motion-reduce:transition-none", ativo ? "bg-brand-solid" : "bg-secondary")}>
+                                <Icone className={cx("size-5 transition-colors duration-150 ease-out motion-reduce:transition-none", ativo ? "text-white" : "text-fg-quaternary")} aria-hidden="true" />
                             </span>
                             <span className="flex min-w-0 flex-col gap-1">
                                 {/* O título do escolhido é o mesmo do resumo da abertura: a troca de tela o leva até lá (EVT-213). */}
@@ -98,7 +100,11 @@ export function CampoTipoDeEvento({ valor, onChange, erro }: CampoTipoDeEventoPr
                     );
                 })}
             </div>
-            {erro && <p className="text-sm text-error-primary">{erro}</p>}
+            {/* {erro && <p className="text-sm text-error-primary">{erro}</p>} */}
+            {/* O erro entra deslizando e empurra o que vem embaixo devagar, em vez de aparecer de uma vez (EVT-214). */}
+            <Surgir visivel={!!erro} gap={12}>
+                <p className="text-sm text-error-primary">{erro}</p>
+            </Surgir>
         </section>
     );
 }

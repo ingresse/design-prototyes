@@ -334,15 +334,16 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       baixa, a página rola pela abertura até lá), ou arrastar para cima no celular, ou PageDown, seta para baixo
       e espaço fora de campo de digitar, troca a tela sem rolar a página, e a página fica no topo. No topo, com o
       cartão, o gesto contrário (giro para cima, arrastar para baixo, PageUp, seta para cima, Home) ou o clique no
-      cartão abre a abertura de novo. Durante a troca (550 ms) a rolagem trava, e cada giro da inércia do
+      cartão abre a abertura de novo. Durante a troca (~~550 ms~~ 500 ms desde EVT-214) a rolagem trava, e cada giro da inércia do
       trackpad estende a trava até o gesto acabar, com teto de 1,4 s ("se eu fizer um scroll forte eu passo pela
       animação; trava nessa transição"). Giro dentro de lista, calendário ou janela não troca nada. Como rede
       para o que não é giro (barra de rolagem arrastada), passar 120 px da dobra também recolhe.
     - **A troca anima peça por peça**, pela View Transitions API do navegador: o nome, o título do tipo
       escolhido, o local e os programas têm o mesmo `view-transition-name` nas duas telas, e cada um vai do lugar
       e do tamanho de lá para os daqui (o nome encolhe pela altura, preso à esquerda); a parte 2 sobe de depois
-      da dobra até embaixo do cartão, e o pôster desliza inteiro em vez de aparecer duas vezes. A tela antiga
-      some em 0,2 s e a nova entra em 0,38 s. Sem a API, ou com "reduzir movimento", a troca é de uma vez.
+      da dobra até embaixo do cartão, e o pôster desliza inteiro em vez de aparecer duas vezes. ~~A tela antiga
+      some em 0,2 s e a nova entra em 0,38 s.~~ O compasso de cada peça é o de EVT-214. Sem a API, ou com
+      "reduzir movimento", a troca é de uma vez.
       Pular para um erro de um campo da abertura (o nome, o local, o tipo) abre a abertura antes.
     - ~~A faixa grudada no topo, com o título encolhendo no compasso da rolagem até ela~~ e, antes dela, ~~a
       abertura inteira esmaecendo~~: as duas primeiras versões do mesmo dia, substituídas pelo cartão do mockup.
@@ -352,6 +353,44 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **EVT-188 (ajuste)** O Programa de membros marca com **caixa de marcar à esquerda** de cada item da lista
   (`selectionIndicator="checkbox"`, pedido do Victor em 18/12/2026), como no relatório de pedidos das cortesias.
   _(pages/CriarEvento.tsx)_
+
+### Movimento da criação (20/12/2026, EVT-214)
+
+- **EVT-214** **Uma linguagem de movimento para a tela inteira** (pedido do Victor em 20/12/2026: "preciso que as
+  animações e transições sejam muito suaves, além de pegar referências no Pinterest"). Medido antes, quadro a
+  quadro, a 1440 × 900: a feature juntava 12 durações e 6 curvas; a troca da abertura cruzava dois nomes
+  desencontrados, deixava os cartões das datas aparecendo atrás do Quando e apagava o rodapé no meio (a tela
+  velha sumia em 200 ms e a nova entrava em 380 ms); escolher o primeiro cartão travava um quadro de 71 ms; o erro
+  dos cartões e a instrução do rodapé trocavam de uma vez. Referências do Pinterest: a troca de tela do Family
+  (uma peça viaja entre os estados enquanto o resto se coordena), o cartão que vira tela do Trackables, o botão
+  que vira campo no lugar e as primitivas em câmera lenta com mola. _(components/movimento.tsx)_
+    - **Três durações e duas curvas**: rápida 150 ms (o que sai, o que só muda de cor), base 240 ms (o que entra),
+      troca 500 ms (a abertura virando cartão, a única mudança de cena). Entrada em ease-out, saída em ease-in. A
+      troca anda numa mola escrita em CSS (`linear()`, nativo, amortecimento 0,9, sem quique visível).
+    - **Surgir da criação** (o da fundação com a coreografia separada, porque o protótipo não mexe no design
+      system): ao entrar, a altura abre e o conteúdo entra 60 ms depois, subindo 8 px; ao sair, o conteúdo some
+      primeiro (100 ms) e a altura fecha depois, mais rápido do que abriu. Vale para a criação inteira (Quando,
+      sessões, banner, mapa e o erro dos cartões das datas). Com "reduzir movimento", a altura muda na hora e o
+      conteúdo só aparece ou some.
+    - **A troca entre a abertura e o cartão**: o nome, o tipo, o local, os programas, o pôster e a parte 2
+      viajam na mola; o texto que viaja troca o de lá pelo daqui numa janela curta (120 ms, no terço do caminho),
+      com as duas imagens na mesma caixa, e nunca se veem dois nomes; os campos que saem (programas, Onde, os
+      cartões das datas) somem primeiro, subindo 16 px em direção ao cartão, e a parte 2 parte 60 ms depois;
+      na volta, eles entram descendo depois que o cartão começa a se desfazer. O resto da página (cabeçalho,
+      menu, rodapé, o fundo do cartão) troca o velho pelo novo no mesmo compasso, e fica parado e inteiro. O
+      fundo do cartão não tem nome próprio na troca: com nome, o Chrome o pintava por cima do nome e do tipo
+      durante a viagem.
+    - **A parte 2 é desenhada aos pedaços** (`useDeferredValue`): o cartão escolhido responde na hora e a parte
+      2, que nasce depois da dobra, é desenhada entre os quadros.
+    - **Cartões das datas**: o anel, o fundo e a cor do ícone mudam em 150 ms, ease-out; o erro embaixo deles
+      entra e sai pelo Surgir.
+    - **A instrução do rodapé** troca deslizando: a nova entra por baixo e a de antes sai por cima.
+    - **Medido depois** (1440 × 900): nenhum quadro passou de 33 ms em digitar o nome, escolher o cartão,
+      recolher e abrir a abertura (antes: 51, 71, 33 e 50 ms); quadro a quadro, um nome só, nenhum cartão atrás
+      do Quando e rodapé inteiro. A 390 px a troca chega no cartão com o Quando embaixo.
+      _(components/movimento.tsx, pages/CriarEvento.tsx, components/tipo-de-evento.tsx,
+      components/resumo-da-abertura.tsx, components/periodo-do-evento.tsx, components/campo-banner.tsx,
+      components/campo-do-mapa.tsx)_
 
 ### Editar evento (Informações do evento, `/backstage/informacoes-evento`)
 - **EVT-120** Informações do evento é o formulário da criação (os mesmos blocos e campos do tipo do evento), preenchido com o evento em contexto, dentro do evento (rail à esquerda), com "Visão geral" para voltar desde 22/11/2026 (a tela saiu do menu, BKS-07; antes não tinha voltar). O link de compra saiu desta tela em 20/11/2026 (EVT-21 e EVT-22 ficam sem lugar na tela). O banner, fixo ao rolar, gruda abaixo da barra do topo (antes o topo dele sumia sob ela). Título da primeira seção na edição: EVT-156. _(pages/InformacoesEvento.tsx, pages/CriarEvento.tsx, `EditarEvento`)_

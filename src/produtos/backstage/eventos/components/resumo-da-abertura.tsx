@@ -29,7 +29,10 @@ export function ResumoDaAbertura({ nome, tipo, local, programa, onAbrir }: Resum
             type="button"
             onClick={onAbrir}
             aria-label={`${nome.trim() || "Evento sem nome"}. Editar nome, local e tipo do evento`}
-            className="flex w-full flex-col items-start gap-1.5 rounded-2xl bg-primary p-5 text-left ring-1 ring-secondary outline-hidden transition duration-100 ease-linear hover:bg-primary_hover focus-visible:ring-2 focus-visible:ring-brand md:px-6"
+            className="flex w-full flex-col items-start gap-1.5 rounded-2xl bg-primary p-5 text-left ring-1 ring-secondary outline-hidden transition duration-150 ease-out hover:bg-primary_hover focus-visible:ring-2 focus-visible:ring-brand md:px-6"
+            // O fundo do cartão não tem nome próprio na troca: com nome, o Chrome pintava o fundo por cima do nome e do
+            // tipo enquanto eles viajavam (visto quadro a quadro em 20/12/2026). Ele entra e sai com o resto da página.
+            // style={{ viewTransitionName: "abertura-cartao" }}
         >
             <span className="text-md font-semibold text-primary" style={{ viewTransitionName: "abertura-nome" }}>
                 {nome.trim() || "Evento sem nome"}

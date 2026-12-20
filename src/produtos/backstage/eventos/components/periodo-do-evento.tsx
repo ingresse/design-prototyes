@@ -6,7 +6,8 @@ import { Calendar as IconeCalendario } from "@untitledui/icons";
 import { Calendar } from "@/components/application/date-picker/calendar";
 import { RangeCalendar } from "@/components/application/date-picker/range-calendar";
 import { Button } from "@/components/base/buttons/button";
-import { Surgir } from "@/components/foundations/transicao";
+// import { Surgir } from "@/components/foundations/transicao";
+import { Surgir } from "./movimento";
 import { cx } from "@/utils/cx";
 import { CampoData, SeletorDeHora } from "../../components/campos-de-data-e-hora";
 
