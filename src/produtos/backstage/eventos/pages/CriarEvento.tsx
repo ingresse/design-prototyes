@@ -585,7 +585,11 @@ function larguraDaColuna(pecas: number): string {
     const alturaUtil = "100dvh - var(--bs-header-offset, 0px)";
     if (pecas === 0) return `min(24vw, calc((${alturaUtil} - 15rem) * 0.75))`;
     const linhas = Math.ceil((pecas + (pecas - 1 < MAXIMO_NA_GALERIA ? 1 : 0)) / 4);
-    return `min(24vw, calc((${alturaUtil} - 22rem) / ${(4 / 3 + linhas / 4).toFixed(4)}))`;
+    // 19rem: o topo da coluna na linha do título (4 rem), a barra de ações (4 rem) com 1,5 rem de folga e, na coluna, o
+    // endereço, o nome do arquivo, o título da galeria, a nota e os vãos (9,25 rem), medidos em 20/12/2026. Eram 22rem,
+    // com o topo da coluna abaixo do cabeçalho, e com o endereço à vista a galeria passava por baixo da barra.
+    // return `min(24vw, calc((${alturaUtil} - 22rem) / ${(4 / 3 + linhas / 4).toFixed(4)}))`;
+    return `min(24vw, calc((${alturaUtil} - 19rem) / ${(4 / 3 + linhas / 4).toFixed(4)}))`;
 }
 
 /** Programas de membros gravados: a lista de hoje ou, num evento de antes de 14/12/2026, o único que havia (EVT-188). */
@@ -3180,7 +3184,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 "sticky top-[calc(var(--bs-header-offset,0px)+1.5rem)] flex flex-col gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:justify-self-center",
                                 // Em Informações do evento a imagem tem largura fixa de 340 px (EVT-131); na criação, a largura sai
                                 // da altura da tela, para o endereço, o pôster 3:4 e a galeria caberem acima da barra de ações.
-                                editando ? "w-[340px]" : "min-w-64",
+                                // Na criação o banner sobe até a linha do título da página (20/12/2026, pedido do Victor: "na
+                                // primeira dobra, o banner pode ficar mais para cima, porque está sendo cortado"): os 34 px do
+                                // título e os 2 rem do vão até a grade. Abaixo do botão Guia, então não bate nele em largura
+                                // nenhuma. O piso da largura caiu de 256 px (`min-w-64`) para 224, para a conta acima valer
+                                // também em telas mais baixas, até uns 660 px de altura.
+                                editando ? "w-[340px]" : "min-w-56 lg:-mt-[4.125rem]",
                             )}
                             // Com nome próprio na troca entre a abertura e o cartão (EVT-213), o pôster desliza para o lugar em
                             // vez de aparecer duas vezes, uma sumindo e outra nascendo.

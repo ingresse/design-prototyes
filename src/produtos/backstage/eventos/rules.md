@@ -738,6 +738,14 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       com o mesmo espaço dos dois lados (53 px em 1280, 114 em 1440, 284 em 1920). Sem sobra (1024 px, ou a edição,
       com a barra do evento à esquerda), ele fica colado como antes. O teto fica na trilha da grade, e não nela, para
       a faixa da capa, centrada na grade, não sair do lugar.
+    - **Na criação o banner começa na linha do título da página** (no mesmo dia, pedido do Victor: "na primeira dobra,
+      o banner pode ficar mais para cima, porque está sendo cortado"). Antes ele nascia abaixo do cabeçalho, em 130 px,
+      e com o endereço à vista a galeria passava por baixo da barra de ações (52 px em 1440 × 690). Agora sobe os 66 px
+      do título e do vão, fica logo abaixo do botão Guia e não bate nele em largura nenhuma. A conta da largura reserva
+      19rem da altura da tela (eram 22rem) e o piso da largura caiu de 256 para 224 px: a coluna inteira, com endereço,
+      pôster, galeria e nota, cabe acima da barra de ações até uns 660 px de altura. Ao rolar, gruda a 24 px do topo,
+      como antes. A edição não mudou (340 px fixos, abaixo do cabeçalho).
+      _(pages/CriarEvento.tsx, `larguraDaColuna`)_
     - Fontes: NN/g (simplificar a entrada, reduzir a carga cognitiva), Baymard (largura do campo na medida da
       resposta), `research/2026-11-08-accordion-em-formularios.md` (accordion só para o opcional).
       _(pages/CriarEvento.tsx, components/escolhas-da-ficha.tsx, components/classificacao-indicativa.tsx,
