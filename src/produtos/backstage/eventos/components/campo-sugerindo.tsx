@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Label } from "@/components/base/input/label";
 import { cx } from "@/utils/cx";
 import "./campo-sugerindo.css";
+import { CURVA, DURACAO, emSegundos } from "./movimento";
 
 /**
  * Os dois traços que andam no contorno, cada um em quatro camadas que afinam (EVT-189). O traço some
@@ -39,7 +40,8 @@ export function CampoSugerindo({ id, rotulo, texto, sugerindo, children }: { id?
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
-                            transition={{ duration: 0.45, ease: "easeOut" }}
+                            // No compasso da criação (EVT-214); antes, 450 ms.
+                            transition={{ duration: emSegundos(DURACAO.base), ease: CURVA.entrada }}
                         >
                             {CAMADAS.map((c) => (
                                 <rect

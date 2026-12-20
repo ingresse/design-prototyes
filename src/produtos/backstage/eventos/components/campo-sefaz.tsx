@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Input } from "@/components/base/input/input";
 import type { LocalEncontrado } from "../data/opcoes-evento";
+import { CURVA, DURACAO, emSegundos as s } from "./movimento";
 
 /*
  * Código SEFAZ (EVT-202, reunião de 16/12 com a Viviane): o formulário antigo perguntava isto e o novo tinha
@@ -77,22 +78,24 @@ export function CampoSefaz({
     /* Sem movimento, o campo já nasce do tamanho final e só aparece. */
     const de = reduzir ? { ...aberto, opacity: 0 } : fechado;
 
+    // No compasso da criação (EVT-214): o espaço abre em base, ease-out, e o campo aparece depois dele; na saída o
+    // campo some primeiro e o espaço fecha em rápida, ease-in. Antes eram 200, 150 e 120 ms com as curvas do motion.
     const entrar =
         reduzir || !ladoALado
-            ? { duration: 0.2, ease: "easeOut" as const }
+            ? { duration: s(DURACAO.base), ease: CURVA.entrada }
             : {
-                  width: { duration: 0.2, ease: "easeOut" as const },
-                  marginLeft: { duration: 0.2, ease: "easeOut" as const },
+                  width: { duration: s(DURACAO.base), ease: CURVA.entrada },
+                  marginLeft: { duration: s(DURACAO.base), ease: CURVA.entrada },
                   /* Só depois de o espaço existir. */
-                  opacity: { duration: 0.15, delay: 0.2 },
+                  opacity: { duration: s(DURACAO.rapida), delay: s(DURACAO.base) },
               };
     const sair =
         reduzir || !ladoALado
-            ? { duration: 0.2, ease: "easeIn" as const }
+            ? { duration: s(DURACAO.rapida), ease: CURVA.saida }
             : {
-                  opacity: { duration: 0.12 },
-                  width: { duration: 0.2, ease: "easeIn" as const, delay: 0.1 },
-                  marginLeft: { duration: 0.2, ease: "easeIn" as const, delay: 0.1 },
+                  opacity: { duration: s(100) },
+                  width: { duration: s(DURACAO.rapida), ease: CURVA.saida, delay: s(100) },
+                  marginLeft: { duration: s(DURACAO.rapida), ease: CURVA.saida, delay: s(100) },
               };
 
     return (

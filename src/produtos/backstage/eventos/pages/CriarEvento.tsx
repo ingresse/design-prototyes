@@ -39,7 +39,7 @@ import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
 import { CampoDeParticulas } from "../../components/campo-de-particulas";
 import { AccordionDasAvancadas } from "../components/configuracoes-avancadas-do-evento";
 import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
-import { CURVA_CSS, DURACAO, Surgir, TextoQueTroca, useTransicao } from "../components/movimento";
+import { CURVA, CURVA_CSS, DURACAO, Surgir, TextoQueTroca, emSegundos, useTransicao } from "../components/movimento";
 import { ResumoDaAbertura, textoDoQuando } from "../components/resumo-da-abertura";
 import { CampoTipoDeEvento, type TipoDeEvento } from "../components/tipo-de-evento";
 import { fimEfetivo, horaFimSugerida, PeriodoDoEvento } from "../components/periodo-do-evento";
@@ -2464,7 +2464,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         {/* Mapa opcional num quadro só, cheio ou vazio (EVT-184, EVT-203). Com mapa dentro, o quadro toma o
                             cartão inteiro: o `data-map-filled` dele faz o cartão abrir mão do padding, e os 24 px que saem
                             viram altura e largura, com o raio passando a ser o do cartão. */}
-                        <Secao titulo="Mapa (Opcional)" classeDoCartao="has-[[data-map-filled]]:p-0 md:has-[[data-map-filled]]:p-0 transition-[padding] duration-200 motion-reduce:transition-none">
+                        <Secao titulo="Mapa (Opcional)" classeDoCartao="has-[[data-map-filled]]:p-0 md:has-[[data-map-filled]]:p-0 transition-[padding] duration-240 ease-out motion-reduce:transition-none">
                             <div id="campo-mapa" data-erro={erros.mapa ? "" : undefined}>
                                 <CampoDoMapa
                                     tipo={f.mapaTipo}
@@ -2672,7 +2672,8 @@ function AvisoDoRascunho({ etapa }: { etapa: string | null }) {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    transition={{ duration: 0.4 }}
+                    // No compasso da criação (EVT-214); antes, 400 ms.
+                    transition={{ duration: emSegundos(DURACAO.base), ease: CURVA.entrada }}
                 >
                     {/* As brasas moram atrás do aviso: nascem no pé da caixa, sobem e se apagam. */}
                     <CampoDeBrasas className="absolute inset-0 -z-10 size-full rounded-lg [mask-image:linear-gradient(to_top,rgba(0,0,0,0.55),rgba(0,0,0,0.3)_40%,transparent_88%)]" />
@@ -2685,7 +2686,8 @@ function AvisoDoRascunho({ etapa }: { etapa: string | null }) {
                             initial={{ opacity: 0, y: 6 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0, y: -6 }}
-                            transition={{ duration: 0.45, ease: "easeOut" }}
+                            // No compasso da criação (EVT-214); antes, 450 ms.
+                            transition={{ duration: emSegundos(DURACAO.base), ease: CURVA.entrada }}
                         >
                             {etapa === RASCUNHO_PRONTO ? (
                                 <CheckCircle aria-hidden="true" className="size-4 shrink-0 text-fg-success-primary" />

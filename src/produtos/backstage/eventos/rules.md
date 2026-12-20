@@ -340,7 +340,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       baixa, a página rola pela abertura até lá), ou arrastar para cima no celular, ou PageDown, seta para baixo
       e espaço fora de campo de digitar, troca a tela sem rolar a página, e a página fica no topo. No topo, com o
       cartão, o gesto contrário (giro para cima, arrastar para baixo, PageUp, seta para cima, Home) ou o clique no
-      cartão abre a abertura de novo. Durante a troca (~~550 ms~~ 500 ms desde EVT-214) a rolagem trava, e cada giro da inércia do
+      cartão abre a abertura de novo. Durante a troca (~~550 ms~~ ~~500 ms desde EVT-214~~ 400 ms desde a critique de 20/12/2026) a rolagem trava, e cada giro da inércia do
       trackpad estende a trava até o gesto acabar, com teto de 1,4 s ("se eu fizer um scroll forte eu passo pela
       animação; trava nessa transição"). Giro dentro de lista, calendário ou janela não troca nada. Como rede
       para o que não é giro (barra de rolagem arrastada), passar 120 px da dobra também recolhe.~~ Saiu em
@@ -373,7 +373,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
   (uma peça viaja entre os estados enquanto o resto se coordena), o cartão que vira tela do Trackables, o botão
   que vira campo no lugar e as primitivas em câmera lenta com mola. _(components/movimento.tsx)_
     - **Três durações e duas curvas**: rápida 150 ms (o que sai, o que só muda de cor), base 240 ms (o que entra),
-      troca 500 ms (a abertura virando cartão, a única mudança de cena). Entrada em ease-out, saída em ease-in. A
+      troca ~~500 ms~~ 400 ms (a abertura virando cartão, a única mudança de cena; baixou na critique de 20/12/2026,
+      para ficar mais perto da faixa de 150 a 250 ms sem perder a viagem das peças). Entrada em ease-out, saída em ease-in. A
       troca anda numa mola escrita em CSS (`linear()`, nativo, amortecimento 0,9, sem quique visível).
     - **Surgir da criação** (o da fundação com a coreografia separada, porque o protótipo não mexe no design
       system): ao entrar, a altura abre e o conteúdo entra 60 ms depois, subindo 8 px; ao sair, o conteúdo some
@@ -399,6 +400,12 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     - **Cartões das datas**: o anel, o fundo e a cor do ícone mudam em 150 ms, ease-out; o erro embaixo deles
       entra e sai pelo Surgir.
     - **A instrução do rodapé** troca deslizando: a nova entra por baixo e a de antes sai por cima.
+    - **Fora da linguagem, até a critique de 20/12/2026**: o campo SEFAZ (200, 150 e 120 ms), a troca de peça do
+      banner (220 ms numa curva própria), o brilho do campo que sugere (450 ms), o quadro do mapa (120 e 220 ms em
+      easeInOut, `duration-200`) e o aviso do rascunho (400 e 450 ms). Todos passaram para as três durações e as
+      duas curvas daqui; o `duration-100` linear dos hovers fica, porque é a regra do projeto para mudança de cor.
+      _(components/campo-sefaz.tsx, components/campo-banner.tsx, components/campo-sugerindo.tsx,
+      components/campo-do-mapa.tsx, pages/CriarEvento.tsx)_
     - **Medido depois** (1440 × 900): nenhum quadro passou de 33 ms em digitar o nome, escolher o cartão,
       recolher e abrir a abertura (antes: 51, 71, 33 e 50 ms); quadro a quadro, um nome só, nenhum cartão atrás
       do Quando e rodapé inteiro. A 390 px a troca chega no cartão com o Quando embaixo.

@@ -11,7 +11,7 @@ import { CloseButton } from "@/components/base/buttons/close-button";
 import { Select } from "@/components/base/select/select";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 // import { Surgir } from "@/components/foundations/transicao";
-import { Surgir } from "./movimento";
+import { CURVA, CURVA_CSS, DURACAO, Surgir, emSegundos } from "./movimento";
 import { Cropper } from "@/components/shared-assets/image-cropper/cropper";
 import { cx } from "@/utils/cx";
 import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
@@ -49,9 +49,10 @@ const ROTA_DOS_MAPAS = "/backstage/ajustes/mapas";
 const REQUISITOS_DO_MAPA = `Imagem a partir de 930 × 600 px. ${FORMATOS_DE_IMAGEM}.`;
 
 /** Some junto com a opção; a linha é que fica, correndo para o lado vazio. */
-const ESMAECER = { duration: 0.12 };
+const ESMAECER = { duration: emSegundos(DURACAO.rapida) };
 /** O encolher da opção recusada, que é o que leva a linha para o lado. */
-const ENCOLHER = { duration: 0.22, ease: "easeInOut" as const };
+// No compasso da criação (EVT-214): quem sai é ease-in. Antes, 120 ms e 220 ms em easeInOut.
+const ENCOLHER = { duration: emSegundos(DURACAO.base), ease: CURVA.saida };
 
 /** O maior lado da imagem gravada: mapa de 8000 px vira um data URL que não cabe no banco do protótipo. */
 const MAIOR_LADO = 2400;
@@ -206,13 +207,15 @@ export function CampoDoMapa({
                     className={cx(
                         "relative flex w-full items-center justify-center overflow-hidden",
                         "min-h-56 rounded-xl border bg-secondary sm:h-44 sm:min-h-0",
-                        "transition-[height] duration-200 motion-reduce:transition-none",
+                        "transition-[height] motion-reduce:transition-none",
                         semEscolha ? "border-dashed border-primary" : "border-solid border-primary",
                         // O quadro não muda de altura quando o mapa entra: a imagem é que se encaixa nele (EVT-209).
                         mostrarMapa && "rounded-2xl",
                         sobre && "ring-2 ring-brand ring-inset",
                     )}
                     data-map-filled={mostrarMapa || undefined}
+                    // A altura no compasso da criação (EVT-214); antes, `duration-200` na curva padrão.
+                    style={{ transitionDuration: `${DURACAO.base}ms`, transitionTimingFunction: CURVA_CSS.entrada }}
                     onDragOver={(e) => {
                         e.preventDefault();
                         setSobre(true);
@@ -328,7 +331,7 @@ function EscolhaDoMapa({ onEscolher, escolha }: { onEscolher: (lado: "imagem" | 
                             <motion.div
                                 aria-hidden="true"
                                 className="flex shrink-0 items-center justify-center gap-3 sm:flex-col sm:px-2"
-                                exit={{ opacity: 0, transition: { duration: 0.1, delay: escolha ? 0.16 : 0 } }}
+                                exit={{ opacity: 0, transition: { duration: emSegundos(100), delay: escolha ? emSegundos(DURACAO.rapida) : 0 } }}
                             >
                                 <span className="h-px flex-1 bg-border-secondary sm:h-auto sm:w-px" />
                                 <span className="text-sm text-tertiary">ou</span>
@@ -396,8 +399,9 @@ function MapaEscolhido({ imagem, aparecer, onTrocar, onRemover }: { imagem: Imag
                 "flex w-full flex-col items-stretch self-stretch sm:flex-row sm:items-center",
                 // O fade só roda quando o mapa acabou de ser escolhido: um evento que já abre com mapa mostra o
                 // quadro pronto, sem nada piscando no carregamento.
-                aparecer && "animate-in fade-in duration-200",
+                aparecer && "animate-in fade-in",
             )}
+            style={aparecer ? { animationDuration: `${DURACAO.base}ms`, animationTimingFunction: CURVA_CSS.entrada } : undefined}
         >
             {/* A imagem se encaixa inteira no quadro, na proporção dela: no desktop toma a altura do quadro e no
                 máximo 60% da largura, para o nome e as ações terem espaço ao lado; no celular, o que sobra de

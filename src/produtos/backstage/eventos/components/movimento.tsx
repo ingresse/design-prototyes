@@ -23,8 +23,10 @@ import { cx } from "@/utils/cx";
  * e o conteúdo só aparece ou some num fade curto.
  */
 
-/** Durações, em ms. */
-export const DURACAO = { rapida: 150, base: 240, troca: 500 } as const;
+/** Durações, em ms. A troca era de 500 ms; desde a critique de 20/12/2026 é 400, mais perto da faixa de 150 a 250
+ * das transições de interface sem perder a viagem das peças. Antes:
+ * export const DURACAO = { rapida: 150, base: 240, troca: 500 } as const; */
+export const DURACAO = { rapida: 150, base: 240, troca: 400 } as const;
 
 /** Curvas de cubic-bezier, no formato do motion/react. */
 export const CURVA = {
@@ -40,7 +42,9 @@ export const CURVA_CSS = {
     mola: "linear(0, 0.0165, 0.0589, 0.1182, 0.1877, 0.2623, 0.338, 0.4122, 0.483, 0.5493, 0.6102, 0.6654, 0.7149, 0.7588, 0.7974, 0.831, 0.8601, 0.885, 0.9062, 0.9241, 0.9392, 0.9517, 0.9621, 0.9706, 0.9775, 0.9831, 0.9876, 0.9912, 0.994, 0.9962, 0.9978, 0.999, 1, 1.0006, 1.001, 1.0013, 1.0015, 1.0015, 1.0015, 1.0015, 1)",
 };
 
-const s = (ms: number) => ms / 1000;
+/** Milissegundos em segundos, para o motion/react. */
+export const emSegundos = (ms: number) => ms / 1000;
+const s = emSegundos;
 
 /** O que entra: base, ease-out. Para `motion.*` soltos na tela. */
 export function useTransicao(): Transition {

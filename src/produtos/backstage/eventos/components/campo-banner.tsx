@@ -8,6 +8,7 @@ import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { CloseButton } from "@/components/base/buttons/close-button";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
+import { CURVA, DURACAO, emSegundos } from "./movimento";
 // import { Surgir } from "@/components/foundations/transicao";
 import { Surgir } from "./movimento";
 import { Cropper } from "@/components/shared-assets/image-cropper/cropper";
@@ -347,7 +348,8 @@ export function CampoBanner({ capa, onCapa, galeria, onGaleria, validar, enderec
                                     initial="entra"
                                     animate="centro"
                                     exit="sai"
-                                    transition={{ duration: 0.22, ease: [0.4, 0, 0.2, 1] }}
+                                    // A troca de peça no compasso da criação (EVT-214); antes, 220 ms numa curva própria.
+                                    transition={{ duration: emSegundos(DURACAO.base), ease: CURVA.entrada }}
                                     className="absolute inset-0"
                                 >
                                     {peca.video ? (
