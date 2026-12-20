@@ -68,8 +68,12 @@ interface CampoTipoDeEventoProps {
  */
 export function CampoTipoDeEvento({ valor, onChange, erro, rotuladoPor }: CampoTipoDeEventoProps) {
     return (
-        <div className="flex flex-col">
+        // Lado a lado quando a linha tem 42 rem ou mais (pedido do Victor no mesmo dia: "coloca o seletor de datas aos
+        // lados"), cada opção com uns 220 px; abaixo disso, uma embaixo da outra. O rádio do DS é uma coluna, e a
+        // grade vem pela classe dele.
+        <div className="@container flex flex-col">
             <RadioGroupIconSimple
+                className="grid gap-3 @2xl:grid-cols-3"
                 aria-label={rotuladoPor ? undefined : PERGUNTA_DAS_DATAS}
                 aria-labelledby={rotuladoPor}
                 value={valor}

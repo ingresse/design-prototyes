@@ -2184,22 +2184,42 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             </div>
                         )}
                         */}
-                        <div className="flex flex-col divide-y divide-secondary rounded-2xl bg-primary px-5 ring-1 ring-secondary md:px-6">
-                            <LinhaDaFicha icone={MarkerPin01} rotulo="Onde" id="rotulo-onde">
+                        {/* Sem o cartão em volta desde o mesmo dia (pedido do Victor: "e se tira essa box gigante também,
+                            tirando o padding"): as linhas ficam soltas na página, só com o divisor entre elas, e alinhadas ao
+                            nome. Era
+                            `className="flex flex-col divide-y divide-secondary rounded-2xl bg-primary px-5 ring-1 ring-secondary md:px-6"`. */}
+                        <div className="flex flex-col divide-y divide-secondary">
+                            {/* O código SEFAZ voltou para o lado do local no mesmo dia (pedido do Victor: "gostava no estilo
+                                anterior, em que o código SEFAZ ficava do lado do campo"): a linha fica mais baixa, e o rótulo
+                                dele mora na linha do "Onde". Continua sendo o local que faz a pergunta existir (EVT-202). */}
+                            <LinhaDaFicha
+                                icone={MarkerPin01}
+                                rotulo="Onde"
+                                id="rotulo-onde"
+                                aoLado={
+                                    <CampoSefaz
+                                        valor={f.codigoSefaz}
+                                        onChange={(v) => set("codigoSefaz", v)}
+                                        local={f.local}
+                                        // Gravado uma vez, o código não muda: a API só sabe criar (EVT-202).
+                                        somenteLeitura={editando && !!inicial.codigoSefaz}
+                                        className="col-span-2 sm:col-span-1 sm:col-start-2 md:col-start-3 md:row-span-2 md:row-start-1"
+                                    />
+                                }
+                            >
                                 <div id="campo-local" data-erro={erros.local ? "" : undefined} style={f.local ? { viewTransitionName: "abertura-local" } : undefined}>
                                     <CampoLocal valor={f.local} onChange={(v) => set("local", v)} erro={erros.local} />
                                 </div>
                                 {/* O código SEFAZ embaixo do local, e não ao lado (EVT-216): ao lado ele espremia o endereço e
                                     pedia um ajuste de altura para os dois rótulos se alinharem. Continua sendo o local que
-                                    faz a pergunta existir (EVT-202). */}
+                                    faz a pergunta existir (EVT-202).
                                 <CampoSefaz
                                     valor={f.codigoSefaz}
                                     onChange={(v) => set("codigoSefaz", v)}
                                     local={f.local}
-                                    // Gravado uma vez, o código não muda: a API só sabe criar (EVT-202).
                                     somenteLeitura={editando && !!inicial.codigoSefaz}
                                     empilhado
-                                />
+                                /> */}
                             </LinhaDaFicha>
                             {f.tipo !== "futebol" && (
                                 <LinhaDaFicha icone={Calendar} rotulo="Datas" id="rotulo-datas">
@@ -2950,8 +2970,30 @@ const Grade = ({ children }: { children: ReactNode }) => <div className="grid ga
  * campos começam na coluna do rótulo, com o ícone sozinho na margem, como na ficha do Luma; no celular eles ocupam a
  * largura toda. `grupo` dá o rótulo a um conjunto de campos (o Quando); um campo só tem o próprio nome.
  */
-const LinhaDaFicha = ({ icone: Icone, rotulo, id, grupo = false, children }: { icone: FC<{ className?: string }>; rotulo: string; id: string; grupo?: boolean; children: ReactNode }) => (
-    <div className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 gap-y-3 py-5 md:py-6">
+/*
+ * `aoLado` é um campo numa terceira coluna a partir do `md`, com o rótulo na linha do rótulo da linha e a caixa na
+ * dos campos (o Código SEFAZ, ao lado do local); abaixo do `md`, ele desce para baixo dos campos. A coluna só existe
+ * enquanto há o que pôr nela, por isso o respiro do ícone mora na largura da primeira coluna (2 rem: o ícone e
+ * 0,75 rem), e não num gap-x, que sobraria ao lado de uma coluna vazia.
+ */
+const LinhaDaFicha = ({
+    icone: Icone,
+    rotulo,
+    id,
+    grupo = false,
+    aoLado,
+    children,
+}: {
+    icone: FC<{ className?: string }>;
+    rotulo: string;
+    id: string;
+    grupo?: boolean;
+    aoLado?: ReactNode;
+    children: ReactNode;
+}) => (
+    // <div className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 gap-y-3 py-5 md:py-6">
+    // Sem o cartão em volta, a primeira linha começa colada ao respiro do nome e a última termina no do botão.
+    <div className={cx("grid grid-cols-[2rem_minmax(0,1fr)] gap-y-3 py-5 first:pt-0 last:pb-0 md:py-6", aoLado != null && "md:grid-cols-[2rem_minmax(0,1fr)_auto]")}>
         <Icone aria-hidden="true" className="size-5 self-center text-fg-quaternary" />
         <Label id={id} elementType="span" className="self-center">
             {rotulo}
@@ -2959,6 +3001,7 @@ const LinhaDaFicha = ({ icone: Icone, rotulo, id, grupo = false, children }: { i
         <div role={grupo ? "group" : undefined} aria-labelledby={grupo ? id : undefined} className="col-span-2 flex min-w-0 flex-col gap-4 sm:col-span-1 sm:col-start-2">
             {children}
         </div>
+        {aoLado}
     </div>
 );
 

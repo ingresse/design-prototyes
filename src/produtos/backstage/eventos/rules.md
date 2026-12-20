@@ -209,7 +209,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **EVT-199** **Venda invertida** (ponto 4). Moeda e Limite por usuário primeiro, que é a pergunta de todo evento; depois a linha; e o que o Decreto 13.108 manda declarar por último (EVT-173, EVT-183). O respiro entre os dois blocos subiu de 24 para 32 px. _(pages/CriarEvento.tsx)_
 - **EVT-200** **Nome do futebol editável, e o confronto espera quem está digitando** (pontos 3 e 13). O nome do jogo volta a ser um campo como o dos outros tipos, preenchido pelo confronto ("Mandante x Visitante", com campeonato "Mandante x Visitante - Campeonato"): enquanto o texto na tela for o que o confronto escreveu, trocar time ou campeonato reescreve; texto que a pessoa escreveu fica dela e não é mais tocado. Apagar tudo com o cursor ainda no campo é o começo de outro nome, então nada é reescrito enquanto o campo tem foco; sair dele vazio devolve o confronto. Com os dois times escolhidos, o campo vazio é um nome a escrever como qualquer outro, e Criar evento cobra "Dê um nome ao evento."; sem time escolhido, quem falta são os times, e a dica do campo é "Escolha o time mandante e o visitante". _(pages/CriarEvento.tsx)_
 - **EVT-201** **O tipo do evento no título, e trocável ali** (ponto 6). Na criação, o título da tela (~~"Criar show ou festa"~~ "Criar evento de entretenimento" desde 20/12/2026, "Criar evento de futebol", "Criar evento esportivo") é um botão com seta que abre o menu dos três tipos, com ícone e marca no atual. Trocar troca o `?tipo=` da URL sem remontar a rota: o que já estava preenchido continua lá (EVT-163). Na edição o tipo é travado e o título continua texto. _(pages/CriarEvento.tsx, `TituloDoTipo`)_
-- **EVT-202** **Código SEFAZ de volta** (pontos 8 e 12). ~~Dentro do bloco "Onde", ao lado do endereço,~~ Na linha Onde da ficha, embaixo do local desde 20/12/2026 (EVT-216), **Código SEFAZ** ("Associe o código aqui"), visível só quando a cidade do local escolhido é Salvador. ~~Entra em dois tempos: o endereço encolhe para o lado abrindo espaço (0,2 s) e só então o campo aparece dentro dele (0,15 s); sair é o inverso. Abaixo do `md` ele desce para baixo do endereço e o que abre é a altura.~~ Abre pela altura, com a largura do código (14 rem), em qualquer largura; o modo lado a lado continua no componente, sem uso na criação. Com "reduzir movimento", só o aparecer. Gravado uma vez, o código fica só para leitura, com o apoio "O código SEFAZ não pode ser alterado." no ícone de ajuda: no produto real a API só sabe criar (`POST /events/{id}/sefaz`), não trocar. Grava `evento.codigoSefaz`, e só onde a pergunta existe: fora de Salvador o campo nem aparece e nada é gravado. A reunião falou em "Bahia"; ficou a cidade, como no Backstage (ver **Em aberto**). _(components/campo-sefaz.tsx, pages/CriarEvento.tsx, src/plataforma/modelo.ts)_
+- **EVT-202** **Código SEFAZ de volta** (pontos 8 e 12). Dentro do bloco "Onde" (a linha Onde da ficha desde EVT-216), ao lado do endereço, **Código SEFAZ** ("Associe o código aqui"), visível só quando a cidade do local escolhido é Salvador. Entra em dois tempos: o endereço encolhe para o lado abrindo espaço (0,2 s) e só então o campo aparece dentro dele (0,15 s); sair é o inverso. Abaixo do `md` ele desce para baixo do endereço e o que abre é a altura. (Em 20/12/2026 ele chegou a descer para baixo do local em qualquer largura, e voltou para o lado no mesmo dia, EVT-216.) Com "reduzir movimento", só o aparecer. Gravado uma vez, o código fica só para leitura, com o apoio "O código SEFAZ não pode ser alterado." no ícone de ajuda: no produto real a API só sabe criar (`POST /events/{id}/sefaz`), não trocar. Grava `evento.codigoSefaz`, e só onde a pergunta existe: fora de Salvador o campo nem aparece e nada é gravado. A reunião falou em "Bahia"; ficou a cidade, como no Backstage (ver **Em aberto**). _(components/campo-sefaz.tsx, pages/CriarEvento.tsx, src/plataforma/modelo.ts)_
 - **EVT-203** **Mapa num quadro só** (pontos 9, 10 e 11). As duas opções (EVT-184) moram dentro de um quadro que é o mesmo cheio ou vazio: tracejado enquanto espera, inteiro com o mapa dentro. Escolher não troca o quadro, só o que está nele, e por isso nada salta de lugar quando a imagem entra.
     - A medida que o arquivo precisa ter está escrita na opção que pede arquivo: "Imagem a partir de 930 × 600 px. PNG, JPG ou WebP." (o Backstage diz "JPG ou PNG, até 7 MB"; aqui vale EVT-63, sem teto para o mapa).
     - Sai em dois tempos: a opção recusada encolhe (`flex-grow` de 1 para 0, 0,22 s) enquanto a escolhida cresce e a linha do "ou" corre para o lado dela; só depois que elas terminam de sair o mapa entra, em fade de 0,2 s. Aí o cartão da seção abre mão do padding (`data-map-filled`) e o quadro cresce de 176 para 224 px, com transição de 0,2 s. Com "reduzir movimento", sem transição.
@@ -468,17 +468,26 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
   direita, mas a forma como os campos aparecem e estão dispostos não me agrada em nada"; plano aprovado com "Pode
   implementar").
     - **Nome, ficha e botão.** O nome continua sendo o título da página, um campo sem caixa com nome acessível
-      ("Nome do evento"). Embaixo, **um cartão só** (os tokens das seções: `bg-primary`, anel `secondary`,
-      `rounded-2xl`) com uma linha para cada pergunta, separadas por divisor: **Onde** (pino), **Datas**
+      ("Nome do evento"). Embaixo, ~~**um cartão só** (os tokens das seções: `bg-primary`, anel `secondary`,
+      `rounded-2xl`)~~ **as linhas soltas na página, sem cartão nem padding em volta** (pedido do Victor no mesmo
+      dia: "e se tira essa box gigante também, tirando o padding"), alinhadas ao nome, uma para cada pergunta,
+      separadas por divisor: **Onde** (pino), **Datas**
       (calendário) e **Quando** (relógio). Cada linha tem o ícone e o rótulo do DS em cima e os campos embaixo;
       a partir do `sm` os campos começam na coluna do rótulo, com o ícone sozinho na margem, como na ficha do
-      Luma. Saíram os títulos soltos ("Onde", a pergunta das datas, "Quando"). No futebol a ficha tem só Onde e
+      Luma. A primeira linha começa no respiro do nome e a última termina no do botão. Saíram os títulos soltos
+      ("Onde", a pergunta das datas, "Quando"). No futebol a ficha tem só Onde e
       Quando; os times, o campeonato e o programa ficam em cima, como antes. No esportivo, a modalidade e o
       programa em cima, e a ficha igual à do entretenimento. Entre os blocos, `gap-6` (era `gap-8`).
     - **Onde**: a busca na largura da linha; escolhido, o local com o nome, a cidade, Renomear e o X para trocar,
-      e "Ver no mapa" embaixo (EVT-179). O Código SEFAZ vem **embaixo do local**, da largura do código (EVT-202):
-      ao lado ele espremia o endereço e pedia um ajuste de altura para os rótulos se alinharem.
-    - **Datas**: o rádio com ícone do DS (`RadioGroupIconSimple`), uma opção por linha, com título e uma frase
+      e "Ver no mapa" embaixo (EVT-179). ~~O Código SEFAZ vem **embaixo do local**, da largura do código (EVT-202):
+      ao lado ele espremia o endereço e pedia um ajuste de altura para os rótulos se alinharem.~~ O Código SEFAZ
+      voltou para **o lado do local** no mesmo dia (pedido do Victor: "gostava no estilo anterior, em que o código
+      SEFAZ ficava do lado do campo"): a partir do `md` ele é uma terceira coluna da linha, com o rótulo na altura
+      do "Onde" e a caixa na altura do local, da mesma altura do cartão dele; abaixo do `md`, desce para baixo do
+      local (EVT-202). A coluna só existe com o campo à vista, então sem Salvador a busca ocupa a linha inteira.
+    - **Datas**: o rádio com ícone do DS (`RadioGroupIconSimple`), ~~uma opção por linha~~ **as três lado a
+      lado** quando a linha tem 42 rem ou mais (pedido do Victor no mesmo dia: "coloca o seletor de datas aos
+      lados"; cabe em 1440 e 1280, e abaixo disso elas ficam uma embaixo da outra), com título e uma frase
       só: Data única ("Um dia, com hora para começar e terminar."), Datas específicas ("Dias escolhidos, com
       ingresso para cada dia.") e Temporada ("Um período, com ingresso para qualquer dia dele."). O exemplo de
       cada cartão saiu. Os cartões feitos à mão ficam no arquivo como `CampoTipoDeEventoAntigo`. O grupo tem o

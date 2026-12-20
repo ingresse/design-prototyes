@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Input } from "@/components/base/input/input";
+import { cx } from "@/utils/cx";
 import type { LocalEncontrado } from "../data/opcoes-evento";
 import { CURVA, DURACAO, emSegundos as s } from "./movimento";
 
@@ -57,6 +58,7 @@ export function CampoSefaz({
     isDisabled = false,
     somenteLeitura = false,
     empilhado = false,
+    className,
 }: {
     valor: string;
     onChange: (valor: string) => void;
@@ -69,10 +71,12 @@ export function CampoSefaz({
      */
     somenteLeitura?: boolean;
     /**
-     * Embaixo do local em qualquer largura (a ficha do evento, EVT-216): o campo abre pela altura, com a largura do
-     * código, e o rótulo é o do DS, sem o ajuste que o alinhava com o título "Onde" ao lado.
+     * Embaixo do local em qualquer largura: o campo abre pela altura, com a largura do código. Foi o desenho da ficha
+     * do evento em EVT-216 e voltou para o lado no mesmo dia, a pedido do Victor; fica sem uso.
      */
     empilhado?: boolean;
+    /** Onde o campo mora no layout de quem o usa (a coluna da ficha do evento, EVT-216). */
+    className?: string;
 }) {
     const reduzir = useReducedMotion();
     // const ladoALado = useLadoALado();
@@ -115,7 +119,7 @@ export function CampoSefaz({
                     /* `overflow-hidden` é o que faz a abertura recortar o campo em vez de deixá-lo vazar. */
                     // className="w-full max-w-xs overflow-hidden"
                     // Empilhado, da largura do código, a mesma do campo ao lado do endereço (EVT-216).
-                    className={empilhado ? "w-full max-w-56 overflow-hidden" : "w-full max-w-xs overflow-hidden"}
+                    className={cx(empilhado ? "w-full max-w-56 overflow-hidden" : "w-full max-w-xs overflow-hidden", className)}
                     initial={de}
                     animate={{ ...aberto, transition: entrar }}
                     exit={{ ...de, transition: sair }}
@@ -125,7 +129,11 @@ export function CampoSefaz({
                         /* O rótulo recebe a linha e o respiro do título "Onde" ao lado: é o que põe os dois
                            rótulos na mesma altura e, por consequência, as duas caixas na altura do endereço. */
                         // className="w-full md:w-56 md:gap-3 md:**:data-label:leading-7"
-                        className={empilhado ? "w-full" : "w-full md:w-56 md:gap-3 md:**:data-label:leading-7"}
+                        // Ao lado, o rótulo fica na linha do "Onde" e a caixa na do endereço: o respiro entre o rótulo e a
+                        // caixa é o mesmo da linha da ficha (gap-3). A linha de 28 px do rótulo era a do título "Onde" de
+                        // antes da ficha; o "Onde" agora é o rótulo do DS, de 20 px, como este (EVT-216).
+                        // className={empilhado ? "w-full" : "w-full md:w-56 md:gap-3 md:**:data-label:leading-7"}
+                        className={empilhado ? "w-full" : "w-full md:w-56 md:gap-3"}
                         /* A caixa cresce até a altura do cartão do local, que tem nome e endereço em duas
                            linhas cortadas — por isso essa altura não varia. */
                         // wrapperClassName="md:h-[4.25rem]"
