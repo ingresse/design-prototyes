@@ -34,7 +34,9 @@ import {
     Stars02,
     Tag01,
     Ticket01,
+    Trash01,
     UserCheck01,
+    Users01,
     XClose,
 } from "@untitledui/icons";
 import { AlertFloating } from "@/components/application/alerts/alerts";
@@ -63,7 +65,9 @@ import { useOrganizacaoAtual } from "../../organizacoes/data/organizacao-atual";
 import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
 import { CampoDeParticulas } from "../../components/campo-de-particulas";
 import { AccordionDasAvancadas, LinhaDeConfiguracao } from "../components/configuracoes-avancadas-do-evento";
-import { CampoDeQuantidade, EscolhaDeIdade, PilulasDeEscolha } from "../components/escolhas-da-ficha";
+// O `CampoDeQuantidade` (o limite com menos e mais) saiu da página no mesmo dia do EVT-222: ver o Limite por usuário.
+import { EscolhaDeIdade, PilulasDeEscolha } from "../components/escolhas-da-ficha";
+import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
 import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
 import { CURVA, CURVA_CSS, DURACAO, Surgir, TextoQueTroca, emSegundos, useTransicao } from "../components/movimento";
 import { ResumoDaAbertura, textoDoQuando } from "../components/resumo-da-abertura";
@@ -372,7 +376,9 @@ function validar(f: Formulario, inicial?: Formulario): Erros {
     // e cobrar o nome ali seria cobrar o que o formulário mesmo vai preencher.
     if (!f.nome.trim() && (f.tipo !== "futebol" || (f.mandanteId && f.visitanteId))) e.nome = "Dê um nome ao evento.";
     if (!f.local) e.local = "Busque e escolha o local do evento.";
-    if (f.instagram.trim() && !lerInstagram(f.instagram)) e.instagram = "Use o @ do perfil ou o link do Instagram.";
+    // Na ficha contínua o Instagram saiu do formulário (EVT-222): sem o campo, um perfil inválido gravado antes travaria
+    // o salvar sem ter onde corrigir. Era sem a condição `!FICHA_CONTINUA`.
+    if (!FICHA_CONTINUA && f.instagram.trim() && !lerInstagram(f.instagram)) e.instagram = "Use o @ do perfil ou o link do Instagram.";
     if (!paragrafosDoHtml(f.descricao).length) e.descricao = "Conte o que vai acontecer no evento.";
     if (f.mapaTipo === "assentos" && !f.mapaId) e.mapa = "Escolha o mapa de assentos ou envie uma imagem.";
     // Decreto 13.108 (EVT-173): quantos foram colocados à venda e quantos são meia; meias não passam do total.
@@ -828,6 +834,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const [maisLimites, setMaisLimites] = useState(() => Object.values(inicial.limitesPorTipo).some(Boolean));
     // O que a pessoa abriu pelo "+" na ficha contínua (EVT-222).
     const [abertos, setAbertos] = useState({ secundaria: false, instagram: false, programa: false, mapa: false });
+    // Remover o mapa do lugar com uma imagem enviada pergunta antes, como o lixo do quadro do mapa (EVT-141).
+    const [removendoMapa, setRemovendoMapa] = useState(false);
     const meiasAcimaDoTotal = inteiroPositivo(f.quantidadeTotal) && /^\d+$/.test(f.quantidadeMeias) && Number(f.quantidadeMeias) > Number(f.quantidadeTotal);
     // Trocar o formato leva os dias escolhidos junto: do período para o recorrente e de volta (EVT-171).
     const trocarFormato = (formato: Formulario["formato"]) =>
@@ -1885,7 +1893,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // A secundária não abre só porque a leitura está procurando: na edição a leitura roda ao abrir, e o campo abria e
     // fechava sem a pessoa fazer nada. Abre quando a leitura a preenche.
     const secundariaAberta = abertos.secundaria || !!f.subcategoriaId;
-    const instagramAberto = abertos.instagram || !!f.instagram || !!erros.instagram;
+    // const instagramAberto = abertos.instagram || !!f.instagram || !!erros.instagram;  (o Instagram saiu, ver o Sobre)
     const programaAberto = abertos.programa || f.programasMembrosIds.length > 0;
     const mapaAberto = abertos.mapa || !!f.mapaImagem || !!f.mapaId || !!erros.mapa;
     // Esportivo não tem limite nem quantidade: fica sem a Venda.
@@ -1901,6 +1909,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         inteiroPositivo(f.quantidadeTotal) && /^\d+$/.test(f.quantidadeMeias) && Number(f.quantidadeMeias) > 0 && !meiasAcimaDoTotal
             ? `${new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 }).format(Number(f.quantidadeMeias) / Number(f.quantidadeTotal))} do total`
             : undefined;
+    /* ANTES (até o mesmo dia): o mapa aberto era uma linha da ficha logo depois do Onde, com ícone e o rótulo da linha.
     // Na ficha as linhas se separam pelo próprio respiro (`py-4`), e não por `gap`: ele vai dentro do que desliza.
     const linhaDoMapa = (
         <Surgir visivel={mapaAberto}>
@@ -1922,6 +1931,45 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             </LinhaDaFicha>
             </div>
         </Surgir>
+    ); */
+    // O mapa do lugar aberto (EVT-222, pedido do Victor no mesmo dia): parte do Onde, 16 px embaixo do local, com o rótulo
+    // do campo e sem ícone ("não precisa do ícone ao lado do label"), e "Remover mapa do lugar" embaixo, que fecha o
+    // bloco e desfaz o que foi escolhido. Com imagem enviada, pergunta antes.
+    const fecharMapa = () => {
+        setF((a) => ({ ...a, mapaTipo: "imagem", mapaImagem: null, mapaId: "" }));
+        setAbertos((a) => ({ ...a, mapa: false }));
+        setRemovendoMapa(false);
+        // O foco volta para o "+", que reaparece no lugar do bloco.
+        requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-label="Adicionar o mapa do lugar"]')?.focus({ preventScroll: true })));
+    };
+    const blocoDoMapa = (
+        <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+                <Label id="rotulo-mapa" elementType="span">
+                    Mapa do lugar (Opcional)
+                </Label>
+                <div id="campo-mapa" role="group" aria-labelledby="rotulo-mapa" data-erro={erros.mapa ? "" : undefined}>
+                    <CampoDoMapa
+                        tipo={f.mapaTipo}
+                        imagem={f.mapaImagem}
+                        mapaId={f.mapaId}
+                        mapas={mapasDaOrg}
+                        carregando={carregando}
+                        erro={erros.mapa}
+                        onTipo={(v) => set("mapaTipo", v)}
+                        onImagem={(img) => set("mapaImagem", img)}
+                        onMapa={(v) => set("mapaId", v)}
+                        // Quem remove é o botão de baixo: dois "Remover mapa" com efeitos diferentes confundiriam.
+                        semRemover
+                    />
+                </div>
+            </div>
+            <div className="flex">
+                <Button size="sm" color="link-gray" iconLeading={Trash01} onClick={() => (f.mapaImagem ? setRemovendoMapa(true) : fecharMapa())}>
+                    Remover mapa do lugar
+                </Button>
+            </div>
+        </div>
     );
     const botaoDoMapa = (
         <Button
@@ -1930,10 +1978,23 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             iconLeading={Plus}
             aria-label="Adicionar o mapa do lugar"
             onClick={() => abrir("mapa", "#campo-mapa button, #campo-mapa input")}
-            className="self-start"
         >
             Mapa do lugar
         </Button>
+    );
+
+    // A pergunta do "Remover mapa do lugar" com imagem enviada: os textos do lixo do quadro do mapa (EVT-141).
+    const confirmacaoDoMapa = (
+        <ModalDeConfirmacao
+            aberto={removendoMapa}
+            titulo="Remover mapa?"
+            descricao="O mapa deixará de ser exibido neste evento. Você pode adicionar outro mapa depois."
+            confirmar="Remover"
+            destrutiva
+            icone={Trash01}
+            onConfirmar={fecharMapa}
+            onFechar={() => setRemovendoMapa(false)}
+        />
     );
 
     const conteudoDoLayout = editando
@@ -2332,21 +2393,34 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         {FICHA_CONTINUA ? (
                             f.tipo !== "futebol" && (
                                 <>
-                                    <Surgir visivel={programaAberto} gap={32}>
-                                        <div className="sm:max-w-sm">{campoProgramaDeMembros}</div>
-                                    </Surgir>
-                                    {!programaAberto && (
-                                        <Button
-                                            size="sm"
-                                            color="link-gray"
-                                            iconLeading={Plus}
-                                            aria-label="Adicionar programa de membros"
-                                            onClick={() => abrir("programa", "#campo-programa button.w-full")}
-                                            className="self-start"
+                                    {/* Aberto, é uma linha da ficha como as outras, com o ícone ao lado (pedido do Victor no mesmo
+                                        dia: "não segue o mesmo padrão dos outros labels com ícone do lado"); o rótulo e a ajuda
+                                        são os da linha. Era `<div className="sm:max-w-sm">{campoProgramaDeMembros}</div>`, com o
+                                        rótulo do próprio campo, e o "+" sumia de uma vez em vez de deslizar. */}
+                                    <Surgir visivel={programaAberto} gap={32} troca>
+                                        <LinhaDaFicha
+                                            solta
+                                            icone={Users01}
+                                            rotulo="Programa de membros (Opcional)"
+                                            id="rotulo-programa"
+                                            ajuda="Ao selecioná-los, os planos de cada programa poderão ser usados para configurar a visibilidade dos ingressos."
                                         >
-                                            Programa de membros
-                                        </Button>
-                                    )}
+                                            <div className="label:hidden sm:max-w-sm">{campoProgramaDeMembros}</div>
+                                        </LinhaDaFicha>
+                                    </Surgir>
+                                    <Surgir visivel={!programaAberto} gap={32} troca>
+                                        <div className="flex">
+                                            <Button
+                                                size="sm"
+                                                color="link-gray"
+                                                iconLeading={Plus}
+                                                aria-label="Adicionar programa de membros"
+                                                onClick={() => abrir("programa", "#campo-programa button.w-full")}
+                                            >
+                                                Programa de membros
+                                            </Button>
+                                        </div>
+                                    </Surgir>
                                 </>
                             )
                         ) : (
@@ -2433,12 +2507,25 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     />
                                 }
                             >
+                                {/* O mapa é do lugar, então mora perto do Onde (EVT-222, pedido do Victor em 20/12/2026: "mapa
+                                    vira 'mapa do lugar' perto do onde"). Antes era a seção Mapa, depois da Venda. O "+" e o
+                                    bloco aberto trocam de lugar deslizando, 16 px embaixo do local (8 px na primeira versão do mesmo dia). Era só o
+                                    `{FICHA_CONTINUA && !mapaAberto && botaoDoMapa}`, com a linha do mapa depois do Onde. */}
+                                <div className="flex flex-col gap-4">
                                 <div id="campo-local" data-erro={erros.local ? "" : undefined} style={f.local ? { viewTransitionName: "abertura-local" } : undefined}>
                                     <CampoLocal valor={f.local} onChange={(v) => set("local", v)} erro={erros.local} />
                                 </div>
-                                {/* O mapa é do lugar, então mora perto do Onde (EVT-222, pedido do Victor em 20/12/2026: "mapa
-                                    vira 'mapa do lugar' perto do onde"). Antes era a seção Mapa, depois da Venda. */}
-                                {FICHA_CONTINUA && !mapaAberto && botaoDoMapa}
+                                {FICHA_CONTINUA && (
+                                    <>
+                                        <Surgir visivel={!mapaAberto} gap={16} troca>
+                                            <div className="flex">{botaoDoMapa}</div>
+                                        </Surgir>
+                                        <Surgir visivel={mapaAberto} gap={16} troca>
+                                            {blocoDoMapa}
+                                        </Surgir>
+                                    </>
+                                )}
+                                </div>
                                 {/* O código SEFAZ embaixo do local, e não ao lado (EVT-216): ao lado ele espremia o endereço e
                                     pedia um ajuste de altura para os dois rótulos se alinharem. Continua sendo o local que
                                     faz a pergunta existir (EVT-202).
@@ -2450,7 +2537,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     empilhado
                                 /> */}
                             </LinhaDaFicha>
-                            {FICHA_CONTINUA && linhaDoMapa}
+                            {/* {FICHA_CONTINUA && linhaDoMapa}  (o mapa aberto mora dentro do Onde) */}
                             {/* A linha Datas saiu em EVT-217 (20/12/2026, pedido do Victor): um dia ou vários, qualquer evento
                                 pode ter sessões, então a escolha entre Data única, Datas específicas e Temporada não dizia
                                 nada que o Quando e o "Dividir em sessões" não digam. Volta quando o recorrente voltar, com
@@ -2683,6 +2770,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             {campoDescricao(true)}
                                         </LinhaDaFicha>
 
+                                        {/* O Instagram saiu do formulário no mesmo dia (pedido do Victor: "Pode tirar o instagram também"), na
+                                            criação e na edição; o perfil já gravado continua no evento. Era:
                                         <Surgir visivel={instagramAberto} gap={32}>
                                             <LinhaDaFicha solta icone={AtSign} rotulo="Instagram (Opcional)" id="rotulo-instagram">
                                                 {campoDoInstagram(true)}
@@ -2694,7 +2783,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                     Instagram
                                                 </Button>
                                             </div>
-                                        )}
+                                        )} */}
                                     </div>
                                 </Secao>
 
@@ -2705,6 +2794,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         <div className="flex flex-col gap-8">
                                             {comLimite(f.tipo) && (
                                                 <LinhaDaFicha solta icone={ShoppingCart01} rotulo="Limite por usuário" id="rotulo-limite">
+                                                    {/* O campo de antes, com o "Mais opções" colado (pedido do Victor no mesmo dia: "O limite por
+                                                        usuário antigo era melhor, porque é uma configuração mais complicada"). O rótulo é o da
+                                                        linha. Por alguns minutos foi um campo curto com menos e mais:
                                                     <div id="campo-limite" data-erro={erros.limite ? "" : undefined} className="flex flex-wrap items-start gap-x-4 gap-y-2">
                                                         <CampoDeQuantidade
                                                             rotulo="Limite por usuário"
@@ -2723,6 +2815,28 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                         >
                                                             Mais opções
                                                         </Button>
+                                                    </div> */}
+                                                    <div id="campo-limite" data-erro={erros.limite ? "" : undefined} className="sm:max-w-sm">
+                                                        <InputGroup
+                                                            label="Limite por usuário"
+                                                            className="label:hidden"
+                                                            value={f.limitePorUsuario}
+                                                            onChange={(v) => set("limitePorUsuario", v.replace(/\D/g, ""))}
+                                                            isInvalid={!!erros.limite}
+                                                            hint={erros.limite}
+                                                            trailingAddon={
+                                                                <Button color="secondary" size="md" aria-expanded={maisLimites} onClick={() => setMaisLimites((v) => !v)}>
+                                                                    Mais opções
+                                                                </Button>
+                                                            }
+                                                        >
+                                                            <InputBase
+                                                                placeholder="Defina um limite"
+                                                                inputMode="numeric"
+                                                                autoComplete="off"
+                                                                tooltip="Quantos itens uma pessoa pode comprar neste evento."
+                                                            />
+                                                        </InputGroup>
                                                     </div>
                                                     {/* "Mais opções": os limites por tipo de ingresso, no lugar; vazio segue o limite geral (EVT-178). */}
                                                     <Surgir visivel={maisLimites} gap={16}>
@@ -3167,6 +3281,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     </Dialog>
                 </Modal>
             </ModalOverlay>
+            {confirmacaoDoMapa}
         </BackstageLayout>
     );
 }
@@ -3474,11 +3589,14 @@ const LinhaDaFicha = ({
     grupo = false,
     aoLado,
     solta = false,
+    ajuda,
     children,
 }: {
     icone: FC<{ className?: string }>;
     rotulo: string;
     id: string;
+    /** O ícone de ajuda do rótulo, quando o campo dentro esconde o dele (o programa de membros). */
+    ajuda?: string;
     grupo?: boolean;
     /** Sem o respiro próprio: quem a contém separa as linhas com `gap` (as seções da ficha contínua, EVT-222). */
     solta?: boolean;
@@ -3496,7 +3614,7 @@ const LinhaDaFicha = ({
         )}
     >
         <Icone aria-hidden="true" className="size-5 self-center text-fg-quaternary" />
-        <Label id={id} elementType="span" className="self-center">
+        <Label id={id} elementType="span" tooltip={ajuda} className="self-center">
             {rotulo}
         </Label>
         <div role={grupo ? "group" : undefined} aria-labelledby={grupo ? id : undefined} className="col-span-2 flex min-w-0 flex-col gap-4 sm:col-span-1 sm:col-start-2">

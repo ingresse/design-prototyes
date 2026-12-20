@@ -122,6 +122,9 @@ export function PilulasDeEscolha({
 }
 
 /**
+ * Fora de uso desde o mesmo dia (pedido do Victor: "O limite por usuário antigo era melhor, porque é uma configuração
+ * mais complicada"): o limite voltou ao campo com "Mais opções". Fica aqui enquanto a decisão não fecha.
+ *
  * Um número pequeno com o − e o + nas pontas (o limite por usuário): o NumberField do React Aria, que também aceita
  * as setas do teclado, com a caixa do Input do DS. Vazio vale "" para o formulário.
  */

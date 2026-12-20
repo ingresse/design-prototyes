@@ -84,6 +84,7 @@ export function CampoDoMapa({
     onTipo,
     onImagem,
     onMapa,
+    semRemover = false,
 }: {
     tipo: "imagem" | "assentos";
     imagem: ImagemDoMapa | null;
@@ -94,6 +95,11 @@ export function CampoDoMapa({
     onTipo: (tipo: "imagem" | "assentos") => void;
     onImagem: (imagem: ImagemDoMapa | null) => void;
     onMapa: (id: string) => void;
+    /**
+     * Sem o lixo no quadro do mapa: quem remove é o "Remover mapa do lugar" embaixo do campo, na ficha contínua do
+     * Criar evento (EVT-222), que fecha o bloco inteiro. Com os dois, seriam dois "Remover mapa" com efeitos diferentes.
+     */
+    semRemover?: boolean;
 }) {
     const entrada = useRef<HTMLInputElement>(null);
     const lista = useRef<HTMLDivElement>(null);
@@ -232,7 +238,7 @@ export function CampoDoMapa({
                             imagem={imagem!}
                             aparecer={escolha !== null}
                             onTrocar={abrirSeletor}
-                            onRemover={() => setRemovendo(true)}
+                            onRemover={semRemover ? undefined : () => setRemovendo(true)}
                         />
                     )}
                 </div>
@@ -392,7 +398,7 @@ function EscolhaDoMapa({ onEscolher, escolha }: { onEscolher: (lado: "imagem" | 
  * camada fica em fluxo nos dois tamanhos, esticada na altura do quadro, que não muda quando o mapa entra: quem
  * se encaixa é a imagem, na proporção dela (EVT-209).
  */
-function MapaEscolhido({ imagem, aparecer, onTrocar, onRemover }: { imagem: ImagemDoMapa; aparecer: boolean; onTrocar: () => void; onRemover: () => void }) {
+function MapaEscolhido({ imagem, aparecer, onTrocar, onRemover }: { imagem: ImagemDoMapa; aparecer: boolean; onTrocar: () => void; onRemover?: () => void }) {
     return (
         <div
             className={cx(
@@ -415,7 +421,7 @@ function MapaEscolhido({ imagem, aparecer, onTrocar, onRemover }: { imagem: Imag
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-primary">{imagem.nome}</span>
                 <span className="flex shrink-0 items-center gap-1 sm:pr-2">
                     <ButtonUtility icon={RefreshCw01} color="tertiary" size="sm" tooltip="Trocar mapa" onClick={onTrocar} />
-                    <ButtonUtility icon={Trash01} color="tertiary" size="sm" tooltip="Remover mapa" onClick={onRemover} />
+                    {onRemover && <ButtonUtility icon={Trash01} color="tertiary" size="sm" tooltip="Remover mapa" onClick={onRemover} />}
                 </span>
             </div>
         </div>

@@ -131,7 +131,7 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 - **EVT-165** ~~Vídeo opcional (desde 23/11/2026, feedback da reunião de design de 23/11), no fim do cartão da página do evento: campo **Vídeo** (Input do DS, com ícone) que aceita o link do YouTube (watch, youtu.be, shorts, embed, live) ou do Vimeo. Vazio, a dica diz "Opcional. Cole o link de um vídeo do YouTube ou do Vimeo."; reconhecido, "Vídeo do YouTube. Aparece na página do evento, depois dos banners."; outro link, o erro "Cole um link do YouTube ou do Vimeo." (bloqueia criar e salvar, EVT-93). Grava `Evento.video` (`url` e `origem`). Só link, sem envio de arquivo: o banco do protótipo guarda tudo no navegador e um vídeo curto já passa do espaço dele; o link também dispensa conversão e hospedagem.~~ Desde 14/12/2026 o campo saiu: vídeo entra como arquivo na galeria "Fotos e vídeos" (EVT-191). Evento que gravou um link segue com ele (a edição não mostra o campo, e salvar não apaga). _(pages/CriarEvento.tsx, data/video-do-evento.ts)_
 - **EVT-166** Entradas do local (desde 23/11/2026, feedback da reunião de design de 23/11), logo depois do Local, opcionais: "Entradas do local", com o apoio "Opcional. Os portões por onde o público entra; os grupos de ingressos mostram essas entradas.", uma linha por entrada com o nome no Input do DS ("Ex.: Portão A", renomeia no próprio campo) e a lixeira para remover, e "Adicionar entrada", que cria a linha e põe o cursor nela. Nome repetido (sem diferenciar maiúsculas) marca as duas linhas com "Já há uma entrada com esse nome." e bloqueia criar e salvar; linha vazia não é gravada. Grava `Evento.entradas` (id e nome). Os grupos de ingressos oferecem essas entradas em "Acesso na portaria" (`itens/rules.md` ITM-162). _(components/campo-entradas.tsx, pages/CriarEvento.tsx)_ **Saiu do cadastro em 14/12/2026** (pedido do Victor): o campo não aparece mais em Criar evento nem na edição, e a validação de nome repetido saiu junto (EVT-93 não lista mais "entradas"). As entradas que um evento já tem continuam gravadas: o formulário as carrega e as devolve ao salvar, sem mostrar. `components/campo-entradas.tsx` fica no repositório, sem uso na página.
 - **EVT-167** O tipo `show` se chama **Entretenimento** na interface (desde 23/11/2026, reunião de design de 23/11: "cabem N tipos de evento", não só show e festa): no menu "Criar evento" (EVT-50), no campo Tipo de evento (EVT-163), no título da criação ("Criar evento de entretenimento") e no vazio de Eventos em Categorias e tags (`categorias/rules.md` CAT-43). O id interno (`tipo=show`, `TipoEvento`) não muda. Nas regras anteriores, "show ou festa" quer dizer esse tipo. _(data/tipos-evento.ts, data/textos-eventos.ts)_ ~~Desde 14/12/2026 o tipo volta a se chamar **Show ou festa** ("Criar show ou festa"), como na especificação do cadastro; o vazio de Categorias e tags diz "Criar show ou festa" (`categorias/rules.md` CAT-43).~~ Desde 20/12/2026 (pedido do Victor) o tipo volta a se chamar **Entretenimento** no menu "Criar evento", no título da criação ("Criar evento de entretenimento") e no menu que troca o tipo pelo título (EVT-201). Categorias e tags acompanha no mesmo dia: o vazio diz "Criar evento de entretenimento" e o subtítulo, "entretenimento escolhe entre as outras" (`categorias/rules.md` CAT-43).
-- **EVT-168** Instagram do evento (desde 24/11/2026, pedido do Victor): campo opcional **Instagram do evento** (Input do DS com ícone de @), logo depois do Vídeo, na criação e na edição. Aceita "@perfil", "perfil" ou o link do perfil (instagram.com/perfil); grava só o nome do perfil, sem @, em `instagram`. Inválido: "Use o @ do perfil ou o link do Instagram.". Na página do evento do novo site, a seção "Instagram do evento" aparece só com perfil: o cartão "Siga @perfil" leva ao perfil. _(pages/CriarEvento.tsx, data/instagram-do-evento.ts; public/novo-site/evento-bff.js)_
+- **EVT-168** Instagram do evento (desde 24/11/2026, pedido do Victor): campo opcional **Instagram do evento** (Input do DS com ícone de @), logo depois do Vídeo, na criação e na edição. Aceita "@perfil", "perfil" ou o link do perfil (instagram.com/perfil); grava só o nome do perfil, sem @, em `instagram`. Inválido: "Use o @ do perfil ou o link do Instagram.". Na página do evento do novo site, a seção "Instagram do evento" aparece só com perfil: o cartão "Siga @perfil" leva ao perfil. _(pages/CriarEvento.tsx, data/instagram-do-evento.ts; public/novo-site/evento-bff.js)_ **Fora do formulário desde 20/12/2026** (EVT-222, pedido do Victor): o campo fica comentado na página e a seção do novo site continua lendo o perfil já gravado.
 - **EVT-169** Classificação etária é obrigatória (desde 24/11/2026): os eventos da seed nascem com `idadeMinima: 18`, e o novo site mostra a classificação gravada; evento antigo sem o dado aparece como 18 anos. _(src/plataforma/db/seed.ts, eventos-ingresse.ts; public/novo-site/ponte-backstage.js)_
 - **EVT-170** Quarto tipo, **Evento recorrente** (desde 14/12/2026, POR-383), para parques, exposições e passeios abertos todo dia: no menu "Criar evento" e no campo Tipo de evento (EVT-163), com o título "Criar evento recorrente". Pede a Categoria como o Entretenimento, e o "Quando" vira a regra da recorrência (período, horários de cada dia da semana, duração da sessão e datas especiais, REC-10 a REC-13 e REC-16) no lugar do período e das sessões. Criar leva para Ingressos e produtos (REC-15), não para a Visão geral. Em Informações do evento, a regra aparece só para leitura (REC-14). Na lista de Eventos, a data do evento recorrente é a da próxima sessão (REC-02). Regras completas em `evento-recorrente/rules.md`. _(data/tipos-evento.ts, pages/CriarEvento.tsx, data/eventos.ts)_ Desde 14/12/2026, os horários se editam no painel de horários, com a prévia do mês (`evento-recorrente/rules.md` REC-18, REC-19). Substituída por EVT-171 em 14/12/2026: o recorrente saiu do menu e virou a aba Recorrente do show ou festa.
 - **EVT-171** Recorrente é um formato, não um tipo (desde 14/12/2026, pedido do Victor: "a diferença de shows e festas e o recorrente é só o calendário"). No show ou festa, "Como o evento acontece" tem três abas: Um período, Várias sessões e **Recorrente** ("Abre todo dia ou em dias da semana, com os mesmos horários. Quem compra escolhe o dia e o horário."), com o campo de dias, o resumo e o painel de horários de REC-10 a REC-19. Trocar de aba leva os dias escolhidos junto. Só o show ou festa tem a aba; trocar para futebol ou esportivo volta para Um período. Desde 17/12/2026 a aba não aparece na criação (EVT-207), e a regra inteira continua no código. Na edição a aba não aparece: o evento recorrente mostra a regra só para leitura, sem abas (REC-14). O evento grava `tipo: "show"` com `recorrencia`; o que é recorrente lá embaixo (guia, Itens, Ingressos) já se decidia por `recorrencia`. Documentos antigos com `tipo: "recorrente"` são lidos como show (`src/plataforma/db/index.ts`). _(pages/CriarEvento.tsx, data/tipos-evento.ts, src/plataforma/modelo.ts)_
@@ -680,8 +680,10 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       ("+ Pagode"). Os atalhos seguem a ordem do catálogo, um pouco de cada grupo, sem as que só valem em outra
       categoria e sem sazonal enquanto o evento não tem data. Somem enquanto a leitura automática procura.
     - **Descrição** continua o editor rico com o aprimorar (EVT-204), sob o rótulo "Descrição".
-    - **Limite por usuário** vem antes das quantidades (EVT-199) e vira um campo curto com menos e mais, que também
-      aceita as setas do teclado; "Mais opções" continua abrindo os limites por tipo (EVT-178).
+    - **Limite por usuário** vem antes das quantidades (EVT-199) e continua o campo de antes: "Defina um limite", o
+      apoio no ícone de ajuda e "Mais opções" colado, abrindo os limites por tipo (EVT-178). O rótulo é o da linha.
+      Por alguns minutos foi um campo curto com menos e mais, e voltou no mesmo dia (pedido do Victor: "O limite por
+      usuário antigo era melhor, porque é uma configuração mais complicada").
     - **Ingressos à venda**: "Total, com as meias" e "Meias-entradas" lado a lado, curtos, com o Decreto 13.108 no
       ícone de ajuda do total. Embaixo das meias, quanto elas são do total ("25% do total"). Só informa: nenhum
       número é sugerido, porque a conta dos 40% é controversa (parecer do Procon-MG) e o teste de 17/12 usou 2.000 de
@@ -689,11 +691,22 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     - **O opcional atrás de um "+", perto do que ele completa** (pedido do Victor no mesmo dia: "Gostei de alguns
       campos escondidos, mas podemos aproveitar isso para posicionar melhor as coisas"):
         - "+ Programa de membros" logo depois do nome, no entretenimento e no esportivo (no futebol ele segue com os
-          times, EVT-176). Volta para onde EVT-198 o pôs; tinha descido para a Venda em EVT-215.
-        - "+ Mapa do lugar" dentro do Onde, embaixo do local; aberto, vira a linha "Mapa do lugar" logo depois do Onde.
-          Antes era a seção Mapa, depois da Venda (EVT-184).
-        - "+ Instagram" no fim do Sobre.
-        - O campo abre deslizando, com o foco nele, e nasce aberto quando tem valor ou erro.
+          times, EVT-176). Volta para onde EVT-198 o pôs; tinha descido para a Venda em EVT-215. Aberto, é uma linha
+          da ficha com o ícone ao lado, e a ajuda do campo vai para o rótulo da linha (pedido do Victor: "não segue o
+          mesmo padrão dos outros labels com ícone do lado").
+        - "+ Mapa do lugar" dentro do Onde, 16 px embaixo do local. Aberto, o bloco toma o lugar do "+": o rótulo do
+          campo, sem ícone ("não precisa do ícone ao lado do label"), o quadro do mapa e, embaixo, "Remover mapa do
+          lugar", que fecha o bloco, desfaz a escolha e devolve o foco ao "+". Com imagem enviada ele pergunta antes,
+          com os textos do lixo do quadro ("Remover mapa?", EVT-141), e o lixo do quadro sai: seriam dois "Remover
+          mapa" com efeitos diferentes. O "Trocar mapa" fica. Antes era a seção Mapa, depois da Venda (EVT-184); na
+          primeira versão do dia, a linha da ficha "Mapa do lugar", com ícone, logo depois do Onde, e depois o bloco a
+          8 px do local, que o Victor pediu para 16.
+        - ~~"+ Instagram" no fim do Sobre.~~ O Instagram saiu do formulário no mesmo dia, na criação e na edição
+          (pedido do Victor: "Pode tirar o instagram também"). O perfil já gravado continua no evento e deixa de ser
+          validado, para um perfil inválido antigo não travar o salvar sem ter onde corrigir.
+        - O campo abre deslizando, com o foco nele, e nasce aberto quando tem valor ou erro. O "+" e o campo trocam
+          de lugar no mesmo tempo e na mesma curva (o `troca` do `Surgir`), e o que vem embaixo anda numa direção só:
+          com o "+" sumindo de uma vez a tela pulava, e com a saída atrasada ela passava do ponto e voltava.
     - **A Moeda vai para as Configurações avançadas**, como primeira linha, já em "Real brasileiro (R$)": quase
       nunca muda. Sem limite nem quantidade, o esportivo fica sem a seção Venda, e a seção Mapa deixa de existir.
     - Fontes: NN/g (simplificar a entrada, reduzir a carga cognitiva), Baymard (largura do campo na medida da
@@ -768,10 +781,14 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 - **Os atalhos de tag seguem o catálogo, não o uso**: o pedido era "as mais usadas na categoria", mas o protótipo
   não sabe quantos eventos usam cada tag. Falta o dado do banco.
-- **O Limite por usuário pode vir preenchido com o do último evento da organização? E o Instagram, do perfil da
-  organização?** Perguntas de negócio sem resposta; os dois nascem vazios.
-- **O apoio do limite saiu**: "Quantos itens uma pessoa pode comprar neste evento." morava no ícone de ajuda do campo
-  (EVT-178), e o campo curto não tem rótulo próprio. Falta ver se faz falta.
+- **O Limite por usuário pode vir preenchido com o do último evento da organização?** Pergunta de negócio sem
+  resposta; ele nasce vazio. ~~E o Instagram, do perfil da organização?~~ O Instagram saiu do formulário (EVT-222).
+- **Sem o campo, quem informa o Instagram do evento?** A página do evento no novo site convida a seguir o perfil
+  (EVT-168), e agora só eventos que já tinham um perfil gravado o mostram. Falta decidir se ele vem do perfil da
+  organização ou se volta para outro lugar do Backstage.
+- ~~**O apoio do limite saiu**: "Quantos itens uma pessoa pode comprar neste evento." morava no ícone de ajuda do
+  campo (EVT-178), e o campo curto não tem rótulo próprio. Falta ver se faz falta.~~ Resolvido no mesmo dia: o campo
+  de antes voltou, com o apoio.
 - **As Configurações avançadas ainda têm divisor entre as linhas**: o miolo ficou fora do EVT-222 e é o mesmo de
   Itens (ITM-66).
 

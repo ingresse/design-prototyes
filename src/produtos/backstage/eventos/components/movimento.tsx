@@ -63,6 +63,12 @@ interface SurgirProps {
      * senão o gap fica e a tela pula alguns pixels.
      */
     gap?: number;
+    /**
+     * Um de dois `Surgir` que trocam de lugar (o "+" e o campo que ele abre): o que sai fecha no tempo e na curva de
+     * quem entra, sem a espera. Assim a soma das duas alturas anda numa direção só; com a saída atrasada e em outra
+     * curva, o que vem embaixo passava do ponto e voltava (cerca de 35 px, EVT-222).
+     */
+    troca?: boolean;
     className?: string;
 }
 
@@ -73,7 +79,7 @@ const ESPERA = 60;
  * Aparece e some deslizando a altura, com o conteúdo entrando depois dela e saindo antes. Para trocar um conteúdo
  * por outro, dois `Surgir` com condições opostas: um fecha enquanto o outro abre.
  */
-export function Surgir({ visivel, children, gap = 0, className }: SurgirProps) {
+export function Surgir({ visivel, children, gap = 0, troca = false, className }: SurgirProps) {
     const reduzir = useReducedMotion();
     const altura: { entra: Transition; sai: Transition } = reduzir
         ? { entra: { duration: 0 }, sai: { duration: 0, delay: s(100) } }
@@ -88,7 +94,7 @@ export function Surgir({ visivel, children, gap = 0, className }: SurgirProps) {
                 <motion.div
                     initial={{ height: 0, marginTop: -gap }}
                     animate={{ height: "auto", marginTop: 0, transition: altura.entra }}
-                    exit={{ height: 0, marginTop: -gap, transition: altura.sai }}
+                    exit={{ height: 0, marginTop: -gap, transition: troca ? altura.entra : altura.sai }}
                     className={cx("overflow-hidden", className)}
                 >
                     <motion.div
