@@ -2219,7 +2219,17 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
 
                 {/* Layout da criação de 14/12/2026 (EVT-85): o formulário à esquerda, em seções com o título fora do
                     cartão; à direita, o banner fixo ao rolar e, embaixo dele, o Instagram do evento. */}
-                <div className="relative grid items-start gap-8 lg:max-w-[1736px] lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[auto_auto] lg:gap-x-9 lg:gap-y-8">
+                {/* A coluna do formulário tem teto de 42rem (20/12/2026, pedido do Victor: "estou achando os campos bem
+                    largos"): 2rem do ícone da ficha e 40rem (640 px) dos campos, a largura de formulário de uma coluna do
+                    USWDS, do GOV.UK (dois terços) e do Polaris (narrow, 662 px), e a que deixa a descrição perto de 80
+                    caracteres por linha (WCAG 1.4.8). Antes ela crescia com a tela: 747 px em 1280, 868 em 1440 e 1207 em
+                    1920. O teto fica na trilha da grade, e não na grade: ela segue com a largura da página, e a faixa da
+                    capa, centrada nela, não sai do lugar. A coluna do banner fica com a sobra (`1fr`, nunca menor que
+                    o banner) e o banner se centra nela (no mesmo dia, pedido do Victor: "centralize o banner no espaço
+                    que o banner tem"); com `auto`, ele colava no formulário e a sobra ia toda para a direita.
+                    Abaixo do lg, sem o banner ao lado, o teto vai na própria grade. Era
+                    `lg:max-w-[1736px] lg:grid-cols-[minmax(0,1fr)_auto]`. */}
+                <div className="relative grid max-w-[42rem] items-start gap-8 lg:max-w-[1736px] lg:grid-cols-[minmax(0,42rem)_1fr] lg:grid-rows-[auto_auto] lg:gap-x-9 lg:gap-y-8">
                     {/* A faixa da capa (EVT-211, porte do `heroBand` do Backstage): textura atrás da primeira linha da
                         grade, o nome e o Quando e Onde, e não fundo da página — embaixo ficam os campos, e poeira atrás
                         deles atrapalha a leitura. A altura sai da grade: a faixa se ancora em `row-start-1 row-end-2` e
@@ -3166,7 +3176,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         <aside
                             aria-label="Banner do evento"
                             className={cx(
-                                "sticky top-[calc(var(--bs-header-offset,0px)+1.5rem)] flex flex-col gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-1",
+                                // Centrado na coluna dele, que fica com a sobra à direita do formulário (20/12/2026).
+                                "sticky top-[calc(var(--bs-header-offset,0px)+1.5rem)] flex flex-col gap-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:justify-self-center",
                                 // Em Informações do evento a imagem tem largura fixa de 340 px (EVT-131); na criação, a largura sai
                                 // da altura da tela, para o endereço, o pôster 3:4 e a galeria caberem acima da barra de ações.
                                 editando ? "w-[340px]" : "min-w-64",

@@ -725,6 +725,19 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
         - O erro da categoria ("Escolha a categoria do evento.") entra e sai deslizando, como o dos campos do DS.
         - O editor da descrição na ficha se chama "Descrição", o rótulo que se vê (WCAG 2.5.3); antes o leitor de
           tela dizia "Como você descreveria seu evento?". Fora da ficha a pergunta continua sendo o rótulo.
+    - **A coluna dos campos tem teto de 640 px** (20/12/2026, pedido do Victor: "estou achando os campos bem largos e
+      poderiam ser mais estreitos"; plano aprovado com "Sim, limitar a 640"). A coluna do formulário vai até 42rem: os
+      2rem do ícone da ficha e 40rem (640 px) dos campos. Antes ela crescia com a tela: 747 px em 1280, 868 em 1440 e
+      1207 em 1920, e a descrição passava de 100 caracteres por linha. Os campos curtos não mudam (data 152 px, limite
+      até 384 px). Abaixo do lg o teto vai na própria grade (578 px no tablet de 768). Fontes: USWDS (formulário de
+      320 a 480 px, tokens até 640), GOV.UK (conteúdo em dois terços, cerca de 640 px, para até 75 caracteres por
+      linha), Polaris (página estreita de 662 px), Luma (coluna de campos de 566 px), Atlassian, Baymard, NN/g e Carbon
+      (campo do tamanho da resposta) e WCAG 1.4.8 (até 80 caracteres por linha).
+    - **O banner se centra na sobra à direita** (no mesmo dia, pedido do Victor: "centralize o banner no espaço que o
+      banner tem"): a coluna dele fica com o resto da largura (`1fr`, nunca menor que o banner) e ele no meio dela,
+      com o mesmo espaço dos dois lados (53 px em 1280, 114 em 1440, 284 em 1920). Sem sobra (1024 px, ou a edição,
+      com a barra do evento à esquerda), ele fica colado como antes. O teto fica na trilha da grade, e não nela, para
+      a faixa da capa, centrada na grade, não sair do lugar.
     - Fontes: NN/g (simplificar a entrada, reduzir a carga cognitiva), Baymard (largura do campo na medida da
       resposta), `research/2026-11-08-accordion-em-formularios.md` (accordion só para o opcional).
       _(pages/CriarEvento.tsx, components/escolhas-da-ficha.tsx, components/classificacao-indicativa.tsx,
