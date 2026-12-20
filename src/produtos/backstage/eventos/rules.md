@@ -473,9 +473,9 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       `rounded-2xl`)~~ **as linhas soltas na página, sem cartão nem padding em volta** (pedido do Victor no mesmo
       dia: "e se tira essa box gigante também, tirando o padding"), alinhadas ao nome, uma para cada pergunta,
       separadas por divisor: **Onde** (pino), ~~**Datas**
-      (calendário)~~ (saiu em EVT-217) e **Quando** (relógio). Cada linha tem o ícone e o rótulo do DS em cima e os campos embaixo;
-      a partir do `sm` os campos começam na coluna do rótulo, com o ícone sozinho na margem, como na ficha do
-      Luma. A primeira linha começa no respiro do nome e a última termina no do botão. Saíram os títulos soltos
+      (calendário)~~ (saiu em EVT-217) e **Quando** (relógio). Cada linha tem ~~o ícone e~~ o rótulo do DS em cima e os campos embaixo;
+      ~~a partir do `sm` os campos começam na coluna do rótulo, com o ícone sozinho na margem, como na ficha do
+      Luma.~~ (os ícones da margem saíram em 20/12/2026, e o Onde e o Quando viraram blocos com fundo: ver EVT-222) A primeira linha começa no respiro do nome e a última termina no do botão. Saíram os títulos soltos
       ("Onde", a pergunta das datas, "Quando"). No futebol a ficha tem só Onde e
       Quando; os times, o campeonato e o programa ficam em cima, como antes. No esportivo, a modalidade e o
       programa em cima, e a ficha igual à do entretenimento. Entre os blocos, `gap-6` (era `gap-8`).
@@ -672,7 +672,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
   afins"). Os mesmos dados de antes, com menos trabalho para preencher. Vale na criação e na edição, nos três tipos.
   O desenho em cartões continua no código, atrás de `FICHA_CONTINUA`.
     - **Linhas da ficha, sem cartão e sem divisor.** Cada pergunta é uma linha como as do Onde e do Quando (EVT-216):
-      o ícone na margem, o rótulo e o campo embaixo. As seções mantêm o título e perdem o cartão; o accordion das
+      ~~o ícone na margem,~~ o rótulo e o campo embaixo (sem ícone desde 20/12/2026). As seções mantêm o título e perdem o cartão; o accordion das
       Configurações avançadas também perde a caixa e o recuo. Nenhum divisor, nem entre as linhas da ficha: 32 px
       entre as linhas e 48 px entre as seções, a ficha inclusive (antes 40 a 48 px com divisor entre as linhas e
       32 px entre as seções).
@@ -726,8 +726,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
         - O editor da descrição na ficha se chama "Descrição", o rótulo que se vê (WCAG 2.5.3); antes o leitor de
           tela dizia "Como você descreveria seu evento?". Fora da ficha a pergunta continua sendo o rótulo.
     - **A coluna dos campos tem teto de 640 px** (20/12/2026, pedido do Victor: "estou achando os campos bem largos e
-      poderiam ser mais estreitos"; plano aprovado com "Sim, limitar a 640"). A coluna do formulário vai até 42rem: os
-      2rem do ícone da ficha e 40rem (640 px) dos campos. Antes ela crescia com a tela: 747 px em 1280, 868 em 1440 e
+      poderiam ser mais estreitos"; plano aprovado com "Sim, limitar a 640"). A coluna do formulário vai até ~~42rem: os
+      2rem do ícone da ficha e 40rem (640 px) dos campos~~ 40rem (640 px), só a dos campos, desde que os ícones saíram. Antes ela crescia com a tela: 747 px em 1280, 868 em 1440 e
       1207 em 1920, e a descrição passava de 100 caracteres por linha. Os campos curtos não mudam (data 152 px, limite
       até 384 px). Abaixo do lg o teto vai na própria grade (578 px no tablet de 768). Fontes: USWDS (formulário de
       320 a 480 px, tokens até 640), GOV.UK (conteúdo em dois terços, cerca de 640 px, para até 75 caracteres por
@@ -746,6 +746,20 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       pôster, galeria e nota, cabe acima da barra de ações até uns 660 px de altura. Ao rolar, gruda a 24 px do topo,
       como antes. A edição não mudou (340 px fixos, abaixo do cabeçalho).
       _(pages/CriarEvento.tsx, `larguraDaColuna`)_
+    - **Sem ícones na margem; o Onde e o Quando viram blocos com fundo** (no mesmo dia, pedido do Victor, com a ficha do
+      Luma de referência: "algo semelhante a isso, removendo os ícones na lateral esquerda"):
+        - Nenhuma linha da ficha tem mais o ícone na margem: o rótulo e os campos começam alinhados ao nome do evento.
+        - O Onde e o Quando não têm rótulo à vista (fica para o leitor de tela): cada bloco já diz do que trata.
+        - **Onde:** um bloco com fundo (`bg-secondary`, sem contorno) com "Adicionar local do evento" e "Busque um
+          estabelecimento ou cidade". O clique abre a busca no mesmo bloco, com o cursor nela; sair sem escolher volta
+          ao "Adicionar". O local escolhido fica no mesmo bloco, sem o alfinete à esquerda. Os três estados têm 68 px:
+          abrir, escolher e trocar não mexem no que vem embaixo. Com erro, contorno vermelho e a mensagem embaixo.
+        - **Código SEFAZ** (local em Salvador): ao lado do bloco, com o campo na altura dele e o rótulo logo acima.
+        - **Quando:** um bloco com fundo com o Início e o Fim (o ponto e o rótulo à esquerda, a data e a hora à
+          direita, 8 px entre as duas linhas) e o "Dividir em sessões" com o cronograma. O cronograma não tem caixas
+          próprias, então não vira cartão no cartão.
+        - Ficou de fora o fuso horário do bloco do Luma: o evento não guarda fuso hoje (ver Em aberto).
+      _(pages/CriarEvento.tsx, `LinhaDaFicha`, `CampoLocal`; components/periodo-do-evento.tsx)_
     - Fontes: NN/g (simplificar a entrada, reduzir a carga cognitiva), Baymard (largura do campo na medida da
       resposta), `research/2026-11-08-accordion-em-formularios.md` (accordion só para o opcional).
       _(pages/CriarEvento.tsx, components/escolhas-da-ficha.tsx, components/classificacao-indicativa.tsx,
@@ -816,6 +830,11 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ### De 20/12/2026 (EVT-222)
 
+- **Fuso horário do evento.** A ficha do Luma, referência do bloco do Quando, mostra o fuso (GMT-03:00, São Paulo) ao
+  lado do Início e do Fim. O evento não guarda fuso, e o Brasil tem quatro. Falta decidir se o fuso vem do local
+  escolhido, se o produtor pode trocar e onde ele aparece para o comprador.
+- **Evento on-line.** O bloco do local do Luma diz "local presencial ou link virtual"; o nosso só busca
+  estabelecimento ou cidade. Falta saber se a Ingresse vende evento on-line pelo Backstage.
 - **A régua da base ainda pede cartão** (critique de 20/12/2026): UI-VIS-019 e UI-FRM-006 dizem que cada seção do
   formulário é um cartão e que o opcional recolhe no Accordion do DS. A ficha contínua tira o cartão e usa o "+". Vale
   a decisão do Victor; a régua muda pelo PR em `ingresse/ingresse-design-skills`
