@@ -533,7 +533,15 @@ export function MaisSessoes({
     return (
         <Dropdown.Root>
             <Tooltip title={TXT_SESSOES.tooltip} placement="top">
-                <AriaButton aria-label={TXT_SESSOES.aria(ocultas)} className={cx(chip, "shrink-0 cursor-pointer hover:bg-secondary_hover hover:text-primary")}>
+                <AriaButton
+                    aria-label={TXT_SESSOES.aria(ocultas)}
+                    className={cx(
+                        chip,
+                        "shrink-0 cursor-pointer hover:bg-secondary_hover hover:text-primary",
+                        // Menu aberto: o "+N" fica como chip escolhido, ligado à lista que abriu embaixo (21/12/2026, pedido da designer)
+                        "aria-expanded:bg-fg-primary aria-expanded:text-bg-primary aria-expanded:ring-transparent aria-expanded:hover:bg-fg-secondary aria-expanded:hover:text-bg-primary",
+                    )}
+                >
                     {TXT_SESSOES.rotulo(ocultas)}
                 </AriaButton>
             </Tooltip>
