@@ -365,9 +365,13 @@ export function CampoDoMapa({
     );
 }
 
-const OPCOES = [
-    { lado: "imagem" as const, icone: UploadCloud02, titulo: "Clique para enviar uma imagem", apoio: "Uma imagem, sem escolher lugar", medida: REQUISITOS_DO_MAPA },
-    { lado: "assentos" as const, icone: Grid01, titulo: "Escolha ou cadastre um mapa", apoio: "Quem compra escolhe área ou assento", medida: null, bloqueada: true },
+// A imagem diz tudo numa linha só desde 20/12/2026 (pedido do Victor: "troque 'Clique para enviar uma imagem. Uma
+// imagem, sem escolher lugar' por 'Clique para enviar uma imagem, sem escolher lugar'", "só uma linha", e depois
+// "Envie uma imagem, sem escolher lugar"). Era:
+// { lado: "imagem" as const, icone: UploadCloud02, titulo: "Clique para enviar uma imagem", apoio: "Uma imagem, sem escolher lugar", medida: REQUISITOS_DO_MAPA },
+const OPCOES: { lado: "imagem" | "assentos"; icone: typeof UploadCloud02; titulo: string; apoio?: string; medida: string | null; bloqueada?: boolean }[] = [
+    { lado: "imagem", icone: UploadCloud02, titulo: "Envie uma imagem, sem escolher lugar", medida: REQUISITOS_DO_MAPA },
+    { lado: "assentos", icone: Grid01, titulo: "Escolha ou cadastre um mapa", apoio: "Quem compra escolhe área ou assento", medida: null, bloqueada: true },
 ];
 
 /**
@@ -431,8 +435,11 @@ function EscolhaDoMapa({ onEscolher, escolha }: { onEscolher: (lado: "imagem" | 
                                 {/* Só um dos dois diz o que o arquivo precisa ser; sem essa reserva o lado mais
                                     curto subiria e os dois ícones ficariam em alturas diferentes. */}
                                 <span className="flex flex-col gap-1 sm:min-h-16">
-                                    <span className="text-sm font-semibold text-primary">{titulo}</span>
-                                    <span className="text-sm text-tertiary">{apoio}</span>
+                                    {/* `text-balance`: onde a metade do quadro não comporta a frase (edição, 1024 px), ela
+                                        quebra em duas partes parecidas, e não com uma palavra sozinha embaixo (20/12/2026). */}
+                                    <span className="text-sm font-semibold text-balance text-primary">{titulo}</span>
+                                    {/* Sem apoio na imagem: o título já diz que é sem escolher lugar (20/12/2026). */}
+                                    {apoio && <span className="text-sm text-tertiary">{apoio}</span>}
                                     {medida && <span className="text-sm text-quaternary">{medida}</span>}
                                 </span>
                             </AriaButton>
