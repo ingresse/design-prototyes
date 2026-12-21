@@ -1,3 +1,7 @@
+/**
+ * REFERÊNCIA (18/12/2026): versão anterior do Controle de entrada (CEV3), sem rota. O link e o menu usam a V2
+ * (pages/controle-de-entrada-v2.tsx). Fica no projeto só para comparação; não editar como versão em uso.
+ */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigationType, useSearchParams } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";

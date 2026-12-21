@@ -60,7 +60,7 @@ export interface Servico {
     categoria: string;
     /**
      * Linha da marca na oferta, no lugar de parceiro + categoria: o que se compra e um selo curto
-     * (ex.: "Crédito Uber" + "5% off"), para não repetir a marca e já mostrar o desconto.
+     * (ex.: "Voucher Uber" + "5% off"), para não repetir a marca e já mostrar o desconto.
      */
     marca?: { nome: string; selo?: string };
     /** Serviço que só existe dentro de um evento (Meep): a oferta mostra o evento no lugar do mosaico. */
@@ -80,7 +80,7 @@ export interface Servico {
     perguntaApoio?: string;
     /** Esconde a categoria abaixo do nome na marca da oferta e do checkout (o nome já diz o que é). */
     semCategoriaNaMarca?: boolean;
-    /** Nome do que se compra, usado no resumo ("Crédito Uber", "Saldo Meep"). */
+    /** Nome do que se compra, usado no resumo ("Voucher Uber", "Recarga pra comer e beber"). */
     item: string;
     valores: number[];
     /** Valor que já vem selecionado, com um selo de prova social em cima (ex.: 100 + "Mais escolhido"). */
@@ -225,22 +225,22 @@ export const HUB_PADRAO = "gop-tun";
 
 export const USUARIO = { nome: "Mariana Costa", email: "mariana.costa@email.com", cpf: "***.482.317-**" };
 
-/** Crédito Uber genérico: sem vínculo com evento (mosaico de fotos e copy de rolê em geral). */
+/** Voucher Uber genérico: sem vínculo com evento (mosaico de fotos e copy de rolê em geral). */
 const UBER: Servico = {
     id: "uber",
     parceiro: "Uber",
     logo: uberLogo,
     categoria: "Transporte",
-    marca: { nome: "Crédito\u00a0Uber", selo: "5% off" },
-    titulo: "Menos na corrida, mais pro rolê",
-    legenda: "Compre crédito\u00a0Uber com desconto e aproveite o rolê do começo ao fim com segurança.",
-    descricao: "Compre créditos para usar em viagens pelo app da Uber.",
+    marca: { nome: "Voucher\u00a0Uber", selo: "5% off" },
+    titulo: "Menos na viagem, mais pro rolê",
+    legenda: "Compre voucher\u00a0Uber com desconto e aproveite o rolê do começo ao fim com segurança.",
+    descricao: "Compre um voucher para usar em viagens pelo app da Uber.",
     beneficios: [
         { icone: IconlyDesconto, texto: "R$ 5 de desconto a cada R$ 100" },
         { icone: IconlyCartao, texto: "Pague no Pix ou parcele no cartão" },
     ],
-    pergunta: "Escolha o valor do crédito",
-    item: "Crédito\u00a0Uber",
+    pergunta: "Escolha o valor do voucher",
+    item: "Voucher\u00a0Uber",
     valores: [50, 100, 150],
     // Teste: o valor do meio já vem selecionado. "Mais escolhido" é ilustrativo até termos o dado
     valorDestaque: { valor: 100, selo: "Mais escolhido" },
@@ -248,28 +248,28 @@ const UBER: Servico = {
     outroValor: true,
     minimo: 20,
     maximo: 500,
-    cta: "Comprar crédito\u00a0Uber",
+    cta: "Comprar voucher\u00a0Uber",
     compartilhar: {
         rotulo: "Compartilhar com a galera",
         titulo: "Coisa boa a gente divide",
-        legenda: "Manda pra quem vai com você. Todo mundo pode comprar crédito\u00a0Uber com 5% off.",
-        mensagem: "Achei crédito\u00a0Uber com 5% de desconto na Ingresse. Dá uma olhada:",
+        legenda: "Manda pra quem vai com você. Todo mundo pode comprar voucher\u00a0Uber com 5% off.",
+        mensagem: "Achei voucher\u00a0Uber com 5% de desconto na Ingresse. Dá uma olhada:",
     },
     condicoes: [
-        "O crédito vai para a conta Uber ligada ao seu e-mail.",
+        "O voucher vai para a conta Uber ligada ao seu e-mail.",
         "Válido por 30 dias depois da compra, em viagens dentro do Brasil.",
         "Não pode ser trocado por dinheiro nem transferido para outra conta.",
     ],
-    destino: { rotulo: "Conta Uber que recebe o crédito", valor: USUARIO.email },
+    destino: { rotulo: "Conta Uber que recebe o voucher", valor: USUARIO.email },
     parcelamento: "em até 2x sem juros no cartão",
     confirmacao: {
-        titulo: "Tudo certo com seu crédito\u00a0Uber",
-        // Aceita {valor} (valor do crédito); aqui não usa, porque o valor já aparece no resumo logo abaixo
-        descricao: "Agora é só ativar com o código abaixo no app da Uber.",
+        titulo: "Tudo certo com seu voucher\u00a0Uber",
+        // Aceita {valor} (valor do voucher); aqui não usa, porque o valor já aparece no resumo logo abaixo
+        descricao: "Agora é só resgatar o código abaixo no app da Uber.",
     },
     resgate: {
-        cta: "Ativar crédito na Uber",
-        // Ilustrativo: na integração, vem o link de resgate do crédito comprado
+        cta: "Resgatar no app da Uber",
+        // Ilustrativo: na integração, vem o link de resgate do voucher comprado
         link: "https://m.uber.com/ul/?action=applyPromo",
         passosTitulo: "Resgate direto no app da Uber",
         passosTituloDesktop: "Como resgatar no app da Uber",
@@ -279,21 +279,20 @@ const UBER: Servico = {
 
 export const SERVICOS: Record<ServicoId, Servico> = {
     uber: UBER,
-    // Crédito Uber ligado a um evento: mesma oferta e o mesmo resgate, com o evento no lugar do
+    // Voucher Uber ligado a um evento: mesma oferta e o mesmo resgate, com o evento no lugar do
     // mosaico (como a Meep) e a copy puxando a ida e a volta daquele evento
     "uber-evento": {
         ...UBER,
         id: "uber-evento",
         categoria: "Transporte para o evento",
         evento: true,
-        titulo: "O melhor jeito de ir {proEvento}",
-        legenda: "Pague menos e vá e volte sem se preocupar.",
-        descricao: "Crédito\u00a0Uber com desconto para ir e voltar {doEvento}.",
+        // Título e legenda iguais aos da oferta genérica (SAD-71): o evento aparece no card/topo
+        descricao: "Voucher\u00a0Uber com desconto para ir e voltar {doEvento}.",
         compartilhar: {
             rotulo: "Compartilhar com a galera",
             titulo: "Coisa boa a gente divide",
-            legenda: "Manda pra quem vai com você {proEvento}. Todo mundo pode comprar crédito\u00a0Uber com 5% off.",
-            mensagem: "Achei crédito\u00a0Uber com 5% de desconto na Ingresse pra ir {proEvento}. Dá uma olhada:",
+            legenda: "Manda pra quem vai com você {proEvento}. Todo mundo pode comprar voucher\u00a0Uber com 5% off.",
+            mensagem: "Achei voucher\u00a0Uber com 5% de desconto na Ingresse pra ir {proEvento}. Dá uma olhada:",
         },
     },
     meep: {
@@ -660,11 +659,11 @@ export const ROLE = {
                     id: "uber-evento",
                     // Em evento sem a oferta da Uber do evento, o card abre a oferta geral
                     equivalentes: ["uber"],
-                    titulo: "Economize no caminho pro {categoria}",
-                    apoio: "Compre crédito\u00a0Uber com desconto",
-                    rotulo: "Ver oferta de crédito Uber com {desconto} de desconto",
+                    titulo: "Ida e volta mais em conta",
+                    apoio: "Voucher\u00a0Uber com desconto",
+                    rotulo: "Ver oferta de voucher Uber com {desconto} de desconto",
                     destaque: "{desconto} off",
-                    status: { titulo: "Crédito comprado! É só resgatar", apoio: "{valor} · o código tá na confirmação", acao: "Ver código", rotulo: "Crédito Uber de {valor} comprado. Ver código" },
+                    status: { titulo: "Voucher comprado! É só resgatar", apoio: "{valor} · o código tá na confirmação", acao: "Ver código", rotulo: "Voucher Uber de {valor} comprado. Ver código" },
                 },
                 {
                     id: "ressaca",
@@ -681,8 +680,8 @@ export const ROLE = {
             servicos: [
                 {
                     id: "meep",
-                    titulo: "Faça sua recarga pra comer e beber",
-                    apoio: "Recarga",
+                    titulo: "Comes e bebes sem fila no caixa",
+                    apoio: "Recarga antecipada, cartão retirado com CPF",
                     rotulo: "Ver oferta de recarga pra comer e beber",
                     status: { titulo: "Recarga pronta pro {categoria}!", apoio: "{valor} pra comer e beber", acao: "Ver recarga", rotulo: "Recarga de {valor} pra comer e beber feita. Ver recarga" },
                 },

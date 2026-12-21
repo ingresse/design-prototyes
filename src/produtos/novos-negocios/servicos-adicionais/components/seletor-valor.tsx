@@ -100,13 +100,13 @@ export function SeletorValor({ servico, selecao }: { servico: Servico; selecao: 
                     size="lg"
                     icon={Prefixo}
                     inputMode="numeric"
-                    placeholder={temDesconto ? "Digite o valor do crédito" : "Digite o valor da recarga"}
+                    placeholder={temDesconto ? "Digite o valor do voucher" : "Digite o valor da recarga"}
                     value={selecao.outro}
                     onChange={selecao.setOutro}
                     onBlur={selecao.marcarTocado}
                     isInvalid={!!selecao.erroVisivel}
                     // Sem desconto (recarga, ex.: Meep) não há legenda embaixo do campo; só o erro, se houver.
-                    // Com desconto (crédito Uber) mostra a faixa e, com valor válido, quanto a pessoa paga
+                    // Com desconto (voucher Uber) mostra a faixa e, com valor válido, quanto a pessoa paga
                     hint={
                         selecao.erroVisivel ??
                         (!temDesconto
