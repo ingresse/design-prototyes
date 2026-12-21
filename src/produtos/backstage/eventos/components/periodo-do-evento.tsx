@@ -189,6 +189,7 @@ function LinhasDoPeriodo(props: PeriodoDoEventoProps) {
     const { inicio, fim, onChange, erroInicio, erroFim, semHorarios = false, complemento, onFimAjustado, umDia = false, abertura, fechamento } = props;
     const minimo = primeiroDiaEscolhivel(inicio).toString();
     const virada = terminaNoDiaSeguinte(inicio, fim);
+    const comPortoes = !!abertura || !!fechamento;
     // const frase = fraseDoPeriodo(inicio, fim, umDia);
 
     // O dia de início só mexe no fim para não deixá-lo para trás, ou quando o evento é de um dia.
@@ -212,14 +213,18 @@ function LinhasDoPeriodo(props: PeriodoDoEventoProps) {
                 Fim, ligados pelo mesmo traço. O vão entre as linhas virou espaço de cada linha (era `gap-4` aqui), para o
                 traço não sair da linha que desliza, que corta o que passa da borda. */}
             <div className="flex flex-col">
+                {/* As quatro no mesmo molde (pedido do Victor no mesmo dia, "ficou horrível", escolhendo "linhas iguais"):
+                    rótulo curto, o mesmo ponto e a hora colada no rótulo. Com os portões, a coluna do rótulo cresce até o
+                    "Fechamento", deslizando. Antes os portões tinham o rótulo longo no lugar da data, a hora na coluna da
+                    hora e um ponto menor (`ponto="portao" larga`). */}
                 <Surgir visivel={!!abertura}>
                     {abertura && (
-                        <LinhaDoPeriodo rotulo={abertura.rotulo} idDoRotulo={abertura.idDoRotulo} ponto="portao" abaixo espaco="abaixo" larga>
+                        <LinhaDoPeriodo rotulo={abertura.rotulo} idDoRotulo={abertura.idDoRotulo} ponto="vazado" abaixo espaco="abaixo" rotuloLargo>
                             {abertura.campo}
                         </LinhaDoPeriodo>
                     )}
                 </Surgir>
-                <LinhaDoPeriodo rotulo="Início" ponto="cheio" erro={erroInicio} acima={!!abertura} abaixo>
+                <LinhaDoPeriodo rotulo="Início" ponto="cheio" erro={erroInicio} acima={!!abertura} abaixo rotuloLargo={comPortoes}>
                     <CampoData
                         label="Data de início"
                         rotuloOculto
@@ -240,7 +245,7 @@ function LinhasDoPeriodo(props: PeriodoDoEventoProps) {
                         />
                     )}
                 </LinhaDoPeriodo>
-                <LinhaDoPeriodo rotulo="Fim" ponto="vazado" erro={erroFim} espaco="acima" acima abaixo={!!fechamento}>
+                <LinhaDoPeriodo rotulo="Fim" ponto="vazado" erro={erroFim} espaco="acima" acima abaixo={!!fechamento} rotuloLargo={comPortoes}>
                     {umDia ? (
                         // Num dia só a data do fim é a do início, ou a do dia seguinte quando passa da meia-noite (EVT-129).
                         <span className={cx(LARGURA_DA_DATA, "flex h-10 items-center text-sm text-tertiary")}>{virada ? "No dia seguinte" : "No mesmo dia"}</span>
@@ -262,7 +267,7 @@ function LinhasDoPeriodo(props: PeriodoDoEventoProps) {
                 </LinhaDoPeriodo>
                 <Surgir visivel={!!fechamento}>
                     {fechamento && (
-                        <LinhaDoPeriodo rotulo={fechamento.rotulo} idDoRotulo={fechamento.idDoRotulo} ponto="portao" espaco="acima" acima larga>
+                        <LinhaDoPeriodo rotulo={fechamento.rotulo} idDoRotulo={fechamento.idDoRotulo} ponto="vazado" espaco="acima" acima rotuloLargo>
                             {fechamento.campo}
                         </LinhaDoPeriodo>
                     )}
@@ -295,13 +300,13 @@ function LinhaDoPeriodo({
     acima = false,
     abaixo = false,
     espaco,
-    larga = false,
+    rotuloLargo = false,
     children,
 }: {
     rotulo: string;
     idDoRotulo?: string;
-    /** Cheio no Início, vazado no Fim e pequeno nos portões, que são etapas de apoio. */
-    ponto: "cheio" | "vazado" | "portao";
+    /** Cheio no Início e vazado no resto. Os portões tiveram um ponto menor ("portao") por algumas horas de 21/12/2026. */
+    ponto: "cheio" | "vazado";
     erro?: string;
     /** O traço vem da linha de cima até o ponto. */
     acima?: boolean;
@@ -309,8 +314,8 @@ function LinhaDoPeriodo({
     abaixo?: boolean;
     /** De que lado da linha fica o vão de 16 px até a vizinha. */
     espaco?: "acima" | "abaixo";
-    /** O rótulo ocupa o lugar da data: os portões só têm a hora, alinhada com a do Início e a do Fim. */
-    larga?: boolean;
+    /** A coluna do rótulo na largura do "Fechamento", quando os portões estão na linha do tempo. */
+    rotuloLargo?: boolean;
     children: ReactNode;
 }) {
     const comVaoAcima = espaco === "acima";
@@ -324,7 +329,6 @@ function LinhaDoPeriodo({
                             "rounded-full",
                             ponto === "cheio" && "size-2.5 bg-fg-quaternary",
                             ponto === "vazado" && "size-2.5 ring-2 ring-fg-quaternary ring-inset",
-                            ponto === "portao" && "size-1.5 bg-fg-quaternary",
                         )}
                     />
                 </span>
@@ -339,8 +343,14 @@ function LinhaDoPeriodo({
                 {/* No bloco do Quando (20/12/2026, desfeito no mesmo dia), o rótulo à esquerda e os campos à direita, como no
                     Luma, com `sm:justify-between`. */}
                 <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-                    {/* Largo, o rótulo cobre a coluna do rótulo, o vão e a data (40 + 12 + 192 + 8 = 252 px, menos o vão de 12). */}
-                    <span id={idDoRotulo} className={cx("text-sm font-medium text-secondary sm:shrink-0", larga ? "sm:w-60" : "sm:w-10")}>
+                    {/* A coluna cresce de 40 para 84 px com os portões, o "Fechamento" e um respiro, deslizando. */}
+                    <span
+                        id={idDoRotulo}
+                        className={cx(
+                            "text-sm font-medium text-secondary sm:shrink-0 sm:transition-[width] sm:duration-200 sm:ease-out motion-reduce:transition-none",
+                            rotuloLargo ? "sm:w-21" : "sm:w-10",
+                        )}
+                    >
                         {rotulo}
                     </span>
                     <div className="flex min-w-0 items-end gap-2">{children}</div>

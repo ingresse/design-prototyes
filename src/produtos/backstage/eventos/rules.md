@@ -249,14 +249,21 @@ Critique do Victor com o Wander Vieira sobre a ficha contínua. Transcrição: "
   - **Portões e entrada até vão para o Quando**, atrás de ~~"+ Adicionar abertura dos portões"~~ "+ Adicionar horário
     dos portões", como o "+ Adicionar mapa do lugar" no Onde. ~~Abertos, os dois campos de hora lado a lado, com o
     rótulo em cima.~~ Desde o mesmo dia (pedido do Victor: "consegue fazer 4 etapas com abertura dos portões, inicio,
-    fim e fechamento dos portões"), abertos, viram linhas da linha do tempo do Quando: **Abertura dos portões** antes do
-    Início e **Fechamento dos portões** depois do Fim, ligadas pelo mesmo traço, com um ponto menor (etapas de apoio). Só
-    a hora, na coluna da hora do Início e do Fim; o rótulo ocupa o lugar da data. Entram e saem deslizando. "Entrada
-    permitida até" virou "Fechamento dos portões", com a pílula **No fim** (era "O fim"); na página, "Os portões fecham
-    às 23:00. Depois disso, a entrada não é mais permitida, mesmo com ingresso válido." ou "Os portões ficam abertos até
-    o fim do evento.". O fechamento fica depois do Fim mesmo quando a hora é anterior a ele. Já nasce aberto quando há
-    resposta. _(components/periodo-do-evento.tsx `LinhaDoPeriodo`, `abertura`, `fechamento`; pages/CriarEvento.tsx
-    `linhaDoPortao`)_
+    fim e fechamento dos portões"), abertos, viram linhas da linha do tempo do Quando: **Abertura** antes do Início e
+    **Fechamento** depois do Fim, ligadas pelo mesmo traço, no mesmo molde das duas (pedido do Victor: "ficou horrível",
+    escolhendo "linhas iguais" entre três desenhos): rótulo curto, o mesmo ponto vazado do Fim e só a hora, colada no
+    rótulo, sem data. Com os portões, a coluna do rótulo cresce de 40 para 84 px, deslizando, e os campos das quatro
+    começam juntos. Os campos se chamam "Abertura dos portões" e "Fechamento dos portões" para o leitor de tela. Entram
+    e saem deslizando. ~~Primeira versão, no mesmo dia: rótulo longo no lugar da data, a hora na coluna da hora do Início
+    e um ponto menor.~~ "Entrada permitida até" virou "Fechamento dos portões", ~~com a pílula **No fim** (era "O fim")~~
+    sem pílula (fechar no fim é escrever a hora do fim); na página, "Os portões fecham às 23:00. Depois disso, a entrada
+    não é mais permitida, mesmo com ingresso válido.". O fechamento fica depois do Fim mesmo quando a hora é anterior a
+    ele. Já nasce aberto quando há resposta. **Cada linha sai pelo X** ao lado da hora ("Tirar a abertura dos portões",
+    "Tirar o fechamento dos portões"; pedido do Victor: "não consigo fechar a abertura e fechamento dos portões"), que
+    apaga a hora e leva o foco para o "+". O "+" repõe o que falta: "Adicionar horário dos portões" com as duas fora,
+    "Adicionar abertura dos portões" ou "Adicionar fechamento dos portões" com uma só. _(components/periodo-do-evento.tsx
+    `LinhaDoPeriodo` `rotuloLargo`, `abertura`, `fechamento`; pages/CriarEvento.tsx `linhaDoPortao`, `tirarPortao`,
+    `abrirPortoes`)_
   - **Menores vai para baixo da Idade mínima**, com o rótulo da idade ("Menores de 14 anos"), só de 10 a 16.
 - **Dividir em sessões herda o horário de cima.** Marcado, o cronograma já vem com uma sessão por dia do período na hora
   de início (até 8 dias); com fim de madrugada (22:00 às 04:00), o último dia é só a virada e fica sem sessão. Com mais

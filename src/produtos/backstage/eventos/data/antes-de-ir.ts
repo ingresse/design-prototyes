@@ -177,7 +177,9 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
         par: true,
         lugar: "quando",
         perto: ({ inicio }) => inicio,
-        opcoes: () => [{ id: "fim", label: "No fim" }],
+        // Sem pílula desde o mesmo dia (as linhas iguais do Quando): fechar no fim é escrever a hora do fim, ou deixar em
+        // branco. Era `[{ id: "fim", label: "No fim" }]`; a frase de "fim" fica para respostas antigas.
+        opcoes: () => [],
         frase: (r) =>
             r.opcoes[0] === "fim"
                 ? "Os portões ficam abertos até o fim do evento."

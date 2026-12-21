@@ -951,7 +951,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const opcoesDeSubcategoria: Opcao[] = [NENHUMA_SUBCATEGORIA, ...opcoesDeCategoria.filter((c) => c.id !== f.categoriaId)];
     const [maisLimites, setMaisLimites] = useState(() => Object.values(inicial.limitesPorTipo).some(Boolean));
     // O que a pessoa abriu pelo "+" na ficha contínua (EVT-222).
-    const [abertos, setAbertos] = useState({ secundaria: false, instagram: false, programa: false, mapa: false, portoes: false });
+    // Os portões abrem e fecham cada um por si desde 21/12/2026 (pedido do Victor: "não consigo fechar a abertura e
+    // fechamento dos portões"). Era um `portoes: false` só, para os dois.
+    const [abertos, setAbertos] = useState({ secundaria: false, instagram: false, programa: false, mapa: false, abertura: false, fechamento: false });
     // Remover o mapa do lugar com uma imagem enviada pergunta antes, como o lixo do quadro do mapa (EVT-141).
     const [removendoMapa, setRemovendoMapa] = useState(false);
     const meiasAcimaDoTotal = inteiroPositivo(f.quantidadeTotal) && /^\d+$/.test(f.quantidadeMeias) && Number(f.quantidadeMeias) > Number(f.quantidadeTotal);
@@ -2099,19 +2101,25 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // const faltamAntesDeIr = faltamResponder(f.antesDeIr, ctxAntesDeIr).length;  (o "Faltam N" do cabeçalho, até 21/12/2026)
     // A abertura dos portões e a entrada até no Quando, atrás do "+" (critique de 21/12/2026); abertas se já respondidas.
     const perguntasDoQuando = comAntesDeIr(f.tipo) ? perguntasQueValem(ctxAntesDeIr).filter((p) => p.lugar === "quando") : [];
-    const portoesAbertos = abertos.portoes || perguntasDoQuando.some((p) => (f.antesDeIr?.[p.id]?.opcoes ?? []).some((id) => id !== NAO_INFORMAR));
+    // Cada linha dos portões aparece aberta pelo "+" ou já respondida; o X tira a linha e a hora (ver `tirarPortao`).
+    // Era `const portoesAbertos = abertos.portoes || perguntasDoQuando.some(...)`, as duas juntas.
+    const respondida = (id: string) => (f.antesDeIr?.[id]?.opcoes ?? []).some((x) => x !== NAO_INFORMAR);
+    const portaoAberto: Record<string, boolean> = { portoes: abertos.abertura || respondida("portoes"), limite: abertos.fechamento || respondida("limite") };
+    const portoesFaltando = perguntasDoQuando.filter((p) => !portaoAberto[p.id]);
     const menoresDaIdade = comAntesDeIr(f.tipo) ? perguntasQueValem(ctxAntesDeIr).find((p) => p.lugar === "idade") : undefined;
     const respostaDoAntesDeIr = (p: { id: string }) => (r: RespostaAntesDeIr) => setF((a) => ({ ...a, antesDeIr: { ...a.antesDeIr, [p.id]: r } }));
     // Os portões na linha do tempo do Quando: a abertura antes do Início e o fechamento depois do Fim (21/12/2026, pedido
     // do Victor: "4 etapas com abertura dos portões, início, fim e fechamento dos portões").
     const linhaDoPortao = (id: string): LinhaDosPortoes | undefined => {
-        const p = portoesAbertos ? perguntasDoQuando.find((x) => x.id === id) : undefined;
+        const p = portaoAberto[id] ? perguntasDoQuando.find((x) => x.id === id) : undefined;
         if (!p) return undefined;
         return {
-            rotulo: rotuloDaPergunta(p, ctxAntesDeIr),
+            // Rótulo curto, no molde do Início e do Fim; o campo continua se chamando "Abertura dos portões" para o leitor
+            // de tela. Era `rotuloDaPergunta(p, ctxAntesDeIr)` na linha também.
+            rotulo: p.id === "portoes" ? "Abertura" : "Fechamento",
             idDoRotulo: `rotulo-${p.id}`,
             campo: (
-                <div id={`pergunta-${p.id}`} className="min-w-0">
+                <div id={`pergunta-${p.id}`} className="flex min-w-0 items-start gap-1">
                     <RespostaDaPergunta
                         pergunta={p}
                         resposta={f.antesDeIr?.[p.id]}
@@ -2120,11 +2128,36 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         rotuladoPor={`rotulo-${p.id}`}
                         onChange={respostaDoAntesDeIr(p)}
                     />
+                    {/* O X na altura do campo, como o de tirar uma sessão. */}
+                    <span className="flex h-10 items-center">
+                        <ButtonUtility
+                            size="sm"
+                            color="tertiary"
+                            icon={XClose}
+                            tooltip={p.id === "portoes" ? "Tirar a abertura dos portões" : "Tirar o fechamento dos portões"}
+                            onClick={() => tirarPortao(p.id)}
+                        />
+                    </span>
                 </div>
             ),
         };
     };
     const portoes = { abertura: linhaDoPortao("portoes"), fechamento: linhaDoPortao("limite") };
+    const flagDoPortao = (id: string) => (id === "portoes" ? "abertura" : "fechamento");
+    // Tirar uma linha dos portões apaga a hora dela (em branco é não informar) e leva o foco para o "+", que reaparece.
+    const tirarPortao = (id: string) => {
+        setAbertos((a) => ({ ...a, [flagDoPortao(id)]: false }));
+        setF((a) => ({ ...a, antesDeIr: { ...a.antesDeIr, [id]: { opcoes: [] } } }));
+        requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>("#adicionar-portoes")?.focus({ preventScroll: true })));
+    };
+    // O "+" repõe o que falta: as duas linhas, ou só a que foi tirada.
+    const abrirPortoes = () => {
+        setAbertos((a) => ({ ...a, ...Object.fromEntries(portoesFaltando.map((p) => [flagDoPortao(p.id), true])) }));
+        const primeiro = portoesFaltando[0];
+        if (primeiro) requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(`#pergunta-${primeiro.id} input`)?.focus({ preventScroll: true })));
+    };
+    const rotuloDoMaisPortoes =
+        portoesFaltando.length > 1 ? "Adicionar horário dos portões" : portoesFaltando[0]?.id === "portoes" ? "Adicionar abertura dos portões" : "Adicionar fechamento dos portões";
     const derivadosDoBloco: DerivadosDoBloco = {
         endereco: f.local ? [f.local.apelido?.trim() || f.local.nome, f.local.cidade].filter(Boolean).join(", ") : undefined,
         termino: !emSessoes(f) && !ehRecorrente(f) && f.fim ? fimEfetivo(f.inicio, f.fim).slice(11, 16) || undefined : undefined,
@@ -2965,11 +2998,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                 ))}
                                             </div>
                                         </Surgir> */}
-                                        <Surgir visivel={!portoesAbertos} troca>
+                                        <Surgir visivel={portoesFaltando.length > 0} troca>
                                             <div>
-                                                {/* Era "Adicionar abertura dos portões", com o foco em `#campo-portoes input`. */}
-                                                <Button size="sm" color="link-gray" iconLeading={Plus} onClick={() => abrir("portoes", "#pergunta-portoes input")}>
-                                                    Adicionar horário dos portões
+                                                {/* Era "Adicionar abertura dos portões", com o foco em `#campo-portoes input`; depois,
+                                                    "Adicionar horário dos portões" sempre, abrindo as duas (`abrir("portoes", …)`). */}
+                                                <Button id="adicionar-portoes" size="sm" color="link-gray" iconLeading={Plus} onClick={abrirPortoes}>
+                                                    {rotuloDoMaisPortoes}
                                                 </Button>
                                             </div>
                                         </Surgir>
