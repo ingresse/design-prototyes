@@ -10,11 +10,13 @@ import { BORDA_METALICA } from "../../components/remix/RemixShell";
  * duas referências de botão de IA de borda iluminada).
  *
  * A borda é a do Remix, o assistente do Backstage (`BORDA_METALICA`): o mesmo anel de metal diz que ali também é a
- * IA. Parada por padrão, gira só com o mouse ou o foco em cima. Um anel girando o tempo todo dentro de um formulário
- * disputaria a atenção com o texto, e ícone animado é só em momento com significado (UI-VIS-008). Desabilitado
- * (sem texto para aprimorar), não gira.
+ * IA. Gira o tempo todo, no compasso do Remix, 4 s por volta (20/12/2026, pedido do Victor: "a borda do botão para
+ * aprimorar pode ficar animada mesmo sem hover"). Por algumas horas girou só com o mouse ou o foco em cima, em 3 s.
+ * Desabilitado (sem texto para aprimorar) fica parada: o anel girando diria que dá para clicar. Com movimento
+ * reduzido, parada também.
  */
 export function BotaoDeAprimorar({ onPress, isDisabled, children }: { onPress: () => void; isDisabled?: boolean; children: ReactNode }) {
+    // Era `({ isHovered, isFocusVisible, isDisabled: desabilitado })`, com o giro só em `(isHovered || isFocusVisible)`.
     return (
         <AriaButton
             onPress={onPress}
@@ -26,14 +28,14 @@ export function BotaoDeAprimorar({ onPress, isDisabled, children }: { onPress: (
                 "disabled:cursor-not-allowed disabled:opacity-50",
             )}
         >
-            {({ isHovered, isFocusVisible, isDisabled: desabilitado }) => (
+            {({ isDisabled: desabilitado }) => (
                 <>
                     <span
                         aria-hidden="true"
                         className={cx(
                             "absolute top-1/2 left-1/2 -z-10 aspect-square w-[220%] -translate-x-1/2 -translate-y-1/2",
-                            "[animation-duration:3s] motion-reduce:animate-none",
-                            (isHovered || isFocusVisible) && !desabilitado && "animate-spin",
+                            "[animation-duration:4s] motion-reduce:animate-none",
+                            !desabilitado && "animate-spin",
                             BORDA_METALICA,
                         )}
                     />

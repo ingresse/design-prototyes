@@ -1901,11 +1901,13 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         {/* Só o que aconteceu com o texto. O convite para escrever saiu (EVT-212): o
                             botão desabilitado ao lado já diz que falta escrever, e a frase enchia a
                             linha com o óbvio em todo evento novo. */}
-                        {aprimorarFalhou
-                            ? "Não deu para aprimorar agora. Seu texto continua como estava."
+                        {/* Só a falha (20/12/2026, pedido do Victor: "pode tirar o hint 'Aprimorado com o que você
+                            escreveu. Edite à vontade.'"): o texto novo na caixa e o "Aprimorar de novo" já dizem que deu
+                            certo. Era, depois da falha:
                             : textoGerado && !erros.descricao
                               ? "Aprimorado com o que você escreveu. Edite à vontade."
-                              : null}
+                              : null */}
+                        {aprimorarFalhou ? "Não deu para aprimorar agora. Seu texto continua como estava." : null}
                     </p>
                     {/* Os dois botões foram para o `rodape` da caixa (20/12/2026). Eram:
                     <div className="flex shrink-0 items-center gap-1">
