@@ -84,6 +84,9 @@ import { CampoDeBrasas } from "../components/campo-de-brasas";
 import { ModeloDaDescricao } from "../components/modelo-da-descricao";
 import { CampoBanner, exportarRecorte, FORMATOS_DE_IMAGEM, MAXIMO_DA_FOTO_MB, MAXIMO_NA_GALERIA, SAIDA_DA_GALERIA, TIPOS_DE_IMAGEM, useBannerNaColuna, type BannerDoEvento, type ImagemDoBanner, type Recorte } from "../components/campo-banner";
 import { CampoDoMapa } from "../components/campo-do-mapa";
+import { faltasDaDescricao } from "../data/descricao-essencial";
+import { MapaPorSessao } from "../components/mapa-por-sessao";
+import { SeletorDeMapas } from "../components/seletor-de-mapas";
 import { CampoSefaz, localEmSalvador } from "../components/campo-sefaz";
 import { entradasParaGravar } from "../components/campo-entradas";
 import { lerVideo } from "../data/video-do-evento";
@@ -492,6 +495,16 @@ const BUSCA_DE_TIME = { minimo: 2, maximo: 10 };
  */
 const MOSTRAR_RECORRENTE = false;
 
+/**
+ * Evento recorrente pelas sessões (21/12/2026, pedido do Victor: "quando eu tiver um evento que dura mais de 8 dias,
+ * tenho o modo de evento recorrente"). Com o "Dividir em sessões" marcado e mais de 8 dias entre o início e o fim, o
+ * cronograma de um dia por linha vira a repetição por dia da semana, com o calendário do mês (a regra de REC-10 a
+ * REC-13). Até 8 dias, o cronograma de sempre. Vale para show ou festa, o tipo que tem a regra recorrente.
+ */
+const LIMITE_DO_CRONOGRAMA = 8;
+const diasDoPeriodo = (inicio: string, fim: string) =>
+    inicio && fim ? Math.round((Date.parse(`${fim.slice(0, 10)}T12:00`) - Date.parse(`${inicio.slice(0, 10)}T12:00`)) / 86_400_000) + 1 : 0;
+
 /*
  * TEXTO DA DESCRIÇÃO MONTADO NA PRÓPRIA PÁGINA (EVT-177), COMENTADO DESDE 17/12/2026.
  *
@@ -811,6 +824,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const [trocaPendente, setTrocaPendente] = useState<(() => void) | null>(null);
     // Salvar com vendas pede confirmação do efeito para quem já comprou (EVT-150).
     const [confirmarSalvar, setConfirmarSalvar] = useState(false);
+    // Descrição curta ou sem o essencial pede confirmação antes de criar (21/12/2026, pedido do Victor).
+    const [confirmarDescricao, setConfirmarDescricao] = useState(false);
+    // Mapa de assentos por sessão (21/12/2026, pedido do Victor): o mesmo em todas, de saída, e os setores bloqueados de cada uma.
+    const [mesmoMapa, setMesmoMapa] = useState(true);
+    const [bloqueiosDoMapa, setBloqueiosDoMapa] = useState<Record<string, string[]>>({});
+    const [escolhendoMapa, setEscolhendoMapa] = useState(false);
     // Cronograma fechado até a pessoa pedir; com sessões já marcadas, fica aberto (EVT-89).
     const set = <K extends keyof Formulario>(k: K, v: Formulario[K]) => setF((atual) => ({ ...atual, [k]: v }));
 
@@ -881,8 +900,25 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
      * marcado. Antes, marcar criava a primeira sessão no início do evento:
      * `ligado ? { ...a, tipoDefinido: true, formato: "sessoes", sessoesExtras: primeiraSessaoDe(a) } : ...`.
      */
+    // Com mais de 8 dias, marcar entra na recorrência; desmarcar a recorrência volta ao período, com as horas de antes
+    // (21/12/2026, pedido do Victor). Era só `ligado ? { …, formato: "sessoes" } : { …, formato: "continuo" }`.
     const alternarSessoes = (ligado: boolean) =>
-        setF((a) => (ligado ? { ...a, tipoDefinido: true, formato: "sessoes" as const } : { ...a, formato: "continuo" as const }));
+        setF((a) => {
+            if (ligado && a.tipo === "show" && diasDoPeriodo(a.inicio, a.fim) > LIMITE_DO_CRONOGRAMA)
+                return diasDaRegraMudados({ ...a, tipoDefinido: true, formato: "recorrente" as const }, a.inicio.slice(0, 10), a.fim.slice(0, 10));
+            if (!ligado && a.formato === "recorrente")
+                return { ...a, formato: "continuo" as const, inicio: `${a.periodoInicio}${a.inicio.slice(10)}`, fim: `${a.periodoFim}${a.fim.slice(10)}` };
+            return ligado ? { ...a, tipoDefinido: true, formato: "sessoes" as const } : { ...a, formato: "continuo" as const };
+        });
+    // Já em sessões, esticar o fim para mais de 8 dias leva à recorrência; na recorrência, encurtar para 8 ou menos
+    // volta ao cronograma. Só na criação: evento recorrente gravado continua recorrente na edição (REC-14).
+    useEffect(() => {
+        if (editando || f.tipo !== "show") return;
+        if (f.formato === "sessoes" && diasDoPeriodo(f.inicio, f.fim) > LIMITE_DO_CRONOGRAMA)
+            setF((a) => diasDaRegraMudados({ ...a, formato: "recorrente" as const }, a.inicio.slice(0, 10), a.fim.slice(0, 10)));
+        else if (f.formato === "recorrente" && f.periodoInicio && f.periodoFim && diasDoPeriodo(f.periodoInicio, f.periodoFim) <= LIMITE_DO_CRONOGRAMA)
+            setF((a) => ({ ...a, formato: "sessoes" as const, inicio: `${a.periodoInicio}${a.inicio.slice(10)}`, fim: `${a.periodoFim}${a.fim.slice(10)}` }));
+    }, [editando, f.tipo, f.formato, f.inicio, f.fim, f.periodoInicio, f.periodoFim]);
     /**
      * Escolher o tipo de evento (EVT-213). É ele que diz como o campo de data abre: um dia (uma data e dois
      * horários), um período (início e fim) ou várias datas (o cronograma). Em "várias datas" a primeira sessão é o
@@ -1684,7 +1720,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         },
     };
 
-    const criar = async (efeitoConfirmado = false) => {
+    const criar = async (efeitoConfirmado = false, descricaoConfirmada = false) => {
         setTentou(true);
         const e = validarTudo(f);
         if (Object.keys(e).length > 0) {
@@ -1697,6 +1733,16 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             setConfirmarSalvar(true);
             return;
         }
+        // Na criação, descrição curta ou que não responde o essencial para quem vai ao evento pede confirmação: dá para
+        // voltar e completar ou criar assim mesmo (21/12/2026, pedido do Victor, com o documento "Descrição eventos").
+        if (!evento && !descricaoConfirmada) {
+            const { curta, faltando } = faltasDaDescricao(descricaoEmTexto);
+            if (curta || faltando.length > 0) {
+                setConfirmarDescricao(true);
+                return;
+            }
+        }
+        setConfirmarDescricao(false);
         setConfirmarSalvar(false);
         setCriando(true);
         // As tags são as do campo Tags (EVT-127). Na criação, a leitura ainda roda para guardar o vetor do
@@ -2008,11 +2054,33 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         onTipo={(v) => set("mapaTipo", v)}
                         onImagem={(img) => set("mapaImagem", img)}
                         onMapa={(v) => set("mapaId", v)}
+                        onAbrirMapasDeAssentos={() => setEscolhendoMapa(true)}
                         // O lixo do quadro voltou no mesmo dia (pedido do Victor: "coloca o botão para remover para quem quiser
                         // trocar a imagem pelo mapa"), como "Remover imagem". Era `semRemover`.
                     />
                 </div>
             </div>
+            <SeletorDeMapas
+                aberto={escolhendoMapa}
+                mapas={mapasDaOrg}
+                escolhido={f.mapaId}
+                onEscolher={(id) => {
+                    setF((a) => ({ ...a, mapaTipo: "assentos" as const, mapaId: id }));
+                    setEscolhendoMapa(false);
+                }}
+                onFechar={() => setEscolhendoMapa(false)}
+            />
+            {f.mapaTipo === "assentos" && !!f.mapaId && emSessoes(f) && f.sessoesExtras.some((s) => /T\d{2}:\d{2}/.test(s.valor)) && (
+                <MapaPorSessao
+                    mapaId={f.mapaId}
+                    nomeDoMapa={mapasDaOrg.find((m) => m.id === f.mapaId)?.label ?? "escolhido"}
+                    sessoes={f.sessoesExtras.map((s) => s.valor).filter((v) => /T\d{2}:\d{2}/.test(v)).sort()}
+                    mesmoMapa={mesmoMapa}
+                    onMesmoMapa={setMesmoMapa}
+                    bloqueios={bloqueiosDoMapa}
+                    onBloqueios={setBloqueiosDoMapa}
+                />
+            )}
             <div className="flex">
                 <Button size="sm" color="link-gray" iconLeading={Trash01} onClick={() => (f.mapaImagem ? setRemovendoMapa(true) : fecharMapa())}>
                     Remover mapa do lugar
@@ -2047,6 +2115,24 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         : { activeProducer: "eventos", showEventContext: false };
 
     // O Quando (EVT-215): mora na primeira parte, logo abaixo de como serão as datas, e é o mesmo na edição.
+    // A repetição e o calendário da recorrência (REC-10 a REC-13), dentro do "Dividir em sessões" quando o evento passa
+    // de 8 dias (21/12/2026, pedido do Victor). Antes ficavam no campo do Quando, embaixo do período.
+    const repeticaoDaAgenda = (
+        <>
+            {/* Os horários se editam no painel (REC-18); aqui fica o resumo, com o calendário do mês, só depois dos dias. */}
+            <ResumoDosHorarios valor={f} configurado={f.horariosConfigurados} mostrarErros={tentou} onEditar={(dia) => setHorariosAbertos({ dia })} />
+            <PainelDeHorarios
+                aberto={!!horariosAbertos}
+                valor={f}
+                diaInicial={horariosAbertos?.dia}
+                onConcluir={(horarios) => {
+                    setF((a) => ({ ...a, ...horarios, horariosConfigurados: true }));
+                    setHorariosAbertos(null);
+                }}
+                onFechar={() => setHorariosAbertos(null)}
+            />
+        </>
+    );
     const campoQuando = (
         <div id="campo-quando" className="flex flex-col gap-4" data-erro={erros.inicio || erros.fim || erros.recorrencia ? "" : undefined}>
             {/* Como o evento acontece, antes dos dias: um período, várias sessões ou, no show ou festa,
@@ -2093,18 +2179,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 erroInicio={tentou && erroDaRegra?.campo === "periodo" ? erroDaRegra.texto : undefined}
                             />
                         </div>
-                        {/* Os horários se editam no painel (REC-18); aqui fica o resumo, com o calendário do mês, só depois dos dias. */}
-                        <ResumoDosHorarios valor={f} configurado={f.horariosConfigurados} mostrarErros={tentou} onEditar={(dia) => setHorariosAbertos({ dia })} />
-                        <PainelDeHorarios
-                            aberto={!!horariosAbertos}
-                            valor={f}
-                            diaInicial={horariosAbertos?.dia}
-                            onConcluir={(horarios) => {
-                                setF((a) => ({ ...a, ...horarios, horariosConfigurados: true }));
-                                setHorariosAbertos(null);
-                            }}
-                            onFechar={() => setHorariosAbertos(null)}
-                        />
+                        {/* O resumo com o calendário e o painel de horários foram para dentro do "Dividir em sessões" em
+                            21/12/2026 (pedido do Victor): na recorrência eles são o seletor de sessões. Ver `repeticaoDaAgenda`. */}
                     </>
                 )
             ) : (
@@ -2665,8 +2741,17 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     "o botão dividir em sessões pode ser o que já mostra as configurações na tela"). Antes ele
                                     virava a etiqueta "Em sessões", e o cronograma ficava para a segunda parte. */}
                                 {/* No futebol também desde EVT-221. Era `{f.tipo !== "futebol" && !ehRecorrente(f) && (`. */}
-                                {!ehRecorrente(f) && (
-                                    <DividirEmSessoes ligado={f.formato === "sessoes"} esportivo={f.tipo === "esportivo"} onMudar={alternarSessoes}>
+                                {/* Na recorrência criada pelas sessões (mais de 8 dias), o "Dividir em sessões" continua marcado e
+                                    mostra a repetição com o calendário no lugar do cronograma (21/12/2026). Era `{!ehRecorrente(f) && (`
+                                    e `ligado={f.formato === "sessoes"}`. */}
+                                {(!ehRecorrente(f) || !editando) && (
+                                    <DividirEmSessoes ligado={f.formato === "sessoes" || ehRecorrente(f)} esportivo={f.tipo === "esportivo"} onMudar={alternarSessoes}>
+                                        {ehRecorrente(f) ? (
+                                            <div className="flex flex-col gap-3" data-erro={tentou && erros.recorrencia ? "" : undefined}>
+                                                <p className="text-sm text-tertiary">Mais de {LIMITE_DO_CRONOGRAMA} dias: as sessões se repetem por dia da semana.</p>
+                                                {repeticaoDaAgenda}
+                                            </div>
+                                        ) : (
                                         <div id="campo-sessoes" className="flex flex-col gap-2" data-erro={erros.sessoes ? "" : undefined}>
                                             {f.inicio ? (
                                                 <CronogramaDeSessoes
@@ -2682,6 +2767,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             )}
                                             {erros.sessoes && <p className="text-sm text-error-primary">{erros.sessoes}</p>}
                                         </div>
+                                        )}
                                     </DividirEmSessoes>
                                 )}
                                 {/* </div> (o fim do bloco do Quando) */}
@@ -3413,6 +3499,58 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 </Button>
                                 <Button color="primary" size="md" onClick={() => void criar(true)} isLoading={criando} showTextWhileLoading>
                                     Salvar alterações
+                                </Button>
+                            </div>
+                        </div>
+                    </Dialog>
+                </Modal>
+            </ModalOverlay>
+            <ModalOverlay isOpen={confirmarDescricao} onOpenChange={setConfirmarDescricao} isDismissable>
+                <Modal className="sm:max-w-[480px]">
+                    <Dialog aria-labelledby="titulo-descricao-incompleta">
+                        <div className="flex w-full flex-col gap-5 rounded-2xl bg-primary p-6 shadow-xl ring-1 ring-border-secondary">
+                            <div className="flex flex-col gap-2">
+                                <h2 id="titulo-descricao-incompleta" className="text-lg font-semibold text-primary">
+                                    A descrição pode responder mais
+                                </h2>
+                                {(() => {
+                                    const { curta, faltando } = faltasDaDescricao(descricaoEmTexto);
+                                    return faltando.length > 0 ? (
+                                        <>
+                                            <p className="text-sm text-tertiary">
+                                                A descrição do seu evento não responde questões importantes para quem vai ao evento, como:
+                                            </p>
+                                            <ul className="flex list-disc flex-col gap-1 pl-5 text-sm text-secondary">
+                                                {faltando.slice(0, 5).map((i) => (
+                                                    <li key={i.id}>{i.pergunta[0].toUpperCase() + i.pergunta.slice(1)}</li>
+                                                ))}
+                                            </ul>
+                                            <p className="text-sm text-tertiary">Sem essas respostas na página, a dúvida vira mensagem para você e para o atendimento.</p>
+                                        </>
+                                    ) : (
+                                        <p className="text-sm text-tertiary">
+                                            {curta ? "A descrição do seu evento está curta. Quem compra procura nela os horários, as regras de entrada e o que está incluso." : ""}
+                                        </p>
+                                    );
+                                })()}
+                            </div>
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                                <Button color="secondary" size="md" onClick={() => void criar(false, true)} isLoading={criando} showTextWhileLoading>
+                                    Criar assim mesmo
+                                </Button>
+                                <Button
+                                    color="primary"
+                                    size="md"
+                                    onClick={() => {
+                                        setConfirmarDescricao(false);
+                                        requestAnimationFrame(() => {
+                                            const campo = document.getElementById("campo-sobre");
+                                            campo?.scrollIntoView({ behavior: "smooth", block: "center" });
+                                            campo?.querySelector<HTMLElement>("[contenteditable=true]")?.focus({ preventScroll: true });
+                                        });
+                                    }}
+                                >
+                                    Completar a descrição
                                 </Button>
                             </div>
                         </div>

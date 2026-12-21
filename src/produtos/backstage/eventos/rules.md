@@ -32,6 +32,25 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### De 21/12/2026 (branch cadastro-sessoes-e-recorrencia)
+
+- **Mapa de assentos por sessão.** A opção "Escolha ou cadastre um mapa" está liberada e abre o slideout "Selecione
+  um mapa", com a miniatura, o ID e o nome de cada mapa publicado e "Criar mapa" no topo (abre Mapas numa aba nova).
+  Com um mapa de assentos escolhido e o evento em sessões, aparece "Usar o mesmo mapa em todas as sessões", marcado de
+  saída. Desmarcado, cada sessão ganha "Editar mapa" (botão terciário com ícone), que abre o mapa num slideout: toca-se
+  no setor e ele fica bloqueado ou liberado só naquela sessão. Os setores são de exemplo (`data/setores-do-mapa.ts`) e
+  o desenho é um placeholder do editor (`components/desenho-do-mapa.tsx`). Os bloqueios ainda não vão gravados no evento.
+- **Evento recorrente pelas sessões.** No show ou festa, com "Dividir em sessões" marcado e mais de 8 dias entre o início
+  e o fim, o cronograma de um dia por linha vira a repetição por dia da semana com o calendário do mês (a regra de
+  REC-10 a REC-13): o Início e o Fim perdem a hora, e o resumo com o calendário e o painel de horários aparecem dentro
+  do "Dividir em sessões". Encurtar para 8 dias ou menos volta ao cronograma; desmarcar volta ao período, com as horas
+  de antes. Só na criação: evento recorrente gravado continua recorrente na edição (REC-14).
+- **Descrição que não responde o essencial.** Ao criar, se a descrição tem menos de 280 caracteres ou não cita algum
+  item do núcleo do documento "Descrição eventos" (portões, término, forma de acesso, mesma carteira, menores, meia,
+  proibidos, documento, contato; o endereço vem do Onde), uma confirmação lista até cinco do que falta, com "Completar a
+  descrição" (volta ao campo) e "Criar assim mesmo". A conferência é por palavras (`data/descricao-essencial.ts`): é um
+  primeiro filtro, não julga o texto.
+
 ### Métricas (banco)
 - **EVT-90** Vendidos, faturamento, série diária e pagamentos somam o histórico do evento e os pedidos pagos do banco. _(data/vendas.ts)_
 - **EVT-91** Canais: Ingresse (site, link, app), Bilheteria e Cortesias. Faturamento usa o valor de face pago; cortesia e "só a taxa" entram com R$ 0. _(data/vendas.ts)_

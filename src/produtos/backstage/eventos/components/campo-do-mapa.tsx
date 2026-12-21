@@ -94,6 +94,7 @@ export function CampoDoMapa({
     onImagem,
     onMapa,
     semRemover = false,
+    onAbrirMapasDeAssentos,
 }: {
     tipo: "imagem" | "assentos";
     imagem: ImagemDoMapa | null;
@@ -109,6 +110,8 @@ export function CampoDoMapa({
      * volta, para quem quiser trocar a imagem pelo mapa de assentos, e ele passou a se chamar "Remover imagem".
      */
     semRemover?: boolean;
+    /** Escolher "mapa de assentos" abre o slideout com as miniaturas (21/12/2026), em vez da lista no campo. */
+    onAbrirMapasDeAssentos?: () => void;
 }) {
     const entrada = useRef<HTMLInputElement>(null);
     const lista = useRef<HTMLDivElement>(null);
@@ -180,6 +183,11 @@ export function CampoDoMapa({
     const abrirSeletor = () => entrada.current?.click();
 
     const aoEscolherLado = (lado: "imagem" | "assentos") => {
+        // Com o slideout de mapas, a escolha acontece lá; o quadro só muda quando um mapa for escolhido (21/12/2026).
+        if (lado === "assentos" && onAbrirMapasDeAssentos) {
+            onAbrirMapasDeAssentos();
+            return;
+        }
         setEscolha(lado);
         setSaindo(true);
         if (lado === "assentos") {
@@ -371,7 +379,8 @@ export function CampoDoMapa({
 // { lado: "imagem" as const, icone: UploadCloud02, titulo: "Clique para enviar uma imagem", apoio: "Uma imagem, sem escolher lugar", medida: REQUISITOS_DO_MAPA },
 const OPCOES: { lado: "imagem" | "assentos"; icone: typeof UploadCloud02; titulo: string; apoio?: string; medida: string | null; bloqueada?: boolean }[] = [
     { lado: "imagem", icone: UploadCloud02, titulo: "Envie uma imagem, sem escolher lugar", medida: REQUISITOS_DO_MAPA },
-    { lado: "assentos", icone: Grid01, titulo: "Escolha ou cadastre um mapa", apoio: "Quem compra escolhe área ou assento", medida: null, bloqueada: true },
+    // Liberada em 21/12/2026 para o mapa por sessão (pedido do Victor). Era `bloqueada: true`, à espera do slideout.
+    { lado: "assentos", icone: Grid01, titulo: "Escolha ou cadastre um mapa", apoio: "Quem compra escolhe área ou assento", medida: null, bloqueada: false },
 ];
 
 /**
