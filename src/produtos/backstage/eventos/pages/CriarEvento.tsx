@@ -22,7 +22,7 @@ import {
     ChevronDown,
     ChevronRight,
     Clock,
-    LinkExternal01,
+    // LinkExternal01,  (era do "Ver no mapa", que saiu em 20/12/2026)
     Loading01,
     MagicWand02,
     Map01,
@@ -319,6 +319,14 @@ const EM_DUAS_PARTES = false;
  * opcional atrás de um "+" e a moeda nas configurações avançadas. Desligada, volta o desenho em cartões de EVT-199.
  */
 const FICHA_CONTINUA = true;
+
+/**
+ * O container da ficha (20/12/2026, pedido do Victor: "o agrupamento dos campos em containers [...] branco com 5% de
+ * opacidade"): o Onde e o Quando juntos, e Sobre o evento, Venda e Configurações avançadas, cada um no seu, com o
+ * título dentro. Branco a 5% no escuro pelo `alpha-black`, que o DS inverte no tema escuro; no claro, preto a 5%.
+ * As Configurações avançadas repetem estas classes em configuracoes-avancadas-do-evento.tsx.
+ */
+const CONTAINER_DA_FICHA = "rounded-2xl bg-alpha-black/5 p-4 md:p-5";
 
 /** Quanto o fim da abertura precisa subir além da dobra para ela se recolher no cartão (EVT-213). */
 const MARGEM_PARA_RECOLHER = 120;
@@ -1952,7 +1960,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         setAbertos((a) => ({ ...a, mapa: false }));
         setRemovendoMapa(false);
         // O foco volta para o "+", que reaparece no lugar do bloco.
-        requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-label="Adicionar o mapa do lugar"]')?.focus({ preventScroll: true })));
+        // Era pelo `aria-label="Adicionar o mapa do lugar"`, que saiu quando o texto passou a dizer o mesmo (20/12/2026).
+        requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-botao-do-mapa]")?.focus({ preventScroll: true })));
     };
     const blocoDoMapa = (
         <div className="flex flex-col gap-3">
@@ -1983,15 +1992,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             </div>
         </div>
     );
+    // "Adicionar mapa do lugar" desde 20/12/2026 (pedido do Victor: "troque o 'Ver no mapa' por 'Adicionar mapa do
+    // lugar'"): o texto diz a ação, então o `aria-label="Adicionar o mapa do lugar"` saiu. Era "Mapa do lugar".
     const botaoDoMapa = (
-        <Button
-            size="sm"
-            color="link-gray"
-            iconLeading={Plus}
-            aria-label="Adicionar o mapa do lugar"
-            onClick={() => abrir("mapa", "#campo-mapa button, #campo-mapa input")}
-        >
-            Mapa do lugar
+        <Button size="sm" color="link-gray" iconLeading={Plus} data-botao-do-mapa="" onClick={() => abrir("mapa", "#campo-mapa button, #campo-mapa input")}>
+            Adicionar mapa do lugar
         </Button>
     );
 
@@ -2517,7 +2522,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             o lugar e a hora são a mesma pergunta, quando e onde o evento acontece. Branco a 5% no escuro pelo
                             `alpha-black`, que o DS inverte no tema escuro; no claro, preto a 5%. Translúcido, a textura do
                             topo passa por ele. Era `cx("flex flex-col", !FICHA_CONTINUA && "divide-y divide-secondary")`. */}
-                        <div className={cx("flex flex-col", FICHA_CONTINUA ? "rounded-2xl bg-alpha-black/5 p-4 md:p-5" : "divide-y divide-secondary")}>
+                        <div className={cx("flex flex-col", FICHA_CONTINUA ? CONTAINER_DA_FICHA : "divide-y divide-secondary")}>
                             {/* O código SEFAZ voltou para o lado do local no mesmo dia (pedido do Victor: "gostava no estilo
                                 anterior, em que o código SEFAZ ficava do lado do campo"): a linha fica mais baixa, e o rótulo
                                 dele mora na linha do "Onde". Continua sendo o local que faz a pergunta existir (EVT-202). */}
@@ -2655,11 +2660,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         Continuar. Antes (EVT-213) ela nascia com o nome e o tipo ditos, depois da dobra:
                     <Surgir visivel={parte2Visivel} gap={32} className="relative min-w-0 lg:col-start-1 lg:row-start-2"> */}
                     {mostrarParte2 && (
-                    // Na ficha contínua (EVT-222), os 48 px entre as seções também separam a ficha do Sobre o evento.
-                    <div className={cx("relative min-w-0 lg:col-start-1 lg:row-start-2", FICHA_CONTINUA && "mt-4")}>
+                    // Na ficha contínua (EVT-222), os 48 px entre as seções também separavam a ficha do Sobre o evento. Com os
+                    // containers (20/12/2026), 32 px entre um e outro, os da grade: o fundo já agrupa. Era `FICHA_CONTINUA && "mt-4"`.
+                    <div className="relative min-w-0 lg:col-start-1 lg:row-start-2">
                       {/* Na troca de tela, a parte 2 sobe aparecendo, e desce sumindo na volta. É ela que recebe o foco
                           depois do Continuar. */}
-                      <div ref={parte2Ref} tabIndex={-1} role="region" aria-label="Detalhes do evento" className={cx("flex min-w-0 flex-col outline-hidden", FICHA_CONTINUA ? "gap-12" : "gap-8")} style={{ viewTransitionName: "parte-2" }}>
+                      <div ref={parte2Ref} tabIndex={-1} role="region" aria-label="Detalhes do evento" className={cx("flex min-w-0 flex-col outline-hidden", "gap-8") /* Era `FICHA_CONTINUA ? "gap-12" : "gap-8"`, antes dos containers. */} style={{ viewTransitionName: "parte-2" }}>
                         {/* O Quando subiu para a primeira parte em 20/12/2026 (EVT-215), logo abaixo de como serão as datas
                             (o miolo dele é o `campoQuando`). O "Dividir em sessões" que ficava embaixo dos horários saiu no
                             mesmo dia: repetia o cartão "Datas específicas", o mesmo estado dito de dois lugares, e com o
@@ -2716,7 +2722,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     criação vira linhas da ficha, sem cartão e sem divisor, com os mesmos dados: escolha curta à vista
                                     em vez de lista (NN/g), campo na largura da resposta (Baymard) e o opcional atrás de um "+". O
                                     desenho de antes continua no outro lado deste ternário, com FICHA_CONTINUA desligada. */}
-                                <Secao titulo="Sobre o evento" cartao={false}>
+                                {/* No container da ficha desde 20/12/2026, com o título dentro. Era `cartao={false}` só. */}
+                                <Secao titulo="Sobre o evento" cartao={false} container>
                                     <div className="flex flex-col gap-8">
                                         <LinhaDaFicha solta icone={UserCheck01} rotulo="Idade mínima" id="rotulo-idade">
                                             <EscolhaDeIdade valor={f.idadeMinima} onChange={(v) => set("idadeMinima", v)} rotuladoPor="rotulo-idade" />
@@ -2837,7 +2844,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 {/* Venda: o limite em cima e as quantidades do Decreto 13.108 depois, como decidido com a Viviane
                                     (EVT-199). A moeda foi para as configurações avançadas: vem em real e quase nunca muda. */}
                                 {temVenda && (
-                                    <Secao titulo="Venda" cartao={false}>
+                                    <Secao titulo="Venda" cartao={false} container>
                                         <div className="flex flex-col gap-8">
                                             {comLimite(f.tipo) && (
                                                 <LinhaDaFicha solta icone={ShoppingCart01} rotulo="Limite por usuário" id="rotulo-limite">
@@ -3169,6 +3176,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             // Na ficha contínua (EVT-222) o accordion fica sem caixa, como as seções, e a moeda mora nele: vem
                             // em real e quase nunca muda.
                             semCaixa={FICHA_CONTINUA}
+                            // E no container da ficha, como Sobre o evento e Venda (20/12/2026).
+                            container={FICHA_CONTINUA}
                             extras={
                                 FICHA_CONTINUA ? (
                                     <LinhaDeConfiguracao titulo="Moeda">
@@ -3605,17 +3614,21 @@ const Secao = ({
     titulo,
     descricao,
     cartao = true,
+    container = false,
     classeDoCartao,
     children,
 }: {
     titulo: string;
     descricao?: string;
     cartao?: boolean;
+    /** A seção inteira, com o título, no container da ficha (`CONTAINER_DA_FICHA`, 20/12/2026). */
+    container?: boolean;
     /** Ajuste do cartão desta seção; hoje só o Mapa, que abre mão do padding quando o quadro o preenche (EVT-203). */
     classeDoCartao?: string;
     children: ReactNode;
 }) => (
-    <section className="flex flex-col gap-3">
+    // No container, 20 px entre o título e a primeira linha. Era sempre `flex flex-col gap-3`.
+    <section className={cx("flex flex-col", container ? cx("gap-5", CONTAINER_DA_FICHA) : "gap-3")}>
         <div className="flex flex-col gap-0.5">
             <h2 className="text-lg font-semibold text-primary">{titulo}</h2>
             {descricao && <p className="max-w-[65ch] text-sm text-tertiary">{descricao}</p>}
@@ -3766,7 +3779,8 @@ const CampoLocal = ({
             onChange({ ...valor, apelido: novo && novo !== valor.nome ? novo : undefined });
             setRenomeando(null);
         };
-        const mapa = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${valor.nome}, ${valor.cidade}`)}`;
+        // O "Ver no mapa" saiu (ver embaixo); era o endereço dele:
+        // const mapa = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${valor.nome}, ${valor.cidade}`)}`;
         return (
             <div className="flex flex-col items-start gap-2">
                 {/* No bloco com fundo (20/12/2026, desfeito no mesmo dia) era `bg-secondary py-3 pr-2 pl-4`, sem contorno e
@@ -3810,9 +3824,12 @@ const CampoLocal = ({
                         }}
                     />
                 </div>
+                {/* O "Ver no mapa" (EVT-179), que abria o Google Maps numa aba nova, saiu em 20/12/2026 (pedido do Victor:
+                    "troque o 'Ver no mapa' por 'Adicionar mapa do lugar'"): embaixo do local fica só o "Adicionar mapa do
+                    lugar", e o produtor já sabe onde é o lugar que escolheu. Era:
                 <Button href={mapa} target="_blank" rel="noreferrer" size="sm" color="link-color" iconTrailing={LinkExternal01}>
                     Ver no mapa
-                </Button>
+                </Button> */}
             </div>
         );
     }

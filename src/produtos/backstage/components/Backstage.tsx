@@ -468,8 +468,8 @@ export function BackstageLayout({
                     {mobileChrome}
                     <div className="flex flex-col md:flex-row">
                         <RailDaOrganizacao activeProducer={activeProducer} />
-                        {/* 280: os 256 do card e os 24 de folga até o rail da organização, que ganhou fundo (BKS-135). Era 256. */}
-                        <RailDoEventoAnimado visivel={railDoEvento} folga={0} largura={280} render={(fantasma) => <RailMinimoDoEvento activeSection={fantasma ? undefined : activeSection} activeItem={fantasma ? undefined : activeItem} />} />
+                        {/* 268: os 256 do card e os 12 de folga até o card da organização, que ganhou fundo (BKS-135). Era 256. */}
+                        <RailDoEventoAnimado visivel={railDoEvento} folga={0} largura={268} render={(fantasma) => <RailMinimoDoEvento activeSection={fantasma ? undefined : activeSection} activeItem={fantasma ? undefined : activeItem} />} />
                         <div className="relative flex min-w-0 flex-1 flex-col md:pr-6 md:pl-6">
                             {/* Sino e Guia na linha do título, centrados nela: o título começa a 24 px do topo e tem 46 px de
                                 altura; os botões, 36 px (BKS-92). */}
@@ -1319,10 +1319,10 @@ const RailMinimoDoEvento = ({ activeSection, activeItem }: { activeSection?: Bac
         <aside
             aria-label="Evento"
             className={cx(
-                // 24 px do topo e do pé da tela, o mesmo respiro do topo das páginas (BKS-133). Desde 20/12/2026, também 24 px
-                // do rail da organização, que ganhou fundo (BKS-135): colados, os cantos do card viravam um entalhe no fundo
-                // do rail. Era colado ao rail (BKS-92), sem o `ml-6`.
-                "sticky top-6 my-6 ml-6 hidden h-[calc(100dvh-3rem)] w-64 shrink-0 flex-col md:flex",
+                // 24 px do topo e do pé da tela, o mesmo respiro do topo das páginas (BKS-133). Desde 20/12/2026, a 12 px do
+                // card da organização, que ganhou fundo (BKS-135), o vão entre os dois cards da Clássica. Era colado ao rail
+                // (BKS-92), sem o `ml-3`.
+                "sticky top-6 my-6 ml-3 hidden h-[calc(100dvh-3rem)] w-64 shrink-0 flex-col md:flex",
             )}
         >
             {/* Um card só, da altura do rail: o evento no alto e o menu embaixo (BKS-133). Só a capa encolhe com a
@@ -1636,14 +1636,22 @@ function useNavDaOrganizacao(freepass: boolean) {
 
 /**
  * Rail da organização da shell padrão (BKS-92): sem a logo; no alto, o avatar que abre o menu da
- * organização; os itens no centro da altura da tela. Com fundo próprio desde 20/12/2026 (BKS-135): branco a 5%
- * no escuro, o mesmo dos containers do Criar evento; até então, sem fundo, integrado à página.
+ * organização; os itens no centro da altura da tela. Com fundo próprio desde 20/12/2026 (BKS-135): um card branco a 5%
+ * no escuro, o mesmo dos containers do Criar evento, a 12 px da borda e a 24 px do topo e do pé, como o card do
+ * evento; até então, sem fundo, integrado à página.
  */
 const RailDaOrganizacao = ({ activeProducer }: { activeProducer?: string }) => {
     const nav = useNavDaOrganizacao(false);
     return (
-        // `alpha-black` é branco no tema escuro (o DS inverte); no claro, preto a 5%. Era sem o `bg-alpha-black/5`.
-        <aside aria-label="Menu da organização" className="sticky top-0 hidden h-dvh w-[100px] shrink-0 grid-rows-[1fr_auto_1fr] bg-alpha-black/5 px-2 py-6 md:grid">
+        // `alpha-black` é branco no tema escuro (o DS inverte); no claro, preto a 5%. No mesmo dia, de faixa da borda
+        // a card com respiro (pedido do Victor: "fundo do rail da organização é assim, com um padding", com o rail da
+        // Clássica de referência). Eram a faixa
+        // `sticky top-0 hidden h-dvh w-[100px] shrink-0 grid-rows-[1fr_auto_1fr] bg-alpha-black/5 px-2 py-6 md:grid`
+        // e, antes do fundo, a mesma sem o `bg-alpha-black/5`.
+        <aside
+            aria-label="Menu da organização"
+            className="sticky top-6 my-6 ml-3 hidden h-[calc(100dvh-3rem)] w-[100px] shrink-0 grid-rows-[1fr_auto_1fr] rounded-2xl bg-alpha-black/5 px-2 py-4 md:grid"
+        >
             <div className="self-start">
                 <MenuDaOrganizacao noRail />
             </div>

@@ -142,7 +142,7 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 - **EVT-176** Futebol (desde 14/12/2026, CEV-03 a CEV-07): ~~sem campo de nome; no lugar do título fica o confronto~~ o campo do nome recebe o confronto escrito (desde 17/12/2026 ele é editável, EVT-200), "Mandante x Visitante" e, com campeonato, "Mandante x Visitante - Campeonato" (antes dos times, "Escolha o time mandante e o visitante" em cinza). O cursor começa no time mandante. Os times se buscam: a lista abre a partir de 2 letras e mostra no máximo 10; sair do campo com texto que não virou time diz "Escolha um time da lista.". ~~A linha "Adicionar “…”" continua nos times (o protótipo só tem a própria organização e "A definir"; a especificação pede só a lista).~~ Desde 14/12/2026 os times são a lista do futebol brasileiro e não têm "Adicionar" (EVT-187). Sobre o evento tem só classificação e descrição (sem Vídeo); Venda, só limite e moeda (sem Política). Na edição, o nome só se remonta se trocar time ou campeonato. _(pages/CriarEvento.tsx, components/campo-opcao-da-organizacao.tsx)_
 - **EVT-177** **Fora de uso desde 17/12/2026** (EVT-204): o texto montado na página não entra mais em lugar nenhum, nem sem Claude. A função `montarDescricao` (com o `diaPorExtenso` que só ela usa) fica **comentada** no `pages/CriarEvento.tsx`, a pedido do Victor, enquanto ele não fecha a escolha entre a direção dele de 14/12 e a reunião de 16/12 (ver **Em aberto**). O que valia antes: ~~Show ou festa: a descrição chega escrita (desde 14/12/2026, CEV-32), montada com o que já foi preenchido assim que há nome~~ (desde 14/12/2026 nada se escreve sozinho, EVT-196) o texto montado com o que já foi preenchido é o que entra quando a pessoa envia o texto dela e não há Claude: "**Nome** acontece de 19 a 20 de dezembro, a partir das 22:00 no Local.", "Evento de Categoria com Gênero." e os títulos "Para quem é" (classificação), "Por que ir" (as tags do público) e "Como participar" ("Ingressos por esta página."). ~~A dica diz "Montado com o que você preencheu. Edite à vontade.". O rascunho acompanha o formulário até a pessoa escrever na descrição; dali em diante é dela. Na edição não há rascunho.~~ O texto da pessoa entra depois da abertura. ~~montada [...] assim que há nome~~ Desde 14/12/2026 o rascunho espera o nome e mais o local, a data ou a categoria, e entra pelas etapas do Backstage (EVT-190). Desde 14/12/2026 (EVT-194) quem escreve é o Claude; este texto montado vale só sem ele, e os títulos são `h2`, como no Backstage local. _(pages/CriarEvento.tsx)_
 - **EVT-178** **Limite por usuário** obrigatório na criação do show ou festa e do futebol (desde 14/12/2026, CEV-34; antes EVT-57): número maior que zero, com o apoio "Quantos itens uma pessoa pode comprar neste evento." (desde 14/12/2026 no ícone de ajuda do campo, com o placeholder "Defina um limite", EVT-183); vazio, "Defina o limite de itens por comprador.". "Mais opções" (desde 14/12/2026 um botão grudado no campo, como na especificação) abre no lugar os limites por tipo de ingresso (Inteira, Meia-entrada, Gratuidade e, no futebol, Sócio-torcedor), opcionais: vazio segue o limite por usuário. Grava `evento.limites` (`geral` e `porCategoria`), os mesmos de Itens › Configurações de ingressos (ITM-67). A moeda se chama "Real brasileiro (R$)". _(pages/CriarEvento.tsx, data/opcoes-evento.ts)_
-- **EVT-179** Local (desde 14/12/2026, CEV-25 a CEV-27): a busca começa com 3 letras ("Digite ao menos 3 letras." antes disso). Escolhido, o local vira um cartão com o nome (cortado em 30 letras, inteiro no title), a cidade, **Renomear** (troca o nome no lugar; vazio ou igual volta ao da busca) e o X, que volta à busca com o cursor nela. Embaixo, "Ver no mapa" abre o Google Maps numa aba nova, buscando "nome, cidade". Sair da busca com texto que não virou local limpa o campo. O nome renomeado é o que fica gravado em `evento.local`. _(pages/CriarEvento.tsx, data/opcoes-evento.ts)_
+- **EVT-179** Local (desde 14/12/2026, CEV-25 a CEV-27): a busca começa com 3 letras ("Digite ao menos 3 letras." antes disso). Escolhido, o local vira um cartão com o nome (cortado em 30 letras, inteiro no title), a cidade, **Renomear** (troca o nome no lugar; vazio ou igual volta ao da busca) e o X, que volta à busca com o cursor nela. ~~Embaixo, "Ver no mapa" abre o Google Maps numa aba nova, buscando "nome, cidade".~~ (saiu em 20/12/2026: embaixo do local fica só o "Adicionar mapa do lugar", EVT-222) Sair da busca com texto que não virou local limpa o campo. O nome renomeado é o que fica gravado em `evento.local`. _(pages/CriarEvento.tsx, data/opcoes-evento.ts)_
 - **EVT-180** Show ou festa: o campo Tags (EVT-127) se divide em dois (desde 14/12/2026, CEV-30): **Gênero musical (Opcional)**, ~~uma escolha só (escolher outro troca), que só aparece nas categorias de música (CAT-18) ou sem categoria~~ vários, em qualquer categoria (desde 14/12/2026, EVT-189), e **O que o público vai viver (Opcional)**, com ocasião, sazonais e comodidades, várias. ~~A leitura automática (EVT-128) sugere no máximo um gênero, e só com o campo de gênero vazio.~~ A leitura automática segue EVT-189. As duas listas gravam em `evento.tags`. _(pages/CriarEvento.tsx)_
 - **EVT-181** Data ou hora de início que já passou (desde 14/12/2026, CEV-16): "A data de início já passou." ou "O horário de início já passou.". Na edição só conta se a pessoa mexeu no início: evento antigo não fica preso à própria data. _(pages/CriarEvento.tsx)_
 - **EVT-182** Cabeçalho compacto na criação (desde 14/12/2026, pedido do Victor com os prints da especificação CEV): o título de verdade da página é o nome do evento (EVT-87), então o título da tela ("Criar evento de futebol", "Criar show ou festa") é menor: "← Eventos" é o voltar sm, na linha do sino e do Guia, e o título vem colado embaixo, em 24 px em qualquer largura. É uma exceção a BKS-101 e BKS-102 (`backstage/rules.md`). A edição (Informações do evento) segue o cabeçalho padrão. _(pages/CriarEvento.tsx, ../components/cabecalho-da-pagina.tsx `compacto`)_ O nome do evento (e o confronto do futebol) sobe na mesma medida: 24 px no celular, 36 px a partir de md e 48 px a partir de lg, na criação e na edição.
@@ -480,7 +480,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       Quando; os times, o campeonato e o programa ficam em cima, como antes. No esportivo, a modalidade e o
       programa em cima, e a ficha igual à do entretenimento. Entre os blocos, `gap-6` (era `gap-8`).
     - **Onde**: a busca na largura da linha; escolhido, o local com o nome, a cidade, Renomear e o X para trocar,
-      e "Ver no mapa" embaixo (EVT-179). ~~O Código SEFAZ vem **embaixo do local**, da largura do código (EVT-202):
+      ~~e "Ver no mapa" embaixo (EVT-179)~~ (sem o "Ver no mapa" desde 20/12/2026). ~~O Código SEFAZ vem **embaixo do local**, da largura do código (EVT-202):
       ao lado ele espremia o endereço e pedia um ajuste de altura para os rótulos se alinharem.~~ O Código SEFAZ
       voltou para **o lado do local** no mesmo dia (pedido do Victor: "gostava no estilo anterior, em que o código
       SEFAZ ficava do lado do campo"): a partir do `md` ele é uma terceira coluna da linha, com o rótulo na altura
@@ -701,7 +701,9 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
           times, EVT-176). Volta para onde EVT-198 o pôs; tinha descido para a Venda em EVT-215. Aberto, é uma linha
           da ficha com o ícone ao lado, e a ajuda do campo vai para o rótulo da linha (pedido do Victor: "não segue o
           mesmo padrão dos outros labels com ícone do lado").
-        - "+ Mapa do lugar" dentro do Onde, 16 px embaixo do local. Aberto, o bloco toma o lugar do "+": o rótulo do
+        - "+ Adicionar mapa do lugar" dentro do Onde, 16 px embaixo do local (era "+ Mapa do lugar", com o
+          `aria-label` "Adicionar o mapa do lugar"; o texto passou a dizer a ação em 20/12/2026, pedido do Victor: "troque o
+          'Ver no mapa' por 'Adicionar mapa do lugar'", e o "Ver no mapa" do local saiu). Aberto, o bloco toma o lugar do "+": o rótulo do
           campo, sem ícone ("não precisa do ícone ao lado do label"), o quadro do mapa e, embaixo, "Remover mapa do
           lugar", que fecha o bloco, desfaz a escolha e devolve o foco ao "+". Com imagem enviada ele pergunta antes,
           com os textos do lixo do quadro ("Remover mapa?", EVT-141), ~~e o lixo do quadro sai: seriam dois "Remover
@@ -749,15 +751,19 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     - ~~**Sem ícones na margem; o Onde e o Quando viram blocos com fundo**~~ (20/12/2026, com a ficha do Luma de
       referência; desfeito no mesmo dia, pedido do Victor: "volte os campos ao que eram, a faixa etária tá cortada").
       A ficha voltou ao desenho de antes; o dos blocos ficou comentado no código (ver Em aberto).
-    - **O Onde e o Quando num container só** (no mesmo dia, pedido do Victor: "estou sentindo falta é o agrupamento
-      dos campos em containers, então onde e quando pode ficar em um container, mas o background pode ser um branco
-      com 5% de opacidade"). Quando e onde o evento acontece é uma pergunta só. O container tem a largura da coluna
-      (42rem), alinhado ao nome do evento, com 20 px de respiro (16 no celular) e cantos de 16 px; dentro dele as
-      linhas são as de sempre, com o ícone na margem, o local, o mapa do lugar, o código SEFAZ ao lado, o Início, o Fim
-      e o "Dividir em sessões". Fundo branco a 5% no escuro (`bg-alpha-black/5`: o DS inverte o `alpha-black` no tema
-      escuro) e preto a 5% no claro; translúcido, a textura do topo passa por ele. Vale na criação e na edição. As
-      outras seções (Sobre o evento, Venda) seguem soltas na página.
-      _(pages/CriarEvento.tsx)_
+    - **A ficha em containers** (no mesmo dia, pedido do Victor: "estou sentindo falta é o agrupamento dos campos em
+      containers, então onde e quando pode ficar em um container, mas o background pode ser um branco com 5% de
+      opacidade", e depois: "Sobre o evento, Venda e Configurações também tem que ter o fundo"). Quatro containers,
+      com 32 px entre um e outro (antes, 48 px entre as seções soltas):
+        - o Onde e o Quando juntos, sem título: quando e onde o evento acontece é uma pergunta só;
+        - Sobre o evento, Venda e Configurações avançadas, cada um com o título dentro, 20 px acima da primeira linha.
+          O título das Configurações é o gatilho do accordion, por isso os títulos moram dentro.
+      Cada container tem a largura da coluna (42rem), alinhado ao nome do evento, com 20 px de respiro (16 no celular)
+      e cantos de 16 px; dentro, as linhas são as de sempre, com o ícone na margem. Fundo branco a 5% no escuro
+      (`bg-alpha-black/5`: o DS inverte o `alpha-black` no tema escuro) e preto a 5% no claro; translúcido, a textura do
+      topo passa por ele. Vale na criação e na edição. Com o respiro do container, a idade escolhida não encosta mais
+      na margem.
+      _(pages/CriarEvento.tsx, `CONTAINER_DA_FICHA`, `Secao`; components/configuracoes-avancadas-do-evento.tsx)_
     - Fontes: NN/g (simplificar a entrada, reduzir a carga cognitiva), Baymard (largura do campo na medida da
       resposta), `research/2026-11-08-accordion-em-formularios.md` (accordion só para o opcional).
       _(pages/CriarEvento.tsx, components/escolhas-da-ficha.tsx, components/classificacao-indicativa.tsx,

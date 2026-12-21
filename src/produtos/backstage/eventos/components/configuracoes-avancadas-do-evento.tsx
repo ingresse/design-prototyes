@@ -183,7 +183,16 @@ export function LinhasDasAvancadas({
  * o último da tela e o que ele abre nasce abaixo da dobra, então sem a rolagem o clique parece não ter feito
  * nada. Fechar não rola. Com "reduzir movimento", a rolagem é instantânea, como a altura.
  */
-export function AccordionDasAvancadas({ semCaixa = false, ...props }: Parameters<typeof LinhasDasAvancadas>[0] & { semCaixa?: boolean }) {
+/*
+ * `container` (20/12/2026, pedido do Victor: "Sobre o evento, Venda e Configurações também tem que ter o fundo"): sem a
+ * caixa de antes, mas com o fundo do container da ficha do Criar evento (`CONTAINER_DA_FICHA`: cantos de 16 px, branco
+ * a 5% no escuro, preto a 5% no claro), e o título e as linhas com o mesmo respiro dele, 16 px (20 no desktop).
+ */
+export function AccordionDasAvancadas({
+    semCaixa = false,
+    container = false,
+    ...props
+}: Parameters<typeof LinhasDasAvancadas>[0] & { semCaixa?: boolean; container?: boolean }) {
     const caixa = useRef<HTMLElement>(null);
 
     const aoClicar = (e: MouseEvent<HTMLElement>) => {
@@ -200,7 +209,11 @@ export function AccordionDasAvancadas({ semCaixa = false, ...props }: Parameters
     return (
         // `scroll-mb-24`: a barra fixa de ações não cobre o fim do bloco quando a página rola até ele.
         // Sem caixa na criação desde EVT-222: as seções de lá não têm cartão, e um só no fim parecia rodapé.
-        <section ref={caixa} onClick={aoClicar} className={cx("scroll-mb-24", !semCaixa && "rounded-2xl bg-primary ring-1 ring-secondary")}>
+        <section
+            ref={caixa}
+            onClick={aoClicar}
+            className={cx("scroll-mb-24", !semCaixa && "rounded-2xl bg-primary ring-1 ring-secondary", semCaixa && container && "rounded-2xl bg-alpha-black/5")}
+        >
             <Accordion>
                 {/* O gatilho do Accordion tem 16 px de recuo: com 4 px (8 px no desktop) a mais, o título alinha
                     com o das outras seções. */}
@@ -213,6 +226,11 @@ export function AccordionDasAvancadas({ semCaixa = false, ...props }: Parameters
                         semCaixa
                             ? "rounded-none bg-transparent [&>button]:px-0 [&>button]:hover:bg-transparent [&_[role=region]]:border-t-0 [&_[role=region]]:bg-transparent [&_[role=region]]:px-0"
                             : "bg-primary",
+                        // No container, o gatilho e o painel voltam a ter recuo: 12 px do gatilho e 4 do título dão os 16 px do
+                        // container (20 no desktop), e o painel fecha com o mesmo respiro embaixo.
+                        semCaixa &&
+                            container &&
+                            "rounded-2xl [&_[role=region]]:px-4 [&_[role=region]]:pb-4 md:[&_[role=region]]:px-5 md:[&_[role=region]]:pb-5 [&>button]:px-4 md:[&>button]:px-5 md:[&>button]:py-4",
                     )}
                     // Com a linha que diz por que estão fechadas (critique de 20/12/2026, UI-FRM-006): o opcional e raro
                     // recolhido diz que já vem preenchido. Era só o título.
