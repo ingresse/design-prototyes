@@ -9,6 +9,8 @@ import {
     NumberField as AriaNumberField,
     Radio as AriaRadio,
     RadioGroup as AriaRadioGroup,
+    ToggleButton as AriaToggleButton,
+    ToggleButtonGroup as AriaToggleButtonGroup,
 } from "react-aria-components";
 import { HintText } from "@/components/base/input/hint-text";
 import { Label } from "@/components/base/input/label";
@@ -127,6 +129,56 @@ export function PilulasDeEscolha({
 }
 
 /**
+ * As pílulas de escolha única para pergunta opcional: um toque escolhe, outro toque na escolhida desmarca (21/12/2026,
+ * critique com o Wander: em branco é o mesmo que não informar, então tem de dar para voltar ao branco). É o
+ * ToggleButtonGroup do React Aria em seleção única, que deixa o grupo vazio; o rádio não deixa desmarcar.
+ */
+export function PilulasDeUma({
+    rotulo,
+    rotuladoPor,
+    opcoes,
+    valor,
+    onChange,
+    isInvalid = false,
+}: {
+    rotulo?: string;
+    rotuladoPor?: string;
+    opcoes: { id: string; label: string }[];
+    valor: string;
+    onChange: (v: string) => void;
+    isInvalid?: boolean;
+}) {
+    return (
+        <AriaToggleButtonGroup
+            aria-label={rotuladoPor ? undefined : rotulo}
+            aria-labelledby={rotuladoPor}
+            selectionMode="single"
+            selectedKeys={valor ? [valor] : []}
+            onSelectionChange={(k) => onChange(String([...k][0] ?? ""))}
+            className="flex flex-wrap gap-2"
+        >
+            {opcoes.map((o) => (
+                <AriaToggleButton
+                    key={o.id}
+                    id={o.id}
+                    className={({ isSelected, isFocusVisible, isHovered }) =>
+                        cx(
+                            "flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold whitespace-nowrap ring-inset transition duration-100 ease-linear",
+                            isSelected
+                                ? cx("bg-brand-solid text-white ring-1 ring-brand-solid", isHovered && "bg-brand-solid_hover ring-brand-solid_hover")
+                                : cx("text-secondary ring-1", isInvalid ? "ring-error" : "ring-primary", isHovered && "bg-primary_hover"),
+                            isFocusVisible && "outline-2 outline-offset-2 outline-focus-ring",
+                        )
+                    }
+                >
+                    {o.label}
+                </AriaToggleButton>
+            ))}
+        </AriaToggleButtonGroup>
+    );
+}
+
+/**
  * As mesmas pílulas, marcando até `maximo` (a categoria, até duas: 20/12/2026, pedido do Victor: "em Categoria, remova
  * o categoria secundária, permita selecionar até duas"). Antes era uma principal nas pílulas e a secundária num campo
  * à parte, atrás de um "+".
@@ -145,7 +197,10 @@ export function PilulasDeVarias({
     isInvalid = false,
 }: {
     rotulo: string;
-    /** `sazonal`: a data do ano, com cor própria enquanto não está marcada (21/12/2026, Design Weekly). */
+    /** `sazonal`: a data do ano, com cor própria enquanto não está marcada (21/12/2026, Design Weekly). Na cor da
+     *  marca desde o critique do mesmo dia (Wander: "podia ser a cor da marca nesses especiais"); era fúcsia. A marca
+     *  no Backstage é neutra (BKS-123), então o destaque é o contorno e o texto de marca, não um fundo: o fundo de marca
+     *  claro vira cinza no escuro e a pílula parecia desabilitada. */
     opcoes: { id: string; label: string; icon?: FC<{ className?: string }>; sazonal?: boolean }[];
     valor: string[];
     onChange: (v: string[]) => void;
@@ -173,9 +228,14 @@ export function PilulasDeVarias({
                         cx(
                             "flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold whitespace-nowrap ring-inset transition duration-100 ease-linear data-disabled:cursor-not-allowed",
                             isSelected
-                                ? cx("bg-brand-solid text-white ring-1 ring-brand-solid", isHovered && "bg-brand-solid_hover ring-brand-solid_hover")
+                                ? // A segunda marcada (a secundária) um pouco mais clara: a principal se vê sem ler (21/12/2026, critique
+                                  // do Wander: "a cor principal fica 100%, a cor secundária ficar tipo 80"). Eram as duas iguais.
+                                  valor.indexOf(o.id) > 0
+                                    ? cx("bg-brand-solid/80 text-white ring-1 ring-transparent", isHovered && "bg-brand-solid_hover/80")
+                                    : cx("bg-brand-solid text-white ring-1 ring-brand-solid", isHovered && "bg-brand-solid_hover ring-brand-solid_hover")
                                 : o.sazonal
-                                  ? cx("bg-utility-fuchsia-50 text-utility-fuchsia-700 ring-1", isInvalid ? "ring-error" : "ring-utility-fuchsia-200", isHovered && "bg-utility-fuchsia-100")
+                                  ? // Era `bg-utility-fuchsia-50 text-utility-fuchsia-700`, anel `ring-utility-fuchsia-200` e `hover:bg-utility-fuchsia-100`.
+                                    cx("text-primary ring-1", isInvalid ? "ring-error" : "ring-brand", isHovered && "bg-primary_hover")
                                   : cx("text-secondary ring-1", isInvalid ? "ring-error" : "ring-primary", isHovered && "bg-primary_hover"),
                             // Só a que sobrou de fora quando o máximo foi atingido; o grupo bloqueado inteiro já esmaece acima.
                             semClique && !isDisabled && "opacity-50",
@@ -185,7 +245,7 @@ export function PilulasDeVarias({
                 >
                     {({ isSelected }) => (
                         <>
-                            {o.icon && <o.icon aria-hidden="true" className={cx("size-4 shrink-0", isSelected ? "text-current" : o.sazonal ? "text-utility-fuchsia-500" : "text-fg-quaternary")} />}
+                            {o.icon && <o.icon aria-hidden="true" className={cx("size-4 shrink-0", isSelected ? "text-current" : o.sazonal ? "text-fg-primary" : "text-fg-quaternary")} />}
                             {o.label}
                         </>
                     )}

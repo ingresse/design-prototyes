@@ -63,8 +63,12 @@ export interface RegraNoFormulario {
 }
 
 const HORARIO_PADRAO = { inicio: "10:00", fim: "18:00" };
-const semanaCom = (horario: { inicio: string; fim: string }): SemanaDaAgenda =>
+// Exportada desde 21/12/2026: o Criar evento abre a semana com o horário de cima ao dividir em sessões (critique do Wander).
+export const semanaCom = (horario: { inicio: string; fim: string }): SemanaDaAgenda =>
     Object.fromEntries(DIAS_DA_SEMANA.map((d) => [d.id, [{ id: `hor_inicial_${d.id}`, ...horario }]])) as unknown as SemanaDaAgenda;
+/** A semana ainda como nasceu (todo dia das 10:00 às 18:00): ninguém mexeu, então dá para trocar sem perder nada. */
+export const semanaIntocada = (s: SemanaDaAgenda) =>
+    DIAS_DA_SEMANA.every((d) => s[d.id].length === 1 && s[d.id][0].inicio === HORARIO_PADRAO.inicio && s[d.id][0].fim === HORARIO_PADRAO.fim);
 
 export const REGRA_INICIAL: RegraNoFormulario = {
     periodoInicio: "",
@@ -223,7 +227,8 @@ function HorariosDoDia({
 }) {
     const transicao = useTransicao();
     const set = (id: string, mudanca: Partial<HorarioDaRecorrencia>) => onChange(horarios.map((h) => (h.id === id ? { ...h, ...mudanca } : h)));
-    if (!horarios.length) return <span className="flex h-9 items-center text-sm text-tertiary">Fechado</span>;
+    // Era `<span className="flex h-9 items-center text-sm text-tertiary">Fechado</span>` (até o critique de 21/12/2026).
+    if (!horarios.length) return <DiaFechado />;
     return (
         <ul className="flex flex-col gap-2">
             <AnimatePresence initial={false}>
@@ -253,6 +258,33 @@ function HorariosDoDia({
     );
 }
 
+/**
+ * O dia fechado numa caixa do tamanho dos dois campos de hora, com o relógio, como um campo desabilitado (21/12/2026,
+ * critique do Wander: "parece que o fechado é título da coluna ali em cima e ele não é"; "podia ser dentro de uma
+ * caixinha igual ao outro, só que desabilitado, escrito fechado"). O vão do fim guarda o lugar do remover, como nas
+ * linhas abertas, para a caixa terminar onde termina o segundo campo.
+ */
+function DiaFechado() {
+    return (
+        <div className="flex items-center gap-2">
+            {/* A medida vem de uma cópia invisível da linha de horário (hora, "às", hora): a caixa cobre exatamente os dois
+                campos, no celular (que esticam) e no desktop (104 px cada). Antes ela esticava até o fim da coluna. */}
+            <span className="relative flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+                <span aria-hidden="true" className="invisible h-9 min-w-0 flex-1 sm:w-26 sm:flex-none" />
+                <span aria-hidden="true" className="invisible shrink-0 text-sm">
+                    às
+                </span>
+                <span aria-hidden="true" className="invisible h-9 min-w-0 flex-1 sm:w-26 sm:flex-none" />
+                <span className="absolute inset-0 flex items-center gap-1.5 rounded-lg bg-secondary px-3 text-sm text-tertiary ring-1 ring-secondary ring-inset select-none">
+                    <Clock aria-hidden="true" className="size-4 shrink-0 text-fg-quaternary" />
+                    Fechado
+                </span>
+            </span>
+            <span aria-hidden className="size-8 shrink-0" />
+        </div>
+    );
+}
+
 function AcoesDoDia({
     aberto,
     nome,
@@ -270,7 +302,7 @@ function AcoesDoDia({
     onAdicionar: () => void;
     onCopiar?: () => void;
     onRemover?: () => void;
-    /** No lugar de copiar, com mapa de lugar marcado: os setores à venda no dia (21/12/2026). */
+    /** Com mapa de lugar marcado: os setores à venda no dia (21/12/2026). Junto do copiar desde o critique do mesmo dia. */
     onMapa?: () => void;
     setoresBloqueados?: number;
     className?: string;
@@ -284,7 +316,10 @@ function AcoesDoDia({
                 O dia com setor bloqueado fica com o botão marcado. */}
             {/* Com um ponto no canto quando o dia tem bloqueio (21/12/2026, Design Weekly, Victor: "eu não tenho aviso que eu
                 editei aqui"). Antes, só o botão secundário marcava o dia. */}
-            {aberto && onMapa ? (
+            {/* O copiar volta para o lado do mapa (21/12/2026, critique do Wander: "é legal que tá o copiar aí já. Aí faltou o
+                mapa"): os dois servem a coisas diferentes, os horários e os setores. Era um ternário, mapa ou copiar. */}
+            {aberto && onCopiar && <ButtonUtility size="sm" color="tertiary" icon={Copy01} tooltip="Copiar para os outros dias abertos" onClick={onCopiar} />}
+            {aberto && onMapa && (
                 <span className="relative inline-flex">
                     <ButtonUtility
                         size="sm"
@@ -295,8 +330,6 @@ function AcoesDoDia({
                     />
                     {setoresBloqueados > 0 && <span aria-hidden="true" className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-fg-primary ring-[1.5px] ring-bg-primary" />}
                 </span>
-            ) : (
-                aberto && onCopiar && <ButtonUtility size="sm" color="tertiary" icon={Copy01} tooltip="Copiar para os outros dias abertos" onClick={onCopiar} />
             )}
             {onRemover && <ButtonUtility size="sm" color="tertiary" icon={Trash01} tooltip="Tirar esta data" onClick={onRemover} />}
         </div>
@@ -615,7 +648,8 @@ export function CampoRecorrencia({
                                     {aberto ? (
                                         <HorariosDoDia horarios={horarios} nome={d.longo} invalido={invalido} onChange={(h) => setDia(d.id, h)} />
                                     ) : (
-                                        <span className="flex h-9 items-center text-sm text-tertiary">Fechado</span>
+                                        // Era `<span className="flex h-9 items-center text-sm text-tertiary">Fechado</span>`.
+                                        <DiaFechado />
                                     )}
                                     {invalido ? <p className="text-sm text-error-primary contain-inline-size">{erro?.texto}</p> : apoioDoDia(horarios) && <p className="text-sm text-tertiary">{apoioDoDia(horarios)}</p>}
                                 </div>

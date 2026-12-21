@@ -1,0 +1,55 @@
+/*
+ * Os três pontos que grudam e soltam enquanto giram (21/12/2026, critique do Wander, com a referência do Pinterest do
+ * Victor: um anel de bolhas que se fundem e se separam). Os três pontos são os da marca: três pessoas, conexão e
+ * movimento. Todos giram no mesmo compasso, com a fase um pouco atrasada um do outro: nas pontas da curva, devagar,
+ * ficam perto e o filtro os funde; no meio, rápido, se afastam e se soltam. O menor cresce quando os outros encolhem.
+ */
+.pontos-que-grudam .ponto {
+    transform-origin: 12px 12px;
+    transform-box: view-box;
+    animation: pontos-que-grudam-giro 1.6s cubic-bezier(0.7, 0, 0.3, 1) infinite;
+}
+.pontos-que-grudam .ponto:nth-of-type(2) {
+    animation-delay: -0.14s;
+}
+.pontos-que-grudam .ponto:nth-of-type(3) {
+    animation-delay: -0.28s;
+}
+.pontos-que-grudam .ponto circle {
+    transform-origin: center;
+    transform-box: fill-box;
+    animation: pontos-que-grudam-pulso 1.6s ease-in-out infinite;
+}
+.pontos-que-grudam .ponto:nth-of-type(3) circle {
+    animation-name: pontos-que-grudam-pulso-inverso;
+}
+@keyframes pontos-que-grudam-giro {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@keyframes pontos-que-grudam-pulso {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(0.75);
+    }
+}
+@keyframes pontos-que-grudam-pulso-inverso {
+    0%,
+    100% {
+        transform: scale(0.8);
+    }
+    50% {
+        transform: scale(1.25);
+    }
+}
+/* Movimento reduzido: os três parados, encostados, como no símbolo. */
+@media (prefers-reduced-motion: reduce) {
+    .pontos-que-grudam .ponto,
+    .pontos-que-grudam .ponto circle {
+        animation: none;
+    }
+}

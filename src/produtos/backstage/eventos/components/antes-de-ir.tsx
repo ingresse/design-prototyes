@@ -20,16 +20,19 @@ import {
     respondida,
     rotuloDaPergunta,
 } from "../data/antes-de-ir";
-import { PilulasDeEscolha, PilulasDeVarias } from "./escolhas-da-ficha";
+import { PilulasDeUma, PilulasDeVarias } from "./escolhas-da-ficha";
 import { Surgir } from "./movimento";
 
 /*
- * As perguntas do "Antes de ir" (EVT-223) nas pílulas da ficha: uma resposta é um toque, e a última pílula de cada
- * pergunta é o "Não informar". O que a opção pede a mais (a hora, o perfil, o texto) desliza embaixo dela. A hora dos
- * portões é o campo de hora direto, com o "Não informar" ao lado: um horário é a própria resposta.
+ * As perguntas do "Antes de ir" (EVT-223) nas pílulas da ficha: uma resposta é um toque. O que a opção pede a mais (o
+ * texto dos "Outros") desliza embaixo dela. A hora e o contato são o próprio campo, com as opções ao lado.
+ *
+ * Opcionais desde o critique de 21/12/2026 com o Wander ("deixar em branco e não informar é a mesma coisa"): saiu a
+ * pílula "Não informar" e o erro de pergunta sem resposta. Escolha única desmarca com outro toque (`PilulasDeUma`). Só
+ * erra o que foi começado e está errado. Uma resposta antiga com "Não informar" aparece em branco.
  */
 
-const ESCAPE = { id: NAO_INFORMAR, label: "Não informar" };
+// const ESCAPE = { id: NAO_INFORMAR, label: "Não informar" };  (a última pílula de cada pergunta, até 21/12/2026)
 
 const ERRO_DO_DETALHE: Record<DetalheDaOpcao, string> = {
     hora: "Use o formato 00:00.",
@@ -38,7 +41,7 @@ const ERRO_DO_DETALHE: Record<DetalheDaOpcao, string> = {
     texto: "Escreva o que é.",
 };
 
-const FALTA_NO_CAMPO = { hora: "Informe o horário", contato: "Informe um contato" } as const;
+// const FALTA_NO_CAMPO = { hora: "Informe o horário", contato: "Informe um contato" } as const;  (até as perguntas ficarem opcionais)
 
 export function RespostaDaPergunta({
     pergunta: p,
@@ -46,24 +49,26 @@ export function RespostaDaPergunta({
     ctx,
     onChange,
     mostrarErro,
+    rotuladoPor,
 }: {
     pergunta: PerguntaAntesDeIr;
     resposta: RespostaAntesDeIr | undefined;
     ctx: ContextoAntesDeIr;
     onChange: (r: RespostaAntesDeIr) => void;
     mostrarErro: boolean;
+    /** O id do rótulo visível da linha, quando há. */
+    rotuladoPor?: string;
 }) {
     const opcoes = p.opcoes(ctx);
     const rotulo = rotuloDaPergunta(p, ctx);
-    const marcadas = resposta?.opcoes ?? [];
+    const marcadas = (resposta?.opcoes ?? []).filter((id) => id !== NAO_INFORMAR);
     const comDetalhe = opcaoComDetalhe(p, resposta, ctx);
     const ok = respondida(p, resposta, ctx);
-    // Sem nada escolhido, o erro é das pílulas; escolhida a opção, o que falta é o detalhe dela.
-    const semEscolha = mostrarErro && !ok && !marcadas.some((id) => id === NAO_INFORMAR || opcoes.some((o) => o.id === id));
-    const detalheErrado = mostrarErro && !ok && !semEscolha && !!comDetalhe?.detalhe;
+    // Em branco não é erro; escolhida a opção, o que pode faltar é o detalhe dela.
+    const detalheErrado = mostrarErro && !ok && marcadas.length > 0 && !!comDetalhe?.detalhe;
 
-    // A resposta é o campo; as opções (o "O fim" do limite) e o "Não informar" ficam ao lado. Escrever responde, tocar numa
-    // pílula limpa o campo (21/12/2026, no lugar da pílula "Um horário" que abria o campo embaixo).
+    // A resposta é o campo; as opções (o "O fim" do limite) ficam ao lado. Escrever responde, tocar numa pílula limpa o
+    // campo, e outro toque nela volta ao branco.
     if (p.campo) {
         const tipo = p.campo;
         const doCampo = marcadas[0] === DO_CAMPO;
@@ -81,97 +86,58 @@ export function RespostaDaPergunta({
                             valor={valor}
                             onChange={responder}
                             perto={p.perto?.(ctx)}
-                            isInvalid={semEscolha || campoErrado}
+                            isInvalid={campoErrado}
                             className="w-32"
                         />
                     ) : (
                         <div className="w-full sm:w-64">
-                            <Input
-                                aria-label={rotulo}
-                                placeholder="@perfil, e-mail ou WhatsApp"
-                                value={valor}
-                                onChange={responder}
-                                isInvalid={semEscolha || campoErrado}
-                            />
+                            <Input aria-label={rotulo} placeholder="@perfil, e-mail ou WhatsApp" value={valor} onChange={responder} isInvalid={campoErrado} />
                         </div>
                     )}
-                    <PilulasDeEscolha
-                        rotulo={`${rotulo}: outras respostas`}
-                        opcoes={[...opcoes, ESCAPE]}
-                        valor={doCampo ? "" : (marcadas[0] ?? "")}
-                        onChange={(id) => onChange({ opcoes: [id] })}
-                        isInvalid={semEscolha}
-                    />
+                    {opcoes.length > 0 && (
+                        <PilulasDeVarias
+                            rotulo={`${rotulo}: outra resposta`}
+                            opcoes={opcoes}
+                            valor={doCampo ? [] : marcadas}
+                            maximo={opcoes.length}
+                            onChange={(ids) => {
+                                const nova = ids.find((id) => !marcadas.includes(id));
+                                onChange({ opcoes: nova ? [nova] : [] });
+                            }}
+                        />
+                    )}
                 </div>
-                {semEscolha ? (
-                    <p className="text-sm text-error-primary">
-                        {FALTA_NO_CAMPO[tipo]}
-                        {opcoes.length ? " ou escolha uma opção." : " ou escolha não informar."}
-                    </p>
-                ) : campoErrado ? (
-                    <p className="text-sm text-error-primary">{ERRO_DO_DETALHE[tipo]}</p>
-                ) : reconhecido ? (
-                    <p className="text-sm text-tertiary">{reconhecido}</p>
-                ) : null}
+                {campoErrado ? <p className="text-sm text-error-primary">{ERRO_DO_DETALHE[tipo]}</p> : reconhecido ? <p className="text-sm text-tertiary">{reconhecido}</p> : null}
             </div>
         );
     }
 
-    /* Até 21/12/2026: a hora dos portões (`soHora`), com o "Não informar" ao lado. Virou o caso geral do `campo`.
-     *     if (p.soHora) {
-     *         const naoInformar = marcadas.includes(NAO_INFORMAR);
-     *         return (
-     *             <div className="flex flex-col gap-1.5">
-     *                 <div className="flex flex-wrap items-center gap-2">
-     *                     <SeletorDeHora
-     *                         label={p.rotulo}
-     *                         rotuloOculto
-     *                         valor={naoInformar ? "" : (resposta?.detalhe ?? "")}
-     *                         onChange={(v) => onChange(v ? { opcoes: ["horario"], detalhe: v } : { opcoes: [] })}
-     *                         isInvalid={semEscolha || (mostrarErro && !naoInformar && !!resposta?.detalhe && !detalheValido("hora", resposta.detalhe))}
-     *                         className="w-32"
-     *                     />
-     *                     <PilulasDeEscolha rotulo={`${p.rotulo}: não informar`} opcoes={[ESCAPE]} valor={naoInformar ? NAO_INFORMAR : ""} onChange={() => onChange({ opcoes: [NAO_INFORMAR] })} isInvalid={semEscolha} />
-     *                 </div>
-     *                 {semEscolha && <p className="text-sm text-error-primary">Informe o horário ou escolha não informar.</p>}
-     *             </div>
-     *         );
-     *     }
-     */
-
-    // Até 21/12/2026 a forma de acesso não tinha o "Não informar" (`semEscape`); ela saiu, e toda pergunta tem.
-    const comEscape = [...opcoes, ESCAPE];
     return (
         <div className="flex flex-col gap-3">
             {p.varias ? (
                 <PilulasDeVarias
                     rotulo={rotulo}
-                    opcoes={comEscape}
+                    opcoes={opcoes}
                     valor={marcadas}
-                    maximo={comEscape.length}
-                    // "Não informar" não divide lugar com uma resposta: marcar um tira o outro.
+                    maximo={opcoes.length}
                     onChange={(ids) => {
-                        const novo = ids.find((id) => !marcadas.includes(id));
-                        const proximas = novo === NAO_INFORMAR ? [NAO_INFORMAR] : ids.filter((id) => id !== NAO_INFORMAR);
-                        const detalheFica = proximas.some((id) => opcoes.find((o) => o.id === id)?.detalhe);
-                        onChange({ opcoes: proximas, detalhe: detalheFica ? resposta?.detalhe : undefined });
+                        const detalheFica = ids.some((id) => opcoes.find((o) => o.id === id)?.detalhe);
+                        onChange({ opcoes: ids, detalhe: detalheFica ? resposta?.detalhe : undefined });
                     }}
-                    isInvalid={semEscolha}
                 />
             ) : (
-                <PilulasDeEscolha
+                <PilulasDeUma
                     rotulo={rotulo}
-                    opcoes={comEscape}
+                    rotuladoPor={rotuladoPor}
+                    opcoes={opcoes}
                     valor={marcadas[0] ?? ""}
-                    // Trocar de opção zera o detalhe: a hora de uma não vira o perfil de outra.
-                    onChange={(id) => onChange({ opcoes: [id], detalhe: id === marcadas[0] ? resposta?.detalhe : undefined })}
-                    isInvalid={semEscolha}
+                    // Trocar de opção zera o detalhe: o de uma não vira o de outra.
+                    onChange={(id) => onChange({ opcoes: id ? [id] : [], detalhe: id && id === marcadas[0] ? resposta?.detalhe : undefined })}
                 />
             )}
-            {semEscolha && <p className="text-sm text-error-primary">Escolha uma opção ou não informar.</p>}
             <Surgir visivel={!!comDetalhe}>
                 {comDetalhe?.detalhe === "hora" ? (
-                    // O rótulo só para o leitor de tela: a linha já diz de que hora se trata ("Entrada permitida até").
+                    // O rótulo só para o leitor de tela: a linha já diz de que hora se trata.
                     <SeletorDeHora
                         label={comDetalhe.rotuloDoDetalhe ?? "Horário"}
                         rotuloOculto
@@ -199,6 +165,186 @@ export function RespostaDaPergunta({
         </div>
     );
 }
+
+/* A versão obrigatória, com o "Não informar" em toda pergunta (até o critique de 21/12/2026). Fica até a decisão fechar.
+ *
+ * /*
+ *  * As perguntas do "Antes de ir" (EVT-223) nas pílulas da ficha: uma resposta é um toque, e a última pílula de cada
+ *  * pergunta é o "Não informar". O que a opção pede a mais (a hora, o perfil, o texto) desliza embaixo dela. A hora dos
+ *  * portões é o campo de hora direto, com o "Não informar" ao lado: um horário é a própria resposta.
+ *  * /
+ *
+ * const ESCAPE = { id: NAO_INFORMAR, label: "Não informar" };
+ *
+ * const ERRO_DO_DETALHE: Record<DetalheDaOpcao, string> = {
+ *     hora: "Use o formato 00:00.",
+ *     // Até 21/12/2026, um por tipo: "Use um e-mail válido.", "Use o DDD e o número.", "Use o @ do perfil.".
+ *     contato: "Use o @ do perfil, um e-mail ou o WhatsApp com DDD.",
+ *     texto: "Escreva o que é.",
+ * };
+ *
+ * const FALTA_NO_CAMPO = { hora: "Informe o horário", contato: "Informe um contato" } as const;
+ *
+ * export function RespostaDaPergunta({
+ *     pergunta: p,
+ *     resposta,
+ *     ctx,
+ *     onChange,
+ *     mostrarErro,
+ * }: {
+ *     pergunta: PerguntaAntesDeIr;
+ *     resposta: RespostaAntesDeIr | undefined;
+ *     ctx: ContextoAntesDeIr;
+ *     onChange: (r: RespostaAntesDeIr) => void;
+ *     mostrarErro: boolean;
+ * }) {
+ *     const opcoes = p.opcoes(ctx);
+ *     const rotulo = rotuloDaPergunta(p, ctx);
+ *     const marcadas = resposta?.opcoes ?? [];
+ *     const comDetalhe = opcaoComDetalhe(p, resposta, ctx);
+ *     const ok = respondida(p, resposta, ctx);
+ *     // Sem nada escolhido, o erro é das pílulas; escolhida a opção, o que falta é o detalhe dela.
+ *     const semEscolha = mostrarErro && !ok && !marcadas.some((id) => id === NAO_INFORMAR || opcoes.some((o) => o.id === id));
+ *     const detalheErrado = mostrarErro && !ok && !semEscolha && !!comDetalhe?.detalhe;
+ *
+ *     // A resposta é o campo; as opções (o "O fim" do limite) e o "Não informar" ficam ao lado. Escrever responde, tocar numa
+ *     // pílula limpa o campo (21/12/2026, no lugar da pílula "Um horário" que abria o campo embaixo).
+ *     if (p.campo) {
+ *         const tipo = p.campo;
+ *         const doCampo = marcadas[0] === DO_CAMPO;
+ *         const valor = doCampo ? (resposta?.detalhe ?? "") : "";
+ *         const responder = (v: string) => onChange(v.trim() ? { opcoes: [DO_CAMPO], detalhe: v } : { opcoes: [] });
+ *         const campoErrado = mostrarErro && doCampo && !ok;
+ *         const reconhecido = tipo === "contato" && doCampo ? contatoReconhecido(valor) : null;
+ *         return (
+ *             <div className="flex flex-col gap-1.5">
+ *                 <div className="flex flex-wrap items-start gap-2">
+ *                     {tipo === "hora" ? (
+ *                         <SeletorDeHora
+ *                             label={rotulo}
+ *                             rotuloOculto
+ *                             valor={valor}
+ *                             onChange={responder}
+ *                             perto={p.perto?.(ctx)}
+ *                             isInvalid={semEscolha || campoErrado}
+ *                             className="w-32"
+ *                         />
+ *                     ) : (
+ *                         <div className="w-full sm:w-64">
+ *                             <Input
+ *                                 aria-label={rotulo}
+ *                                 placeholder="@perfil, e-mail ou WhatsApp"
+ *                                 value={valor}
+ *                                 onChange={responder}
+ *                                 isInvalid={semEscolha || campoErrado}
+ *                             />
+ *                         </div>
+ *                     )}
+ *                     <PilulasDeEscolha
+ *                         rotulo={`${rotulo}: outras respostas`}
+ *                         opcoes={[...opcoes, ESCAPE]}
+ *                         valor={doCampo ? "" : (marcadas[0] ?? "")}
+ *                         onChange={(id) => onChange({ opcoes: [id] })}
+ *                         isInvalid={semEscolha}
+ *                     />
+ *                 </div>
+ *                 {semEscolha ? (
+ *                     <p className="text-sm text-error-primary">
+ *                         {FALTA_NO_CAMPO[tipo]}
+ *                         {opcoes.length ? " ou escolha uma opção." : " ou escolha não informar."}
+ *                     </p>
+ *                 ) : campoErrado ? (
+ *                     <p className="text-sm text-error-primary">{ERRO_DO_DETALHE[tipo]}</p>
+ *                 ) : reconhecido ? (
+ *                     <p className="text-sm text-tertiary">{reconhecido}</p>
+ *                 ) : null}
+ *             </div>
+ *         );
+ *     }
+ *
+ *     /* Até 21/12/2026: a hora dos portões (`soHora`), com o "Não informar" ao lado. Virou o caso geral do `campo`.
+ *      *     if (p.soHora) {
+ *      *         const naoInformar = marcadas.includes(NAO_INFORMAR);
+ *      *         return (
+ *      *             <div className="flex flex-col gap-1.5">
+ *      *                 <div className="flex flex-wrap items-center gap-2">
+ *      *                     <SeletorDeHora
+ *      *                         label={p.rotulo}
+ *      *                         rotuloOculto
+ *      *                         valor={naoInformar ? "" : (resposta?.detalhe ?? "")}
+ *      *                         onChange={(v) => onChange(v ? { opcoes: ["horario"], detalhe: v } : { opcoes: [] })}
+ *      *                         isInvalid={semEscolha || (mostrarErro && !naoInformar && !!resposta?.detalhe && !detalheValido("hora", resposta.detalhe))}
+ *      *                         className="w-32"
+ *      *                     />
+ *      *                     <PilulasDeEscolha rotulo={`${p.rotulo}: não informar`} opcoes={[ESCAPE]} valor={naoInformar ? NAO_INFORMAR : ""} onChange={() => onChange({ opcoes: [NAO_INFORMAR] })} isInvalid={semEscolha} />
+ *      *                 </div>
+ *      *                 {semEscolha && <p className="text-sm text-error-primary">Informe o horário ou escolha não informar.</p>}
+ *      *             </div>
+ *      *         );
+ *      *     }
+ *      * /
+ *
+ *     // Até 21/12/2026 a forma de acesso não tinha o "Não informar" (`semEscape`); ela saiu, e toda pergunta tem.
+ *     const comEscape = [...opcoes, ESCAPE];
+ *     return (
+ *         <div className="flex flex-col gap-3">
+ *             {p.varias ? (
+ *                 <PilulasDeVarias
+ *                     rotulo={rotulo}
+ *                     opcoes={comEscape}
+ *                     valor={marcadas}
+ *                     maximo={comEscape.length}
+ *                     // "Não informar" não divide lugar com uma resposta: marcar um tira o outro.
+ *                     onChange={(ids) => {
+ *                         const novo = ids.find((id) => !marcadas.includes(id));
+ *                         const proximas = novo === NAO_INFORMAR ? [NAO_INFORMAR] : ids.filter((id) => id !== NAO_INFORMAR);
+ *                         const detalheFica = proximas.some((id) => opcoes.find((o) => o.id === id)?.detalhe);
+ *                         onChange({ opcoes: proximas, detalhe: detalheFica ? resposta?.detalhe : undefined });
+ *                     }}
+ *                     isInvalid={semEscolha}
+ *                 />
+ *             ) : (
+ *                 <PilulasDeEscolha
+ *                     rotulo={rotulo}
+ *                     opcoes={comEscape}
+ *                     valor={marcadas[0] ?? ""}
+ *                     // Trocar de opção zera o detalhe: a hora de uma não vira o perfil de outra.
+ *                     onChange={(id) => onChange({ opcoes: [id], detalhe: id === marcadas[0] ? resposta?.detalhe : undefined })}
+ *                     isInvalid={semEscolha}
+ *                 />
+ *             )}
+ *             {semEscolha && <p className="text-sm text-error-primary">Escolha uma opção ou não informar.</p>}
+ *             <Surgir visivel={!!comDetalhe}>
+ *                 {comDetalhe?.detalhe === "hora" ? (
+ *                     // O rótulo só para o leitor de tela: a linha já diz de que hora se trata ("Entrada permitida até").
+ *                     <SeletorDeHora
+ *                         label={comDetalhe.rotuloDoDetalhe ?? "Horário"}
+ *                         rotuloOculto
+ *                         valor={resposta?.detalhe ?? ""}
+ *                         onChange={(v) => onChange({ opcoes: marcadas, detalhe: v })}
+ *                         isInvalid={detalheErrado}
+ *                         hint={detalheErrado ? ERRO_DO_DETALHE.hora : undefined}
+ *                         className="w-40"
+ *                     />
+ *                 ) : comDetalhe ? (
+ *                     <div className="max-w-md">
+ *                         <Input
+ *                             label={comDetalhe.rotuloDoDetalhe ?? comDetalhe.label}
+ *                             placeholder={comDetalhe.placeholder}
+ *                             // Até 21/12/2026 o contato vinha por aqui, com "email" e "tel"; só sobrou o texto ("Outros" dos proibidos).
+ *                             type="text"
+ *                             value={resposta?.detalhe ?? ""}
+ *                             onChange={(v) => onChange({ opcoes: marcadas, detalhe: v })}
+ *                             isInvalid={detalheErrado}
+ *                             hint={detalheErrado ? ERRO_DO_DETALHE[comDetalhe.detalhe!] : undefined}
+ *                         />
+ *                     </div>
+ *                 ) : null}
+ *             </Surgir>
+ *         </div>
+ *     );
+ * }
+ */
 
 /* ---------------- o bloco na página do evento ---------------- */
 

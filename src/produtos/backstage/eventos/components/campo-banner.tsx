@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState, useSyncExternalStore, type SyntheticEvent } from "react";
-import { ChevronLeft, ChevronRight, Copy01, Crop01, ImageUp, Lock01, PlayCircle, Plus, Trash01, XClose } from "@untitledui/icons";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type SyntheticEvent } from "react";
+import { ChevronLeft, ChevronRight, Copy01, Crop01, Edit05, ImageUp, Lock01, PlayCircle, Plus, Trash01, XClose } from "@untitledui/icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Heading as AriaHeading } from "react-aria-components";
 import { centerCrop, makeAspectCrop, type PercentCrop } from "react-image-crop";
@@ -7,7 +7,9 @@ import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/mod
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { CloseButton } from "@/components/base/buttons/close-button";
+import { Input } from "@/components/base/input/input";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
+import { lerBanner } from "@/plataforma/categorias";
 import { CURVA, DURACAO, emSegundos } from "./movimento";
 // import { Surgir } from "@/components/foundations/transicao";
 import { Surgir } from "./movimento";
@@ -117,6 +119,11 @@ export interface BannerDoEvento {
     imagem: ImagemDoBanner;
     recorte: Recorte;
     video?: boolean;
+    /**
+     * O texto alternativo da peça, para quem usa leitor de tela (21/12/2026, critique do Wander: "precisa ter, que é
+     * o texto alternativo dessa imagem para acessibilidade"). A leitura da imagem preenche; a pessoa edita no clique.
+     */
+    alt?: string;
 }
 
 /** Até 8 peças na galeria, além da capa, como no Backstage local (EVT-191). */
@@ -196,6 +203,32 @@ export function CampoBanner({ capa, onCapa, galeria, onGaleria, validar, enderec
     const entradaDaCapa = useRef<HTMLInputElement>(null);
     const entradaDaGaleria = useRef<HTMLInputElement>(null);
     const trocando = useRef<number | undefined>(undefined);
+
+    // O texto alternativo de cada foto vem da leitura da imagem (a mesma ponte que lê a capa para as tags), uma vez
+    // por arquivo. Sem a ponte (na Vercel) a leitura volta vazia e a pessoa escreve. Vídeo não tem leitura.
+    const [lendoAlt, setLendoAlt] = useState<string[]>([]);
+    const pedidosDeAlt = useRef(new Set<string>());
+    const ultimo = useRef({ capa, galeria, onCapa, onGaleria });
+    ultimo.current = { capa, galeria, onCapa, onGaleria };
+    const guardarAlt = useCallback((url: string, alt: string) => {
+        const { capa: c, galeria: g, onCapa: setCapa, onGaleria: setGaleria } = ultimo.current;
+        if (c?.imagem.url === url) setCapa({ ...c, alt });
+        else if (g.some((p) => p.imagem.url === url)) setGaleria(g.map((p) => (p.imagem.url === url ? { ...p, alt } : p)));
+    }, []);
+    useEffect(() => {
+        for (const p of pecas) {
+            const url = p.imagem.url;
+            if (p.video || p.alt !== undefined || pedidosDeAlt.current.has(url)) continue;
+            pedidosDeAlt.current.add(url);
+            setLendoAlt((l) => [...l, url]);
+            void exportarRecorte(p.imagem, p.recorte)
+                .then(lerBanner, () => null)
+                .then((descricao) => {
+                    setLendoAlt((l) => l.filter((u) => u !== url));
+                    if (descricao) guardarAlt(url, descricao.trim());
+                });
+        }
+    }, [pecas, guardarAlt]);
 
     const irPara = (i: number) => {
         if (i === atual) return;
@@ -373,12 +406,18 @@ export function CampoBanner({ capa, onCapa, galeria, onGaleria, validar, enderec
                         <AreaDeEnvio compacto={compacto} onClique={() => entradaDaCapa.current?.click()} onSoltar={receberCapa} />
                     )}
                 </div>
-                {/* Uma linha: o nome do arquivo e as duas ações da peça que está no quadro. */}
+                {/* Uma linha: o texto alternativo e as duas ações da peça que está no quadro. Era o nome do arquivo
+                    (`<span … title={peca.imagem.nome}>{peca.imagem.nome}</span>`), que não diz nada a ninguém (21/12/2026,
+                    critique do Wander: "esse nome da imagem .webp aí é totalmente desnecessário"). */}
                 {peca && (
                     <div className="flex min-w-0 items-center gap-1">
-                        <span className="min-w-0 flex-1 truncate text-sm text-tertiary" title={peca.imagem.nome}>
-                            {peca.imagem.nome}
-                        </span>
+                        <TextoAlternativo
+                            key={peca.imagem.url}
+                            valor={peca.alt}
+                            lendo={lendoAlt.includes(peca.imagem.url)}
+                            video={!!peca.video}
+                            onChange={(alt) => guardarAlt(peca.imagem.url, alt)}
+                        />
                         <div className="flex shrink-0 items-center">
                             <ButtonUtility
                                 size="xs"
@@ -470,6 +509,56 @@ export function CampoBanner({ capa, onCapa, galeria, onGaleria, validar, enderec
                 onFechar={() => setRemoverCapa(false)}
             />
         </div>
+    );
+}
+
+/**
+ * O texto alternativo da peça no quadro: lido, com o lápis na frente; no clique vira campo (Enter ou sair grava, Esc
+ * desiste). Enquanto a leitura roda, diz isso; sem texto, convida a escrever.
+ */
+function TextoAlternativo({ valor, lendo, video, onChange }: { valor?: string; lendo: boolean; video: boolean; onChange: (alt: string) => void }) {
+    const [editando, setEditando] = useState(false);
+    const [rascunho, setRascunho] = useState(valor ?? "");
+    const rotulo = video ? "Descrição do vídeo" : "Descrição da imagem";
+    if (editando) {
+        const gravar = () => {
+            onChange(rascunho.trim());
+            setEditando(false);
+        };
+        return (
+            <Input
+                aria-label={rotulo}
+                placeholder={video ? "O que o vídeo mostra" : "O que a imagem mostra"}
+                size="sm"
+                autoFocus
+                value={rascunho}
+                onChange={setRascunho}
+                onBlur={gravar}
+                onKeyDown={(e) => {
+                    if (e.key === "Enter") gravar();
+                    if (e.key === "Escape") setEditando(false);
+                }}
+                className="min-w-0 flex-1"
+            />
+        );
+    }
+    return (
+        <button
+            type="button"
+            disabled={lendo}
+            onClick={() => {
+                setRascunho(valor ?? "");
+                setEditando(true);
+            }}
+            aria-label={valor ? `${rotulo}: ${valor}. Editar` : `Escrever a ${rotulo.toLowerCase()}`}
+            title={valor || undefined}
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md text-left text-sm text-tertiary transition duration-100 ease-linear outline-hidden hover:text-tertiary_hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-default"
+        >
+            <Edit05 aria-hidden="true" className="size-4 shrink-0 text-fg-quaternary" />
+            <span className={cx("min-w-0 truncate", !valor && "text-quaternary", lendo && "animate-pulse motion-reduce:animate-none")}>
+                {lendo ? "Descrevendo a imagem…" : valor || rotulo}
+            </span>
+        </button>
     );
 }
 

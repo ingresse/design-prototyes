@@ -130,7 +130,8 @@ que você precisa saber", com destaques no topo e itens por tema).
     o campo de hora direto; a lista abre perto do provável (os portões uma hora antes do início; o limite no início). No
     limite, "O fim" e "Não informar" são pílulas ao lado do campo: digitar a hora responde, tocar numa pílula limpa o
     campo. Sai a pílula "Um horário", que abria o campo embaixo.
-  - **Documento na entrada** fica como era: três pílulas e "Não informar".
+  - ~~**Documento na entrada** fica como era: três pílulas e "Não informar".~~ Uma opção só desde o critique do mesmo
+    dia (ver "Critique com o Wander").
   - **Menores só de 10 a 16**, com o rótulo da idade ("Menores de 14 anos"): "Entram com responsável" ou "Não entram".
     Abaixo da classificação, a criança pode entrar com os pais (Portaria MJSP 502/2021), e é o produtor quem decide. Em
     Livre e em 18 a lei já responde e a pergunta some: em Livre, menor de 10 só entra acompanhado (ECA, art. 75); em 18,
@@ -150,10 +151,11 @@ que você precisa saber", com destaques no topo e itens por tema).
     lista aberta perto do provável. Para o contato, sugeria escolher o canal e pré-preencher com o da conta; ficou o campo
     que reconhece o tipo, um passo a menos, porque o protótipo não tem o contato da conta.
   _(data/antes-de-ir.ts `campo`, `par`, `aplica`, `perto`, `lerContato`; components/antes-de-ir.tsx; pages/CriarEvento.tsx)_
-- **Obrigatório na criação.** "Criar evento" sem todas as respostas mostra o erro em cada pergunta que falta, e a
+- ~~**Obrigatório na criação.** "Criar evento" sem todas as respostas mostra o erro em cada pergunta que falta, e a
   pendência do rodapé diz "Faltam N respostas no Antes de ir", levando à primeira delas. "Não informar" conta como
-  resposta. Na edição, não trava o salvar: evento criado antes não tem as respostas.
-- **Contagem e prévia.** Ao lado do título, "Faltam N" (ou "Tudo respondido") e "Ver na página", que abre num
+  resposta. Na edição, não trava o salvar: evento criado antes não tem as respostas.~~ Opcional desde o critique do
+  mesmo dia (ver "Critique com o Wander").
+- **Contagem e prévia.** Ao lado do título, ~~"Faltam N" (ou "Tudo respondido") e~~ "Ver na página", que abre num
   slideout o bloco como a página mostraria: os destaques (portões, entrada até, término, classificação, acesso) e os
   itens por tema (Horários, Acesso e entrada, Público e meia-entrada, Regras do local, Políticas e contato), os itens
   proibidos em etiquetas. Os destaques ficam no cinza do DS, não escuros como no esboço.
@@ -184,11 +186,12 @@ Apresentação do Victor para Wander, Juliana e David. Transcrição: "Design We
   e o ponto sumia). Victor: "eu não tenho aviso que eu editei aqui". _(components/cronograma-de-sessoes.tsx,
   ../evento-recorrente/components/campo-recorrencia.tsx `AcoesDoDia`)_
 - **Qual é a categoria principal, e trocar sem desmarcar.** Com duas categorias, uma linha embaixo das pílulas diz
-  "Shows é a principal e vai no endereço do evento." com **Trocar a principal** (link com o ícone de troca), que inverte
+  "Shows é a principal e vai ~~no endereço~~ na URL do evento." com **Trocar a principal** (link com o ícone de troca), que inverte
   a ordem sem desmarcar nada. Wander: "a gente já perde a referência de qual é a primeira"; trocar pedia desmarcar e
   marcar de novo. A linha entra e sai deslizando. Com uma só, nada: ela é a principal. _(pages/CriarEvento.tsx)_
 - **Datas do ano como categoria.** Carnaval, Réveillon e Festa junina entram no fim das pílulas, com cor própria
-  (fúcsia da paleta utilitária: fundo, contorno, texto e ícone) enquanto não estão marcadas; marcadas, ficam como as
+  (~~fúcsia da paleta utilitária: fundo, contorno, texto e ícone~~ contorno da marca desde o critique do mesmo dia)
+  enquanto não estão marcadas; marcadas, ficam como as
   outras. Juliana: "o pessoal pediu para criar já a categoria de carnaval"; Wander: "elas deveriam ficar com uma
   corzinha diferente". Contam no limite de duas e podem ser a principal (o endereço vira `ingresse.com/carnaval/…`).
   Marcar uma também marca a tag da mesma data em "O que o público vai viver" (se ainda cabe: até duas sazonais), e
@@ -197,6 +200,57 @@ Apresentação do Victor para Wander, Juliana e David. Transcrição: "Design We
   components/escolhas-da-ficha.tsx `PilulasDeVarias`, pages/CriarEvento.tsx `comTagsSazonais`)_
 - **Intervalo entre sessões** no recorrente, embaixo da duração (Juliana: "às vezes ele tem alguns minutinhos ali para
   limpar a sala"). Ver REC-11 em `../evento-recorrente/rules.md`.
+
+### Critique com o Wander (21/12/2026, branch cadastro-sessoes-e-recorrencia)
+
+Critique do Victor com o Wander Vieira sobre a ficha contínua. Transcrição: "PAPO COM DESIGN", 21/12/2026.
+
+- **Categoria secundária mais clara.** Marcada, a segunda pílula fica no sólido da marca a 80%; a principal, inteira. A
+  linha de baixo continua dizendo qual é a principal. Wander: deixar a segunda "com uma transparência".
+  _(components/escolhas-da-ficha.tsx `PilulasDeVarias`)_
+- **"Vai na URL do evento"** no lugar de "vai no endereço do evento": endereço confundia com o do local.
+  _(pages/CriarEvento.tsx)_
+- **Sazonais na cor da marca.** Desmarcadas, Carnaval, Réveillon e Festa junina têm o contorno da marca (`ring-brand`),
+  texto e ícone primários; era fúcsia. Wander: "podia ser a cor da marca nesses especiais". A marca no Backstage é
+  neutra (BKS-123): o fundo de marca claro vira cinza no tema escuro e a pílula parecia desabilitada, por isso o destaque
+  é o contorno, sem fundo. Marcadas, ficam como as outras. _(components/escolhas-da-ficha.tsx `PilulasDeVarias`)_
+- **Descrição da imagem no lugar do nome do arquivo.** Embaixo do cartaz, em vez de "foto.webp", a descrição da peça à
+  vista para quem usa leitor de tela (alt). Chega preenchida: ao entrar uma imagem, o Claude lê o recorte e escreve a
+  descrição (a mesma leitura do banner, `lerBanner`), com "Descrevendo a imagem…" enquanto lê. Tocar abre o campo para
+  editar; Enter ou sair salva, Esc desiste. Vídeo não é lido: fica "Descrição do vídeo" para escrever. Sem a ponte do
+  Claude (Vercel), a imagem fica com "Descrição da imagem" para escrever. A capa guarda em `altBanner`; a galeria, em
+  cada peça (`BannerDoEvento.alt`). _(components/campo-banner.tsx `TextoAlternativo`, pages/CriarEvento.tsx)_
+- **Aprimorar com mais destaque.** O botão é retangular (`rounded-lg`), no sólido da marca, com o símbolo da Ingresse no
+  lugar da varinha; a borda de metal que gira continua (Wander: "vamos estudar melhor"). Ver o desenho do botão em EVT-204.
+  _(components/botao-de-aprimorar.tsx `SimboloIngresse`)_
+- **Carregando do aprimorar.** Na frente de cada etapa, três pontos na cor da marca que giram, grudam e se soltam (o
+  "gooey" da referência do Pinterest do Victor; Wander: "três bolinhas meio que conectadas"), no lugar do ícone que
+  girava. Com movimento reduzido, os três ficam parados e encostados. A última etapa virou "Otimizando para IA e
+  buscadores…" e fica 2,4 s (era "Otimizando para busca e IA…", 1,6 s), para dar tempo de ler. A caixa da etapa fica no
+  lugar e só a frase troca; a caixa abraça a frase e a largura desliza de uma para a outra (pedido do Victor: "o width
+  tem que ser hug, se não fico com texto pequeno e caixa grande"). Antes a caixa inteira saía e voltava a cada etapa.
+  _(components/pontos-que-grudam.tsx e .css, pages/CriarEvento.tsx `AvisoDoRascunho`)_
+- **Antes de ir opcional.** Em branco é o mesmo que não informar (Victor: "deixar em branco e não informar é a mesma
+  coisa"; Wander: "o pessoal marca que é opcional"). Saem a pílula "Não informar" e o "Faltam N"; o subtítulo diz
+  "Opcional. Vai para a página do evento; o que ficar em branco fica de fora.". Criar e salvar só param por uma resposta
+  começada e inválida (o contato que não se reconhece, o "Outros" dos proibidos sem texto), com "Corrija a resposta
+  marcada em vermelho.". Escolha única desmarca com outro toque. _(data/antes-de-ir.ts `incompletas`,
+  components/antes-de-ir.tsx `RespostaDaPergunta`, components/escolhas-da-ficha.tsx `PilulasDeUma`)_
+  - **Documento** é uma opção só, "Com foto do titular", que entra na página como "Documento oficial com foto, no nome
+    de quem está no ingresso.". As outras saíram (Wander: o documento é sempre o do titular).
+  - **Portões e entrada até vão para o Quando**, atrás de "+ Adicionar abertura dos portões", como o "+ Adicionar mapa
+    do lugar" no Onde; abertos, os dois campos de hora lado a lado, com o rótulo em cima. Já nasce aberto quando há
+    resposta.
+  - **Menores vai para baixo da Idade mínima**, com o rótulo da idade ("Menores de 14 anos"), só de 10 a 16.
+- **Dividir em sessões herda o horário de cima.** Marcado, o cronograma já vem com uma sessão por dia do período na hora
+  de início (até 8 dias); com fim de madrugada (22:00 às 04:00), o último dia é só a virada e fica sem sessão. Com mais
+  de 8 dias, a semana vem com o início e o fim de cima em todos os dias, se ainda estava no padrão de 10:00 às 18:00.
+  Herda uma vez, no clique; mudar o horário de cima depois não mexe nas sessões. Antes vinha vazio ou com 10:00 às
+  18:00. _(pages/CriarEvento.tsx `sessoesHerdadas`, `alternarSessoes`)_
+- **Fechado e mapa com copiar na semana:** ver REC-10 em `../evento-recorrente/rules.md`.
+- **Fora daqui, ditos no critique:** conflito com outro evento no mesmo lugar e horário, página do evento modular,
+  animação do logo da Ingresse (o arquivo não veio), line-up e termo de autorização para menores (Wander: "bonus
+  track"). Ver Em aberto.
 
 ### Métricas (banco)
 - **EVT-90** Vendidos, faturamento, série diária e pagamentos somam o histórico do evento e os pedidos pagos do banco. _(data/vendas.ts)_
@@ -327,11 +381,11 @@ Apresentação do Victor para Wander, Juliana e David. Transcrição: "Design We
     - Dono de cada campo: o que a leitura escreveu continua dela e pode ser trocado por um palpite melhor; a pessoa mexeu, o campo é da pessoa e a leitura não muda mais (campo esvaziado volta a ser da leitura). Os quatro são julgados um a um. A principal e a subcategoria saem das categorias que o texto cita, da mais específica para a mais ampla (CAT-05). Campo da leitura que a resposta nova não preenche fica vazio. As marcações e as categorias do rascunho do Claude (EVT-194) entram pela mesma regra.
     - Visto no Backstage local (awa-backstage-web, 14/12/2026): `suggesting-field`, `event-category-field`, `event-tags-field`, `useEventFieldSuggestions`. A leitura do protótipo é a de EVT-97 (embedding e termos), não um modelo, e dura no mínimo 2 s. _(pages/CriarEvento.tsx, components/campo-sugerindo.tsx, data/icones-do-evento.ts, src/plataforma/categorias.ts)_
 
-- **EVT-190** **Etapas do Backstage enquanto a descrição é escrita** (desde 14/12/2026, mesmo pedido de EVT-189; desde 17/12/2026 elas rodam no **aprimorar**, EVT-204, e a primeira é "Lendo o que você escreveu…", 1,1 s, com "Gerando descrição…" virando "Aprimorando a descrição…"; sem resposta do modelo a sequência para no fim da etapa da vez, sem "Tudo pronto!"). ~~O rascunho de EVT-177 espera o nome e mais o local, a data ou a categoria. Quando o formulário muda (1,2 s depois de digitar o nome ou o Instagram; 0,15 s depois de uma escolha),~~ Quando a pessoa envia o texto na caixa do "Sobre" (EVT-196), o texto da caixa recua (opacidade 30%, desfoque de 4 px, bloqueado; desde 20/12/2026 só a barra e o texto recuam, e a borda da caixa fica nítida, pedido do Victor: "durante o aprimoramento, não esconda a borda"; o rodapé com o botão de aprimorar some, guardando o lugar, pedido do Victor: "esconda o botão durante o loading") e por cima dele, com brasas na cor da marca subindo do pé da caixa, um aviso troca a cada etapa: "Extraindo texto da imagem do evento…" (só com banner, 1,2 s), "Lendo as tags…" (1,1 s), "Lendo o local e a data do evento…" (1,8 s), "Destacando diferenciais do evento…" (1,3 s), "Gerando descrição…" (1,1 s), "Otimizando para busca e IA…" (1,6 s) e "Tudo pronto!" com o check (0,9 s). Com o Claude ainda escrevendo, a sequência dá a volta a partir de "Destacando diferenciais do evento…" (EVT-194). O texto novo entra no editor de apagado e desfocado para nítido em 1,1 s. ~~Mudança no meio recomeça a sequência. Com o texto da pessoa, aparece **Gerar de novo** (varinha) no canto da caixa: o rascunho volta a acompanhar o formulário e guarda o que ela escreveu, depois da abertura. Sem nome, o botão fica desativado e o texto de apoio diz "Dê um nome ao evento para a gente montar o rascunho.".~~ O **Gerar de novo** saiu de dentro da caixa (cobria a última linha) e volta para a caixa de prompt (EVT-196). _(pages/CriarEvento.tsx, components/campo-de-brasas.tsx, ../components/descricao-rica.tsx)_
+- **EVT-190** **Etapas do Backstage enquanto a descrição é escrita** (desde 14/12/2026, mesmo pedido de EVT-189; desde 17/12/2026 elas rodam no **aprimorar**, EVT-204, e a primeira é "Lendo o que você escreveu…", 1,1 s, com "Gerando descrição…" virando "Aprimorando a descrição…"; sem resposta do modelo a sequência para no fim da etapa da vez, sem "Tudo pronto!"). ~~O rascunho de EVT-177 espera o nome e mais o local, a data ou a categoria. Quando o formulário muda (1,2 s depois de digitar o nome ou o Instagram; 0,15 s depois de uma escolha),~~ Quando a pessoa envia o texto na caixa do "Sobre" (EVT-196), o texto da caixa recua (opacidade 30%, desfoque de 4 px, bloqueado; desde 20/12/2026 só a barra e o texto recuam, e a borda da caixa fica nítida, pedido do Victor: "durante o aprimoramento, não esconda a borda"; o rodapé com o botão de aprimorar some, guardando o lugar, pedido do Victor: "esconda o botão durante o loading") e por cima dele, com brasas na cor da marca subindo do pé da caixa, um aviso troca a cada etapa: "Extraindo texto da imagem do evento…" (só com banner, 1,2 s), "Lendo as tags…" (1,1 s), "Lendo o local e a data do evento…" (1,8 s), "Destacando diferenciais do evento…" (1,3 s), "Gerando descrição…" (1,1 s), ~~"Otimizando para busca e IA…" (1,6 s)~~ "Otimizando para IA e buscadores…" (2,4 s, desde o critique de 21/12/2026) e "Tudo pronto!" com o check (0,9 s). Com o Claude ainda escrevendo, a sequência dá a volta a partir de "Destacando diferenciais do evento…" (EVT-194). O texto novo entra no editor de apagado e desfocado para nítido em 1,1 s. ~~Mudança no meio recomeça a sequência. Com o texto da pessoa, aparece **Gerar de novo** (varinha) no canto da caixa: o rascunho volta a acompanhar o formulário e guarda o que ela escreveu, depois da abertura. Sem nome, o botão fica desativado e o texto de apoio diz "Dê um nome ao evento para a gente montar o rascunho.".~~ O **Gerar de novo** saiu de dentro da caixa (cobria a última linha) e volta para a caixa de prompt (EVT-196). _(pages/CriarEvento.tsx, components/campo-de-brasas.tsx, ../components/descricao-rica.tsx)_
 
 - **EVT-191** **Banner e "Fotos e vídeos" copiados do Backstage local** (desde 14/12/2026, pedido do Victor: "sim, copiar os três"; visto em awa-backstage-web, `event-banner-field` e `media-crop-modal`). A capa e até **8** fotos ou vídeos depois dela (antes, até 5 banners, EVT-164).
     - **Quadro**: só prévia, não controle. Com mais de uma peça, setas sobre a imagem ("Imagem anterior", "Próxima imagem", somem nas pontas) e o contador "2 de 4" no canto; a troca desliza em 0,22 s (com "reduzir movimento", esmaece). Vídeo no quadro toca mudo, em loop, com os controles do navegador (parado com "reduzir movimento"). Soltar uma imagem no quadro troca o banner.
-    - **Rodapé** do quadro, numa linha: o nome do arquivo e dois ícones da peça que está à vista, **Trocar** ("Trocar banner", "Trocar imagem", "Trocar vídeo") e **Remover** ("Remover banner", "Remover imagem", "Remover vídeo"). Remover o banner pede confirmação ("Remover banner?", "O banner deixará de ser exibido neste evento. Você pode adicionar outro depois.", "Remover"); as outras peças saem direto. Sem banner a galeria some (o que estava nela fica guardado e volta com outro banner).
+    - **Rodapé** do quadro, numa linha: ~~o nome do arquivo~~ a descrição da imagem (desde o critique de 21/12/2026, ver "Critique com o Wander") e dois ícones da peça que está à vista, **Trocar** ("Trocar banner", "Trocar imagem", "Trocar vídeo") e **Remover** ("Remover banner", "Remover imagem", "Remover vídeo"). Remover o banner pede confirmação ("Remover banner?", "O banner deixará de ser exibido neste evento. Você pode adicionar outro depois.", "Remover"); as outras peças saem direto. Sem banner a galeria some (o que estava nela fica guardado e volta com outro banner).
     - **Galeria**: aparece com o banner. "Fotos e vídeos" com a conta "3/8"; a fileira, em 4 colunas, começa pela capa (selo "Capa") e mostra o vídeo com o ícone de play; tocar numa peça leva o quadro até ela; o X no canto tira a peça (com mouse, aparece no hover ou no foco; no toque, sempre). No fim, a célula tracejada com "+" ("Adicionar foto ou vídeo") abre o seletor com várias de uma vez e aceita arrastar; some com 8. Fotos PNG, JPG ou WebP até 10 MB; vídeos MP4, WebM ou MOV até 100 MB. A linha embaixo diz "Fotos até 10 MB e vídeos até 100 MB." e, numa recusa, a primeira delas: "lista.txt não é foto nem vídeo.", "Foto.jpg passou do tamanho máximo.", "Cabem oito peças. Foto.jpg ficou de fora." (o lote entra até o teto). No Backstage os tetos ficam dentro do "+" em 10 px; aqui o mínimo é 14 px, então foram para a linha.
     - **Enquadrar**: foto passa pelo modal antes de entrar ("Enquadrar o banner", "Enquadrar a foto" ou, com várias, "Enquadrar as fotos"), com "Proporção 3:4" e, com várias, "1 de 3", as setas "Foto anterior" e "Próxima foto" e as miniaturas ("Ir para …"); **Concluir** guarda todas, a que não foi aberta com o recorte central. Vídeo entra inteiro, sem passar pelo modal. O recorte é o do DS (arrastar a área); o zoom e o giro do Backstage ficaram de fora. Não há mais "Ajustar recorte" nem "Tornar principal" (EVT-82, EVT-164): para mudar o recorte, troca-se a peça.
     - **Coluna no desktop**: a largura sai da altura da tela descontando o que não cresce (endereço, rodapé, títulos, Instagram e a barra de ações, 22rem) e dividindo por 4/3 mais um quarto por linha da galeria, para o Instagram ficar acima da barra com a galeria cheia. No celular, o pôster fica com até 180 px no centro e a galeria na largura da coluna.
@@ -386,7 +440,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **EVT-204** **Descrição sem geração automática: o modelo é dica e o botão aprimora** (ponto 7). Substitui EVT-196 e aposenta o texto montado de EVT-177.
     - **O campo é o editor rico em todo tipo de evento** (EVT-86), com a barra de formatação dentro da caixa.
     - **O modelo como dica**, em cinza, desenhado na caixa vazia e nunca como conteúdo: a abertura ("Conte o que vai rolar: a proposta, para quem é e o que está incluso.") e, com título e uma linha de ajuda cada, **Line-up**, **Regras de entrada**, **Área VIP** e **Reembolso**. Line-up e Área VIP só em show ou festa: num jogo não há atração para listar nem camarote para descrever. A área de escrita tem a altura do modelo (280 px), cheia ou vazia. Um modelo que viesse escrito seria publicável com um clique, e a página do evento passaria a prometer "liste as atrações" para quem vai comprar.
-    - **Aprimorar descrição**, um botão só, ~~embaixo da caixa à direita~~ **dentro da caixa, no canto de baixo à direita** (desde 20/12/2026, pedido do Victor), numa faixa própria embaixo da área de texto: não cobre a última linha nem a alça de redimensionar, e não rola com o texto. É uma pílula com a borda de metal do Remix, o assistente do Backstage, para dizer que ali é IA (o Victor mandou duas referências de botão de IA com a borda acesa); ~~o anel fica parado e gira só com o mouse ou o foco em cima~~ o anel gira o tempo todo, 4 s por volta, no compasso do Remix (desde 20/12/2026, pedido do Victor: "pode ficar animado mesmo sem hover"), ~~e para quando o botão está desabilitado (sem texto ou durante a reescrita)~~ e continua girando com o botão desabilitado, sem texto, só esmaecido como ele (desde 20/12/2026, pedido do Victor: "a animação do botão pode continuar no estado bloqueado"); para só com movimento reduzido. Durante a reescrita o botão não aparece. "Voltar ao que escrevi" fica ao lado dele, dentro da caixa; embaixo dela, só o que aconteceu com o texto. _(components/botao-de-aprimorar.tsx; `rodape` da DescricaoRica)_ Melhora o que já está escrito, cruzando com a capa e com o resto do formulário (EVT-194), pelas etapas de EVT-190. Sem texto ele fica desabilitado e a linha à esquerda diz "Escreva a descrição e a gente aprimora."; com um texto que saiu daqui, ele vira **Aprimorar de novo**.
+    - **Aprimorar descrição**, um botão só, ~~embaixo da caixa à direita~~ **dentro da caixa, no canto de baixo à direita** (desde 20/12/2026, pedido do Victor), numa faixa própria embaixo da área de texto: não cobre a última linha nem a alça de redimensionar, e não rola com o texto. ~~É uma pílula~~ É um retângulo de cantos arredondados, no sólido da marca e com o símbolo da Ingresse (desde o critique de 21/12/2026), com a borda de metal do Remix, o assistente do Backstage, para dizer que ali é IA (o Victor mandou duas referências de botão de IA com a borda acesa); ~~o anel fica parado e gira só com o mouse ou o foco em cima~~ o anel gira o tempo todo, 4 s por volta, no compasso do Remix (desde 20/12/2026, pedido do Victor: "pode ficar animado mesmo sem hover"), ~~e para quando o botão está desabilitado (sem texto ou durante a reescrita)~~ e continua girando com o botão desabilitado, sem texto, só esmaecido como ele (desde 20/12/2026, pedido do Victor: "a animação do botão pode continuar no estado bloqueado"); para só com movimento reduzido. Durante a reescrita o botão não aparece. "Voltar ao que escrevi" fica ao lado dele, dentro da caixa; embaixo dela, só o que aconteceu com o texto. _(components/botao-de-aprimorar.tsx; `rodape` da DescricaoRica)_ Melhora o que já está escrito, cruzando com a capa e com o resto do formulário (EVT-194), pelas etapas de EVT-190. Sem texto ele fica desabilitado e a linha à esquerda diz "Escreva a descrição e a gente aprimora."; com um texto que saiu daqui, ele vira **Aprimorar de novo**.
     - **Se o modelo não responde, nada entra**: o texto do produtor fica intacto e a linha diz "Não deu para aprimorar agora. Seu texto continua como estava."; a sequência de etapas para no fim da etapa da vez, sem "Tudo pronto!". Não há composição local de reserva: montar um texto a partir dos campos é escrever a descrição, e escrever a descrição não é mais o que este campo faz.
     - **Depois que o texto novo entra**: ele aparece revelado (de apagado e desfocado para nítido em 1,1 s), ~~a linha diz "Aprimorado com o que você escreveu. Edite à vontade."~~ (tirado em 20/12/2026 a pedido do Victor: o texto novo e o "Aprimorar de novo" já dizem que deu certo; embaixo da caixa sobra só o aviso de falha) e ao lado do botão fica **Voltar ao que escrevi**, que devolve as palavras dela. Mexer no texto apaga a dica e o voltar. Escreveu enquanto o modelo lia? O texto que chega atrasado é descartado.
     - **Classificação**: a resposta do modelo continua preenchendo categoria, categoria secundária, gênero e o que o público vai viver pela regra de dono de EVT-189, só no show ou festa, onde esses campos existem. A leitura automática (EVT-97) passa a ler a descrição escrita, junto com o nome e a capa.
@@ -1017,9 +1071,10 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Validar com:** 3 a 5 produtores, um de cada tipo (clube de futebol, casa de shows, organizador de corrida), criando um evento real deles no protótipo.
 - **Antes de ir (EVT-223):** Observamos que 10% a 12% dos cerca de 600 mil chamados do SAC por ano são dúvidas sobre o
   próprio evento (documento "Descrição eventos"). Acreditamos que perguntas obrigatórias de resposta pronta põem essas
-  respostas na página. Mediremos, por pergunta, a taxa de "Não informar" e, por evento, os chamados sobre horário,
-  acesso, idade e itens proibidos. Estaremos certos se esses chamados caírem nos eventos criados com o bloco e o
-  "Não informar" ficar baixo. Pergunta com "Não informar" alto está mal feita ou é opcional de verdade. Eventos:
+  respostas na página. Mediremos, por pergunta, a taxa de ~~"Não informar"~~ pergunta em branco (desde o critique de
+  21/12/2026 o bloco é opcional) e, por evento, os chamados sobre horário,
+  acesso, idade e itens proibidos. Estaremos certos se esses chamados caírem nos eventos criados com o bloco e a
+  taxa de branco ficar baixa. Pergunta muito deixada em branco está mal feita ou é opcional de verdade. Eventos:
   `antes_de_ir_respondida` (pergunta, opção), `antes_de_ir_previa_aberta`, `evento_criacao_erro` com `antesDeIr`.
   > LACUNA: chamados por tema hoje, por evento; o documento dá só o total.
 
@@ -1029,6 +1084,30 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Afeta:** site (só lista publicados, via `apareceNoSite`); link de compra `/e/<slug>` e seleção (`/comprar/:id`) só vendem em privado ou publicado (`vendeNoLink`); checkout e carteiras recebem pedidos só desses eventos. O evento em contexto escolhido aqui alimenta Ingressos, Informações do evento e o cartão do menu do evento.
 
 ## Em aberto
+
+### De 21/12/2026 (critique com o Wander)
+
+- **Opcional contra a conversa com o Fran.** O Fran pediu que o produtor passasse por todas as perguntas ("se deixarmos
+  o preenchimento opcional nas mãos do produtor, as informações necessárias nunca vão ser preenchidas"); o critique
+  tirou a obrigação. Medir a taxa de branco (ver Medição) e voltar ao Fran com o número.
+- **Recorrência sem fim** (toda semana, sem data de término, como as visitas guiadas de um clube): o recorrente pede o
+  último dia. Falta a regra de negócio de quanto à frente as sessões são geradas e vendidas.
+- **Conflito com outro evento no mesmo lugar e horário**: o Wander pediu um aviso; depende de saber os eventos da casa,
+  e quem pode ocupar o mesmo lugar (dois palcos, por exemplo).
+- **Termo de autorização para menores** ("bonus track" do Wander, no modelo da Ingresse com o nome do produtor): fora
+  deste corte.
+- **Página do evento modular** (estilo iFood), **line-up** e **animação do logo da Ingresse** (o arquivo não veio):
+  fora deste corte. O carregando usa os três pontos desenhados aqui.
+- **Borda de metal do aprimorar**: continua; o Wander quer estudar melhor.
+- **Descrição da imagem não vai para o banco.** O salvar grava só os endereços das imagens; a descrição vive no
+  formulário. Quando a página do evento existir, ela precisa ir junto.
+- **A descrição da imagem usa a leitura do banner** (o mesmo pedido que lê a categoria), não um pedido próprio de alt:
+  o texto pode vir com cara de legenda ("Banner de…"). Um pedido só para a descrição, com o limite de tamanho de alt
+  (até 125 caracteres), seria melhor.
+- **Contraste da secundária.** No sólido a 80%, o texto branco fica perto de 3,2:1 (a principal, 3,8:1); as duas já
+  ficavam abaixo de 4,5:1 no tema do DS.
+- **"Dividir em sessões" herda o horário uma vez.** Mudar o início depois não move as sessões criadas; é a mesma
+  questão de EVT-219.
 
 ### De 21/12/2026 (EVT-223, Antes de ir)
 

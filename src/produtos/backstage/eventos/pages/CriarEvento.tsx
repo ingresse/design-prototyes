@@ -23,7 +23,7 @@ import {
     ChevronRight,
     Clock,
     // LinkExternal01,  (era do "Ver no mapa", que saiu em 20/12/2026)
-    Loading01,
+    // Loading01,  (o giro do carregando da descrição; desde 21/12/2026 são os PontosQueGrudam)
     // MagicWand02,  (era do botão de aprimorar; desde 20/12/2026 o ícone mora no BotaoDeAprimorar)
     Map01,
     MarkerPin01,
@@ -58,13 +58,14 @@ import { TagCloseX } from "@/components/base/tags/base-components/tag-close-x";
 import { Popover } from "@/components/base/select/popover";
 import { Toggle } from "@/components/base/toggle/toggle";
 // import { Surgir, useTransicao } from "@/components/foundations/transicao";
-import { atualizarEvento, useColecao, useDoc, type AntesDeIr, type CategoriaLimite, type ConfiguracoesAvancadas, type EntradaDoLocal, type Evento as EventoDoBanco, type Modalidade, type TipoEvento } from "@/plataforma";
+import { atualizarEvento, useColecao, useDoc, type AntesDeIr, type RespostaAntesDeIr, type CategoriaLimite, type ConfiguracoesAvancadas, type EntradaDoLocal, type Evento as EventoDoBanco, type Modalidade, type TipoEvento } from "@/plataforma";
 import { categoriaDoEvento, doMapa, registrarCriacao, TAG_POR_ID, TAGS, tagsValidas } from "@/plataforma/categorias";
 import { cx } from "@/utils/cx";
 import { BackstageLayout, prepararGuiaDoEventoNovo } from "../../components/Backstage";
 import { DescricaoRica, paragrafosDoHtml } from "../../components/descricao-rica";
 import { DividirEmSessoes, OpcaoDasSessoes } from "../components/dividir-em-sessoes";
 import { BotaoDeAprimorar } from "../components/botao-de-aprimorar";
+import { PontosQueGrudam } from "../components/pontos-que-grudam";
 import { useOrganizacaoAtual } from "../../organizacoes/data/organizacao-atual";
 import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
 import { CampoDeParticulas } from "../../components/campo-de-particulas";
@@ -89,7 +90,7 @@ import { ModeloDaDescricao } from "../components/modelo-da-descricao";
 import { CampoBanner, exportarRecorte, FORMATOS_DE_IMAGEM, MAXIMO_DA_FOTO_MB, MAXIMO_NA_GALERIA, SAIDA_DA_GALERIA, TIPOS_DE_IMAGEM, useBannerNaColuna, type BannerDoEvento, type ImagemDoBanner, type Recorte } from "../components/campo-banner";
 import { CampoDoMapa } from "../components/campo-do-mapa";
 import { faltasDaDescricao } from "../data/descricao-essencial";
-import { faltamResponder, perguntasQueValem, rotuloDaPergunta } from "../data/antes-de-ir";
+import { incompletas, NAO_INFORMAR, perguntasQueValem, rotuloDaPergunta } from "../data/antes-de-ir";
 import { PreviaAntesDeIr, RespostaDaPergunta, type DerivadosDoBloco } from "../components/antes-de-ir";
 import { EditorDeSetores, EditorDoDia, MapaPorSessao } from "../components/mapa-por-sessao";
 import { SeletorDeMapas } from "../components/seletor-de-mapas";
@@ -112,6 +113,8 @@ import {
     formularioDaRegra,
     REGRA_INICIAL,
     regraDoFormulario,
+    semanaCom,
+    semanaIntocada,
     type RegraNoFormulario,
 } from "../../evento-recorrente/components/campo-recorrencia";
 import { contarSessoes, novaTarefa, pontasDaAgenda } from "../../evento-recorrente/data/recorrencia";
@@ -207,6 +210,8 @@ interface Formulario extends RegraNoFormulario {
     banner: ImagemDoBanner | null;
     /** Parte da imagem que vira o banner (EVT-81). */
     recorteBanner: Recorte | null;
+    /** Descrição da capa para quem usa leitor de tela, lida da imagem e editável (21/12/2026, critique do Wander). */
+    altBanner?: string;
     /** Galeria "Fotos e vídeos" depois da capa, na ordem (EVT-191). A capa são `banner` e `recorteBanner`, que a leitura das tags usa. */
     bannersExtras: BannerDoEvento[];
     /** Link do vídeo opcional, como a pessoa colou (EVT-165). */
@@ -367,6 +372,27 @@ const TETO_DA_TRAVA = 1400;
 const primeiraSessaoDe = (f: Formulario): SessaoExtra[] =>
     f.sessoesExtras.length === 0 && /^\d{2}:\d{2}$/.test(f.inicio.slice(11, 16)) ? [{ id: Date.now(), valor: f.inicio.slice(0, 16), fim: "" }] : f.sessoesExtras;
 
+/**
+ * Ao dividir em sessões, cada dia do período nasce com uma sessão na hora de início de cima (21/12/2026, critique do
+ * Wander: "a pessoa já preencheu, você só replica o que tá em cima"; Victor: "a informação não é perdida"). Só uma
+ * vez, no clique, e só sem sessões: não é o efeito que recriava a sessão tirada (o de 20/12/2026, comentado abaixo).
+ */
+const sessoesHerdadas = (f: Formulario): SessaoExtra[] => {
+    const hora = f.inicio.slice(11, 16);
+    if (f.sessoesExtras.length > 0 || !/^\d{2}:\d{2}$/.test(hora) || !/^\d{4}-\d{2}-\d{2}$/.test(f.inicio.slice(0, 10))) return f.sessoesExtras;
+    const dia = new Date(`${f.inicio.slice(0, 10)}T12:00`);
+    const ultimo = new Date(`${(f.fim || f.inicio).slice(0, 10)}T12:00`);
+    // Fim de madrugada (22:00 às 04:00): o último dia é só a virada da noite anterior, sem sessão própria.
+    const horaDoFim = f.fim.slice(11, 16);
+    if (ultimo > dia && /^\d{2}:\d{2}$/.test(horaDoFim) && horaDoFim < hora) ultimo.setDate(ultimo.getDate() - 1);
+    const sessoes: SessaoExtra[] = [];
+    for (let i = 0; dia <= ultimo && i < LIMITE_DO_CRONOGRAMA; i++, dia.setDate(dia.getDate() + 1)) {
+        const d = `${dia.getFullYear()}-${String(dia.getMonth() + 1).padStart(2, "0")}-${String(dia.getDate()).padStart(2, "0")}`;
+        sessoes.push({ id: Date.now() + i, valor: `${d}T${hora}`, fim: "" });
+    }
+    return sessoes;
+};
+
 /** Evento em sessões (num dia só ou em vários): vale o horário das sessões, não o geral (EVT-98). */
 // Desde EVT-221 o futebol também se divide em sessões. Era `... && f.formato === "sessoes" && f.tipo !== "futebol"`.
 const emSessoes = (f: Formulario) => !!f.inicio && !!f.fim && f.formato === "sessoes";
@@ -412,11 +438,12 @@ function validar(f: Formulario, inicial?: Formulario): Erros {
     // o salvar sem ter onde corrigir. Era sem a condição `!FICHA_CONTINUA`.
     if (!FICHA_CONTINUA && f.instagram.trim() && !lerInstagram(f.instagram)) e.instagram = "Use o @ do perfil ou o link do Instagram.";
     if (!paragrafosDoHtml(f.descricao).length) e.descricao = "Conte o que vai acontecer no evento.";
-    // O "Antes de ir" pede todas as respostas na criação (EVT-223, Fran: "ele tenha que passar por todos os campos"); o
-    // "Não informar" conta como resposta. Na edição não trava o salvar: evento antigo não tem as respostas.
-    if (!inicial && comAntesDeIr(f.tipo)) {
-        const faltam = faltamResponder(f.antesDeIr, { idadeMinima: f.idadeMinima }).length;
-        if (faltam) e.antesDeIr = faltam === 1 ? "Falta 1 resposta no Antes de ir." : `Faltam ${faltam} respostas no Antes de ir.`;
+    // O "Antes de ir" é opcional desde o critique de 21/12/2026 (Victor e Wander: "deixar em branco e não informar é a
+    // mesma coisa"): só trava o que foi começado e está errado, na criação e na edição. Até então pedia todas as
+    // respostas na criação (EVT-223, Fran: "ele tenha que passar por todos os campos"), com
+    // `faltamResponder(f.antesDeIr, …)` e "Faltam N respostas no Antes de ir.".
+    if (comAntesDeIr(f.tipo) && incompletas(f.antesDeIr, { idadeMinima: f.idadeMinima }).length) {
+        e.antesDeIr = "Corrija a resposta marcada em vermelho.";
     }
     if (f.mapaTipo === "assentos" && !f.mapaId) e.mapa = "Escolha o mapa de assentos ou envie uma imagem.";
     // Decreto 13.108 (EVT-173): quantos foram colocados à venda e quantos são meia; meias não passam do total.
@@ -497,7 +524,9 @@ const ETAPAS_DO_RASCUNHO: { texto: string; ms: number; comBanner?: boolean }[] =
     { texto: "Lendo o local e a data do evento…", ms: 1800 },
     { texto: "Destacando diferenciais do evento…", ms: 1300 },
     { texto: "Aprimorando a descrição…", ms: 1100 },
-    { texto: "Otimizando para busca e IA…", ms: 1600 },
+    // A frase que diz o objetivo fica mais tempo, para dar para ler (21/12/2026, critique do Wander: "esse é o principal
+    // que precisa ficar pelo menos uns 2 segundos"). Era `{ texto: "Otimizando para busca e IA…", ms: 1600 }`.
+    { texto: "Otimizando para IA e buscadores…", ms: 2400 },
 ];
 const VOLTA_DO_RASCUNHO = "Destacando diferenciais do evento…";
 const RASCUNHO_PRONTO = "Tudo pronto!";
@@ -922,7 +951,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const opcoesDeSubcategoria: Opcao[] = [NENHUMA_SUBCATEGORIA, ...opcoesDeCategoria.filter((c) => c.id !== f.categoriaId)];
     const [maisLimites, setMaisLimites] = useState(() => Object.values(inicial.limitesPorTipo).some(Boolean));
     // O que a pessoa abriu pelo "+" na ficha contínua (EVT-222).
-    const [abertos, setAbertos] = useState({ secundaria: false, instagram: false, programa: false, mapa: false });
+    const [abertos, setAbertos] = useState({ secundaria: false, instagram: false, programa: false, mapa: false, portoes: false });
     // Remover o mapa do lugar com uma imagem enviada pergunta antes, como o lixo do quadro do mapa (EVT-141).
     const [removendoMapa, setRemovendoMapa] = useState(false);
     const meiasAcimaDoTotal = inteiroPositivo(f.quantidadeTotal) && /^\d+$/.test(f.quantidadeMeias) && Number(f.quantidadeMeias) > Number(f.quantidadeTotal);
@@ -953,11 +982,21 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // (21/12/2026, pedido do Victor). Era só `ligado ? { …, formato: "sessoes" } : { …, formato: "continuo" }`.
     const alternarSessoes = (ligado: boolean) =>
         setF((a) => {
-            if (ligado && a.tipo === "show" && diasDoPeriodo(a.inicio, a.fim) > LIMITE_DO_CRONOGRAMA)
-                return diasDaRegraMudados({ ...a, tipoDefinido: true, formato: "recorrente" as const, horariosConfigurados: true }, a.inicio.slice(0, 10), a.fim.slice(0, 10));
+            if (ligado && a.tipo === "show" && diasDoPeriodo(a.inicio, a.fim) > LIMITE_DO_CRONOGRAMA) {
+                // A semana abre com o início e o fim de cima, se ainda é a de fábrica (critique de 21/12/2026). Antes
+                // abria sempre das 10:00 às 18:00.
+                const [hi, hf] = [a.inicio.slice(11, 16), a.fim.slice(11, 16)];
+                const herdar = /^\d{2}:\d{2}$/.test(hi) && /^\d{2}:\d{2}$/.test(hf) && semanaIntocada(a.semana);
+                return diasDaRegraMudados(
+                    { ...a, tipoDefinido: true, formato: "recorrente" as const, horariosConfigurados: true, semana: herdar ? semanaCom({ inicio: hi, fim: hf }) : a.semana },
+                    a.inicio.slice(0, 10),
+                    a.fim.slice(0, 10),
+                );
+            }
             if (!ligado && a.formato === "recorrente")
                 return { ...a, formato: "continuo" as const, inicio: `${a.periodoInicio}${a.inicio.slice(10)}`, fim: `${a.periodoFim}${a.fim.slice(10)}` };
-            return ligado ? { ...a, tipoDefinido: true, formato: "sessoes" as const } : { ...a, formato: "continuo" as const };
+            // Ligar traz uma sessão por dia na hora de início (critique de 21/12/2026). Era `{ ...a, tipoDefinido: true, formato: "sessoes" as const }`.
+            return ligado ? { ...a, tipoDefinido: true, formato: "sessoes" as const, sessoesExtras: sessoesHerdadas(a) } : { ...a, formato: "continuo" as const };
         });
     // Já em sessões, esticar o fim para mais de 8 dias leva à recorrência; na recorrência, encurtar para 8 ou menos
     // volta ao cronograma. Só na criação: evento recorrente gravado continua recorrente na edição (REC-14).
@@ -1403,8 +1442,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 return q;
             }, { replace: true });
         }
-        // No "Antes de ir", vai para a primeira pergunta sem resposta, não para o começo da seção.
-        const primeiraSemResposta = campo === "antesDeIr" ? faltamResponder(f.antesDeIr, { idadeMinima: f.idadeMinima })[0] : undefined;
+        // No "Antes de ir", vai para a primeira resposta errada, onde quer que ela more (Quando, idade ou a seção).
+        // Era a primeira sem resposta, com `faltamResponder`, enquanto todas eram obrigatórias.
+        const primeiraSemResposta = campo === "antesDeIr" ? incompletas(f.antesDeIr, { idadeMinima: f.idadeMinima })[0] : undefined;
         const el = primeiraSemResposta ? document.getElementById(`pergunta-${primeiraSemResposta.id}`) : alvo[campo] ? document.getElementById(alvo[campo]!) : null;
         el?.scrollIntoView({ behavior: "smooth", block: "center" });
         (el?.matches("input, textarea, button") ? el : el?.querySelector<HTMLElement>("input, textarea, button"))?.focus({ preventScroll: true });
@@ -1753,8 +1793,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const enderecoDaPagina = f.nome.trim() && categoriaDoEndereco ? `ingresse.com/${emSlug(categoriaDoEndereco)}/${emSlug(f.nome)}` : undefined;
     // A capa fica em `banner` e `recorteBanner` (a leitura das tags olha para ela); a galeria, em `bannersExtras` (EVT-191).
     const propsDoBanner = {
-        capa: f.banner && f.recorteBanner ? { imagem: f.banner, recorte: f.recorteBanner } : null,
-        onCapa: (capa: BannerDoEvento | null) => setF((a) => ({ ...a, banner: capa?.imagem ?? null, recorteBanner: capa?.recorte ?? null })),
+        // A descrição da capa mora em `altBanner`: sem ela aqui, a leitura da imagem chegava e se perdia na volta.
+        capa: f.banner && f.recorteBanner ? { imagem: f.banner, recorte: f.recorteBanner, alt: f.altBanner } : null,
+        onCapa: (capa: BannerDoEvento | null) =>
+            setF((a) => ({ ...a, banner: capa?.imagem ?? null, recorteBanner: capa?.recorte ?? null, altBanner: capa?.alt })),
         galeria: f.bannersExtras,
         onGaleria: (galeria: BannerDoEvento[]) => setF((a) => ({ ...a, bannersExtras: galeria })),
         endereco: enderecoDaPagina,
@@ -2053,7 +2095,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // preenchido e só aparecem na prévia, sem pergunta repetida (o selo e o texto se contradizendo, como no Eventbrite).
     // O início leva a lista de horas dos portões e do limite para perto dele (21/12/2026).
     const ctxAntesDeIr = { idadeMinima: f.idadeMinima, inicio: f.inicio.slice(11, 16) || undefined };
-    const faltamAntesDeIr = faltamResponder(f.antesDeIr, ctxAntesDeIr).length;
+    // const faltamAntesDeIr = faltamResponder(f.antesDeIr, ctxAntesDeIr).length;  (o "Faltam N" do cabeçalho, até 21/12/2026)
+    // A abertura dos portões e a entrada até no Quando, atrás do "+" (critique de 21/12/2026); abertas se já respondidas.
+    const perguntasDoQuando = comAntesDeIr(f.tipo) ? perguntasQueValem(ctxAntesDeIr).filter((p) => p.lugar === "quando") : [];
+    const portoesAbertos = abertos.portoes || perguntasDoQuando.some((p) => (f.antesDeIr?.[p.id]?.opcoes ?? []).some((id) => id !== NAO_INFORMAR));
+    const menoresDaIdade = comAntesDeIr(f.tipo) ? perguntasQueValem(ctxAntesDeIr).find((p) => p.lugar === "idade") : undefined;
+    const respostaDoAntesDeIr = (p: { id: string }) => (r: RespostaAntesDeIr) => setF((a) => ({ ...a, antesDeIr: { ...a.antesDeIr, [p.id]: r } }));
     const derivadosDoBloco: DerivadosDoBloco = {
         endereco: f.local ? [f.local.apelido?.trim() || f.local.nome, f.local.cidade].filter(Boolean).join(", ") : undefined,
         termino: !emSessoes(f) && !ehRecorrente(f) && f.fim ? fimEfetivo(f.inicio, f.fim).slice(11, 16) || undefined : undefined,
@@ -2863,6 +2910,41 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     voltou atrás no mesmo dia (pedido do Victor: "volte os campos ao que eram, a faixa etária tá cortada"). Era:
                                 <div className="flex flex-col gap-3 rounded-xl bg-secondary p-3"> */}
                                 {campoQuando}
+                                {/* A abertura dos portões e a entrada até moram aqui, com os horários do evento, e não no "Antes de
+                                    ir" (21/12/2026, critique do Wander: "abertura de portões é parte dos horários lá em cima. Com
+                                    certeza"). Opcionais, atrás do "+", como o mapa do lugar no Onde; já respondidas, abertas. Um
+                                    `div` só, para o vão do Quando não mudar quando um sai e o outro entra. */}
+                                {perguntasDoQuando.length > 0 && (
+                                    <div>
+                                        <Surgir visivel={portoesAbertos}>
+                                            <div id="campo-portoes" className="grid gap-4 sm:grid-cols-2">
+                                                {/* O rótulo fora do campo: dentro, ele ficava na largura da hora e quebrava em duas linhas. */}
+                                                {perguntasDoQuando.map((p) => (
+                                                    <div key={p.id} id={`pergunta-${p.id}`} className="flex min-w-0 flex-col gap-1.5">
+                                                        <span id={`rotulo-${p.id}`} className="text-sm font-medium text-secondary">
+                                                            {rotuloDaPergunta(p, ctxAntesDeIr)}
+                                                        </span>
+                                                        <RespostaDaPergunta
+                                                            pergunta={p}
+                                                            resposta={f.antesDeIr?.[p.id]}
+                                                            ctx={ctxAntesDeIr}
+                                                            mostrarErro={!!erros.antesDeIr}
+                                                            rotuladoPor={`rotulo-${p.id}`}
+                                                            onChange={respostaDoAntesDeIr(p)}
+                                                        />
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </Surgir>
+                                        <Surgir visivel={!portoesAbertos} troca>
+                                            <div>
+                                                <Button size="sm" color="link-gray" iconLeading={Plus} onClick={() => abrir("portoes", "#campo-portoes input")}>
+                                                    Adicionar abertura dos portões
+                                                </Button>
+                                            </div>
+                                        </Surgir>
+                                    </div>
+                                )}
                                 {/* As sessões entram por um interruptor (EVT-217): a maioria dos eventos tem um horário só
                                     (Wander, 18/12/2026), e desligar volta atrás, o que o botão de 18/12 não deixava. Alinhado
                                     aos rótulos Início e Fim, como a frase. */}
@@ -3035,6 +3117,26 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     <div className="flex flex-col gap-8">
                                         <LinhaDaFicha solta icone={UserCheck01} rotulo="Idade mínima" id="rotulo-idade">
                                             <EscolhaDeIdade valor={f.idadeMinima} onChange={(v) => set("idadeMinima", v)} rotuladoPor="rotulo-idade" />
+                                            {/* Os menores logo embaixo da idade, que é de onde a pergunta nasce (21/12/2026, critique do Wander:
+                                                "quando a gente fala de classificação indicativa, a gente tem que trazer perguntas sobre menor de
+                                                idade"). Só de 10 a 16 (Portaria MJSP 502/2021); antes morava no "Antes de ir". */}
+                                            <Surgir visivel={!!menoresDaIdade}>
+                                                {menoresDaIdade && (
+                                                    <div id={`pergunta-${menoresDaIdade.id}`} className="flex flex-col gap-1.5">
+                                                        <span id={`rotulo-${menoresDaIdade.id}`} className="text-sm font-medium text-secondary">
+                                                            {rotuloDaPergunta(menoresDaIdade, ctxAntesDeIr)}
+                                                        </span>
+                                                        <RespostaDaPergunta
+                                                            pergunta={menoresDaIdade}
+                                                            resposta={f.antesDeIr?.[menoresDaIdade.id]}
+                                                            ctx={ctxAntesDeIr}
+                                                            mostrarErro={!!erros.antesDeIr}
+                                                            rotuladoPor={`rotulo-${menoresDaIdade.id}`}
+                                                            onChange={respostaDoAntesDeIr(menoresDaIdade)}
+                                                        />
+                                                    </div>
+                                                )}
+                                            </Surgir>
                                         </LinhaDaFicha>
 
                                         {comCategoria(f.tipo) && (
@@ -3068,7 +3170,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                         <Surgir visivel={!!f.categoriaId && !!f.subcategoriaId && !esperando.categoria} gap={6}>
                                                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                                                                 <p className="text-sm text-tertiary">
-                                                                    <span className="font-medium text-secondary">{rotuloDaCategoria(f.categoriaId)}</span> é a principal e vai no endereço do evento.
+                                                                    {/* "URL" e não "endereço", que se confunde com o endereço do local (21/12/2026, critique do
+                                                                        Wander: "troca endereço por URL que fica mais fácil"). */}
+                                                                    <span className="font-medium text-secondary">{rotuloDaCategoria(f.categoriaId)}</span> é a principal e vai na URL do evento.
                                                                 </p>
                                                                 <Button
                                                                     size="sm"
@@ -3201,22 +3305,21 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 {comAntesDeIr(f.tipo) && (
                                     <Secao
                                         titulo="Antes de ir"
-                                        descricao="Vai para a página do evento. O que você não informar fica de fora."
+                                        descricao="Opcional. Vai para a página do evento; o que ficar em branco fica de fora."
                                         cartao={false}
                                         container
+                                        // Sem o "Faltam N" desde o critique de 21/12/2026: as perguntas são opcionais. Era um
+                                        // `<span aria-live="polite">` com "Faltam N" ou "Tudo respondido" antes do "Ver na página".
                                         acao={
-                                            <div className="flex items-center gap-4">
-                                                <span className="text-sm text-tertiary tabular-nums" aria-live="polite">
-                                                    {faltamAntesDeIr ? `Faltam ${faltamAntesDeIr}` : "Tudo respondido"}
-                                                </span>
-                                                <Button size="sm" color="link-gray" iconLeading={Eye} onClick={() => setVerAntesDeIr(true)}>
-                                                    Ver na página
-                                                </Button>
-                                            </div>
+                                            <Button size="sm" color="link-gray" iconLeading={Eye} onClick={() => setVerAntesDeIr(true)}>
+                                                Ver na página
+                                            </Button>
                                         }
                                     >
+                                        {/* Aqui só o que não tem lugar natural no resto do formulário (`lugar`): os portões foram para o
+                                            Quando e os menores para a idade mínima. Era `perguntasQueValem(ctxAntesDeIr).map(…)`. */}
                                         <div id="campo-antes-de-ir" className="grid gap-x-4 gap-y-6 md:grid-cols-2" data-erro={erros.antesDeIr ? "" : undefined}>
-                                            {perguntasQueValem(ctxAntesDeIr).map((p) => (
+                                            {perguntasQueValem(ctxAntesDeIr).filter((p) => !p.lugar).map((p) => (
                                                 <div key={p.id} id={`pergunta-${p.id}`} className={cx("min-w-0", !p.par && "md:col-span-2")}>
                                                     <LinhaDaFicha solta rotulo={rotuloDaPergunta(p, ctxAntesDeIr)} id={`rotulo-${p.id}`}>
                                                         <RespostaDaPergunta
@@ -3224,7 +3327,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                             resposta={f.antesDeIr?.[p.id]}
                                                             ctx={ctxAntesDeIr}
                                                             mostrarErro={!!erros.antesDeIr}
-                                                            onChange={(r) => setF((a) => ({ ...a, antesDeIr: { ...a.antesDeIr, [p.id]: r } }))}
+                                                            rotuladoPor={`rotulo-${p.id}`}
+                                                            onChange={respostaDoAntesDeIr(p)}
                                                         />
                                                     </LinhaDaFicha>
                                                 </div>
@@ -3826,6 +3930,12 @@ const mesmoConjunto = (a: string[], b: string[]) => a.length === b.length && a.e
  * subindo do pé da caixa e, no centro, a etapa da vez, trocando no lugar da anterior.
  */
 function AvisoDoRascunho({ etapa }: { etapa: string | null }) {
+    // A largura da frase da vez, medida numa cópia invisível: a caixa abraça o texto e desliza até a próxima medida.
+    const medida = useRef<HTMLSpanElement>(null);
+    const [largura, setLargura] = useState<number>();
+    useLayoutEffect(() => {
+        if (medida.current) setLargura(medida.current.offsetWidth);
+    }, [etapa]);
     return (
         <AnimatePresence>
             {etapa && (
@@ -3840,26 +3950,46 @@ function AvisoDoRascunho({ etapa }: { etapa: string | null }) {
                 >
                     {/* As brasas moram atrás do aviso: nascem no pé da caixa, sobem e se apagam. */}
                     <CampoDeBrasas className="absolute inset-0 -z-10 size-full rounded-lg [mask-image:linear-gradient(to_top,rgba(0,0,0,0.55),rgba(0,0,0,0.3)_40%,transparent_88%)]" />
-                    {/* Cada etapa entra no lugar da anterior: a troca é o que mostra que a coisa anda. */}
-                    <AnimatePresence initial={false} mode="wait">
+                    {/* A caixa fica e só a frase troca dentro dela, abraçando cada frase: a largura desliza de uma para a outra
+                        (21/12/2026, pedidos do Victor: "a caixa de texto some e desaparece, mas só o texto deve mudar" e "o
+                        width tem que ser hug, se não fico com texto pequeno e caixa grande"). Antes a caixa inteira era o
+                        `motion.span` com `key={etapa}`, num `AnimatePresence mode="wait"`: saía e voltava a cada etapa e pulava
+                        de largura. Por alguns minutos do mesmo dia a largura foi a da frase mais longa, fixa (todas as frases
+                        invisíveis na mesma célula da grade): curta, a frase ficava solta na caixa. */}
+                    <span className="flex max-w-full items-center gap-2 rounded-full bg-secondary px-3 py-1.5 text-sm text-secondary shadow-xs ring-1 ring-secondary ring-inset">
+                        {etapa === RASCUNHO_PRONTO ? (
+                            <CheckCircle aria-hidden="true" className="size-5 shrink-0 text-fg-success-primary" />
+                        ) : (
+                            // Os três pontos que grudam, na frente da frase (21/12/2026, critique do Wander, referência do
+                            // Pinterest do Victor). Era `<Loading01 className="size-4 shrink-0 animate-spin text-fg-brand-secondary" />`.
+                            <PontosQueGrudam className="size-5 text-fg-brand-secondary" />
+                        )}
                         <motion.span
-                            key={etapa}
                             aria-live="polite"
-                            className="flex items-center gap-2 rounded-full bg-secondary px-3 py-1.5 text-sm text-secondary shadow-xs ring-1 ring-secondary ring-inset"
-                            initial={{ opacity: 0, y: 6 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -6 }}
-                            // No compasso da criação (EVT-214); antes, 450 ms.
+                            className="relative block h-5 max-w-full overflow-hidden"
+                            initial={false}
+                            animate={{ width: largura }}
                             transition={{ duration: emSegundos(DURACAO.base), ease: CURVA.entrada }}
                         >
-                            {etapa === RASCUNHO_PRONTO ? (
-                                <CheckCircle aria-hidden="true" className="size-4 shrink-0 text-fg-success-primary" />
-                            ) : (
-                                <Loading01 aria-hidden="true" className="size-4 shrink-0 animate-spin text-fg-brand-secondary motion-reduce:animate-none" />
-                            )}
-                            {etapa}
+                            <span ref={medida} aria-hidden="true" className="invisible absolute whitespace-nowrap">
+                                {etapa}
+                            </span>
+                            {/* Cada etapa entra no lugar da anterior: a troca é o que mostra que a coisa anda. */}
+                            <AnimatePresence initial={false}>
+                                <motion.span
+                                    key={etapa}
+                                    className="absolute top-0 left-0 whitespace-nowrap"
+                                    initial={{ opacity: 0, y: 8 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -8 }}
+                                    // No compasso da criação (EVT-214); antes, 450 ms.
+                                    transition={{ duration: emSegundos(DURACAO.base), ease: CURVA.entrada }}
+                                >
+                                    {etapa}
+                                </motion.span>
+                            </AnimatePresence>
                         </motion.span>
-                    </AnimatePresence>
+                    </span>
                 </motion.div>
             )}
         </AnimatePresence>

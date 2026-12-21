@@ -21,6 +21,15 @@ import type { AntesDeIr, RespostaAntesDeIr } from "@/plataforma";
  * - O canal para dúvidas é um campo só, que reconhece o @, o e-mail ou o WhatsApp, em vez de escolher o tipo e depois
  *   digitar.
  * - A abertura e o limite de entrada são campos de hora em par, como início e fim; a lista abre perto do início.
+ *
+ * Opcional desde o critique do mesmo dia, com o Wander. Victor: "deixar em branco e não informar é a mesma coisa";
+ * Wander: "sim, pessoal marca que é opcional". Sai a pílula "Não informar" e nada trava o salvar: em branco fica fora
+ * da página. Só trava o que foi começado e está errado (um contato que não é @, e-mail nem WhatsApp). E cada pergunta
+ * mora onde é natural preencher (`lugar`): a abertura dos portões e a entrada até ficam no Quando (Wander: "abertura de
+ * portões é parte dos horários lá em cima"), e os menores logo embaixo da idade mínima ("quando a gente fala de
+ * classificação indicativa, a gente tem que trazer perguntas sobre menor de idade"). O documento fica numa opção só,
+ * "Com foto do titular": com foto e com foto do titular dão no mesmo, e sem marcar já quer dizer que não precisa
+ * (Wander: "se a pessoa não informar é porque ela não escolheu nenhum dos dois, então ele não é obrigatório").
  */
 
 export const NAO_INFORMAR = "nao-informar";
@@ -81,6 +90,11 @@ export interface PerguntaAntesDeIr {
     aplica?: (ctx: ContextoAntesDeIr) => boolean;
     /** Marca várias (os itens proibidos). */
     varias?: boolean;
+    /**
+     * Onde a pergunta mora no formulário, fora da seção "Antes de ir" (21/12/2026, critique com o Wander): `quando`, no
+     * Quando, atrás do "+ Abertura dos portões"; `idade`, logo embaixo da idade mínima. Na página continua no bloco.
+     */
+    lugar?: "quando" | "idade";
     opcoes: (ctx: ContextoAntesDeIr) => OpcaoAntesDeIr[];
     /** A frase da página. `null`: não aparece. */
     frase: (r: RespostaAntesDeIr, ctx: ContextoAntesDeIr) => string | null;
@@ -146,6 +160,7 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
         tema: "horarios",
         campo: "hora",
         par: true,
+        lugar: "quando",
         perto: ({ inicio }) => umaHoraAntes(inicio),
         opcoes: () => [],
         frase: (r) => (r.opcoes[0] === DO_CAMPO && r.detalhe ? r.detalhe : null),
@@ -157,6 +172,7 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
         tema: "horarios",
         campo: "hora",
         par: true,
+        lugar: "quando",
         perto: ({ inicio }) => inicio,
         opcoes: () => [{ id: "fim", label: "O fim" }],
         frase: (r) =>
@@ -171,17 +187,12 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
         id: "documento",
         rotulo: "Documento na entrada",
         tema: "acesso",
-        opcoes: () => [
-            { id: "foto", label: "Com foto" },
-            { id: "titular", label: "Com foto, do titular" },
-            { id: "nao", label: "Não precisa" },
-        ],
-        frase: (r) =>
-            ({
-                foto: "Documento oficial com foto.",
-                titular: "Documento oficial com foto, no nome de quem está no ingresso.",
-                nao: "Não precisa de documento.",
-            })[r.opcoes[0]] ?? null,
+        // Uma opção só, que se marca e desmarca (critique de 21/12/2026, Wander). Eram três, de escolha única:
+        // `{ id: "foto", label: "Com foto" }`, `{ id: "titular", label: "Com foto, do titular" }` e
+        // `{ id: "nao", label: "Não precisa" }`, com as frases "Documento oficial com foto." e "Não precisa de documento.".
+        varias: true,
+        opcoes: () => [{ id: "titular", label: "Com foto do titular" }],
+        frase: (r) => (r.opcoes.includes("titular") ? "Documento oficial com foto, no nome de quem está no ingresso." : null),
     },
     {
         id: "menores",
@@ -192,6 +203,7 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
         // produtor quem diz se deixa. Em Livre, menor de 10 só entra acompanhado (ECA, art. 75); em 18, ninguém abaixo
         // entra. Os dois casos vão para a página sem pergunta, na faixa etária.
         aplica: ({ idadeMinima }) => idadeMinima !== "0" && idadeMinima !== "18",
+        lugar: "idade",
         opcoes: () => [
             { id: "responsavel", label: "Entram com responsável" },
             { id: "nao", label: "Não entram" },
@@ -415,8 +427,23 @@ export function respondida(p: PerguntaAntesDeIr, r: RespostaAntesDeIr | undefine
 }
 
 // `respostas` pode faltar num rascunho guardado antes do "Antes de ir": conta como nada respondido.
+// Fora do formulário desde 21/12/2026 (as perguntas são opcionais); fica para quem quiser contar o que falta.
 export function faltamResponder(respostas: AntesDeIr | undefined, ctx: ContextoAntesDeIr): PerguntaAntesDeIr[] {
     return perguntasQueValem(ctx).filter((p) => !respondida(p, respostas?.[p.id], ctx));
+}
+
+/**
+ * As respostas começadas e que não valem: uma opção marcada sem o detalhe que ela pede, ou um contato que não é @,
+ * e-mail nem WhatsApp. É o único jeito do "Antes de ir" travar o salvar (21/12/2026): em branco é opcional.
+ */
+export function incompletas(respostas: AntesDeIr | undefined, ctx: ContextoAntesDeIr): PerguntaAntesDeIr[] {
+    return perguntasQueValem(ctx).filter((p) => {
+        const r = respostas?.[p.id];
+        // Uma opção que deixou de existir (o "Com foto" antigo do documento) não trava: a tela nem mostra mais ela.
+        const validas = new Set([...p.opcoes(ctx).map((o) => o.id), DO_CAMPO, NAO_INFORMAR]);
+        const vivas = r?.opcoes.filter((id) => validas.has(id)) ?? [];
+        return vivas.length > 0 && !respondida(p, { ...r, opcoes: vivas }, ctx);
+    });
 }
 
 /** O rótulo da pergunta no formulário. */
