@@ -1,7 +1,7 @@
 import { type FC, type ReactNode, useId, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { CalendarDate, CalendarPlus01, Clock, Copy01, Plus, SlashCircle01, Trash01, XClose } from "@untitledui/icons";
+import { CalendarDate, CalendarPlus01, Clock, Copy01, Map01, Plus, SlashCircle01, Trash01, XClose } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Input } from "@/components/base/input/input";
@@ -254,6 +254,8 @@ function AcoesDoDia({
     onAdicionar,
     onCopiar,
     onRemover,
+    onMapa,
+    setoresBloqueados = 0,
     className,
 }: {
     aberto: boolean;
@@ -262,13 +264,29 @@ function AcoesDoDia({
     onAdicionar: () => void;
     onCopiar?: () => void;
     onRemover?: () => void;
+    /** No lugar de copiar, com mapa de lugar marcado: os setores à venda no dia (21/12/2026). */
+    onMapa?: () => void;
+    setoresBloqueados?: number;
     className?: string;
 }) {
     return (
         <div className={cx("flex shrink-0 items-center gap-1", className)}>
             {aberto && <ButtonUtility size="sm" color="tertiary" icon={SlashCircle01} tooltip={`Fechar ${nome}`} onClick={onFechar} />}
             <ButtonUtility size="sm" color="tertiary" icon={Plus} tooltip={aberto ? `Adicionar outro horário ${nome}` : `Abrir ${nome}`} onClick={onAdicionar} />
-            {aberto && onCopiar && <ButtonUtility size="sm" color="tertiary" icon={Copy01} tooltip="Copiar para os outros dias abertos" onClick={onCopiar} />}
+            {/* Com mapa de lugar marcado, o mapa do dia toma o lugar de copiar (21/12/2026, pedido do Victor: "no lugar do
+                ícone de copiar para os dias em aberto, coloque o ícone de mapa para editar setores disponíveis no dia").
+                O dia com setor bloqueado fica com o botão marcado. */}
+            {aberto && onMapa ? (
+                <ButtonUtility
+                    size="sm"
+                    color={setoresBloqueados > 0 ? "secondary" : "tertiary"}
+                    icon={Map01}
+                    tooltip={setoresBloqueados > 0 ? `Setores ${nome}: ${setoresBloqueados} ${setoresBloqueados === 1 ? "bloqueado" : "bloqueados"}` : `Setores ${nome}`}
+                    onClick={onMapa}
+                />
+            ) : (
+                aberto && onCopiar && <ButtonUtility size="sm" color="tertiary" icon={Copy01} tooltip="Copiar para os outros dias abertos" onClick={onCopiar} />
+            )}
             {onRemover && <ButtonUtility size="sm" color="tertiary" icon={Trash01} tooltip="Tirar esta data" onClick={onRemover} />}
         </div>
     );
@@ -418,6 +436,8 @@ export function CampoRecorrencia({
     comTotal = true,
     diaEmFoco,
     onEscolherData,
+    onMapaDoDia,
+    bloqueiosDoDia,
 }: {
     valor: RegraNoFormulario;
     onChange: (v: RegraNoFormulario) => void;
@@ -433,6 +453,10 @@ export function CampoRecorrencia({
     diaEmFoco?: string | null;
     /** Clicar numa data especial leva a ela no calendário, onde ela se muda. */
     onEscolherData?: (dia: string) => void;
+    /** Com mapa de lugar marcado: o ícone de mapa no lugar de copiar, para os setores à venda no dia (21/12/2026). */
+    onMapaDoDia?: (dia: DiaDaSemana) => void;
+    /** Quantos setores estão bloqueados em cada dia da semana. */
+    bloqueiosDoDia?: Partial<Record<DiaDaSemana, number>>;
 }) {
     const transicao = useTransicao();
     const regra = regraDoFormulario(valor);
@@ -568,6 +592,8 @@ export function CampoRecorrencia({
                                     onFechar={() => setDia(d.id, [])}
                                     onAdicionar={() => adicionarNoDia(d.id)}
                                     onCopiar={() => copiarDoDia(d.id)}
+                                    onMapa={onMapaDoDia && (() => onMapaDoDia(d.id))}
+                                    setoresBloqueados={bloqueiosDoDia?.[d.id] ?? 0}
                                     className="col-start-3 row-start-1 h-9 justify-self-end sm:justify-self-start"
                                 />
                             </li>

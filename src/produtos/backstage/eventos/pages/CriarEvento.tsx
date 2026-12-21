@@ -85,7 +85,7 @@ import { ModeloDaDescricao } from "../components/modelo-da-descricao";
 import { CampoBanner, exportarRecorte, FORMATOS_DE_IMAGEM, MAXIMO_DA_FOTO_MB, MAXIMO_NA_GALERIA, SAIDA_DA_GALERIA, TIPOS_DE_IMAGEM, useBannerNaColuna, type BannerDoEvento, type ImagemDoBanner, type Recorte } from "../components/campo-banner";
 import { CampoDoMapa } from "../components/campo-do-mapa";
 import { faltasDaDescricao } from "../data/descricao-essencial";
-import { MapaPorSessao } from "../components/mapa-por-sessao";
+import { EditorDeSetores, MapaPorSessao } from "../components/mapa-por-sessao";
 import { SeletorDeMapas } from "../components/seletor-de-mapas";
 import { CampoSefaz, localEmSalvador } from "../components/campo-sefaz";
 import { entradasParaGravar } from "../components/campo-entradas";
@@ -502,6 +502,8 @@ const MOSTRAR_RECORRENTE = false;
  * REC-13). Até 8 dias, o cronograma de sempre. Vale para show ou festa, o tipo que tem a regra recorrente.
  */
 const LIMITE_DO_CRONOGRAMA = 8;
+/** Para o título do mapa do dia, de domingo (0) a sábado (6). */
+const DIAS_POR_EXTENSO = ["Domingos", "Segundas", "Terças", "Quartas", "Quintas", "Sextas", "Sábados"];
 const diasDoPeriodo = (inicio: string, fim: string) =>
     inicio && fim ? Math.round((Date.parse(`${fim.slice(0, 10)}T12:00`) - Date.parse(`${inicio.slice(0, 10)}T12:00`)) / 86_400_000) + 1 : 0;
 
@@ -830,6 +832,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const [mesmoMapa, setMesmoMapa] = useState(true);
     const [bloqueiosDoMapa, setBloqueiosDoMapa] = useState<Record<string, string[]>>({});
     const [escolhendoMapa, setEscolhendoMapa] = useState(false);
+    /** O dia da semana com o mapa aberto, no evento recorrente com mapa de lugar marcado (21/12/2026). */
+    const [mapaDoDia, setMapaDoDia] = useState<number | null>(null);
     // Cronograma fechado até a pessoa pedir; com sessões já marcadas, fica aberto (EVT-89).
     const set = <K extends keyof Formulario>(k: K, v: Formulario[K]) => setF((atual) => ({ ...atual, [k]: v }));
 
@@ -2124,11 +2128,33 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 como as sessões se comportam, e também tem o botão para ver no calendário"). Antes ficava o resumo, que
                 pedia "Configurar horários" para abrir o painel:
             <ResumoDosHorarios valor={f} configurado={f.horariosConfigurados} mostrarErros={tentou} onEditar={(dia) => setHorariosAbertos({ dia })} /> */}
+            {/* Sem o total e o aviso de que as sessões se geram em segundo plano (21/12/2026, pedido do Victor). */}
             <CampoRecorrencia
                 valor={f}
                 onChange={(regra) => setF((a) => ({ ...a, ...regra, horariosConfigurados: true }))}
                 mostrarErros={tentou}
                 periodo={false}
+                comTotal={false}
+                onMapaDoDia={f.mapaTipo === "assentos" && f.mapaId ? (d) => setMapaDoDia(d) : undefined}
+                bloqueiosDoDia={Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, (bloqueiosDoMapa[`dia-${d}`] ?? []).length]))}
+            />
+            <EditorDeSetores
+                aberto={mapaDoDia !== null}
+                titulo="Setores do dia"
+                descricao={
+                    mapaDoDia !== null
+                        ? `${DIAS_POR_EXTENSO[mapaDoDia]}, no mapa ${mapasDaOrg.find((m) => m.id === f.mapaId)?.label ?? "escolhido"}. Toque num setor para bloquear ou liberar em todas as sessões deste dia.`
+                        : ""
+                }
+                rotuloDoBloqueio="Bloqueado neste dia"
+                salvar="Salvar setores do dia"
+                mapaId={f.mapaId}
+                bloqueados={mapaDoDia !== null ? (bloqueiosDoMapa[`dia-${mapaDoDia}`] ?? []) : []}
+                onSalvar={(b) => {
+                    if (mapaDoDia !== null) setBloqueiosDoMapa((x) => ({ ...x, [`dia-${mapaDoDia}`]: b }));
+                    setMapaDoDia(null);
+                }}
+                onFechar={() => setMapaDoDia(null)}
             />
             <div className="flex">
                 <Button size="sm" color="tertiary" iconLeading={Calendar} onClick={() => setHorariosAbertos({})}>

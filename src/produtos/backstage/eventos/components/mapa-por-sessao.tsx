@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Edit05 } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay, SlideoutMenu } from "@/components/application/slideout-menus/slideout-menu";
 import { Button } from "@/components/base/buttons/button";
@@ -35,14 +35,7 @@ export function MapaPorSessao({
     onBloqueios: (v: Record<string, string[]>) => void;
 }) {
     const [editando, setEditando] = useState<string | null>(null);
-    const [rascunho, setRascunho] = useState<string[]>([]);
-    const [setorAtual, setSetorAtual] = useState<string | null>(null);
-    const setores = setoresDoMapa(mapaId);
-    const abrir = (s: string) => {
-        setRascunho(bloqueios[s] ?? []);
-        setSetorAtual(null);
-        setEditando(s);
-    };
+    const abrir = (s: string) => setEditando(s);
 
     return (
         <div className="flex flex-col">
@@ -64,67 +57,111 @@ export function MapaPorSessao({
                 </ul>
             </Surgir>
 
-            {/* O editor do mapa da sessão num slideout (21/12/2026, pedido do Victor: "só abrir um slideout com a edição
-                também, onde eu clico no setor e posso definir como bloqueado ou não para a sessão"). Antes era um modal
-                com a lista de setores em interruptores. */}
-            <ModalOverlay isOpen={editando !== null} onOpenChange={(aberto) => !aberto && setEditando(null)} isDismissable>
-                <Modal className="max-w-[760px]">
-                    <Dialog aria-labelledby="titulo-mapa-da-sessao">
-                        <SlideoutMenu.Header onClose={() => setEditando(null)} className="flex flex-col gap-1 pr-14 pb-5 md:pr-16">
-                            <h2 id="titulo-mapa-da-sessao" className="text-lg font-semibold text-primary">
-                                Mapa da sessão
-                            </h2>
-                            <p className="text-sm text-tertiary">{editando && `${sessaoPorExtenso(editando)}, no mapa ${nomeDoMapa}. Toque num setor para bloquear ou liberar nesta sessão.`}</p>
-                        </SlideoutMenu.Header>
-                        <SlideoutMenu.Content className="pb-6">
-                            <div className="rounded-xl bg-secondary p-3">
-                                <DesenhoDoMapa mapaId={mapaId} bloqueados={rascunho} selecionado={setorAtual} onSelecionar={setSetorAtual} />
-                            </div>
-                            {(() => {
-                                const setor = setores.find((x) => x.id === setorAtual);
-                                if (!setor) return <p className="text-sm text-tertiary">Nenhum setor escolhido.</p>;
-                                const bloqueado = rascunho.includes(setor.id);
-                                return (
-                                    <div className="flex items-center justify-between gap-4">
-                                        <div className="flex min-w-0 flex-col">
-                                            <span className="text-md font-semibold text-primary">{setor.nome}</span>
-                                            <span className="text-sm text-tertiary">{setor.assentos.toLocaleString("pt-BR")} lugares</span>
-                                        </div>
-                                        <Toggle
-                                            size="sm"
-                                            label="Bloqueado nesta sessão"
-                                            isSelected={bloqueado}
-                                            onChange={(v) => setRascunho((r) => (v ? [...r, setor.id] : r.filter((id) => id !== setor.id)))}
-                                        />
-                                    </div>
-                                );
-                            })()}
-                            {rascunho.length > 0 && (
-                                <p className="text-sm text-secondary">
-                                    {rascunho.length === 1 ? "1 setor bloqueado" : `${rascunho.length} setores bloqueados`}:{" "}
-                                    {setores.filter((x) => rascunho.includes(x.id)).map((x) => x.nome).join(", ")}.
-                                </p>
-                            )}
-                        </SlideoutMenu.Content>
-                        <SlideoutMenu.Footer className="mt-auto flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                            <Button color="secondary" size="md" onClick={() => setEditando(null)}>
-                                Cancelar
-                            </Button>
-                            <Button
-                                color="primary"
-                                size="md"
-                                onClick={() => {
-                                    if (editando) onBloqueios({ ...bloqueios, [editando]: rascunho });
-                                    setEditando(null);
-                                }}
-                            >
-                                Salvar mapa da sessão
-                            </Button>
-                        </SlideoutMenu.Footer>
-                    </Dialog>
-                </Modal>
-            </ModalOverlay>
+            <EditorDeSetores
+                aberto={editando !== null}
+                titulo="Mapa da sessão"
+                descricao={editando ? `${sessaoPorExtenso(editando)}, no mapa ${nomeDoMapa}. Toque num setor para bloquear ou liberar nesta sessão.` : ""}
+                rotuloDoBloqueio="Bloqueado nesta sessão"
+                salvar="Salvar mapa da sessão"
+                mapaId={mapaId}
+                bloqueados={editando ? (bloqueios[editando] ?? []) : []}
+                onSalvar={(b) => {
+                    if (editando) onBloqueios({ ...bloqueios, [editando]: b });
+                    setEditando(null);
+                }}
+                onFechar={() => setEditando(null)}
+            />
         </div>
+    );
+}
+
+/**
+ * O mapa num slideout, com os setores clicáveis (21/12/2026, pedido do Victor: "só abrir um slideout com a edição
+ * também, onde eu clico no setor e posso definir como bloqueado ou não para a sessão"). Serve à sessão do
+ * cronograma e, no evento recorrente, ao dia da semana. O que se marca é rascunho: só vale ao salvar.
+ */
+export function EditorDeSetores({
+    aberto,
+    titulo,
+    descricao,
+    rotuloDoBloqueio,
+    salvar,
+    mapaId,
+    bloqueados,
+    onSalvar,
+    onFechar,
+}: {
+    aberto: boolean;
+    titulo: string;
+    descricao: string;
+    rotuloDoBloqueio: string;
+    salvar: string;
+    mapaId: string;
+    bloqueados: string[];
+    onSalvar: (bloqueados: string[]) => void;
+    onFechar: () => void;
+}) {
+    const [rascunho, setRascunho] = useState<string[]>([]);
+    const [setorAtual, setSetorAtual] = useState<string | null>(null);
+    const setores = setoresDoMapa(mapaId);
+    // Cada abertura começa do que está salvo.
+    useEffect(() => {
+        if (!aberto) return;
+        setRascunho(bloqueados);
+        setSetorAtual(null);
+    }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    return (
+        <ModalOverlay isOpen={aberto} onOpenChange={(a) => !a && onFechar()} isDismissable>
+            <Modal className="max-w-[760px]">
+                <Dialog aria-labelledby="titulo-editor-de-setores">
+                    <SlideoutMenu.Header onClose={onFechar} className="flex flex-col gap-1 pr-14 pb-5 md:pr-16">
+                        <h2 id="titulo-editor-de-setores" className="text-lg font-semibold text-primary">
+                            {titulo}
+                        </h2>
+                        <p className="text-sm text-tertiary">{descricao}</p>
+                    </SlideoutMenu.Header>
+                    <SlideoutMenu.Content className="pb-6">
+                        <div className="rounded-xl bg-secondary p-3">
+                            <DesenhoDoMapa mapaId={mapaId} bloqueados={rascunho} selecionado={setorAtual} onSelecionar={setSetorAtual} />
+                        </div>
+                        {(() => {
+                            const setor = setores.find((x) => x.id === setorAtual);
+                            if (!setor) return <p className="text-sm text-tertiary">Nenhum setor escolhido.</p>;
+                            const bloqueado = rascunho.includes(setor.id);
+                            return (
+                                <div className="flex items-center justify-between gap-4">
+                                    <div className="flex min-w-0 flex-col">
+                                        <span className="text-md font-semibold text-primary">{setor.nome}</span>
+                                        <span className="text-sm text-tertiary">{setor.assentos.toLocaleString("pt-BR")} lugares</span>
+                                    </div>
+                                    <Toggle
+                                        size="sm"
+                                        label={rotuloDoBloqueio}
+                                        isSelected={bloqueado}
+                                        onChange={(v) => setRascunho((r) => (v ? [...r, setor.id] : r.filter((id) => id !== setor.id)))}
+                                    />
+                                </div>
+                            );
+                        })()}
+                        {rascunho.length > 0 && (
+                            <p className="text-sm text-secondary">
+                                {rascunho.length === 1 ? "1 setor bloqueado" : `${rascunho.length} setores bloqueados`}:{" "}
+                                {setores.filter((x) => rascunho.includes(x.id)).map((x) => x.nome).join(", ")}.
+                            </p>
+                        )}
+                    </SlideoutMenu.Content>
+                    <SlideoutMenu.Footer className="mt-auto flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                        <Button color="secondary" size="md" onClick={onFechar}>
+                            Cancelar
+                        </Button>
+                        <Button color="primary" size="md" onClick={() => onSalvar(rascunho)}>
+                            {salvar}
+                        </Button>
+                    </SlideoutMenu.Footer>
+                </Dialog>
+            </Modal>
+        </ModalOverlay>
     );
 }
 
