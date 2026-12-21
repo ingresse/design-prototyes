@@ -67,7 +67,7 @@ import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
 import { CampoDeParticulas } from "../../components/campo-de-particulas";
 import { AccordionDasAvancadas, LinhaDeConfiguracao } from "../components/configuracoes-avancadas-do-evento";
 // O `CampoDeQuantidade` (o limite com menos e mais) saiu da página no mesmo dia do EVT-222: ver o Limite por usuário.
-import { EscolhaDeIdade, PilulasDeEscolha } from "../components/escolhas-da-ficha";
+import { EscolhaDeIdade, PilulasDeEscolha, PilulasDeVarias } from "../components/escolhas-da-ficha";
 import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
 import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
 import { CURVA, CURVA_CSS, DURACAO, Surgir, TextoQueTroca, emSegundos, useTransicao } from "../components/movimento";
@@ -320,6 +320,12 @@ const EM_DUAS_PARTES = false;
  * opcional atrás de um "+" e a moeda nas configurações avançadas. Desligada, volta o desenho em cartões de EVT-199.
  */
 const FICHA_CONTINUA = true;
+
+/**
+ * A categoria secundária num campo à parte, atrás de "+ Categoria secundária". Desligada desde 20/12/2026 (pedido do
+ * Victor: "em Categoria, remova o categoria secundária, permita selecionar até duas"): as duas saem das mesmas pílulas.
+ */
+const SECUNDARIA_A_PARTE = false;
 
 /**
  * O container da ficha (20/12/2026, pedido do Victor: "o agrupamento dos campos em containers [...] branco com 5% de
@@ -2770,16 +2776,27 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         </LinhaDaFicha>
 
                                         {comCategoria(f.tipo) && (
-                                            <LinhaDaFicha solta icone={Tag01} rotulo="Categoria" id="rotulo-categoria">
-                                                <CampoSugerindo id="campo-categoria" rotulo="Categoria" ocultarRotulo texto="Encontrando a categoria ideal…" sugerindo={esperando.categoria} linhasDe='[role="radiogroup"] > *'>
+                                            // Até duas nas mesmas pílulas desde 20/12/2026 (pedido do Victor). Era rotulo="Categoria", com
+                                            // `sugerindo={esperando.categoria}`, `linhasDe='[role="radiogroup"] > *'` e a principal em
+                                            // `PilulasDeEscolha` (rotulo "Categoria principal", valor={f.categoriaId}, e o onChange tirava a
+                                            // secundária quando ela virava a principal).
+                                            <LinhaDaFicha solta icone={Tag01} rotulo="Categoria (até duas)" id="rotulo-categoria">
+                                                <CampoSugerindo
+                                                    id="campo-categoria"
+                                                    rotulo="Categoria (até duas)"
+                                                    ocultarRotulo
+                                                    texto="Encontrando a categoria ideal…"
+                                                    sugerindo={esperando.categoria || esperando.subcategoria}
+                                                    linhasDe='[role="group"] > *'
+                                                >
                                                     <div data-erro={erros.categoria && !esperando.categoria ? "" : undefined} className="flex flex-col gap-1.5">
-                                                        <PilulasDeEscolha
-                                                            rotulo="Categoria principal"
+                                                        <PilulasDeVarias
+                                                            rotulo="Categoria, até duas"
                                                             opcoes={opcoesDeCategoria}
-                                                            valor={f.categoriaId}
-                                                            // Trocar a principal pela que estava na secundária deixaria a mesma categoria duas vezes: a secundária sai.
-                                                            onChange={(v) => setF((a) => ({ ...a, categoriaId: v, subcategoriaId: a.subcategoriaId === v ? "" : a.subcategoriaId }))}
-                                                            isDisabled={esperando.categoria}
+                                                            valor={[f.categoriaId, f.subcategoriaId].filter(Boolean)}
+                                                            // A primeira marcada vai como principal e a segunda como secundária: o evento ainda guarda as duas assim.
+                                                            onChange={(ids) => setF((a) => ({ ...a, categoriaId: ids[0] ?? "", subcategoriaId: ids[1] ?? "" }))}
+                                                            isDisabled={esperando.categoria || esperando.subcategoria}
                                                             isInvalid={!esperando.categoria && !!erros.categoria}
                                                         />
                                                         {/* O erro entra deslizando, como o dos campos do DS (critique de 20/12/2026, UI-VIS-008). Era
@@ -2790,7 +2807,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                     </div>
                                                 </CampoSugerindo>
                                                 {/* A secundária é opcional e rara: fica atrás do "+" e abre como lista, para não repetir as dez
-                                                    pílulas embaixo das primeiras. */}
+                                                    pílulas embaixo das primeiras. Desligada com SECUNDARIA_A_PARTE desde 20/12/2026. */}
+                                                {SECUNDARIA_A_PARTE && (
+                                                <>
                                                 <Surgir visivel={secundariaAberta} gap={16} troca>
                                                     <div id="campo-secundaria" className="sm:max-w-xs">
                                                         <CampoSugerindo rotulo="Categoria secundária (Opcional)" texto="Vendo se cabe uma segunda categoria…" sugerindo={esperando.subcategoria}>
@@ -2831,6 +2850,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                         </Button>
                                                     </div>
                                                 </Surgir>
+                                                </>
+                                                )}
                                             </LinhaDaFicha>
                                         )}
 

@@ -2,6 +2,8 @@ import type { FC, ReactNode } from "react";
 import { Minus, Plus } from "@untitledui/icons";
 import {
     Button as AriaButton,
+    Checkbox as AriaCheckbox,
+    CheckboxGroup as AriaCheckboxGroup,
     Group as AriaGroup,
     Input as AriaInput,
     NumberField as AriaNumberField,
@@ -67,6 +69,9 @@ export function EscolhaDeIdade({ valor, onChange, rotuladoPor }: { valor: string
 /**
  * Uma escolha entre opções com ícone, em pílulas que quebram linha (a categoria). `isDisabled` bloqueia enquanto a
  * leitura automática procura a sugestão (EVT-189).
+ *
+ * Fora de uso desde 20/12/2026: a categoria passou a aceitar até duas, em `PilulasDeVarias`. Fica aqui enquanto a
+ * decisão não fecha.
  */
 export function PilulasDeEscolha({
     rotulo,
@@ -118,6 +123,72 @@ export function PilulasDeEscolha({
                 </AriaRadio>
             ))}
         </AriaRadioGroup>
+    );
+}
+
+/**
+ * As mesmas pílulas, marcando até `maximo` (a categoria, até duas: 20/12/2026, pedido do Victor: "em Categoria, remova
+ * o categoria secundária, permita selecionar até duas"). Antes era uma principal nas pílulas e a secundária num campo
+ * à parte, atrás de um "+".
+ *
+ * Com o máximo marcado, as outras ficam esmaecidas e sem clique até uma sair: trocar pede tirar uma antes, para
+ * nenhuma escolha sumir sem a pessoa ver. A ordem devolvida é a do toque, não a da fileira: a primeira marcada vai
+ * como principal, porque o evento ainda guarda principal e secundária.
+ */
+export function PilulasDeVarias({
+    rotulo,
+    opcoes,
+    valor,
+    onChange,
+    maximo = 2,
+    isDisabled = false,
+    isInvalid = false,
+}: {
+    rotulo: string;
+    opcoes: { id: string; label: string; icon?: FC<{ className?: string }> }[];
+    valor: string[];
+    onChange: (v: string[]) => void;
+    maximo?: number;
+    isDisabled?: boolean;
+    isInvalid?: boolean;
+}) {
+    const cheio = valor.length >= maximo;
+    return (
+        <AriaCheckboxGroup
+            aria-label={rotulo}
+            value={valor}
+            // As que ficam mantêm o lugar e a nova entra no fim: tirar a primeira promove a segunda a principal.
+            onChange={(marcadas) => onChange([...valor.filter((id) => marcadas.includes(id)), ...marcadas.filter((id) => !valor.includes(id))].slice(0, maximo))}
+            isDisabled={isDisabled}
+            isInvalid={isInvalid}
+            className={cx("flex flex-wrap gap-2", isDisabled && "opacity-50")}
+        >
+            {opcoes.map((o) => (
+                <AriaCheckbox
+                    key={o.id}
+                    value={o.id}
+                    isDisabled={cheio && !valor.includes(o.id)}
+                    className={({ isSelected, isFocusVisible, isHovered, isDisabled: semClique }) =>
+                        cx(
+                            "flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold whitespace-nowrap ring-inset transition duration-100 ease-linear data-disabled:cursor-not-allowed",
+                            isSelected
+                                ? cx("bg-brand-solid text-white ring-1 ring-brand-solid", isHovered && "bg-brand-solid_hover ring-brand-solid_hover")
+                                : cx("text-secondary ring-1", isInvalid ? "ring-error" : "ring-primary", isHovered && "bg-primary_hover"),
+                            // Só a que sobrou de fora quando o máximo foi atingido; o grupo bloqueado inteiro já esmaece acima.
+                            semClique && !isDisabled && "opacity-50",
+                            isFocusVisible && "outline-2 outline-offset-2 outline-focus-ring",
+                        )
+                    }
+                >
+                    {({ isSelected }) => (
+                        <>
+                            {o.icon && <o.icon aria-hidden="true" className={cx("size-4 shrink-0", isSelected ? "text-current" : "text-fg-quaternary")} />}
+                            {o.label}
+                        </>
+                    )}
+                </AriaCheckbox>
+            ))}
+        </AriaCheckboxGroup>
     );
 }
 
