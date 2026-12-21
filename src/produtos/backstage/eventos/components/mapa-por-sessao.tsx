@@ -70,7 +70,7 @@ export function MapaPorSessao({
             <ModalOverlay isOpen={editando !== null} onOpenChange={(aberto) => !aberto && setEditando(null)} isDismissable>
                 <Modal className="max-w-[760px]">
                     <Dialog aria-labelledby="titulo-mapa-da-sessao">
-                        <SlideoutMenu.Header onClose={() => setEditando(null)} className="flex flex-col gap-1 pr-14 pb-5">
+                        <SlideoutMenu.Header onClose={() => setEditando(null)} className="flex flex-col gap-1 pr-14 pb-5 md:pr-16">
                             <h2 id="titulo-mapa-da-sessao" className="text-lg font-semibold text-primary">
                                 Mapa da sessão
                             </h2>

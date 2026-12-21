@@ -26,7 +26,7 @@ export function SeletorDeMapas({
         <ModalOverlay isOpen={aberto} onOpenChange={(v) => !v && onFechar()} isDismissable>
             <Modal className="max-w-[720px]">
                 <Dialog aria-label="Selecione um mapa">
-                    <SlideoutMenu.Header onClose={onFechar} className="flex items-center justify-between gap-3 pr-14 pb-5">
+                    <SlideoutMenu.Header onClose={onFechar} className="flex items-center justify-between gap-3 pr-14 pb-5 md:pr-16">
                         <h2 className="text-lg font-semibold text-primary">Selecione um mapa</h2>
                         <Button size="sm" color="secondary" iconLeading={LinkExternal01} href="/backstage/ajustes/mapas" target="_blank" rel="noopener">
                             Criar mapa
