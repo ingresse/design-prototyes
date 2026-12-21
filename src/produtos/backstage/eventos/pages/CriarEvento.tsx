@@ -2815,9 +2815,18 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                 {/* O "+" entra deslizando quando a principal é escolhida e troca de lugar com o campo
                                                     (critique de 20/12/2026, UI-VIS-008): antes ele surgia e sumia de uma vez, e o que vinha
                                                     embaixo pulava 36 px. Era `{!secundariaAberta && f.categoriaId && (<Button …/>)}`. */}
-                                                <Surgir visivel={!secundariaAberta && !!f.categoriaId} gap={16} troca>
+                                                {/* Sempre no lugar, desabilitado até haver principal (20/12/2026, pedido do Victor para reservar o
+                                                    espaço): quando a leitura do aprimorar escolhia a categoria, o "+" entrava no fim e a descrição
+                                                    descia 36 px. Era `visivel={!secundariaAberta && !!f.categoriaId}`, sem `isDisabled`. */}
+                                                <Surgir visivel={!secundariaAberta} gap={16} troca>
                                                     <div className="flex">
-                                                        <Button size="sm" color="link-gray" iconLeading={Plus} onClick={() => abrir("secundaria", "#campo-secundaria button")}>
+                                                        <Button
+                                                            size="sm"
+                                                            color="link-gray"
+                                                            iconLeading={Plus}
+                                                            isDisabled={!f.categoriaId}
+                                                            onClick={() => abrir("secundaria", "#campo-secundaria button")}
+                                                        >
                                                             Categoria secundária
                                                         </Button>
                                                     </div>

@@ -731,8 +731,12 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     - **A Moeda vai para as Configurações avançadas**, como primeira linha, já em "Real brasileiro (R$)": quase
       nunca muda. O título do accordion ganha a linha "Já vêm preenchidas. Mude só se precisar." (UI-FRM-006). Sem limite nem quantidade, o esportivo fica sem a seção Venda, e a seção Mapa deixa de existir.
     - **Do critique de 20/12/2026** (ingresse-design-critique, aplicado no mesmo dia):
-        - "+ Categoria secundária" entra deslizando quando a principal é escolhida e troca de lugar com o campo no
-          `troca` do `Surgir`; antes surgia e sumia de uma vez e o que vinha embaixo pulava 36 px (UI-VIS-008).
+        - "+ Categoria secundária" ~~entra deslizando quando a principal é escolhida~~ fica sempre no lugar, desabilitado
+          até haver principal (desde 20/12/2026, pedido do Victor para reservar o espaço: quando a leitura do aprimorar
+          escolhia a categoria, o "+" entrava no fim e a descrição descia 36 px), e troca de lugar com o campo no
+          `troca` do `Surgir`; antes surgia e sumia de uma vez e o que vinha embaixo pulava 36 px (UI-VIS-008). Se a
+          leitura preencher também a secundária, o campo (44 px) ainda troca com o "+" e o que vem embaixo desce 24 px,
+          deslizando.
         - O erro da categoria ("Escolha a categoria do evento.") entra e sai deslizando, como o dos campos do DS.
         - O editor da descrição na ficha se chama "Descrição", o rótulo que se vê (WCAG 2.5.3); antes o leitor de
           tela dizia "Como você descreveria seu evento?". Fora da ficha a pergunta continua sendo o rótulo.
