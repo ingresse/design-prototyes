@@ -59,7 +59,8 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 - **Compartilhar reservas de assentos entre sessões** (21/12/2026, pedido do Victor). O "Remover mapa do lugar" deu
   lugar a esta caixa, que só aparece com mapa de lugar marcado e o evento em sessões: o assento vendido numa sessão
   fica indisponível nas outras. Ainda não vai gravada no evento. Sem o botão, o mapa sai pelo lixo do quadro.
-  _Desde a Design Weekly do mesmo dia, ~~embaixo do mapa~~ no fim das sessões (ver "Feedbacks da Design Weekly")._
+  _Desde a Design Weekly do mesmo dia, ~~embaixo do mapa~~ ~~no fim das sessões~~ logo abaixo do "Dividir em sessões"
+  (ver "Feedbacks da Design Weekly")._
 - **Bloqueio de assento** (21/12/2026, pedido do Victor: "além de bloquear setor, permita bloquear assento também").
   No editor do mapa (da sessão ou do dia), o setor escolhido mostra os assentos em filas, e cada um se bloqueia com um
   toque; com o setor inteiro bloqueado, a grade some. Os assentos são de exemplo (até seis filas de 12). O resumo diz
@@ -94,10 +95,13 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 Apresentação do Victor para Wander, Juliana e David. Transcrição: "Design Weekly - Raising the bar", 21/12/2026.
 
-- **Compartilhar reservas no fim das sessões.** A caixa saiu de baixo do mapa, no Onde, e foi para depois da lista de
-  sessões (cronograma) ou dos horários da semana e do "Ver no calendário" (recorrente). Wander: "a pessoa já passou,
-  ele não vai voltar ali em cima"; Juliana: "a partir do momento que ele divide em sessões, isso vai ser uma opção de
-  configuração dentro". Só com mapa de assentos escolhido. _(pages/CriarEvento.tsx `reservasEntreSessoes`)_
+- **Compartilhar reservas como opção do "Dividir em sessões".** A caixa saiu de baixo do mapa, no Onde (Wander: "a
+  pessoa já passou, ele não vai voltar ali em cima"; Juliana: "a partir do momento que ele divide em sessões, isso vai
+  ser uma opção de configuração dentro"). ~~Foi para depois da lista de sessões (cronograma) ou dos horários da semana e
+  do "Ver no calendário" (recorrente).~~ Desde o mesmo dia (pedido do Victor: "o checkbox de compartilhar reservas deve
+  ficar abaixo do dividir em sessões quando esse for selecionado"), entra logo abaixo do "Dividir em sessões", recuada
+  como opção dele, antes da lista ou dos horários, nos dois casos. Só com mapa de assentos escolhido.
+  _(pages/CriarEvento.tsx `reservasEntreSessoes`)_
 - **Usar o mapa em todas as sessões.** No rodapé do slideout do mapa, à esquerda do Cancelar e do Salvar, uma caixa
   desmarcada a cada abertura (Wander: "você pode pôr um copiar para todos"). No mapa de um dia do cronograma, "Usar em
   todas as sessões", só com sessões em outros dias: ao salvar, o que está na tela (a sessão escolhida) vale para cada

@@ -2136,8 +2136,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             )} */}
         </div>
     );
-    // Depois da lista de sessões ou dos horários da semana, onde a decisão acontece (21/12/2026, Design Weekly). Só com
-    // mapa de assentos: sem ele não há reserva de lugar a compartilhar.
+    // Logo abaixo do "Dividir em sessões", como opção dele (21/12/2026, pedido do Victor). Era depois da lista de sessões
+    // ou dos horários da semana (Design Weekly do mesmo dia). Só com mapa de assentos: sem ele não há reserva a compartilhar.
     const reservasEntreSessoes = f.mapaTipo === "assentos" && !!f.mapaId && (
         <Checkbox
             size="sm"
@@ -2847,12 +2847,16 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     e `ligado={f.formato === "sessoes"}`. */}
                                 {(!ehRecorrente(f) || !editando) && (
                                     <DividirEmSessoes ligado={f.formato === "sessoes" || ehRecorrente(f)} esportivo={f.tipo === "esportivo"} onMudar={alternarSessoes}>
+                                        {/* Logo abaixo do "Dividir em sessões", como opção dele, antes da lista ou dos horários (21/12/2026,
+                                            pedido do Victor: "o checkbox de compartilhar reservas deve ficar abaixo do dividir em sessões
+                                            quando esse for selecionado"). Antes ficava no fim da lista e dos horários. */}
+                                        {reservasEntreSessoes && <div className="pb-4">{reservasEntreSessoes}</div>}
                                         {ehRecorrente(f) ? (
                                             <div className="flex flex-col gap-3" data-erro={tentou && erros.recorrencia ? "" : undefined}>
                                                 {/* Saiu a frase de apoio (21/12/2026, pedido do Victor):
                                                 <p className="text-sm text-tertiary">Mais de {LIMITE_DO_CRONOGRAMA} dias: as sessões se repetem por dia da semana.</p> */}
                                                 {repeticaoDaAgenda}
-                                                {reservasEntreSessoes}
+                                                {/* {reservasEntreSessoes} (no fim dos horários até o pedido do Victor de 21/12/2026: subiu para o topo) */}
                                             </div>
                                         ) : (
                                         <div id="campo-sessoes" className="flex flex-col gap-2" data-erro={erros.sessoes ? "" : undefined}>
@@ -2873,7 +2877,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                 <p className="text-sm text-tertiary">Os dias aparecem aqui quando o início tiver data.</p>
                                             )}
                                             {erros.sessoes && <p className="text-sm text-error-primary">{erros.sessoes}</p>}
-                                            {reservasEntreSessoes && <div className="pt-3">{reservasEntreSessoes}</div>}
+                                            {/* {reservasEntreSessoes && <div className="pt-3">{reservasEntreSessoes}</div>} (no fim da lista até o
+                                                pedido do Victor de 21/12/2026: subiu para logo abaixo do "Dividir em sessões") */}
                                           <EditorDoDia
                                               aberto={mapaDaData !== null}
                                               titulo={mapaDaData ? `Mapa de ${new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${mapaDaData}T12:00`))}` : ""}
