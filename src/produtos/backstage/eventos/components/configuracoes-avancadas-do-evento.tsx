@@ -186,7 +186,8 @@ export function LinhasDasAvancadas({
 /*
  * `container` (20/12/2026, pedido do Victor: "Sobre o evento, Venda e Configurações também tem que ter o fundo"): sem a
  * caixa de antes, mas com o fundo do container da ficha do Criar evento (`CONTAINER_DA_FICHA`: cantos de 16 px, branco
- * a 5% no escuro, preto a 5% no claro), e o título e as linhas com o mesmo respiro dele, 16 px (20 no desktop).
+ * a 5% no escuro e branco no claro; no claro foi preto a 5% por algumas horas do mesmo dia), e o título e as linhas
+ * com o mesmo respiro dele, 16 px (20 no desktop).
  */
 export function AccordionDasAvancadas({
     semCaixa = false,
@@ -212,7 +213,7 @@ export function AccordionDasAvancadas({
         <section
             ref={caixa}
             onClick={aoClicar}
-            className={cx("scroll-mb-24", !semCaixa && "rounded-2xl bg-primary ring-1 ring-secondary", semCaixa && container && "rounded-2xl bg-alpha-black/5")}
+            className={cx("scroll-mb-24", !semCaixa && "rounded-2xl bg-primary ring-1 ring-secondary", semCaixa && container && "rounded-2xl bg-primary dark:bg-alpha-black/5")}
         >
             <Accordion>
                 {/* O gatilho do Accordion tem 16 px de recuo: com 4 px (8 px no desktop) a mais, o título alinha

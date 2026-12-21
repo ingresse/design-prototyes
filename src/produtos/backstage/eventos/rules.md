@@ -760,8 +760,9 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
           O título das Configurações é o gatilho do accordion, por isso os títulos moram dentro.
       Cada container tem a largura da coluna (42rem), alinhado ao nome do evento, com 20 px de respiro (16 no celular)
       e cantos de 16 px; dentro, as linhas são as de sempre, com o ícone na margem. Fundo branco a 5% no escuro
-      (`bg-alpha-black/5`: o DS inverte o `alpha-black` no tema escuro) e preto a 5% no claro; translúcido, a textura do
-      topo passa por ele. Vale na criação e na edição. Com o respiro do container, a idade escolhida não encosta mais
+      (`dark:bg-alpha-black/5`: o DS inverte o `alpha-black` no tema escuro), translúcido, com a textura do topo passando
+      por ele; no claro, branco (`bg-primary`), como o card do evento (pedido do Victor no mesmo dia: "o fundo na
+      versão light, tem que ter a cor branca"; por algumas horas foi preto a 5%). Vale na criação e na edição. Com o respiro do container, a idade escolhida não encosta mais
       na margem.
       _(pages/CriarEvento.tsx, `CONTAINER_DA_FICHA`, `Secao`; components/configuracoes-avancadas-do-evento.tsx)_
     - Fontes: NN/g (simplificar a entrada, reduzir a carga cognitiva), Baymard (largura do campo na medida da

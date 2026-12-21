@@ -1637,20 +1637,21 @@ function useNavDaOrganizacao(freepass: boolean) {
 /**
  * Rail da organização da shell padrão (BKS-92): sem a logo; no alto, o avatar que abre o menu da
  * organização; os itens no centro da altura da tela. Com fundo próprio desde 20/12/2026 (BKS-135): um card branco a 5%
- * no escuro, o mesmo dos containers do Criar evento, a 12 px da borda e a 24 px do topo e do pé, como o card do
+ * no escuro e branco no claro, o mesmo dos containers do Criar evento, a 12 px da borda e a 24 px do topo e do pé, como o card do
  * evento; até então, sem fundo, integrado à página.
  */
 const RailDaOrganizacao = ({ activeProducer }: { activeProducer?: string }) => {
     const nav = useNavDaOrganizacao(false);
     return (
-        // `alpha-black` é branco no tema escuro (o DS inverte); no claro, preto a 5%. No mesmo dia, de faixa da borda
+        // `alpha-black` é branco no tema escuro (o DS inverte); no claro, branco desde o mesmo dia (pedido do Victor: "o fundo na versão light, tem que ter a cor branca"), o `bg-primary`
+        // (era `bg-alpha-black/5` também no claro, preto a 5%). No mesmo dia, de faixa da borda
         // a card com respiro (pedido do Victor: "fundo do rail da organização é assim, com um padding", com o rail da
         // Clássica de referência). Eram a faixa
         // `sticky top-0 hidden h-dvh w-[100px] shrink-0 grid-rows-[1fr_auto_1fr] bg-alpha-black/5 px-2 py-6 md:grid`
         // e, antes do fundo, a mesma sem o `bg-alpha-black/5`.
         <aside
             aria-label="Menu da organização"
-            className="sticky top-6 my-6 ml-3 hidden h-[calc(100dvh-3rem)] w-[100px] shrink-0 grid-rows-[1fr_auto_1fr] rounded-2xl bg-alpha-black/5 px-2 py-4 md:grid"
+            className="sticky top-6 my-6 ml-3 hidden h-[calc(100dvh-3rem)] w-[100px] shrink-0 grid-rows-[1fr_auto_1fr] rounded-2xl bg-primary px-2 py-4 md:grid dark:bg-alpha-black/5"
         >
             <div className="self-start">
                 <MenuDaOrganizacao noRail />

@@ -323,10 +323,12 @@ const FICHA_CONTINUA = true;
 /**
  * O container da ficha (20/12/2026, pedido do Victor: "o agrupamento dos campos em containers [...] branco com 5% de
  * opacidade"): o Onde e o Quando juntos, e Sobre o evento, Venda e Configurações avançadas, cada um no seu, com o
- * título dentro. Branco a 5% no escuro pelo `alpha-black`, que o DS inverte no tema escuro; no claro, preto a 5%.
- * As Configurações avançadas repetem estas classes em configuracoes-avancadas-do-evento.tsx.
+ * título dentro. Branco a 5% no escuro pelo `alpha-black`, que o DS inverte no tema escuro; no claro, branco desde o mesmo dia (pedido do Victor: "o fundo na versão light, tem que ter a cor branca"),
+ * o `bg-primary`. Era `bg-alpha-black/5` nos dois temas, preto a 5% no claro.
+ * As Configurações avançadas e o rail da organização repetem estas cores.
  */
-const CONTAINER_DA_FICHA = "rounded-2xl bg-alpha-black/5 p-4 md:p-5";
+// const CONTAINER_DA_FICHA = "rounded-2xl bg-alpha-black/5 p-4 md:p-5";
+const CONTAINER_DA_FICHA = "rounded-2xl bg-primary p-4 md:p-5 dark:bg-alpha-black/5";
 
 /** Quanto o fim da abertura precisa subir além da dobra para ela se recolher no cartão (EVT-213). */
 const MARGEM_PARA_RECOLHER = 120;
