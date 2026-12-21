@@ -97,6 +97,28 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
   **Descrição**, entre o "Antes de ir" e a "Venda": quem chega nela já respondeu o que o gerar usa nas perguntas
   frequentes. A linha antiga fica comentada. _(pages/CriarEvento.tsx)_
 
+### Pílulas mais leves (21/12/2026, EVT-227)
+
+- **EVT-227** **"Sobre o evento" e "Antes de ir" com menos tinta e os mesmos toques** (pedido do Victor: "No sobre o
+  evento e antes de ir, estou sentindo algo com muito botão, como um painel de um airbus, eu queria algo como painel de
+  um foguete da space-x ou apple, com uma cara essêncial"). Das três direções mostradas (palavras soltas, segmentado da
+  Apple, pílulas mais leves), ele escolheu **Pílulas mais leves**.
+    - **A pílula**: sem borda e sem ícone, 32 px de altura, cantos redondos, `text-sm` médio e 6 px entre elas. A de
+      fora é só o fundo cinza (`bg-tertiary`, `bg-secondary` no escuro); a escolhida, a sólida de marca (BKS-123), e a
+      segunda categoria a 80%. As sazonais (Carnaval, Réveillon, Festa junina) guardam o ícone e o texto mais forte,
+      no lugar do contorno de marca. Com erro, o contorno vermelho volta. Antes: 40 px, cantos de 8 px, contorno em
+      todas, negrito e o ícone de toda opção. Vale para a categoria, os menores, o documento e os itens proibidos.
+      _(components/escolhas-da-ficha.tsx `classeDaPilula`)_
+    - **A idade**: as caixas de fora perderam o contorno, e o espaço entre elas é de 6 px.
+    - **Gênero e o que o público vai viver**: a caixa de busca, que ocupava a linha inteira acima dos atalhos, virou o
+      link **Buscar** no fim da fileira, que abre o campo embaixo e fecha ao sair dele sem nada escrito. A fileira é a
+      resposta: um toque acende a pílula no lugar e outro apaga; o que vem da busca ou da leitura automática entra aceso
+      no fim. Os "+" dos atalhos saíram. _(pages/CriarEvento.tsx `CampoDeTags`)_
+    - **Tentado e descartado no mesmo dia**: um painel de linhas no jeito dos painéis de propriedades da Apple, com o
+      rótulo à esquerda, a resposta à direita e as opções num popover. Victor: "Porra, pegou as piores referências e
+      aplicou, está uma merda, muito ruim"; "adicionou passo a mais, clique a mais". Escolha à vista continua sendo a
+      regra desta tela: limpar é tirar tinta, não esconder opção.
+
 ### De 21/12/2026 (branch cadastro-sessoes-e-recorrencia)
 
 - **Mapa de assentos por sessão.** A opção "Escolha ou cadastre um mapa" está liberada e abre o slideout "Selecione

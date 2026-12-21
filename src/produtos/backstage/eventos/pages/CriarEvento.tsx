@@ -11,6 +11,7 @@ import {
     Input as AriaInput,
     ListBox as AriaListBox,
     TextArea as AriaTextArea,
+    ToggleButton as AriaToggleButton,
     TextField as AriaTextField,
 } from "react-aria-components";
 import {
@@ -31,6 +32,7 @@ import {
     MusicNote01,
     Plus,
     Eye,
+    SearchLg,
     SwitchHorizontal01,
     ShoppingCart01,
     Stars02,
@@ -71,7 +73,7 @@ import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
 import { CampoDeParticulas } from "../../components/campo-de-particulas";
 import { AccordionDasAvancadas, LinhaDeConfiguracao } from "../components/configuracoes-avancadas-do-evento";
 // O `CampoDeQuantidade` (o limite com menos e mais) saiu da página no mesmo dia do EVT-222: ver o Limite por usuário.
-import { EscolhaDeIdade, PilulasDeEscolha, PilulasDeVarias } from "../components/escolhas-da-ficha";
+import { classeDaPilula, EscolhaDeIdade, GRUPO_DE_PILULAS, PilulasDeEscolha, PilulasDeVarias } from "../components/escolhas-da-ficha";
 import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
 import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
 import { CURVA, CURVA_CSS, DURACAO, Surgir, TextoQueTroca, emSegundos, useTransicao } from "../components/movimento";
@@ -4288,21 +4290,27 @@ function CampoDeTags({
                 grupos.includes(t.grupo) &&
                 // Sem data, nenhuma sazonal: Réveillon e Carnaval como atalho de um evento ainda sem dia é ruído.
                 (t.grupo !== "sazonal" || !!datas.inicio) &&
-                !escolhidas.includes(t.id) &&
+                // As escolhidas continuam na fileira desde 21/12/2026 (as pílulas mais leves): marcar acende a pílula no
+                // lugar, em vez de ela sumir da fileira e reaparecer na caixa. Era `!escolhidas.includes(t.id) &&`.
                 !TAGS_SO_DE_ESPORTE.has(t.id) &&
                 (!t.categorias || !categoria || t.categorias.includes(categoria)) &&
                 tagsValidas([{ id: t.id }], datas).length > 0,
         );
         const porGrupo = Math.ceil(5 / grupos.length);
         return grupos.flatMap((g) => cabem.filter((t) => t.grupo === g).slice(0, porGrupo)).slice(0, 5);
-    }, [comAtalhos, escolhidas.join(), categoria, datas.inicio, datas.fim]);
+    }, [comAtalhos, categoria, datas.inicio, datas.fim]);
+    // Com atalhos, a fileira é a resposta: as sugestões e, no fim, o que veio da busca ou da leitura automática.
+    const fileira = comAtalhos
+        ? [...atalhos, ...escolhidas.filter((id) => !atalhos.some((t) => t.id === id)).map((id) => TAG_POR_ID.get(id)).filter((t): t is (typeof TAGS)[number] => !!t)]
+        : [];
+    // A busca mora atrás do link "Buscar" quando há atalhos (21/12/2026); fecha ao sair dela sem nada escrito.
+    const [buscando, setBuscando] = useState(false);
     const fichas = escolhidas.map((id) => {
         const t = TAG_POR_ID.get(id);
         return { id, nome: t?.nome ?? id, Icone: iconeDaTag(id, t?.grupo ?? "") };
     });
 
-    return (
-        <div className="flex flex-col gap-2">
+    const caixa = (
             <AriaComboBox
                 aria-label={rotulo}
                 allowsEmptyCollection
@@ -4329,7 +4337,8 @@ function CampoDeTags({
                 >
                     {/* O contexto zerado não é detalhe: sem ele o X de cada ficha herda o papel de abrir a lista. */}
                     <AriaButtonContext.Provider value={{}}>
-                        {fichas.map((t) => (
+                        {/* Com atalhos, as escolhidas são as pílulas acesas da fileira, e não fichas na caixa. */}
+                        {!comAtalhos && fichas.map((t) => (
                             <span key={t.id} className="flex min-w-0 items-center gap-1 rounded-md bg-primary py-0.5 pr-1 pl-1.5 ring-1 ring-primary ring-inset">
                                 <t.Icone aria-hidden="true" className="size-4 shrink-0 text-fg-quaternary" />
                                 <span className="truncate text-sm font-medium whitespace-nowrap text-secondary select-none">{t.nome}</span>
@@ -4342,7 +4351,14 @@ function CampoDeTags({
                         // Com fichas na caixa, o convite já foi atendido: repeti-lo ao lado delas só enche a linha.
                         placeholder={fichas.length ? "" : placeholder}
                         onKeyDown={(e) => {
-                            if (e.key === "Backspace" && !texto && escolhidas.length) mudar(escolhidas.slice(0, -1));
+                            if (e.key === "Backspace" && !texto && escolhidas.length && !comAtalhos) mudar(escolhidas.slice(0, -1));
+                        }}
+                        onBlur={() => {
+                            if (!comAtalhos) return;
+                            // Escolher na lista não tira o foco do campo; sair dele sem nada escrito fecha a busca.
+                            setTimeout(() => {
+                                if (!caixaRef.current?.contains(document.activeElement) && !inputRef.current?.value) setBuscando(false);
+                            }, 150);
                         }}
                         className="min-w-24 flex-1 appearance-none bg-transparent text-md text-primary outline-hidden placeholder:text-placeholder disabled:cursor-not-allowed"
                     />
@@ -4361,6 +4377,60 @@ function CampoDeTags({
                     </AriaListBox>
                 </Popover>
             </AriaComboBox>
+    );
+
+    /*
+     * As pílulas mais leves (21/12/2026, pedido do Victor; das três direções, "Pílulas mais leves"): a fileira é a
+     * resposta, um toque acende e outro apaga, e a caixa de busca, que ocupava a linha toda acima dos atalhos, virou o
+     * link "Buscar" no fim da fileira, que abre o campo embaixo. O desenho de antes (a caixa com as fichas e os atalhos
+     * "+ Nome" embaixo) segue no `return` de baixo, para quem não tem atalhos.
+     */
+    if (comAtalhos) {
+        return (
+            <div className="flex flex-col">
+                <div
+                    role="group"
+                    aria-label={rotulo}
+                    aria-disabled={isDisabled || undefined}
+                    className={cx(GRUPO_DE_PILULAS, "items-center transition-opacity duration-100 ease-linear", isDisabled && "opacity-50")}
+                >
+                    {fileira.map((t) => (
+                        <AriaToggleButton
+                            key={t.id}
+                            isSelected={escolhidas.includes(t.id)}
+                            isDisabled={isDisabled}
+                            onChange={(marcar) => mudar(marcar ? [...escolhidas, t.id] : escolhidas.filter((id) => id !== t.id))}
+                            className={({ isSelected, isHovered, isFocusVisible }) => classeDaPilula({ isSelected, isHovered, isFocusVisible })}
+                        >
+                            {t.nome}
+                        </AriaToggleButton>
+                    ))}
+                    <Button
+                        size="sm"
+                        color="link-gray"
+                        iconLeading={SearchLg}
+                        isDisabled={isDisabled}
+                        aria-expanded={buscando}
+                        aria-label={`Buscar ${rotulo.replace(" (Opcional)", "").toLowerCase()}`}
+                        onClick={() => {
+                            setBuscando(true);
+                            requestAnimationFrame(() => inputRef.current?.focus());
+                        }}
+                        className="ml-1.5"
+                    >
+                        Buscar
+                    </Button>
+                </div>
+                <Surgir visivel={buscando} gap={8}>
+                    <div className="pt-2">{caixa}</div>
+                </Surgir>
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex flex-col gap-2">
+            {caixa}
             {/* Enquanto a leitura automática procura, o campo está bloqueado, e os atalhos ficam no lugar, esmaecidos e sem
                 clique, como ele (20/12/2026, pedido do Victor: "a parte com o botão de aprimorar some e faz a altura do campo
                 pular"). Antes eles sumiam: no clique do aprimorar, as duas fileiras, 72 px, saíam de uma vez, e a descrição

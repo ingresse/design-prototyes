@@ -25,6 +25,48 @@ import { CLASSIFICACOES } from "./classificacao-indicativa";
  */
 
 /**
+ * A pílula leve (21/12/2026, pedido do Victor: o "Sobre o evento" e o "Antes de ir" "com muito botão, como um painel de
+ * um airbus"; das três direções mostradas, "Pílulas mais leves"). Sem borda e sem ícone, 32 px de altura, cantos
+ * redondos e 6 px entre elas: a de fora é só um fundo cinza discreto e a escolhida, a sólida de marca (BKS-123). Os
+ * mesmos toques de antes, com menos tinta. Era `h-10 rounded-lg bg-primary px-3.5 font-semibold ring-1 ring-primary`,
+ * com o ícone da opção, e 8 px entre elas. Um painel com listas foi tentado no mesmo dia e descartado ("adicionou passo
+ * a mais, clique a mais").
+ */
+export const GRUPO_DE_PILULAS = "flex flex-wrap gap-1.5";
+export function classeDaPilula({
+    isSelected,
+    isHovered = false,
+    isFocusVisible = false,
+    isInvalid = false,
+    secundaria = false,
+    destaque = false,
+}: {
+    isSelected: boolean;
+    isHovered?: boolean;
+    isFocusVisible?: boolean;
+    isInvalid?: boolean;
+    /** A segunda marcada da categoria, um pouco mais clara (critique do Wander, 21/12/2026). */
+    secundaria?: boolean;
+    /** A sazonal ainda não marcada: o texto mais forte, no lugar do contorno de marca que ela tinha. */
+    destaque?: boolean;
+}) {
+    return cx(
+        "flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-sm font-medium whitespace-nowrap outline-focus-ring transition duration-100 ease-linear data-disabled:cursor-not-allowed",
+        isSelected
+            ? secundaria
+                ? cx("bg-brand-solid/80 text-white", isHovered && "bg-brand-solid_hover/80")
+                : cx("bg-brand-solid text-white", isHovered && "bg-brand-solid_hover")
+            : cx(
+                  "bg-tertiary dark:bg-secondary",
+                  destaque ? "text-primary" : "text-secondary",
+                  isHovered && "bg-quaternary text-primary dark:bg-tertiary",
+                  isInvalid && "ring-1 ring-error ring-inset",
+              ),
+        isFocusVisible && "outline-2 outline-offset-2",
+    );
+}
+
+/**
  * A idade mínima: as seis caixas da classificação indicativa numa fileira. Só a escolhida tem a cor oficial
  * (ClassInd) e o nome embaixo; as outras ficam cinza (20/12/2026, pedido do Victor: "deixa só a opção selecionada
  * colorida, as outras ficam cinza"). Antes todas tinham cor, apagadas, e o nome ficava ao lado da fileira.
@@ -32,7 +74,8 @@ import { CLASSIFICACOES } from "./classificacao-indicativa";
 export function EscolhaDeIdade({ valor, onChange, rotuladoPor }: { valor: string; onChange: (v: string) => void; rotuladoPor: string }) {
     return (
         // `pb-6`: o lugar do nome embaixo da caixa, reservado para a fileira não pular quando a escolha muda.
-        <AriaRadioGroup aria-labelledby={rotuladoPor} orientation="horizontal" value={valor} onChange={onChange} className="flex items-start gap-2 pb-6">
+        // 6 px entre as caixas e sem contorno nas de fora desde 21/12/2026 (as pílulas mais leves). Eram 8 px e `ring-1 ring-secondary`.
+        <AriaRadioGroup aria-labelledby={rotuladoPor} orientation="horizontal" value={valor} onChange={onChange} className="flex items-start gap-1.5 pb-6">
             {Object.entries(CLASSIFICACOES).map(([id, c]) => (
                 <AriaRadio key={id} value={id} aria-label={c.nome} className="group relative flex cursor-pointer flex-col items-center outline-hidden">
                     {({ isSelected, isFocusVisible }) => (
@@ -43,7 +86,7 @@ export function EscolhaDeIdade({ valor, onChange, rotuladoPor }: { valor: string
                                     "flex size-10 items-center justify-center rounded-lg text-md font-bold tabular-nums transition duration-150 ease-out",
                                     isSelected
                                         ? "ring-2 ring-brand-solid ring-offset-2 ring-offset-bg-primary"
-                                        : "bg-secondary text-quaternary ring-1 ring-secondary ring-inset group-hover:bg-secondary_hover group-hover:text-tertiary",
+                                        : "bg-tertiary text-tertiary group-hover:bg-quaternary group-hover:text-primary dark:bg-secondary dark:group-hover:bg-tertiary",
                                     isFocusVisible && "outline-2 outline-offset-4 outline-focus-ring",
                                 )}
                                 style={isSelected ? { backgroundColor: c.fundo, color: c.texto } : undefined}
@@ -155,21 +198,15 @@ export function PilulasDeUma({
             selectionMode="single"
             selectedKeys={valor ? [valor] : []}
             onSelectionChange={(k) => onChange(String([...k][0] ?? ""))}
-            className="flex flex-wrap gap-2"
+            // A pílula leve desde 21/12/2026 (`classeDaPilula`). Era `flex flex-wrap gap-2` e, em cada uma, `h-10 rounded-lg
+            // bg-primary px-3.5 font-semibold` com `ring-1 ring-primary` (ou `ring-error`) e `hover:bg-primary_hover`.
+            className={GRUPO_DE_PILULAS}
         >
             {opcoes.map((o) => (
                 <AriaToggleButton
                     key={o.id}
                     id={o.id}
-                    className={({ isSelected, isFocusVisible, isHovered }) =>
-                        cx(
-                            "flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold whitespace-nowrap ring-inset transition duration-100 ease-linear",
-                            isSelected
-                                ? cx("bg-brand-solid text-white ring-1 ring-brand-solid", isHovered && "bg-brand-solid_hover ring-brand-solid_hover")
-                                : cx("text-secondary ring-1", isInvalid ? "ring-error" : "ring-primary", isHovered && "bg-primary_hover"),
-                            isFocusVisible && "outline-2 outline-offset-2 outline-focus-ring",
-                        )
-                    }
+                    className={({ isSelected, isFocusVisible, isHovered }) => classeDaPilula({ isSelected, isFocusVisible, isHovered, isInvalid })}
                 >
                     {o.label}
                 </AriaToggleButton>
@@ -217,7 +254,12 @@ export function PilulasDeVarias({
             onChange={(marcadas) => onChange([...valor.filter((id) => marcadas.includes(id)), ...marcadas.filter((id) => !valor.includes(id))].slice(0, maximo))}
             isDisabled={isDisabled}
             isInvalid={isInvalid}
-            className={cx("flex flex-wrap gap-2", isDisabled && "opacity-50")}
+            // A pílula leve desde 21/12/2026 (`classeDaPilula`): sem borda e sem ícone, menos nas sazonais, que guardam o ícone
+            // como marca da data. Era `className={cx("flex flex-wrap gap-2", isDisabled && "opacity-50")}` e, em cada uma,
+            // `h-10 rounded-lg bg-primary px-3.5 font-semibold ring-1` (`ring-primary`, ou `ring-error`), a escolhida
+            // `bg-brand-solid ring-brand-solid`, a secundária `bg-brand-solid/80`, a sazonal `text-primary ring-brand`, o
+            // `hover:bg-primary_hover`, e o ícone de toda opção (`text-fg-quaternary` de fora).
+            className={cx(GRUPO_DE_PILULAS, isDisabled && "opacity-50")}
         >
             {opcoes.map((o) => (
                 <AriaCheckbox
@@ -226,26 +268,15 @@ export function PilulasDeVarias({
                     isDisabled={cheio && !valor.includes(o.id)}
                     className={({ isSelected, isFocusVisible, isHovered, isDisabled: semClique }) =>
                         cx(
-                            "flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold whitespace-nowrap ring-inset transition duration-100 ease-linear data-disabled:cursor-not-allowed",
-                            isSelected
-                                ? // A segunda marcada (a secundária) um pouco mais clara: a principal se vê sem ler (21/12/2026, critique
-                                  // do Wander: "a cor principal fica 100%, a cor secundária ficar tipo 80"). Eram as duas iguais.
-                                  valor.indexOf(o.id) > 0
-                                    ? cx("bg-brand-solid/80 text-white ring-1 ring-transparent", isHovered && "bg-brand-solid_hover/80")
-                                    : cx("bg-brand-solid text-white ring-1 ring-brand-solid", isHovered && "bg-brand-solid_hover ring-brand-solid_hover")
-                                : o.sazonal
-                                  ? // Era `bg-utility-fuchsia-50 text-utility-fuchsia-700`, anel `ring-utility-fuchsia-200` e `hover:bg-utility-fuchsia-100`.
-                                    cx("text-primary ring-1", isInvalid ? "ring-error" : "ring-brand", isHovered && "bg-primary_hover")
-                                  : cx("text-secondary ring-1", isInvalid ? "ring-error" : "ring-primary", isHovered && "bg-primary_hover"),
+                            classeDaPilula({ isSelected, isFocusVisible, isHovered, isInvalid, secundaria: valor.indexOf(o.id) > 0, destaque: !!o.sazonal }),
                             // Só a que sobrou de fora quando o máximo foi atingido; o grupo bloqueado inteiro já esmaece acima.
                             semClique && !isDisabled && "opacity-50",
-                            isFocusVisible && "outline-2 outline-offset-2 outline-focus-ring",
                         )
                     }
                 >
                     {({ isSelected }) => (
                         <>
-                            {o.icon && <o.icon aria-hidden="true" className={cx("size-4 shrink-0", isSelected ? "text-current" : o.sazonal ? "text-fg-primary" : "text-fg-quaternary")} />}
+                            {o.icon && o.sazonal && <o.icon aria-hidden="true" className={cx("size-4 shrink-0", isSelected ? "text-current" : "text-fg-primary")} />}
                             {o.label}
                         </>
                     )}
