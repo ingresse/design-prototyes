@@ -43,8 +43,10 @@ export function DividirEmSessoes({ ligado, esportivo = false, onMudar, children,
                     </>
                 )}
             </AriaCheckbox>
-            {/* Com a opção sem recuo antes do cronograma desde 21/12/2026. Era só `<div className="pt-1 pl-5.5">{children}</div>`. */}
-            <Surgir visivel={ligado}>
+            {/* Com a opção sem recuo antes do cronograma desde 21/12/2026. Era só `<div className="pt-1 pl-5.5">{children}</div>`.
+                A caixa da opção passa 3 px do eixo dos pontos para a esquerda, e o anel de foco mais 4: o `-ml-2 pl-2` dá essa
+                folga ao `overflow-hidden` do Surgir sem mover o conteúdo (pedido do Victor no mesmo dia: "tá cortando"). */}
+            <Surgir visivel={ligado} className="-ml-2 pl-2">
                 {opcao && <div className="pt-1 pb-3">{opcao}</div>}
                 <div className="pt-1 pl-5.5">{children}</div>
             </Surgir>
