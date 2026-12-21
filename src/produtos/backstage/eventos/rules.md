@@ -47,7 +47,8 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
   e o Fim perdem a hora, e dentro do "Dividir em sessões" ficam, na própria ficha, a duração de cada sessão, os
   horários de cada dia da semana, as datas especiais e o total, com "Ver no calendário" para o painel com o mês.
   Os horários padrão (10:00 às 18:00) já contam como configurados.
-  Sem o total de sessões e o aviso de que elas se geram em segundo plano (21/12/2026, pedido do Victor). Com mapa de
+  Sem o total de sessões, o aviso de que elas se geram em segundo plano e a frase "Mais de 8 dias" (21/12/2026,
+  pedido do Victor). Com mapa de
   lugar marcado, cada dia aberto troca o copiar pelo ícone de mapa: abre o mesmo slideout de setores, e o que se
   bloqueia vale em todas as sessões daquele dia da semana. O dia com setor bloqueado fica com o botão marcado. Encurtar para 8 dias ou menos volta ao cronograma; desmarcar volta ao período, com as horas
   de antes. Só na criação: evento recorrente gravado continua recorrente na edição (REC-14).

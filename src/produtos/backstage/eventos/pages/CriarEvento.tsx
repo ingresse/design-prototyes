@@ -2788,7 +2788,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     <DividirEmSessoes ligado={f.formato === "sessoes" || ehRecorrente(f)} esportivo={f.tipo === "esportivo"} onMudar={alternarSessoes}>
                                         {ehRecorrente(f) ? (
                                             <div className="flex flex-col gap-3" data-erro={tentou && erros.recorrencia ? "" : undefined}>
-                                                <p className="text-sm text-tertiary">Mais de {LIMITE_DO_CRONOGRAMA} dias: as sessões se repetem por dia da semana.</p>
+                                                {/* Saiu a frase de apoio (21/12/2026, pedido do Victor):
+                                                <p className="text-sm text-tertiary">Mais de {LIMITE_DO_CRONOGRAMA} dias: as sessões se repetem por dia da semana.</p> */}
                                                 {repeticaoDaAgenda}
                                             </div>
                                         ) : (
