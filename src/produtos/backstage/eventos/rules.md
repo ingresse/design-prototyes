@@ -75,7 +75,8 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
   cursor, arrastar move o mapa e os botões do canto aproximam, afastam e voltam ao mapa inteiro; os números dos
   assentos aparecem quando o zoom deixa caber, sempre com 14 px. Passando o mouse, uma etiqueta acompanha o cursor com
   o setor, a fila e o assento e o que o clique faz. Pelo teclado, Tab passa pelos setores e Enter bloqueia ou libera.
-  Embaixo do mapa, "Fora de venda: …" com "Liberar tudo". As miniaturas da lista de mapas e do campo mostram o mesmo
+  Embaixo do mapa, "Fora de venda: …" com "Liberar tudo". O mapa ocupa toda a altura livre do slideout, que tem até
+  1.040 px de largura (eram 760; pedido do Victor no mesmo dia: "não precisa desse espaço todo vazio"). As miniaturas da lista de mapas e do campo mostram o mesmo
   desenho. Os três mapas de exemplo (Arena, Teatro e Estádio) são inventados. _(components/desenho-do-mapa.tsx,
   data/setores-do-mapa.ts, components/mapa-por-sessao.tsx)_
 - **Sem datas especiais na criação, por enquanto** (21/12/2026, pedido do Victor: "nesse primeiro momento, remova o

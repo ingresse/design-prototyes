@@ -115,7 +115,7 @@ export function EditorDeSetores({
 
     return (
         <ModalOverlay isOpen={aberto} onOpenChange={(a) => !a && onFechar()} isDismissable>
-            <Modal className="max-w-[760px]">
+            <Modal className="max-w-[1040px]">
                 <Dialog aria-labelledby="titulo-editor-de-setores">
                     <SlideoutMenu.Header onClose={onFechar} className="flex flex-col gap-1 pr-14 pb-5 md:pr-16">
                         <h2 id="titulo-editor-de-setores" className="text-lg font-semibold text-primary">
@@ -158,7 +158,7 @@ function PainelDeSetores({
 }) {
     return (
         <>
-            <MapaDeAssentos mapaId={mapaId} bloqueados={rascunho} onChange={onChange} />
+            <MapaDeAssentos mapaId={mapaId} bloqueados={rascunho} onChange={onChange} encher />
             <Surgir visivel={rascunho.length > 0}>
                 <div className="flex items-start justify-between gap-4">
                     <p className="text-sm text-secondary">Fora de venda: {detalheDosBloqueios(mapaId, rascunho)}.</p>
@@ -299,7 +299,7 @@ export function EditorDoDia({
 
     return (
         <ModalOverlay isOpen={aberto} onOpenChange={(a) => !a && onFechar()} isDismissable>
-            <Modal className="max-w-[760px]">
+            <Modal className="max-w-[1040px]">
                 <Dialog aria-labelledby="titulo-editor-do-dia">
                     <SlideoutMenu.Header onClose={onFechar} className="flex flex-col gap-1 pr-14 pb-5 md:pr-16">
                         <h2 id="titulo-editor-do-dia" className="text-lg font-semibold text-primary">

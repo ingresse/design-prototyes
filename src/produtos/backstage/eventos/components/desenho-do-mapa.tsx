@@ -297,11 +297,14 @@ export function MapaDeAssentos({
     mapaId,
     bloqueados,
     onChange,
+    encher = false,
     className,
 }: {
     mapaId: string;
     bloqueados: string[];
     onChange: (b: string[]) => void;
+    /** Ocupa a altura livre de quem o contém, em vez de ter a proporção do desenho. */
+    encher?: boolean;
     className?: string;
 }) {
     const mapa = useMemo(() => desenhoDoMapa(mapaId), [mapaId]);
@@ -430,8 +433,8 @@ export function MapaDeAssentos({
     return (
         <div
             ref={caixa}
-            className={cx("relative max-h-[70vh] w-full overflow-hidden rounded-xl bg-secondary ring-1 ring-secondary ring-inset", className)}
-            style={{ aspectRatio: `${mapa.largura} / ${mapa.altura}` }}
+            className={cx("relative w-full overflow-hidden rounded-xl bg-secondary ring-1 ring-secondary ring-inset", encher ? "min-h-80 flex-1" : "max-h-[70vh]", className)}
+            style={encher ? undefined : { aspectRatio: `${mapa.largura} / ${mapa.altura}` }}
         >
             <svg
                 ref={svg}
