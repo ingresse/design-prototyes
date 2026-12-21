@@ -62,7 +62,7 @@ import { categoriaDoEvento, doMapa, registrarCriacao, TAG_POR_ID, TAGS, tagsVali
 import { cx } from "@/utils/cx";
 import { BackstageLayout, prepararGuiaDoEventoNovo } from "../../components/Backstage";
 import { DescricaoRica, paragrafosDoHtml } from "../../components/descricao-rica";
-import { DividirEmSessoes } from "../components/dividir-em-sessoes";
+import { DividirEmSessoes, OpcaoDasSessoes } from "../components/dividir-em-sessoes";
 import { BotaoDeAprimorar } from "../components/botao-de-aprimorar";
 import { useOrganizacaoAtual } from "../../organizacoes/data/organizacao-atual";
 import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
@@ -2138,13 +2138,14 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     );
     // Logo abaixo do "Dividir em sessões", como opção dele (21/12/2026, pedido do Victor). Era depois da lista de sessões
     // ou dos horários da semana (Design Weekly do mesmo dia). Só com mapa de assentos: sem ele não há reserva a compartilhar.
+    // Na grade do "Dividir em sessões", sem recuo, desde 21/12/2026 (pedido do Victor). Era o `Checkbox` do DS, com
+    // `size="sm"`, `label`, `hint`, `isSelected={compartilharReservas}` e `onChange={setCompartilharReservas}`.
     const reservasEntreSessoes = f.mapaTipo === "assentos" && !!f.mapaId && (
-        <Checkbox
-            size="sm"
-            label="Compartilhar reservas de assentos entre sessões"
-            hint="O assento vendido numa sessão fica indisponível nas outras."
-            isSelected={compartilharReservas}
-            onChange={setCompartilharReservas}
+        <OpcaoDasSessoes
+            rotulo="Compartilhar reservas de assentos entre sessões"
+            apoio="O assento vendido numa sessão fica indisponível nas outras."
+            marcada={compartilharReservas}
+            onMudar={setCompartilharReservas}
         />
     );
     // "Adicionar mapa do lugar" desde 20/12/2026 (pedido do Victor: "troque o 'Ver no mapa' por 'Adicionar mapa do
@@ -2846,11 +2847,17 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     mostra a repetição com o calendário no lugar do cronograma (21/12/2026). Era `{!ehRecorrente(f) && (`
                                     e `ligado={f.formato === "sessoes"}`. */}
                                 {(!ehRecorrente(f) || !editando) && (
-                                    <DividirEmSessoes ligado={f.formato === "sessoes" || ehRecorrente(f)} esportivo={f.tipo === "esportivo"} onMudar={alternarSessoes}>
-                                        {/* Logo abaixo do "Dividir em sessões", como opção dele, antes da lista ou dos horários (21/12/2026,
-                                            pedido do Victor: "o checkbox de compartilhar reservas deve ficar abaixo do dividir em sessões
-                                            quando esse for selecionado"). Antes ficava no fim da lista e dos horários. */}
-                                        {reservasEntreSessoes && <div className="pb-4">{reservasEntreSessoes}</div>}
+                                    <DividirEmSessoes
+                                        ligado={f.formato === "sessoes" || ehRecorrente(f)}
+                                        esportivo={f.tipo === "esportivo"}
+                                        onMudar={alternarSessoes}
+                                        opcao={reservasEntreSessoes || undefined}
+                                    >
+                                        {/* O compartilhar reservas logo abaixo do "Dividir em sessões", antes da lista ou dos horários (21/12/2026,
+                                            pedido do Victor: "o checkbox de compartilhar reservas deve ficar abaixo do dividir em sessões quando
+                                            esse for selecionado"), alinhado com ele, sem recuo ("pode ficar alinhado com o de cima"): vai em
+                                            `opcao`. Antes, recuado, era o primeiro filho:
+                                            `{reservasEntreSessoes && <div className="pb-4">{reservasEntreSessoes}</div>}`. */}
                                         {ehRecorrente(f) ? (
                                             <div className="flex flex-col gap-3" data-erro={tentou && erros.recorrencia ? "" : undefined}>
                                                 {/* Saiu a frase de apoio (21/12/2026, pedido do Victor):

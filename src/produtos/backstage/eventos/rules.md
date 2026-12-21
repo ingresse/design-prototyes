@@ -99,9 +99,11 @@ Apresentação do Victor para Wander, Juliana e David. Transcrição: "Design We
   pessoa já passou, ele não vai voltar ali em cima"; Juliana: "a partir do momento que ele divide em sessões, isso vai
   ser uma opção de configuração dentro"). ~~Foi para depois da lista de sessões (cronograma) ou dos horários da semana e
   do "Ver no calendário" (recorrente).~~ Desde o mesmo dia (pedido do Victor: "o checkbox de compartilhar reservas deve
-  ficar abaixo do dividir em sessões quando esse for selecionado"), entra logo abaixo do "Dividir em sessões", recuada
-  como opção dele, antes da lista ou dos horários, nos dois casos. Só com mapa de assentos escolhido.
-  _(pages/CriarEvento.tsx `reservasEntreSessoes`)_
+  ficar abaixo do dividir em sessões quando esse for selecionado"), entra logo abaixo do "Dividir em sessões", ~~recuada
+  como opção dele~~ alinhada com ele, sem recuo ("pode ficar alinhado com o de cima"): a caixa no eixo dos pontos do
+  Início e do Fim e o texto na coluna dos rótulos, na mesma grade. Antes da lista ou dos horários, nos dois casos. Só
+  com mapa de assentos escolhido. _(pages/CriarEvento.tsx `reservasEntreSessoes`, components/dividir-em-sessoes.tsx
+  `OpcaoDasSessoes` e `opcao`)_
 - **Usar o mapa em todas as sessões.** No rodapé do slideout do mapa, à esquerda do Cancelar e do Salvar, uma caixa
   desmarcada a cada abertura (Wander: "você pode pôr um copiar para todos"). No mapa de um dia do cronograma, "Usar em
   todas as sessões", só com sessões em outros dias: ao salvar, o que está na tela (a sessão escolhida) vale para cada

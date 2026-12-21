@@ -13,6 +13,8 @@ interface DividirEmSessoesProps {
     onMudar: (ligado: boolean) => void;
     /** O cronograma das sessões, que aparece no lugar do botão. */
     children: ReactNode;
+    /** Uma opção logo abaixo da caixa, sem recuo (o compartilhar reservas, 21/12/2026). */
+    opcao?: ReactNode;
 }
 
 /**
@@ -23,7 +25,7 @@ interface DividirEmSessoesProps {
  * guardadas. O foco fica na caixa, que não sai do lugar. Composto do DS: o `CheckboxBase` dentro do Checkbox do
  * React Aria, porque o `Checkbox` pronto põe a caixa e o texto lado a lado, com o espaço dele.
  */
-export function DividirEmSessoes({ ligado, esportivo = false, onMudar, children }: DividirEmSessoesProps) {
+export function DividirEmSessoes({ ligado, esportivo = false, onMudar, children, opcao }: DividirEmSessoesProps) {
     return (
         <div className="flex flex-col">
             <AriaCheckbox
@@ -41,10 +43,37 @@ export function DividirEmSessoes({ ligado, esportivo = false, onMudar, children 
                     </>
                 )}
             </AriaCheckbox>
+            {/* Com a opção sem recuo antes do cronograma desde 21/12/2026. Era só `<div className="pt-1 pl-5.5">{children}</div>`. */}
             <Surgir visivel={ligado}>
+                {opcao && <div className="pt-1 pb-3">{opcao}</div>}
                 <div className="pt-1 pl-5.5">{children}</div>
             </Surgir>
         </div>
+    );
+}
+
+/**
+ * Uma opção das sessões na mesma grade do "Dividir em sessões": a caixa no eixo dos pontos e o texto na coluna dos
+ * rótulos, sem recuo (21/12/2026, pedido do Victor: "não precisa de indentação, pode ficar alinhado com o de cima"). O
+ * `Checkbox` pronto do DS põe a caixa na borda e o texto mais perto, e não alinharia. Composto do DS como o de cima.
+ */
+export function OpcaoDasSessoes({ rotulo, apoio, marcada, onMudar }: { rotulo: string; apoio?: string; marcada: boolean; onMudar: (v: boolean) => void }) {
+    return (
+        <AriaCheckbox
+            isSelected={marcada}
+            onChange={onMudar}
+            className="grid w-max max-w-full cursor-pointer grid-cols-[0.625rem_minmax(0,1fr)] items-center gap-x-3 py-1 outline-hidden"
+        >
+            {({ isSelected, isFocusVisible, isDisabled }) => (
+                <>
+                    <span className="flex justify-center">
+                        <CheckboxBase size="sm" isSelected={isSelected} isFocusVisible={isFocusVisible} isDisabled={isDisabled} />
+                    </span>
+                    <span className="text-sm font-medium text-secondary select-none">{rotulo}</span>
+                    {apoio && <span className="col-start-2 text-sm text-tertiary select-none">{apoio}</span>}
+                </>
+            )}
+        </AriaCheckbox>
     );
 }
 
