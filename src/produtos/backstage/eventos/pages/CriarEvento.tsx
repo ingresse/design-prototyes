@@ -44,6 +44,7 @@ import { Tab, TabList, Tabs } from "@/components/application/tabs/tabs";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { Dropdown } from "@/components/base/dropdown/dropdown";
 import { Button } from "@/components/base/buttons/button";
+import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Input, InputBase } from "@/components/base/input/input";
 import { Label } from "@/components/base/input/label";
@@ -832,6 +833,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const [mesmoMapa, setMesmoMapa] = useState(true);
     const [bloqueiosDoMapa, setBloqueiosDoMapa] = useState<Record<string, string[]>>({});
     const [escolhendoMapa, setEscolhendoMapa] = useState(false);
+    /** Reserva de assento valendo em todas as sessões (21/12/2026). Ainda não vai gravada no evento. */
+    const [compartilharReservas, setCompartilharReservas] = useState(false);
     /** O dia da semana com o mapa aberto, no evento recorrente com mapa de lugar marcado (21/12/2026). */
     const [mapaDoDia, setMapaDoDia] = useState<number | null>(null);
     // Cronograma fechado até a pessoa pedir; com sessões já marcadas, fica aberto (EVT-89).
@@ -2085,11 +2088,23 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     onBloqueios={setBloqueiosDoMapa}
                 />
             )}
+            {/* "Remover mapa do lugar" deu lugar ao compartilhar reservas (21/12/2026, pedido do Victor: "o botão 'remover
+                mapa do lugar' pode dar lugar a um checkbox escrito algo como 'Compartilhar reservas de assentos entre
+                sessões'"). Só faz sentido com mapa de lugar marcado e sessões. O mapa sai pelo lixo do quadro. Era:
             <div className="flex">
                 <Button size="sm" color="link-gray" iconLeading={Trash01} onClick={() => (f.mapaImagem ? setRemovendoMapa(true) : fecharMapa())}>
                     Remover mapa do lugar
                 </Button>
-            </div>
+            </div> */}
+            {f.mapaTipo === "assentos" && !!f.mapaId && (emSessoes(f) || ehRecorrente(f)) && (
+                <Checkbox
+                    size="sm"
+                    label="Compartilhar reservas de assentos entre sessões"
+                    hint="O assento vendido numa sessão fica indisponível nas outras."
+                    isSelected={compartilharReservas}
+                    onChange={setCompartilharReservas}
+                />
+            )}
         </div>
     );
     // "Adicionar mapa do lugar" desde 20/12/2026 (pedido do Victor: "troque o 'Ver no mapa' por 'Adicionar mapa do
