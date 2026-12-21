@@ -12,11 +12,13 @@ import { BORDA_METALICA } from "../../components/remix/RemixShell";
  * A borda é a do Remix, o assistente do Backstage (`BORDA_METALICA`): o mesmo anel de metal diz que ali também é a
  * IA. Gira o tempo todo, no compasso do Remix, 4 s por volta (20/12/2026, pedido do Victor: "a borda do botão para
  * aprimorar pode ficar animada mesmo sem hover"). Por algumas horas girou só com o mouse ou o foco em cima, em 3 s.
- * Desabilitado (sem texto para aprimorar) fica parada: o anel girando diria que dá para clicar. Com movimento
- * reduzido, parada também.
+ * Desabilitado (sem texto para aprimorar) continua girando, só esmaecido como o botão (20/12/2026, pedido do Victor:
+ * "a animação do botão pode continuar no estado bloqueado"). Antes parava, porque o anel girando parecia dizer que
+ * dava para clicar; o esmaecido e o cursor proibido já dizem que não. Com movimento reduzido, parada.
  */
 export function BotaoDeAprimorar({ onPress, isDisabled, children }: { onPress: () => void; isDisabled?: boolean; children: ReactNode }) {
-    // Era `({ isHovered, isFocusVisible, isDisabled: desabilitado })`, com o giro só em `(isHovered || isFocusVisible)`.
+    // Era `({ isHovered, isFocusVisible, isDisabled: desabilitado })`, com o giro só em `(isHovered || isFocusVisible)`,
+    // e depois `({ isDisabled: desabilitado })`, com o giro parado quando bloqueado.
     return (
         <AriaButton
             onPress={onPress}
@@ -28,14 +30,15 @@ export function BotaoDeAprimorar({ onPress, isDisabled, children }: { onPress: (
                 "disabled:cursor-not-allowed disabled:opacity-50",
             )}
         >
-            {({ isDisabled: desabilitado }) => (
+            {() => (
                 <>
                     <span
                         aria-hidden="true"
                         className={cx(
                             "absolute top-1/2 left-1/2 -z-10 aspect-square w-[220%] -translate-x-1/2 -translate-y-1/2",
                             "[animation-duration:4s] motion-reduce:animate-none",
-                            !desabilitado && "animate-spin",
+                            // Era `!desabilitado && "animate-spin"`: parava com o botão bloqueado.
+                            "animate-spin",
                             BORDA_METALICA,
                         )}
                     />
