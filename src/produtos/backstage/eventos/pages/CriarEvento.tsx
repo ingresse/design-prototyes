@@ -2551,15 +2551,26 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         className="md:col-start-2 md:row-span-2 md:row-start-1"
                                     />
                                 }
+                                // O mapa do lugar na largura toda do Onde, embaixo do local e do código SEFAZ (20/12/2026, pedido do Victor: "coloque o mapa com largura de 100%").
+                                embaixo={
+                                    FICHA_CONTINUA ? (
+                                        <>
+                                            <Surgir visivel={!mapaAberto} gap={16} troca>
+                                                <div className="flex">{botaoDoMapa}</div>
+                                            </Surgir>
+                                            <Surgir visivel={mapaAberto} gap={16} troca>
+                                                {blocoDoMapa}
+                                            </Surgir>
+                                        </>
+                                    ) : undefined
+                                }
                             >
                                 {/* O mapa é do lugar, então mora perto do Onde (EVT-222, pedido do Victor em 20/12/2026: "mapa
                                     vira 'mapa do lugar' perto do onde"). Antes era a seção Mapa, depois da Venda. O "+" e o
                                     bloco aberto trocam de lugar deslizando, 16 px embaixo do local (8 px na primeira versão do mesmo dia). Era só o
                                     `{FICHA_CONTINUA && !mapaAberto && botaoDoMapa}`, com a linha do mapa depois do Onde. */}
-                                <div className="flex flex-col gap-4">
-                                <div id="campo-local" data-erro={erros.local ? "" : undefined} style={f.local ? { viewTransitionName: "abertura-local" } : undefined}>
-                                    <CampoLocal valor={f.local} onChange={(v) => set("local", v)} erro={erros.local} />
-                                </div>
+                                {/* O "+" e o mapa saíram daqui para o `embaixo` da linha (20/12/2026, pedido do Victor: "coloque o mapa com largura de 100%"): na coluna do local, o mapa ficava
+                                    da largura dela, com o código SEFAZ ao lado. Era, dentro de um `flex flex-col gap-4`, o local e:
                                 {FICHA_CONTINUA && (
                                     <>
                                         <Surgir visivel={!mapaAberto} gap={16} troca>
@@ -2569,7 +2580,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             {blocoDoMapa}
                                         </Surgir>
                                     </>
-                                )}
+                                )} */}
+                                <div id="campo-local" data-erro={erros.local ? "" : undefined} style={f.local ? { viewTransitionName: "abertura-local" } : undefined}>
+                                    <CampoLocal valor={f.local} onChange={(v) => set("local", v)} erro={erros.local} />
                                 </div>
                                 {/* O código SEFAZ embaixo do local, e não ao lado (EVT-216): ao lado ele espremia o endereço e
                                     pedia um ajuste de altura para os dois rótulos se alinharem. Continua sendo o local que
@@ -3677,6 +3690,7 @@ const LinhaDaFicha = ({
     solta = false,
     ajuda,
     // semRotulo = false,
+    embaixo,
     children,
 }: {
     icone?: FC<{ className?: string }>;
@@ -3690,6 +3704,11 @@ const LinhaDaFicha = ({
     /** Sem o respiro próprio: quem a contém separa as linhas com `gap` (as seções da ficha contínua, EVT-222). */
     solta?: boolean;
     aoLado?: ReactNode;
+    /**
+     * Uma linha a mais, na largura toda, embaixo dos campos e do `aoLado` (o mapa do lugar no Onde 20/12/2026, pedido do Victor: "coloque o mapa com largura de 100%").
+     * Fica a 16 px dos campos: os 12 do `gap-y-3` e 4 de respiro, o vão de antes, quando ele morava com o local.
+     */
+    embaixo?: ReactNode;
     children: ReactNode;
 }) => (
     // <div className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-x-3 gap-y-3 py-5 md:py-6">
@@ -3715,6 +3734,8 @@ const LinhaDaFicha = ({
             {children}
         </div>
         {aoLado}
+        {/* `col-span-full`, e não `col-span-2`: sem o `aoLado`, a grade tem uma coluna só, e o 2 criaria outra. */}
+        {embaixo != null && <div className="flex min-w-0 flex-col gap-4 pt-1 md:col-span-full">{embaixo}</div>}
     </div>
 );
 

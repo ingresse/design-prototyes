@@ -701,6 +701,11 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
           times, EVT-176). Volta para onde EVT-198 o pôs; tinha descido para a Venda em EVT-215. Aberto, é uma linha
           da ficha com o ícone ao lado, e a ajuda do campo vai para o rótulo da linha (pedido do Victor: "não segue o
           mesmo padrão dos outros labels com ícone do lado").
+        - **Na largura toda do Onde** (20/12/2026, pedido do Victor: "coloque o mapa com largura de 100%"): o "+" e o
+          mapa aberto ficam numa linha própria, embaixo do local e do código SEFAZ, de uma borda à outra do container
+          (760 px). Antes moravam na coluna do local, e o mapa ficava da largura dela, com o SEFAZ ao lado. No celular a
+          ordem é local, código SEFAZ e mapa, a mesma da leitura e do Tab. _(pages/CriarEvento.tsx, `embaixo` da
+          `LinhaDaFicha`)_
         - "+ Adicionar mapa do lugar" dentro do Onde, 16 px embaixo do local (era "+ Mapa do lugar", com o
           `aria-label` "Adicionar o mapa do lugar"; o texto passou a dizer a ação em 20/12/2026, pedido do Victor: "troque o
           'Ver no mapa' por 'Adicionar mapa do lugar'", e o "Ver no mapa" do local saiu). Aberto, o bloco toma o lugar do "+": o rótulo do
