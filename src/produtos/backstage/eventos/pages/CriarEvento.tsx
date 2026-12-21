@@ -3383,6 +3383,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                     <div data-erro={erros.categoria && !esperando.categoria ? "" : undefined} className="flex flex-col gap-1.5">
                                                         <PilulasDeVarias
                                                             rotulo="Categoria, até duas"
+                                                            comPrincipal
                                                             opcoes={opcoesDeCategoria}
                                                             valor={[f.categoriaId, f.subcategoriaId].filter(Boolean)}
                                                             // A primeira marcada vai como principal e a segunda como secundária: o evento ainda guarda as duas assim.

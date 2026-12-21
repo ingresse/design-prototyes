@@ -230,6 +230,7 @@ export function PilulasDeVarias({
     valor,
     onChange,
     maximo = 2,
+    comPrincipal = false,
     isDisabled = false,
     isInvalid = false,
 }: {
@@ -242,6 +243,12 @@ export function PilulasDeVarias({
     valor: string[];
     onChange: (v: string[]) => void;
     maximo?: number;
+    /**
+     * A primeira marcada é a principal e as outras ficam um pouco mais claras: só na categoria (21/12/2026, pedido do
+     * Victor: "Só na categoria que tem diferença entre a primeira e as outra pílulas selecionadas, nas outras o fundo
+     * branco continua"). Antes valia em todo uso, e os itens proibidos clareavam do segundo em diante.
+     */
+    comPrincipal?: boolean;
     isDisabled?: boolean;
     isInvalid?: boolean;
 }) {
@@ -268,7 +275,7 @@ export function PilulasDeVarias({
                     isDisabled={cheio && !valor.includes(o.id)}
                     className={({ isSelected, isFocusVisible, isHovered, isDisabled: semClique }) =>
                         cx(
-                            classeDaPilula({ isSelected, isFocusVisible, isHovered, isInvalid, secundaria: valor.indexOf(o.id) > 0, destaque: !!o.sazonal }),
+                            classeDaPilula({ isSelected, isFocusVisible, isHovered, isInvalid, secundaria: comPrincipal && valor.indexOf(o.id) > 0, destaque: !!o.sazonal }),
                             // Só a que sobrou de fora quando o máximo foi atingido; o grupo bloqueado inteiro já esmaece acima.
                             semClique && !isDisabled && "opacity-50",
                         )
