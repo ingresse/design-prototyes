@@ -79,9 +79,12 @@ import { ResumoDaAbertura, textoDoQuando } from "../components/resumo-da-abertur
 import { CampoTipoDeEvento, type TipoDeEvento } from "../components/tipo-de-evento";
 import { fimEfetivo, horaFimSugerida, type LinhaDosPortoes, PeriodoDoEvento } from "../components/periodo-do-evento";
 import { IDADES_COM_CLASSIFICACAO } from "../components/classificacao-indicativa";
-import { criarEvento, useEventoAtual } from "../data/eventos";
+import { criarEvento, gravarPreviaDoEvento, useEventoAtual } from "../data/eventos";
+import { PreviaDaPagina } from "../components/previa-da-pagina";
 import { useTagsDoEvento } from "../data/tags-do-evento";
 import { pedirRascunhoAoModelo, type CamposDoRascunho, type RascunhoDoModelo } from "../data/descricao-do-modelo";
+import { montarDescricaoGerada, type DadosDaDescricao } from "../data/descricao-gerada";
+import { EscolhaDaDescricao } from "../components/escolha-da-descricao";
 import { CATEGORIAS_DO_FORMULARIO, CATEGORIAS_SAZONAIS, GRUPO_DA_TAG, iconeDaTag, NENHUMA_SUBCATEGORIA, TAGS_SO_DE_ESPORTE } from "../data/icones-do-evento";
 import { CATEGORIAS } from "@/plataforma/categorias-catalogo";
 import { CampoSugerindo } from "../components/campo-sugerindo";
@@ -528,6 +531,19 @@ const ETAPAS_DO_RASCUNHO: { texto: string; ms: number; comBanner?: boolean }[] =
     // que precisa ficar pelo menos uns 2 segundos"). Era `{ texto: "Otimizando para busca e IA…", ms: 1600 }`.
     { texto: "Otimizando para IA e buscadores…", ms: 2400 },
 ];
+/**
+ * As etapas do "Gerar com a IA" (21/12/2026): as mesmas do aprimorar, mas lendo o formulário em vez do texto dela, e com
+ * a etapa das perguntas frequentes, que é o que o gerar faz a mais.
+ */
+const ETAPAS_DE_GERAR: { texto: string; ms: number; comBanner?: boolean }[] = [
+    { texto: "Lendo o que você preencheu…", ms: 1100 },
+    { texto: "Extraindo texto da imagem do evento…", ms: 1200, comBanner: true },
+    { texto: "Lendo o local e a data do evento…", ms: 1800 },
+    { texto: "Destacando diferenciais do evento…", ms: 1300 },
+    { texto: "Escrevendo a descrição…", ms: 1100 },
+    { texto: "Respondendo as dúvidas de quem compra…", ms: 1600 },
+    { texto: "Otimizando para IA e buscadores…", ms: 2400 },
+];
 const VOLTA_DO_RASCUNHO = "Destacando diferenciais do evento…";
 const RASCUNHO_PRONTO = "Tudo pronto!";
 const esperar = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
@@ -626,7 +642,37 @@ function camposDoRascunho(f: Formulario, categoria: string | undefined, escrito:
         gêneros: tags.filter((t) => t.grupo === "genero").map((t) => t.nome),
         o_evento_tem: tags.filter((t) => t.grupo !== "genero").map((t) => t.nome),
         instagram: lerInstagram(f.instagram) ?? undefined,
+        // O "Antes de ir" e a meia-entrada desde 21/12/2026: são as respostas das perguntas frequentes do "Gerar com a IA".
+        antes_de_ir: respostasParaDescricao(f).map((r) => `${r.rotulo}: ${r.frase}`),
+        meia_entrada: comQuantidade(f.tipo) && Number(f.quantidadeMeias) > 0 ? "há ingressos de meia-entrada" : undefined,
         o_que_o_produtor_escreveu: escrito.trim() || undefined,
+    };
+}
+
+/** As respostas do "Antes de ir" em frase de página, para a descrição (21/12/2026). */
+function respostasParaDescricao(f: Formulario) {
+    if (!comAntesDeIr(f.tipo)) return [];
+    const ctx = { idadeMinima: f.idadeMinima, inicio: f.inicio.slice(11, 16) || undefined };
+    return perguntasQueValem(ctx).flatMap((p) => {
+        const r = f.antesDeIr?.[p.id];
+        if (!r || r.opcoes.includes(NAO_INFORMAR)) return [];
+        const frase = p.frase(r, ctx);
+        return frase ? [{ id: p.id, rotulo: rotuloDaPergunta(p, ctx), frase }] : [];
+    });
+}
+
+/** O que a descrição gerada sem a IA usa (data/descricao-gerada.ts). */
+function dadosDaDescricao(f: Formulario): DadosDaDescricao {
+    const tags = f.tagsEscolhidas.map((id) => TAG_POR_ID.get(id)).filter((t) => !!t);
+    return {
+        nome: f.nome.trim(),
+        local: f.local ? f.local.apelido?.trim() || f.local.nome : undefined,
+        cidade: f.local?.cidade,
+        generos: tags.filter((t) => t.grupo === "genero").map((t) => t.nome),
+        temas: tags.filter((t) => t.grupo !== "genero").map((t) => t.nome),
+        idadeMinima: f.idadeMinima === "" ? undefined : Number(f.idadeMinima) || 0,
+        respostas: respostasParaDescricao(f),
+        meia: comQuantidade(f.tipo) && Number(f.quantidadeMeias) > 0,
     };
 }
 
@@ -1583,6 +1629,16 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const [textoGerado, setTextoGerado] = useState(false);
     // O aprimorar não deu em nada: o texto continua o dela, e a tela tem de dizer por que nada mudou.
     const [aprimorarFalhou, setAprimorarFalhou] = useState(false);
+    // A descrição começa por uma escolha, gerar ou escrever (21/12/2026, pedido do Victor: "melhorar a descrição para
+    // ter duas ações, uma onde gera automaticamente com as melhores práticas para o evento ser recomendado por IAs e tirar
+    // dúvidas dos clientes e outro para o proprio usuário escrever"). Com texto, a escolha já foi feita.
+    const [escolhaDaDescricao, setEscolhaDaDescricao] = useState<"escolher" | "escrever">("escolher");
+    // De onde veio o texto que está na tela, enquanto ninguém mexeu nele: decide o "de novo" do botão e o desfazer.
+    const [modoDoTexto, setModoDoTexto] = useState<"gerar" | "aprimorar" | null>(null);
+    // O gerar sem a IA (sem ponte, erro, demora): o texto saiu só dos campos, e a linha de baixo diz isso.
+    const [textoMontado, setTextoMontado] = useState(false);
+    // Gerar precisa do assunto: sem nome e local, o texto seria sobre nada (ou inventaria).
+    const motivoSemGerar = !f.nome.trim() || !f.local ? "Preencha o nome e o local do evento para gerar." : undefined;
     // O que o Claude pode marcar: gênero, ocasião, sazonal da janela da data e comodidade, sem as de jogo.
     const marcacoesDoEvento = useMemo(
         () =>
@@ -1608,9 +1664,13 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
      * desabilitado dizendo isso. O texto do produtor é o ponto de partida, e aprimorar o que já foi aprimorado
      * parte do texto aprimorado: é o que ela está lendo, e é sobre ele que ela clicou de novo.
      */
-    const aprimorarDescricao = async () => {
-        const texto = descricaoEmTexto.trim();
-        if (!texto || etapaDoRascunho) return;
+    // "Gerar com a IA" (21/12/2026) passa pelo mesmo caminho, sem texto dela e com o modo "gerar": o pedido escreve do
+    // zero, com as perguntas frequentes, e sem a IA o texto sai dos campos (data/descricao-gerada.ts). Era
+    // `const aprimorarDescricao = async () => {`, só com o aprimorar.
+    const escreverComIa = async (modo: "gerar" | "aprimorar") => {
+        const texto = modo === "gerar" ? "" : descricaoEmTexto.trim();
+        if ((modo === "aprimorar" && !texto) || (modo === "gerar" && motivoSemGerar) || etapaDoRascunho) return;
+        setEscolhaDaDescricao("escrever");
         const rodada = ++rodadaDoRascunho.current;
         const valendo = () => rodada === rodadaDoRascunho.current;
         pedidoDoRascunho.current?.abort();
@@ -1627,12 +1687,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         void (async () => {
             const cartaz = x.banner && x.recorteBanner ? await exportarRecorte(x.banner, x.recorteBanner).catch(() => undefined) : undefined;
             const campos = camposDoRascunho(x, rotuloDaCategoria(x.categoriaId), texto);
-            return pedirRascunhoAoModelo({ campos, cartaz, marcacoes: marcacoesDoEvento, categorias: opcoesDeCategoria.map((c) => c.id) }, pedido.signal);
+            return pedirRascunhoAoModelo({ campos, cartaz, marcacoes: marcacoesDoEvento, categorias: opcoesDeCategoria.map((c) => c.id), modo }, pedido.signal);
         })().then(
             (r) => (resposta = r),
             () => (resposta = null),
         );
-        const etapas = ETAPAS_DO_RASCUNHO.filter((e) => !e.comBanner || x.banner);
+        const etapas = (modo === "gerar" ? ETAPAS_DE_GERAR : ETAPAS_DO_RASCUNHO).filter((e) => !e.comBanner || x.banner);
         const volta = Math.max(0, etapas.findIndex((e) => e.texto === VOLTA_DO_RASCUNHO));
         for (let i = 0; ; i++) {
             if (!valendo()) return;
@@ -1641,15 +1701,15 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             await esperar(etapa.ms);
             if (resposta === undefined) continue;
             // Sem resposta do modelo não vem texto novo, e seguir mostrando etapas seria teatro: o fim desta
-            // etapa já conta o que houve.
-            if (resposta === null) break;
+            // etapa já conta o que houve. No gerar vem, montado dos campos: a sequência vai até o fim.
+            if (resposta === null && modo === "aprimorar") break;
             // Com texto a caminho, a sequência vai até o fim: ela explica o texto que vai entrar.
             if (i >= etapas.length - 1) break;
         }
         if (!valendo()) return;
         // Sem modelo (fora do ar, sem ponte, demora), o texto na tela continua o dela, intacto: montar um texto
         // a partir dos campos é escrever a descrição, e isso não é mais o que este campo faz (EVT-204).
-        if (!resposta) {
+        if (!resposta && modo === "aprimorar") {
             setEtapaDoRascunho(null);
             setAprimorarFalhou(true);
             return;
@@ -1661,11 +1721,13 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         // Escreveu enquanto o modelo lia? Então o texto na tela é dela, e um texto que chega atrasado por cima
         // disso apaga trabalho feito.
         if (fRef.current.descricao !== comecouCom) return;
-        entrarNoEditor(resposta.html, comecouCom);
+        entrarNoEditor(resposta?.html ?? montarDescricaoGerada(dadosDaDescricao(fRef.current)), comecouCom);
+        setModoDoTexto(modo);
+        setTextoMontado(!resposta);
         // A resposta também classifica, a partir do texto dela e da capa, pela regra de dono de cada campo
         // (EVT-189): campo mexido à mão não muda. Grupo que veio vazio não mexe no campo. Só no show ou festa,
         // onde esses campos existem na tela.
-        if (fRef.current.tipo === "show")
+        if (resposta && fRef.current.tipo === "show")
             aplicarSugestao({
                 categorias: resposta.categorias.length ? resposta.categorias : undefined,
                 tags: resposta.tags.length ? resposta.tags : undefined,
@@ -1684,6 +1746,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         setF((a) => ({ ...a, descricao: antes }));
         setVersaoDoRascunho((n) => n + 1);
         setTextoGerado(false);
+        setModoDoTexto(null);
+        setTextoMontado(false);
+        // Desfazer um texto gerado do zero volta para a escolha.
+        if (!textoCorrido(antes).trim()) setEscolhaDaDescricao("escolher");
     };
 
     // EVT-64: com algo preenchido, sair pede confirmação. Na edição, "Descartar alterações" volta ao gravado (EVT-123).
@@ -1789,6 +1855,60 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         window.addEventListener("resize", ajustar);
         return () => window.removeEventListener("resize", ajustar);
     }, [f.nome, f.tipo]);
+    // Prévia da página do evento no site (21/12/2026, pedido do Victor: "um olho ao lado do link para o usuário ver como
+    // fica a página do evento dele no site"). O formulário vira um evento em rascunho, como o criar faria, mas só no
+    // navegador: a página do site o lê pela ponte (data/eventos.ts `gravarPreviaDoEvento`). Tolera o formulário pela
+    // metade, porque a prévia serve justamente enquanto ele é preenchido.
+    const [previaAberta, setPreviaAberta] = useState(false);
+    const [versaoDaPrevia, setVersaoDaPrevia] = useState(0);
+    const abrirPrevia = async () => {
+        const x = fRef.current;
+        let inicio = x.inicio;
+        let sessoes: string[] | undefined;
+        let fimDasSessoes: Record<string, string> | undefined;
+        try {
+            if (ehRecorrente(x)) inicio = pontasDaAgenda(regraDoFormulario(x)).inicio;
+            else if (emSessoes(x) && x.sessoesExtras.length) {
+                sessoes = [...x.sessoesExtras].sort((a, b) => a.valor.localeCompare(b.valor)).map((s) => s.valor);
+                inicio = sessoes[0];
+            } else if (x.inicio) {
+                sessoes = [x.inicio];
+                if (x.fim) fimDasSessoes = { [x.inicio]: fimEfetivo(x.inicio, x.fim) };
+            }
+        } catch {
+            // Datas pela metade: a página mostra o que der.
+        }
+        const iso = (v: string) => (v && !Number.isNaN(new Date(v).getTime()) ? new Date(v).toISOString() : "");
+        const capa = x.banner && x.recorteBanner ? await exportarRecorte(x.banner, x.recorteBanner).catch(() => undefined) : undefined;
+        const gravou = gravarPreviaDoEvento({
+            nome: x.nome.trim() || "Nome do evento",
+            // Sem data, a página fica sem o "Quando", em vez de mostrar hoje como se fosse a data do evento.
+            data: iso(inicio),
+            sessoes: sessoes?.map(iso).filter(Boolean),
+            fimDasSessoes,
+            local: x.local ? x.local.apelido?.trim() || x.local.nome : "",
+            cidade: x.local?.cidade,
+            produtor: organizacao?.nome ?? "",
+            descricao: paragrafosDoHtml(x.descricao).join("\n\n") || undefined,
+            capa,
+            extras: {
+                tipo: x.tipo,
+                instagram: lerInstagram(x.instagram) ?? undefined,
+                categoria: comCategoria(x.tipo) ? x.categoriaId || undefined : categoriaDoEvento({ tipo: x.tipo }),
+                subcategoria: comCategoria(x.tipo) ? x.subcategoriaId || undefined : undefined,
+                tags: x.tipo === "show" ? x.tagsEscolhidas : undefined,
+                idadeMinima: x.idadeMinima ? Number(x.idadeMinima) : undefined,
+                ...(x.descricao ? { vitrine: { descricao: paragrafosDoHtml(x.descricao), descricaoHtml: x.descricao } } : {}),
+                antesDeIr: comAntesDeIr(x.tipo) ? x.antesDeIr : undefined,
+            },
+        });
+        if (!gravou) {
+            toast.error("Não deu para montar a prévia neste navegador.");
+            return;
+        }
+        setVersaoDaPrevia(Date.now());
+        setPreviaAberta(true);
+    };
     // Endereço da página (CEV-07): ingresse.com/<categoria>/<apelido>, assim que há nome e categoria. No futebol a
     // categoria é "futebol"; no show ou festa, a categoria principal. O esportivo ainda não tem (segue como estava).
     const categoriaDoEndereco = f.tipo === "futebol" ? "futebol" : f.tipo === "show" ? opcoesDeCategoria.find((c) => c.id === f.categoriaId)?.label : undefined;
@@ -1802,6 +1922,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         galeria: f.bannersExtras,
         onGaleria: (galeria: BannerDoEvento[]) => setF((a) => ({ ...a, bannersExtras: galeria })),
         endereco: enderecoDaPagina,
+        onPrevia: () => void abrirPrevia(),
         validar: (file: File) => {
             if (!TIPOS_DE_IMAGEM.includes(file.type)) {
                 toast.error(`Escolha uma imagem ${FORMATOS_DE_IMAGEM} para o banner.`);
@@ -2008,9 +2129,28 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         </div>
     );
 
+    // A escolha no lugar da caixa: sem texto, sem escolha feita e sem a IA escrevendo (21/12/2026).
+    const escolhendoDescricao = escolhaDaDescricao === "escolher" && !descricaoEmTexto.trim() && !etapaDoRascunho;
     // A descrição com o aprimorar embaixo, no cartão (EVT-204) ou na linha da ficha (EVT-222), onde o rótulo é o da linha.
     const campoDescricao = (naFicha: boolean) => (
             <div id="campo-sobre" className="flex flex-col gap-1.5" data-erro={erros.descricao ? "" : undefined}>
+                {/* Sem texto e sem escolha feita, as duas ações no lugar da caixa (21/12/2026). Escolhida a escrita, ou
+                    com texto, vale o editor; o gerar entra direto no editor, com as etapas por cima dele. */}
+                <Surgir visivel={escolhendoDescricao} troca>
+                    {escolhendoDescricao && (
+                    <EscolhaDaDescricao
+                        onGerar={() => void escreverComIa("gerar")}
+                        onEscrever={() => {
+                            setEscolhaDaDescricao("escrever");
+                            requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>("#campo-sobre .ProseMirror")?.focus()));
+                        }}
+                        motivoSemGerar={motivoSemGerar}
+                        erro={erros.descricao}
+                    />
+                    )}
+                </Surgir>
+                <Surgir visivel={!escolhendoDescricao} troca>
+                    {!escolhendoDescricao && (
                 <DescricaoRica
                     key={versaoDoRascunho}
                     // Na ficha, o nome do editor é o rótulo da linha, "Descrição" (critique de 20/12/2026, WCAG 2.5.3):
@@ -2038,15 +2178,28 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         <>
                             {textoGerado && !aprimorarFalhou && antesDoRascunho.current !== null && (
                                 <Button size="sm" color="link-gray" onClick={voltarAoQueEscrevi}>
-                                    Voltar ao que escrevi
+                                    {/* Do texto gerado, voltar é desfazer: não havia o que ela escreveu (21/12/2026). */}
+                                    {modoDoTexto === "gerar" ? "Desfazer" : "Voltar ao que escrevi"}
                                 </Button>
                             )}
-                            <BotaoDeAprimorar onPress={() => void aprimorarDescricao()} isDisabled={!descricaoEmTexto.trim() || !!etapaDoRascunho}>
-                                {textoGerado ? "Aprimorar de novo" : "Aprimorar descrição"}
-                            </BotaoDeAprimorar>
+                            {/* Sem texto, o botão gera; com o texto dela, aprimora (21/12/2026). Era sempre o aprimorar,
+                                desabilitado sem texto: `onPress={() => void aprimorarDescricao()}`,
+                                `isDisabled={!descricaoEmTexto.trim() || !!etapaDoRascunho}` e
+                                `{textoGerado ? "Aprimorar de novo" : "Aprimorar descrição"}`. */}
+                            {!descricaoEmTexto.trim() || (textoGerado && modoDoTexto === "gerar") ? (
+                                <BotaoDeAprimorar onPress={() => void escreverComIa("gerar")} isDisabled={!!motivoSemGerar || !!etapaDoRascunho}>
+                                    {textoGerado ? "Gerar de novo" : "Gerar descrição"}
+                                </BotaoDeAprimorar>
+                            ) : (
+                                <BotaoDeAprimorar onPress={() => void escreverComIa("aprimorar")} isDisabled={!!etapaDoRascunho}>
+                                    {textoGerado ? "Aprimorar de novo" : "Aprimorar descrição"}
+                                </BotaoDeAprimorar>
+                            )}
                         </>
                     }
                 />
+                    )}
+                </Surgir>
                 {/* Embaixo da caixa, só o que aconteceu com o texto. Até 20/12/2026 os botões moravam aqui também, à
                     direita, porque no canto de dentro cobririam a última linha e a alça de redimensionar; a faixa
                     própria dentro da caixa resolveu isso. Era `flex items-start justify-between gap-3`. */}
@@ -2061,7 +2214,14 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             : textoGerado && !erros.descricao
                               ? "Aprimorado com o que você escreveu. Edite à vontade."
                               : null */}
-                        {aprimorarFalhou ? "Não deu para aprimorar agora. Seu texto continua como estava." : null}
+                        {aprimorarFalhou
+                            ? "Não deu para aprimorar agora. Seu texto continua como estava."
+                            : // O gerar sem a IA avisa de onde o texto saiu (21/12/2026): mais seco, só com os campos.
+                              textoGerado && textoMontado
+                              ? "A IA não respondeu agora. O texto saiu só do que você preencheu."
+                              : motivoSemGerar && !descricaoEmTexto.trim() && escolhaDaDescricao === "escrever"
+                                ? motivoSemGerar
+                                : null}
                     </p>
                     {/* Os dois botões foram para o `rodape` da caixa (20/12/2026). Eram:
                     <div className="flex shrink-0 items-center gap-1">
@@ -3340,9 +3500,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             </>
                                         )}
 
+                                        {/* A descrição foi para depois do "Antes de ir", numa seção própria (21/12/2026, pedido do
+                                            Victor: "Vendo os campos no cadastro, a descrição deveria vir depois do antes de ir"): o
+                                            "Gerar com a IA" usa as respostas de lá. Era a última linha do "Sobre o evento":
                                         <LinhaDaFicha solta icone={AlignLeft} rotulo="Descrição" id="rotulo-descricao">
                                             {campoDescricao(true)}
-                                        </LinhaDaFicha>
+                                        </LinhaDaFicha> */}
 
                                         {/* O Instagram saiu do formulário no mesmo dia (pedido do Victor: "Pode tirar o instagram também"), na
                                             criação e na edição; o perfil já gravado continua no evento. Era:
@@ -3401,6 +3564,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         </div>
                                     </Secao>
                                 )}
+
+                                {/* Depois do "Antes de ir" (21/12/2026): quem chega aqui já respondeu o que o gerar usa nas
+                                    perguntas frequentes. O título da seção é o nome do campo, que no editor vem de `naFicha`. */}
+                                <Secao titulo="Descrição" cartao={false} container>
+                                    {campoDescricao(true)}
+                                </Secao>
 
                                 {/* Venda: o limite em cima e as quantidades do Decreto 13.108 depois, como decidido com a Viviane
                                     (EVT-199). A moeda foi para as configurações avançadas: vem em real e quase nunca muda. */}
@@ -3846,6 +4015,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 )}
             </div>
 
+            <PreviaDaPagina aberta={previaAberta} versao={versaoDaPrevia} onFechar={() => setPreviaAberta(false)} />
             <ModalOverlay isOpen={confirmarSaida} onOpenChange={setConfirmarSaida} isDismissable>
                 <Modal className="sm:max-w-[400px]">
                     <Dialog>

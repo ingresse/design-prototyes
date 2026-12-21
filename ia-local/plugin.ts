@@ -25,7 +25,7 @@ import { lerRespostaDaDescricao, promptDaDescricao, type PedidoDaDescricao } fro
 /*  GET  /api/ia-local                       → { ok: true } (a ponte existe)
  *  POST /api/ia-local { imagem: dataUrl }   → { ok: true, descricao }
  *  POST /api/ia-local { tipo: "alt", imagem: dataUrl } → { ok: true, descricao } (texto alternativo)
- *  POST /api/ia-local { tipo: "descricao", campos, cartaz?, marcacoes, categorias }
+ *  POST /api/ia-local { tipo: "descricao", campos, cartaz?, marcacoes, categorias, modo?: "gerar" | "aprimorar" }
  *                                           → { ok: true, html, tags, categories } (EVT-194)
  */
 
@@ -133,7 +133,7 @@ async function escreverDescricao(pedido: Omit<PedidoDaDescricao, "temCartaz"> & 
     const m = pedido.cartaz ? /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(pedido.cartaz) : null;
     const resposta = await perguntarAoClaude(
         "Siga à risca as instruções da mensagem.",
-        promptDaDescricao({ campos: pedido.campos ?? {}, temCartaz: !!m, marcacoes: pedido.marcacoes ?? [], categorias: pedido.categorias ?? [] }),
+        promptDaDescricao({ campos: pedido.campos ?? {}, temCartaz: !!m, marcacoes: pedido.marcacoes ?? [], categorias: pedido.categorias ?? [], modo: pedido.modo === "gerar" ? "gerar" : "aprimorar" }),
         m ? { tipo: m[1], base64: m[2] } : undefined,
         sinal,
     );

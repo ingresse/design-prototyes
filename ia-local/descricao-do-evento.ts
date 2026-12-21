@@ -19,11 +19,35 @@ export interface PedidoDaDescricao {
     marcacoes: string[];
     /** Ids das categorias. */
     categorias: string[];
+    /**
+     * "gerar": não há texto do produtor, e a descrição sai toda dos dados, com as perguntas frequentes no fim (21/12/2026,
+     * pedido do Victor: "uma [ação] onde gera automaticamente com as melhores práticas para o evento ser recomendado por
+     * IAs e tirar dúvidas dos clientes"). Sem modo, ou "aprimorar", vale o prompt do Victor de 14/12, sem mudança.
+     */
+    modo?: "gerar" | "aprimorar";
 }
 
 const PERGUNTAS = ["o que é o evento", "para quem ele é", "o que vai acontecer lá", "o que a pessoa precisa saber antes de comprar"];
 
-export function promptDaDescricao({ campos, temCartaz, marcacoes, categorias }: PedidoDaDescricao): string {
+/**
+ * O que o modo "gerar" acrescenta ao prompt de 14/12: como uma IA (ChatGPT, Gemini, a busca do Google) lê e cita uma
+ * página de evento. Ela tira frases soltas da página para responder uma pergunta; então cada resposta precisa ficar de
+ * pé sozinha, com o nome do evento e a cidade, e as perguntas precisam ser as que as pessoas fazem de fato.
+ */
+const REGRAS_DE_GERAR = [
+    "Não há texto do produtor: a descrição sai inteira dos dados abaixo e do cartaz.",
+    "",
+    "Esta descrição também é lida por IAs (ChatGPT, Gemini, a busca do Google) que recomendam eventos e respondem perguntas sobre eles. Para ela ser recomendada e citada:",
+    "- A abertura diz, numa frase que se entende sozinha, o que é o evento, quem se apresenta (se os dados disserem), a casa e a cidade. É a frase que uma IA copia quando alguém pergunta \"o que tem para fazer em <cidade>\".",
+    "- Fatos concretos, com número e nome, em vez de adjetivo: \"portões às 20:00\", \"classificação 18 anos\", \"documento com foto\".",
+    "- Feche com um bloco <h2>Perguntas frequentes</h2>. É a única exceção à regra de não rotular a seção: é o título que IAs e buscadores reconhecem.",
+    "- Cada pergunta é um <h3>, escrita como alguém perguntaria a um assistente (\"Qual a idade mínima para o <nome do evento>?\", \"Que horas abrem os portões?\"), e a resposta é um <p> logo embaixo, que se entende sem a pergunta: comece repetindo o assunto (\"Os portões do <nome do evento> abrem às 20:00.\").",
+    "- Só pergunte o que os dados respondem: idade e menores, horário dos portões e de fechamento da entrada, documento, itens proibidos, meia-entrada, contato, o que o evento tem. Sem dado para responder, sem pergunta. Com menos de duas perguntas respondíveis, não faça o bloco.",
+    "- O que vai nas perguntas não se repete nos blocos de cima.",
+    "",
+].join("\n");
+
+export function promptDaDescricao({ campos, temCartaz, marcacoes, categorias, modo }: PedidoDaDescricao): string {
     const preenchidos = Object.entries(campos)
         .filter(([, v]) => v !== undefined && v !== null && v !== "" && (!Array.isArray(v) || v.length > 0))
         .map(([k, v]) => `- ${k}: ${Array.isArray(v) ? v.join(", ") : v}`)
@@ -56,6 +80,7 @@ export function promptDaDescricao({ campos, temCartaz, marcacoes, categorias }: 
         "- O tamanho sai do que você sabe: com o formulário só começado, a abertura e um bloco só; com um cartaz cheio de informação, até quatro. Bloco nenhum existe para encher espaço.",
         "- Não reparta pouca informação em dois blocos para parecer que há mais. Com três ou quatro dados ao todo, a abertura e uma lista única bastam — e um item que só resume os outros itens não é um item, é enchimento.",
         "",
+        ...(modo === "gerar" ? [REGRAS_DE_GERAR] : []),
         "Dados do formulário:",
         preenchidos || "- (nenhum campo preenchido além do nome)",
         "",

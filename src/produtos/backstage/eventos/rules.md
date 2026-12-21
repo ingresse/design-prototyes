@@ -32,6 +32,71 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### Prévia da página e descrição em duas ações (21/12/2026, EVT-224 a EVT-226)
+
+- **EVT-224** **Prévia da página do evento** (pedido do Victor: "o cadastro tem que ter um botão de preview, um olho ao
+  lado do link ou outro lugar, para o usuário ver como fica a página do evento dele no site").
+    - **Onde**: o olho ("Ver a página do evento", `ButtonUtility` com `Eye`) mora na barra do link, em cima do banner,
+      antes do Copiar. A barra aparece quando há nome e categoria (CEV-07), e o olho vai junto: é a página que aquele
+      link vai mostrar. O esportivo, que ainda não tem link, fica sem prévia (ver Em aberto).
+    - **O que abre**: um modal quase da tela inteira, "Prévia da página" ("Assim o evento aparece no site, com o que
+      você preencheu até agora."), com a **página de verdade do novo site** (`/novo-site/Evento.dc.html?ev=previa`)
+      num quadro, e não um desenho dela: o que a pessoa vê é o que o comprador vai ver. **Computador** e **Celular**
+      (grupo de botões do DS) trocam a largura do quadro (inteira ou 390 px, deslizando); no celular do produtor o
+      quadro já tem a largura do celular, e a troca não aparece. Enquanto carrega, o indicador do DS ("Montando a
+      página…"). Fecha no X, no Esc ou fora.
+    - **Como**: o formulário vira um evento em rascunho, como o criar faria (`montarEvento`), mas não é gravado no
+      banco: vai para `localStorage['plataforma:previa:v1']` com o id `previa` (`gravarPreviaDoEvento`, sem espaço tenta
+      de novo sem a capa). A ponte do site (`public/novo-site/ponte-backstage.js`, `comPrevia`) o põe no banco dela por
+      cima do que houver; em rascunho, ele não entra no catálogo. Sem ingressos, a página diz **Venda ainda não
+      aberta**, e não "Esgotado". Sem data, a página fica sem o "Quando", em vez de mostrar hoje. Tolera o formulário
+      pela metade. Cada vez que abre é um retrato novo. _(components/previa-da-pagina.tsx, components/campo-banner.tsx
+      `onPrevia`, data/eventos.ts `gravarPreviaDoEvento`, pages/CriarEvento.tsx `abrirPrevia`)_
+    - **O site lê mais do cadastro** (visto na prévia: o "Informações gerais" mostrava o modelo do site, "16 anos",
+      "Portões às 12h", para qualquer evento sem data, porque a hora quebrava e o resto não era trocado). Na ponte, a
+      hora sem data não quebra; **Horários** junta o horário de abertura, o início, o fim e o horário de fechamento, e
+      some sem nenhum; **Classificação** usa os menores do "Antes de ir" ("Menores de 16 entram com responsável.");
+      **Entrada** soma o documento ("Documento oficial com foto, no nome de quem está no ingresso."). Os títulos da
+      descrição (as perguntas frequentes) ficam em negrito no "Sobre o evento". Vale para todo evento do Backstage no
+      site, não só para a prévia. _(public/novo-site/ponte-backstage.js `sobreMvp`, `bffEvento` `antesDeIr`)_
+- **EVT-225** **Descrição em duas ações: gerar com a IA ou escrever** (pedido do Victor: "melhorar a descrição para ter
+  duas ações, uma onde gera automaticamente com as melhores práticas para o evento ser recomendado por IAs e tirar
+  dúvidas dos clientes e outro para o proprio usuário escrever"). **Reabre EVT-204** ("a ferramenta não escreve
+  descrição do nada", reunião de 16/12 com a Viviane) e fecha o Em aberto entre a direção de 14/12 e a reunião: as duas
+  ficam, e quem escolhe é o produtor.
+    - **Sem texto, a escolha no lugar da caixa**: dois cartões lado a lado, do mesmo tamanho (empilhados no celular),
+      **Gerar com a IA** ("Com o que você preencheu, no formato que as IAs recomendam e com as dúvidas de quem compra
+      respondidas.", com o símbolo da Ingresse no sólido da marca, como o aprimorar) e **Escrever eu mesmo** ("Do seu
+      jeito, do zero. Depois, se quiser, a IA aprimora o seu texto.", com o lápis). Escolhido um, a caixa do editor
+      entra deslizando no lugar. O escrever leva o cursor para o editor, com o modelo em cinza de EVT-204. Com texto
+      (a edição, por exemplo), o editor aparece direto. _(components/escolha-da-descricao.tsx)_
+    - **Gerar precisa de nome e local**: sem eles o cartão fica desabilitado e embaixo diz "Preencha o nome e o local do
+      evento para gerar.". Sem o assunto, o texto seria sobre nada, ou inventaria.
+    - **Gerar**: as etapas de EVT-190 por cima do editor, com as do gerar ("Lendo o que você preencheu…", a da imagem
+      com banner, "Lendo o local e a data do evento…", "Destacando diferenciais do evento…", "Escrevendo a descrição…",
+      "Respondendo as dúvidas de quem compra…", "Otimizando para IA e buscadores…"), e o texto entra revelado. O pedido
+      vai à ponte do Claude com `modo: "gerar"`: o prompt de 14/12, palavra por palavra, mais as regras de gerar
+      (`REGRAS_DE_GERAR`): a abertura numa frase que se entende sozinha (o que é, quem, a casa e a cidade), fato
+      concreto no lugar de adjetivo, e no fim **Perguntas frequentes** (`<h2>`), com cada pergunta em `<h3>` como alguém
+      perguntaria a um assistente e a resposta repetindo o assunto, para a IA poder citar só ela. Só pergunta o que os
+      dados respondem; com menos de duas, sem o bloco. Os dados agora levam as respostas do "Antes de ir" (`antes_de_ir`)
+      e a meia-entrada; o aprimorar também recebe esses dados. A resposta classifica como no aprimorar (EVT-189).
+    - **Sem a IA, o gerar não falha**: sem ponte (Vercel), com erro ou demora, o texto sai só dos campos
+      (`montarDescricaoGerada`): a abertura ("**Nome** acontece em Local, Cidade. Para quem gosta de pagode e samba.
+      Tem open bar.") e as perguntas frequentes da idade, dos portões, do fechamento, do documento, dos itens
+      proibidos, da meia-entrada e do contato, sem adjetivo e sem fato que a pessoa não disse. Embaixo da caixa: "A IA
+      não respondeu agora. O texto saiu só do que você preencheu.". O aprimorar segue como em EVT-204: sem a IA, nada
+      entra. _(data/descricao-gerada.ts)_
+    - **O botão do rodapé da caixa** segue o texto: vazio, **Gerar descrição** (desabilitado sem nome e local, com a
+      frase embaixo); texto gerado e ainda não mexido, **Gerar de novo**, com **Desfazer** ao lado, que volta para a
+      escolha; texto dela, **Aprimorar descrição**, e depois **Aprimorar de novo** com "Voltar ao que escrevi" (EVT-204).
+      Mexer no texto gerado o torna dela. _(pages/CriarEvento.tsx `escreverComIa`, `escolhaDaDescricao`, `modoDoTexto`;
+      ia-local/descricao-do-evento.ts, ia-local/plugin.ts, data/descricao-do-modelo.ts)_
+- **EVT-226** **A descrição vem depois do "Antes de ir"** (pedido do Victor: "Vendo os campos no cadastro, a descrição
+  deveria vir depois do antes de ir"). Saiu da última linha do "Sobre o evento" e virou uma seção própria,
+  **Descrição**, entre o "Antes de ir" e a "Venda": quem chega nela já respondeu o que o gerar usa nas perguntas
+  frequentes. A linha antiga fica comentada. _(pages/CriarEvento.tsx)_
+
 ### De 21/12/2026 (branch cadastro-sessoes-e-recorrencia)
 
 - **Mapa de assentos por sessão.** A opção "Escolha ou cadastre um mapa" está liberada e abre o slideout "Selecione
@@ -1109,6 +1174,22 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ## Em aberto
 
+### De 21/12/2026 (EVT-224 a EVT-226)
+
+- **O gerar reabre a reunião de 16/12** (EVT-225 contra EVT-204): a Viviane saiu dela com "a ferramenta não escreve
+  descrição do nada" e o modelo como dica, para muito evento não subir com texto genérico. O Victor pediu as duas ações.
+  Levar a ela o desenho e, depois, a taxa de descrições geradas que são publicadas sem mexida.
+- **Perguntas frequentes repetem o "Informações gerais" do site** (EVT-225 com EVT-224): classificação e documento
+  aparecem nos dois lugares da mesma página. Para a IA que lê a página, a repetição não pesa; para quem lê, sim. Quando
+  o site mostrar todo o "Antes de ir", as perguntas podem ficar só com o que não tem lugar próprio.
+- **O que o site tem e o cadastro não preenche** (visto na prévia, EVT-224): Atração e "Quem vai" (line-up), "Mesma
+  turnê", "Como chegar" e a foto do local, e o "Instagram do evento" (o campo saiu do formulário em 20/12). E o
+  inverso: itens proibidos, contato e o horário de fechamento não têm linha própria no "Informações gerais" (só entram
+  pela descrição gerada). Na página, os títulos da descrição são parágrafos em negrito, não títulos.
+- **A prévia mora no navegador** (EVT-224): outro navegador, ou outra pessoa, não vê a prévia. É um retrato do momento
+  em que abre; mudar o formulário com ela aberta não é possível (o modal cobre a tela), e reabrir tira outro retrato.
+- **Esportivo sem prévia** (EVT-224): sem link da página (CEV-07), sem o olho.
+
 ### De 21/12/2026 (critique com o Wander)
 
 - **Opcional contra a conversa com o Fran.** O Fran pediu que o produtor passasse por todas as perguntas ("se deixarmos
@@ -1274,7 +1355,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ### Da reunião de 16/12/2026 (EVT-197 a EVT-204)
 
-- **A direção de 14/12 do Victor e a reunião de 16/12 se contradizem** (EVT-196 contra EVT-204): em 14/12 ele pediu a caixa de prompt ("Vamos parar de gerar a descrição no automático... o sobre começa como prompt input e depois vira rich text"); em 16/12 a reunião tirou a geração inteira e deixou só o aprimorar, com o modelo como dica. Ficou valendo a reunião, por ser a decisão mais nova e tomada com a gerente de produto, mas a escolha não está fechada: em 17/12 o Victor pediu "mantenha comentado", então `components/campo-prompt-do-sobre.tsx` e a função `montarDescricao` seguem no repositório, comentados, fora da compilação e sem ninguém os importar. Fechada a escolha, ou eles voltam ou saem de vez.
+- ~~**A direção de 14/12 do Victor e a reunião de 16/12 se contradizem** (EVT-196 contra EVT-204): em 14/12 ele pediu a caixa de prompt ("Vamos parar de gerar a descrição no automático... o sobre começa como prompt input e depois vira rich text"); em 16/12 a reunião tirou a geração inteira e deixou só o aprimorar, com o modelo como dica. Ficou valendo a reunião, por ser a decisão mais nova e tomada com a gerente de produto, mas a escolha não está fechada: em 17/12 o Victor pediu "mantenha comentado", então `components/campo-prompt-do-sobre.tsx` e a função `montarDescricao` seguem no repositório, comentados, fora da compilação e sem ninguém os importar. Fechada a escolha, ou eles voltam ou saem de vez.~~ Fechado em 21/12/2026 (EVT-225): as duas ficam, gerar ou escrever, e quem escolhe é o produtor.
 - **Na Vercel o aprimorar sempre falha** (EVT-204 com EVT-194): a ponte do Claude só existe no `npm run dev`, então no protótipo publicado o botão vai sempre terminar em "Não deu para aprimorar agora.". Antes isso era invisível, porque o texto montado de EVT-177 entrava no lugar. Teste de usabilidade com produtores roda no `npm run dev` ou aceita o botão sem efeito?
 - **O prompt ainda diz "Você escreve a descrição"** (EVT-194, `ia-local/descricao-do-evento.ts`): a tarefa agora é aprimorar o que o produtor escreveu, e o texto de `o_que_o_produtor_escreveu` já é tratado como dele. Ajustar a abertura do prompt para "aprimore" é uma linha, e mexe num arquivo da ponte local.
 - **Salvador ou Bahia** (EVT-202): a nota da reunião fala em Bahia; o código do Backstage (`isPlaceInSalvador`) e o formulário antigo olham a cidade. Ficou a cidade. Se a regra for o estado, muda `localEmSalvador`.

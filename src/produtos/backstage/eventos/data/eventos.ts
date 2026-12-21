@@ -307,6 +307,43 @@ export function criarEvento(input: NovoEventoInput): Evento {
     return eventos.find((e) => e.id === novo.id) ?? doBanco(novo);
 }
 
+/**
+ * A prévia da página do evento (21/12/2026, pedido do Victor: "um olho ao lado do link para o usuário ver como fica a
+ * página do evento dele no site"). O formulário vira um evento do banco, como `criarEvento` faria, mas não é gravado:
+ * ele vai para esta chave do navegador, e a ponte do novo site (public/novo-site/ponte-backstage.js) o põe no banco
+ * dela com o id `previa`. Em rascunho, ele não entra no catálogo; a página abre por link, como a de um evento privado.
+ */
+export const CHAVE_DA_PREVIA = "plataforma:previa:v1";
+export const ID_DA_PREVIA = "previa";
+
+/** Grava a prévia. Sem espaço no navegador, tenta de novo sem a capa (a imagem é o que pesa). */
+export function gravarPreviaDoEvento(input: NovoEventoInput): boolean {
+    const [local, cidadeDoLocal] = input.cidade ? [input.local] : input.local.split(/\s*[·•]\s*/);
+    const montado = montarEvento({
+        nome: input.nome,
+        produtora: input.produtor,
+        organizacaoId: organizacaoAtualId() ?? undefined,
+        local: local || input.local,
+        cidade: input.cidade ?? cidadeDoLocal,
+        data: input.data ? toLocalIso(input.data) : "",
+        sessoes: input.sessoes?.length ? input.sessoes.map(toLocalIso) : undefined,
+        fimDasSessoes: input.fimDasSessoes && Object.fromEntries(Object.entries(input.fimDasSessoes).map(([inicio, fim]) => [toLocalIso(inicio), toLocalIso(fim)])),
+        descricao: input.descricao,
+        capa: input.capa,
+        extras: input.extras,
+    });
+    const previa = { ...montado, id: ID_DA_PREVIA, slug: ID_DA_PREVIA, status: "rascunho" as const, previa: true };
+    for (const doc of [previa, { ...previa, capa: undefined }]) {
+        try {
+            localStorage.setItem(CHAVE_DA_PREVIA, JSON.stringify(doc));
+            return true;
+        } catch {
+            // Sem espaço: a segunda volta vai sem a capa.
+        }
+    }
+    return false;
+}
+
 /** ISO com fuso → ISO local sem fuso (o banco guarda horário local do evento). */
 function toLocalIso(iso: string): string {
     const d = new Date(iso);

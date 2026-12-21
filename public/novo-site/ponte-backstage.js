@@ -75,6 +75,19 @@
   }
 
   var fixoP = null;
+  /* ---------- prévia do cadastro do Backstage (21/12/2026) ----------
+     O «Criar evento» grava o formulário, sem criar o evento, em localStorage 'plataforma:previa:v1' (id «previa», em
+     rascunho) e abre Evento.dc.html?ev=previa. Ela entra no banco desta ponte por cima do que houver com o mesmo id;
+     em rascunho, não aparece no catálogo. */
+  var PREVIA_KEY = 'plataforma:previa:v1';
+  function comPrevia(b) {
+    var p = null;
+    try { p = JSON.parse(localStorage.getItem(PREVIA_KEY) || 'null'); } catch (e) { p = null; }
+    if (!p || !p.id) return b;
+    b = b || { eventos: [], ingressos: [], historico: [], pedidos: [] };
+    b.eventos = (b.eventos || []).filter(function (e) { return e.id !== p.id; }).concat([p]);
+    return b;
+  }
   function catalogoFixo() {
     if (!fixoP) fixoP = f0(BASE + '_api/eventos.json').then(function (r) { return r.json(); });
     return fixoP;
@@ -168,6 +181,8 @@
   // status do Backstage + datas + regras de venda: encerrado (status ou última sessão passou), à venda (há ingresso aberto com
   // saldo), venda não aberta (nada aberto, mas algum ingresso abre depois) ou esgotado
   function situacao(e, min) {
+    // a prévia do cadastro ainda não tem ingressos: «Venda não aberta», e não «Esgotado»
+    if (e.previa) return min !== null ? 'venda' : 'nao-aberto';
     if (e.status === 'encerrado' || Date.parse(comFuso(fimDoEvento(e))) < Date.now()) return 'encerrado';
     if (min !== null) return 'venda';
     return abreDepois(e) ? 'nao-aberto' : 'esgotado';
@@ -265,7 +280,7 @@
   }
   function contexto() {
     return Promise.all([banco(), catalogoFixo(), lugares()]).then(function (r) {
-      var b = r[0], fixo = r[1], ls = (r[2] && r[2].lugares) || [];
+      var b = comPrevia(r[0]), fixo = r[1], ls = (r[2] && r[2].lugares) || [];
       if (b) b.eventos.forEach(function (e) { COMPRA[idDoSite(e.id)] = '/comprar/' + encodeURIComponent(e.id); });
       (fixo.categories || []).forEach(function (c) { NOME_CATEGORIA[c.slug] = c.name; });
       return { b: b, fixo: fixo, ls: ls, vendidos: b ? vendidosPorLote(b) : {} };
@@ -350,6 +365,8 @@
           // há ingresso do tipo meia-entrada (ativo) em alguma sessão?
           temMeia: (e.sessoes || []).some(function (s) { return (s.grupos || []).some(function (g) { return (g.ingressos || []).some(function (t) { return t.ativo && t.beneficio === 'meia-entrada'; }); }); }),
           instagram: e.instagram || '',
+          // as respostas do «Antes de ir» do cadastro (portões, menores, documento…), para o «Informações gerais» (21/12/2026)
+          antesDeIr: e.antesDeIr || {},
         },
         tags: c.tags.map(function (t) { return { id: t, rotulo: rotuloDaTag(t, x.fixo.tagCatalog) }; }),
         backstage: { id: e.id, slug: e.slug, compra: '/comprar/' + e.id },
@@ -387,10 +404,17 @@
       if (!d || !d.backstage) return;
       var alvo = d.backstage.compra;
       function hora(iso) {
+        // sem data (a prévia do cadastro pela metade), formatToParts quebrava e o resto do «Sobre» ficava com o modelo
+        if (!iso || isNaN(new Date(iso))) return '';
         var p = {};
         new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(iso)).forEach(function (x) { p[x.type] = x.value; });
         return Number(p.hour) + 'h' + (p.minute && p.minute !== '00' ? p.minute : '');
       }
+      // «20:00» do cadastro → «20h»
+      function horaCurta(hhmm) { var m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || ''); return m ? Number(m[1]) + 'h' + (m[2] !== '00' ? m[2] : '') : ''; }
+      // a resposta de uma pergunta do «Antes de ir» que tem hora ou texto no campo (opção «campo»)
+      function doCampo(id) { var r = (d.detalhe.antesDeIr || {})[id]; return r && r.opcoes && r.opcoes[0] === 'campo' ? r.detalhe || '' : ''; }
+      function marcou(id, op) { var r = (d.detalhe.antesDeIr || {})[id]; return !!(r && r.opcoes && r.opcoes.indexOf(op) >= 0); }
       // «Sobre o evento» do modo MVP (evento-bff.js só conhece o «Sobre» do layout completo): descrição e horário do Backstage
       function sobreMvp() {
         var card = document.querySelector('.mvp-sobre__card');
@@ -403,11 +427,29 @@
         if (!textos.length) textos = [d.evento.name + (d.detalhe.venue.name ? ', em ' + d.detalhe.venue.name : '') + '.'];
         var h3 = card.querySelector('h3');
         Array.prototype.slice.call(card.children).forEach(function (el) { if (el.tagName === 'P' && (!h3 || el.compareDocumentPosition(h3) & Node.DOCUMENT_POSITION_FOLLOWING)) el.remove(); });
-        textos.forEach(function (t, i) { var p = document.createElement('p'); if (!i) p.className = 'mvp-sobre__abre'; p.textContent = t; card.insertBefore(p, h3 || null); });
+        // títulos da descrição (as perguntas frequentes do «Gerar com a IA», 21/12/2026) em negrito, para a pergunta não
+        // se confundir com a resposta; antes viravam parágrafos iguais aos outros
+        var titulos = blocos.length ? Array.prototype.map.call(blocos, function (b) { return /^H\d$/.test(b.tagName) && b.textContent.trim() ? b.textContent.replace(/\s+/g, ' ').trim() : null; }).filter(Boolean) : [];
+        textos.forEach(function (t, i) {
+          var p = document.createElement('p'); if (!i) p.className = 'mvp-sobre__abre';
+          if (i && titulos.indexOf(t) >= 0) { p.style.fontWeight = '600'; p.style.marginTop = '1em'; }
+          p.textContent = t; card.insertBefore(p, h3 || null);
+        });
         card.querySelectorAll('.mvp-sobre__info > div').forEach(function (row) {
           var k = (row.querySelector('dt') || {}).textContent, dd = row.querySelector('dd');
-          if (k === 'Horários') dd.textContent = 'Início às ' + hora(d.evento.iso) + (d.detalhe.endsAt ? ' · fim previsto às ' + hora(d.detalhe.endsAt) : '');
-          else if (k === 'Classificação') dd.textContent = d.detalhe.ageRating;
+          if (k === 'Horários') {
+            // portões (o «Horário de abertura» do cadastro), início e fim; o que não houver fica de fora
+            var hs = [doCampo('portoes') && 'Portões às ' + horaCurta(doCampo('portoes')), hora(d.evento.iso) && 'início às ' + hora(d.evento.iso), d.detalhe.endsAt && hora(d.detalhe.endsAt) && 'fim previsto às ' + hora(d.detalhe.endsAt), doCampo('limite') && 'entrada até ' + horaCurta(doCampo('limite'))].filter(Boolean);
+            if (hs.length) { hs[0] = hs[0].charAt(0).toUpperCase() + hs[0].slice(1); dd.textContent = hs.join(' · '); row.hidden = false; } else row.hidden = true;
+          }
+          else if (k === 'Classificação') {
+            // os menores do «Antes de ir»: com responsável ou não entram
+            var idade = d.detalhe.ageRating, n = /^(\d+) anos/.exec(idade || '');
+            dd.textContent = n && marcou('menores', 'responsavel') ? n[1] + ' anos. Menores de ' + n[1] + ' entram com responsável.' : idade;
+          }
+          else if (k === 'Entrada') {
+            if (marcou('documento', 'titular')) dd.textContent = 'QR Code da Carteira, que funciona sem internet. Documento oficial com foto, no nome de quem está no ingresso.';
+          }
           else if (k === 'Acessibilidade') row.hidden = true;
           else if (k === 'Meia-entrada') row.hidden = !d.detalhe.temMeia;
         });

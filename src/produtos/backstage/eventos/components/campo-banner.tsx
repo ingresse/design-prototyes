@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type SyntheticEvent } from "react";
-import { ChevronLeft, ChevronRight, Copy01, Crop01, Edit05, ImageUp, Lock01, PlayCircle, Plus, Trash01, XClose } from "@untitledui/icons";
+import { ChevronLeft, ChevronRight, Copy01, Crop01, Edit05, Eye, ImageUp, Lock01, PlayCircle, Plus, Trash01, XClose } from "@untitledui/icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Heading as AriaHeading } from "react-aria-components";
 import { centerCrop, makeAspectCrop, type PercentCrop } from "react-image-crop";
@@ -157,6 +157,8 @@ interface CampoBannerProps {
     validar: (file: File) => boolean;
     /** Endereço da página do evento, sem o https (CEV-07): aparece em cima do pôster quando há nome e categoria. */
     endereco?: string;
+    /** Abre a prévia da página do evento no site: o olho ao lado do link (21/12/2026). */
+    onPrevia?: () => void;
     /** Abaixo do desktop (EVT-80): o pôster pequeno e centralizado, com a galeria embaixo na largura da coluna. */
     compacto?: boolean;
 }
@@ -187,7 +189,7 @@ const ESMAECE = { entra: { opacity: 0 }, centro: { opacity: 1 }, sai: { opacity:
  * Com capa, o quadro é prévia (não controle) e passa pelas peças com as setas; embaixo, o nome do arquivo com
  * trocar e remover, e a galeria "Fotos e vídeos", com a capa na frente.
  */
-export function CampoBanner({ capa, onCapa, galeria, onGaleria, validar, endereco, compacto = false }: CampoBannerProps) {
+export function CampoBanner({ capa, onCapa, galeria, onGaleria, validar, endereco, onPrevia, compacto = false }: CampoBannerProps) {
     const reduzir = useReducedMotion();
     const pecas = capa ? [capa, ...galeria] : [];
     const [quadro, setQuadro] = useState(0);
@@ -357,7 +359,7 @@ export function CampoBanner({ capa, onCapa, galeria, onGaleria, validar, enderec
             />
             <div className={cx("flex flex-col gap-3", compacto && "mx-auto w-full max-w-45")}>
                 <div className="flex flex-col overflow-hidden rounded-2xl bg-primary_alt ring-1 ring-secondary ring-inset">
-                    <Surgir visivel={!!endereco}>{endereco && <EnderecoDaPagina endereco={endereco} />}</Surgir>
+                    <Surgir visivel={!!endereco}>{endereco && <EnderecoDaPagina endereco={endereco} onPrevia={onPrevia} />}</Surgir>
                     {peca ? (
                         // Soltar uma imagem no quadro troca o banner, como no Backstage.
                         <div
@@ -611,8 +613,8 @@ function BotaoDeSomar({ onClique, onSoltar }: { onClique: () => void; onSoltar: 
     );
 }
 
-/** O endereço que a pessoa vai divulgar, só leitura, com Copiar (CEV-07). */
-function EnderecoDaPagina({ endereco }: { endereco: string }) {
+/** O endereço que a pessoa vai divulgar, só leitura, com Ver e Copiar (CEV-07). */
+function EnderecoDaPagina({ endereco, onPrevia }: { endereco: string; onPrevia?: () => void }) {
     const corte = endereco.lastIndexOf("/") + 1;
     const copiar = () => {
         navigator.clipboard
@@ -628,6 +630,8 @@ function EnderecoDaPagina({ endereco }: { endereco: string }) {
                 {endereco.slice(0, corte)}
                 <span className="font-medium text-primary">{endereco.slice(corte)}</span>
             </p>
+            {/* O olho abre a página que este link vai mostrar, como está agora (21/12/2026, pedido do Victor). */}
+            {onPrevia && <ButtonUtility icon={Eye} color="tertiary" size="sm" tooltip="Ver a página do evento" onClick={onPrevia} />}
             <ButtonUtility icon={Copy01} color="tertiary" size="sm" tooltip="Copiar link" onClick={copiar} />
         </div>
     );

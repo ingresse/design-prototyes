@@ -18,6 +18,8 @@ export interface PedidoDoRascunho {
     marcacoes: { id: string; nome: string }[];
     /** Ids das categorias. */
     categorias: string[];
+    /** "gerar" escreve do zero, com as perguntas frequentes (21/12/2026); "aprimorar" melhora o texto do produtor. */
+    modo?: "gerar" | "aprimorar";
 }
 
 export interface RascunhoDoModelo {
@@ -30,13 +32,13 @@ export interface RascunhoDoModelo {
 
 const comparavel = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
 
-export async function pedirRascunhoAoModelo({ campos, cartaz, marcacoes, categorias }: PedidoDoRascunho, sinal: AbortSignal): Promise<RascunhoDoModelo | null> {
+export async function pedirRascunhoAoModelo({ campos, cartaz, marcacoes, categorias, modo = "aprimorar" }: PedidoDoRascunho, sinal: AbortSignal): Promise<RascunhoDoModelo | null> {
     if (!import.meta.env.DEV) return null;
     try {
         const res = await fetch("/api/ia-local", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ tipo: "descricao", campos, cartaz, marcacoes: marcacoes.map((m) => m.nome), categorias }),
+            body: JSON.stringify({ tipo: "descricao", campos, cartaz, marcacoes: marcacoes.map((m) => m.nome), categorias, modo }),
             signal: sinal,
         });
         if (!(res.headers.get("content-type") ?? "").includes("application/json")) return null;
