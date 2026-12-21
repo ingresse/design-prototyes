@@ -2512,7 +2512,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             nome. Era
                             `className="flex flex-col divide-y divide-secondary rounded-2xl bg-primary px-5 ring-1 ring-secondary md:px-6"`. */}
                         {/* Sem divisor na ficha contínua (EVT-222): as linhas se agrupam pelo espaço. */}
-                        <div className={cx("flex flex-col", !FICHA_CONTINUA && "divide-y divide-secondary")}>
+                        {/* O Onde e o Quando num container só (20/12/2026, pedido do Victor: "estou sentindo falta é o
+                            agrupamento dos campos em containers [...] o background pode ser um branco com 5% de opacidade"):
+                            o lugar e a hora são a mesma pergunta, quando e onde o evento acontece. Branco a 5% no escuro pelo
+                            `alpha-black`, que o DS inverte no tema escuro; no claro, preto a 5%. Translúcido, a textura do
+                            topo passa por ele. Era `cx("flex flex-col", !FICHA_CONTINUA && "divide-y divide-secondary")`. */}
+                        <div className={cx("flex flex-col", FICHA_CONTINUA ? "rounded-2xl bg-alpha-black/5 p-4 md:p-5" : "divide-y divide-secondary")}>
                             {/* O código SEFAZ voltou para o lado do local no mesmo dia (pedido do Victor: "gostava no estilo
                                 anterior, em que o código SEFAZ ficava do lado do campo"): a linha fica mais baixa, e o rótulo
                                 dele mora na linha do "Onde". Continua sendo o local que faz a pergunta existir (EVT-202). */}

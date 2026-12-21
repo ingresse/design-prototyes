@@ -749,6 +749,15 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
     - ~~**Sem ícones na margem; o Onde e o Quando viram blocos com fundo**~~ (20/12/2026, com a ficha do Luma de
       referência; desfeito no mesmo dia, pedido do Victor: "volte os campos ao que eram, a faixa etária tá cortada").
       A ficha voltou ao desenho de antes; o dos blocos ficou comentado no código (ver Em aberto).
+    - **O Onde e o Quando num container só** (no mesmo dia, pedido do Victor: "estou sentindo falta é o agrupamento
+      dos campos em containers, então onde e quando pode ficar em um container, mas o background pode ser um branco
+      com 5% de opacidade"). Quando e onde o evento acontece é uma pergunta só. O container tem a largura da coluna
+      (42rem), alinhado ao nome do evento, com 20 px de respiro (16 no celular) e cantos de 16 px; dentro dele as
+      linhas são as de sempre, com o ícone na margem, o local, o mapa do lugar, o código SEFAZ ao lado, o Início, o Fim
+      e o "Dividir em sessões". Fundo branco a 5% no escuro (`bg-alpha-black/5`: o DS inverte o `alpha-black` no tema
+      escuro) e preto a 5% no claro; translúcido, a textura do topo passa por ele. Vale na criação e na edição. As
+      outras seções (Sobre o evento, Venda) seguem soltas na página.
+      _(pages/CriarEvento.tsx)_
     - Fontes: NN/g (simplificar a entrada, reduzir a carga cognitiva), Baymard (largura do campo na medida da
       resposta), `research/2026-11-08-accordion-em-formularios.md` (accordion só para o opcional).
       _(pages/CriarEvento.tsx, components/escolhas-da-ficha.tsx, components/classificacao-indicativa.tsx,
