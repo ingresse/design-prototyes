@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { Edit05 } from "@untitledui/icons";
+import { Edit05, XClose } from "@untitledui/icons";
+import { ToggleButton as AriaToggleButton } from "react-aria-components";
 import { Dialog, Modal, ModalOverlay, SlideoutMenu } from "@/components/application/slideout-menus/slideout-menu";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Toggle } from "@/components/base/toggle/toggle";
-import { setoresDoMapa } from "../data/setores-do-mapa";
+import { POR_FILA, detalheDosBloqueios, filasDoSetor, idDoAssento, resumoDosBloqueios, setoresDoMapa } from "../data/setores-do-mapa";
+import { cx } from "@/utils/cx";
 import { DesenhoDoMapa } from "./desenho-do-mapa";
 import { Surgir } from "./movimento";
 
@@ -43,11 +45,10 @@ export function MapaPorSessao({
             <Surgir visivel={!mesmoMapa} gap={12}>
                 <ul className="flex flex-col" aria-label="Mapa de cada sessão">
                     {sessoes.map((s) => {
-                        const n = (bloqueios[s] ?? []).length;
                         return (
                             <li key={s} className="flex min-h-11 items-center gap-3">
                                 <span className="min-w-0 flex-1 text-sm font-medium text-secondary">{sessaoPorExtenso(s)}</span>
-                                <span className="text-sm text-tertiary">{n === 0 ? "Todos os setores" : `${n} ${n === 1 ? "setor bloqueado" : "setores bloqueados"}`}</span>
+                                <span className="text-sm text-tertiary">{resumoDosBloqueios(mapaId, bloqueios[s] ?? [])}</span>
                                 <Button size="sm" color="tertiary" iconLeading={Edit05} aria-label={`Editar mapa da sessão de ${sessaoPorExtenso(s)}`} onClick={() => abrir(s)}>
                                     Editar mapa
                                 </Button>
@@ -60,7 +61,7 @@ export function MapaPorSessao({
             <EditorDeSetores
                 aberto={editando !== null}
                 titulo="Mapa da sessão"
-                descricao={editando ? `${sessaoPorExtenso(editando)}, no mapa ${nomeDoMapa}. Toque num setor para bloquear ou liberar nesta sessão.` : ""}
+                descricao={editando ? `${sessaoPorExtenso(editando)}, no mapa ${nomeDoMapa}. Toque num setor para bloquear ele inteiro ou só alguns assentos nesta sessão.` : ""}
                 rotuloDoBloqueio="Bloqueado nesta sessão"
                 salvar="Salvar mapa da sessão"
                 mapaId={mapaId}
@@ -144,12 +145,47 @@ export function EditorDeSetores({
                                 </div>
                             );
                         })()}
-                        {rascunho.length > 0 && (
-                            <p className="text-sm text-secondary">
-                                {rascunho.length === 1 ? "1 setor bloqueado" : `${rascunho.length} setores bloqueados`}:{" "}
-                                {setores.filter((x) => rascunho.includes(x.id)).map((x) => x.nome).join(", ")}.
-                            </p>
-                        )}
+                        {(() => {
+                            // Os assentos do setor escolhido, para bloquear um a um (21/12/2026, pedido do Victor: "além de
+                            // bloquear setor, permita bloquear assento também"). Com o setor inteiro bloqueado, a grade some.
+                            const setor = setores.find((x) => x.id === setorAtual);
+                            if (!setor || rascunho.includes(setor.id)) return null;
+                            return (
+                                <div className="flex flex-col gap-3">
+                                    <p className="text-sm text-tertiary">Ou toque nos assentos para bloquear só eles.</p>
+                                    <div role="group" aria-label={`Assentos de ${setor.nome}`} className="flex flex-col gap-1.5 overflow-x-auto pb-1">
+                                        {filasDoSetor(setor).map((fila) => (
+                                            <div key={fila} className="flex items-center gap-1.5">
+                                                <span aria-hidden className="w-5 shrink-0 text-sm font-medium text-tertiary">
+                                                    {fila}
+                                                </span>
+                                                {Array.from({ length: POR_FILA }, (_, i) => {
+                                                    const id = idDoAssento(setor.id, fila, i + 1);
+                                                    const fora = rascunho.includes(id);
+                                                    return (
+                                                        <AriaToggleButton
+                                                            key={id}
+                                                            isSelected={fora}
+                                                            onChange={(v) => setRascunho((r) => (v ? [...r, id] : r.filter((x) => x !== id)))}
+                                                            aria-label={`Fila ${fila}, assento ${i + 1}${fora ? ", bloqueado" : ""}`}
+                                                            className={cx(
+                                                                "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sm font-medium outline-focus-ring transition duration-100 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2",
+                                                                fora
+                                                                    ? "border border-dashed border-primary bg-tertiary text-quaternary"
+                                                                    : "bg-brand-secondary text-brand-secondary hover:opacity-80",
+                                                            )}
+                                                        >
+                                                            {fora ? <XClose aria-hidden className="size-4" /> : i + 1}
+                                                        </AriaToggleButton>
+                                                    );
+                                                })}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            );
+                        })()}
+                        {rascunho.length > 0 && <p className="text-sm text-secondary">Fora de venda: {detalheDosBloqueios(mapaId, rascunho)}.</p>}
                     </SlideoutMenu.Content>
                     <SlideoutMenu.Footer className="mt-auto flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                         <Button color="secondary" size="md" onClick={onFechar}>

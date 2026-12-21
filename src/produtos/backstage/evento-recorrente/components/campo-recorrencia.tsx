@@ -281,7 +281,7 @@ function AcoesDoDia({
                     size="sm"
                     color={setoresBloqueados > 0 ? "secondary" : "tertiary"}
                     icon={Map01}
-                    tooltip={setoresBloqueados > 0 ? `Setores ${nome}: ${setoresBloqueados} ${setoresBloqueados === 1 ? "bloqueado" : "bloqueados"}` : `Setores ${nome}`}
+                    tooltip={setoresBloqueados > 0 ? `Setores e assentos ${nome}, com bloqueio` : `Setores e assentos ${nome}`}
                     onClick={onMapa}
                 />
             ) : (
@@ -438,6 +438,7 @@ export function CampoRecorrencia({
     onEscolherData,
     onMapaDoDia,
     bloqueiosDoDia,
+    semDatasEspeciais = false,
 }: {
     valor: RegraNoFormulario;
     onChange: (v: RegraNoFormulario) => void;
@@ -457,6 +458,8 @@ export function CampoRecorrencia({
     onMapaDoDia?: (dia: DiaDaSemana) => void;
     /** Quantos setores estão bloqueados em cada dia da semana. */
     bloqueiosDoDia?: Partial<Record<DiaDaSemana, number>>;
+    /** Sem a seção Datas especiais (21/12/2026, pedido do Victor: "nesse primeiro momento, remova o datas especiais"). */
+    semDatasEspeciais?: boolean;
 }) {
     const transicao = useTransicao();
     const regra = regraDoFormulario(valor);
@@ -606,6 +609,7 @@ export function CampoRecorrencia({
             {/* Datas especiais, a partir do "Set Special Hours" (referência do Pinterest), cada uma num cartão (REC-13, pedido
                 do Victor em 14/12/2026: "falta um container"): em cima, a data, o interruptor com "Aberto" ou "Fechado" e a
                 lixeira; aberta, embaixo, Horários e Duração das sessões, cada um com o seu rótulo. */}
+            {!semDatasEspeciais && (
             <Secao icone={CalendarPlus01} titulo="Datas especiais" erro={marcar("datas")}>
                 {valor.datasEspeciais.length > 0 && (
                     <ul className="flex flex-col gap-3">
@@ -688,6 +692,7 @@ export function CampoRecorrencia({
                 )}
                 <BotaoDeAdicionar onClick={adicionarData}>Adicionar data</BotaoDeAdicionar>
             </Secao>
+            )}
 
             {/* Quantas sessões a regra gera: muda a cada escolha (REC-12). Perto ou acima do limite, avisa antes de salvar (REC-30). */}
             {comTotal && total > 0 && (

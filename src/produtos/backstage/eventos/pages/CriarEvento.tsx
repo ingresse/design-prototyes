@@ -2135,6 +2135,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 mostrarErros={tentou}
                 periodo={false}
                 comTotal={false}
+                semDatasEspeciais
                 onMapaDoDia={f.mapaTipo === "assentos" && f.mapaId ? (d) => setMapaDoDia(d) : undefined}
                 bloqueiosDoDia={Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, (bloqueiosDoMapa[`dia-${d}`] ?? []).length]))}
             />
@@ -2143,7 +2144,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 titulo="Setores do dia"
                 descricao={
                     mapaDoDia !== null
-                        ? `${DIAS_POR_EXTENSO[mapaDoDia]}, no mapa ${mapasDaOrg.find((m) => m.id === f.mapaId)?.label ?? "escolhido"}. Toque num setor para bloquear ou liberar em todas as sessões deste dia.`
+                        ? `${DIAS_POR_EXTENSO[mapaDoDia]}, no mapa ${mapasDaOrg.find((m) => m.id === f.mapaId)?.label ?? "escolhido"}. Toque num setor para bloquear ele inteiro ou só alguns assentos em todas as sessões deste dia.`
                         : ""
                 }
                 rotuloDoBloqueio="Bloqueado neste dia"
@@ -2163,6 +2164,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             </div>
             <PainelDeHorarios
                 aberto={!!horariosAbertos}
+                // Na criação, sem datas especiais por enquanto (21/12/2026, pedido do Victor: "nesse primeiro momento").
+                semDatasEspeciais={!editando}
                 valor={f}
                 diaInicial={horariosAbertos?.dia}
                 onConcluir={(horarios) => {

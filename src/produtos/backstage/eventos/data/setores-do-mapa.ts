@@ -42,3 +42,38 @@ export const setoresDoMapa = (mapaId: string): SetorDoMapa[] =>
         { id: "setor-b", nome: "Setor B", assentos: 500 },
         { id: "setor-c", nome: "Setor C", assentos: 300 },
     ];
+
+/*
+ * Assentos de exemplo (21/12/2026, pedido do Victor: "além de bloquear setor, permita bloquear assento também").
+ * Um setor de verdade tem milhares de lugares; o placeholder mostra poucas filas de 12, só para o teste do bloqueio.
+ * O bloqueio de um assento é guardado junto com os dos setores, como "setor:fila+número" (ex.: "pista:A3").
+ */
+export const POR_FILA = 12;
+export const filasDoSetor = (setor: SetorDoMapa): string[] => "ABCDEF".slice(0, setor.assentos < 200 ? 3 : 6).split("");
+export const idDoAssento = (setorId: string, fila: string, numero: number) => `${setorId}:${fila}${numero}`;
+export const assentosBloqueadosNoSetor = (setorId: string, bloqueados: string[]) => bloqueados.filter((id) => id.startsWith(`${setorId}:`)).length;
+
+/** "Todos os setores", ou o que está fora de venda: "1 setor e 3 assentos bloqueados". */
+export function resumoDosBloqueios(mapaId: string, bloqueados: string[]): string {
+    const setores = setoresDoMapa(mapaId);
+    const inteiros = setores.filter((s) => bloqueados.includes(s.id));
+    const assentos = setores.filter((s) => !bloqueados.includes(s.id)).reduce((n, s) => n + assentosBloqueadosNoSetor(s.id, bloqueados), 0);
+    if (!inteiros.length && !assentos) return "Todos os setores";
+    const partes = [
+        inteiros.length && `${inteiros.length} ${inteiros.length === 1 ? "setor" : "setores"}`,
+        assentos && `${assentos} ${assentos === 1 ? "assento" : "assentos"}`,
+    ].filter(Boolean);
+    return `${partes.join(" e ")} ${inteiros.length + assentos === 1 ? "bloqueado" : "bloqueados"}`;
+}
+
+/** "Camarote B inteiro, 3 assentos da Pista". */
+export function detalheDosBloqueios(mapaId: string, bloqueados: string[]): string {
+    return setoresDoMapa(mapaId)
+        .map((s) => {
+            if (bloqueados.includes(s.id)) return `${s.nome} inteiro`;
+            const n = assentosBloqueadosNoSetor(s.id, bloqueados);
+            return n ? `${n} ${n === 1 ? "assento" : "assentos"} de ${s.nome}` : "";
+        })
+        .filter(Boolean)
+        .join(", ");
+}

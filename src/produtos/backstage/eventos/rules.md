@@ -50,7 +50,14 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
   Sem o total de sessões, o aviso de que elas se geram em segundo plano e a frase "Mais de 8 dias" (21/12/2026,
   pedido do Victor). Com mapa de
   lugar marcado, cada dia aberto troca o copiar pelo ícone de mapa: abre o mesmo slideout de setores, e o que se
-  bloqueia vale em todas as sessões daquele dia da semana. O dia com setor bloqueado fica com o botão marcado. Encurtar para 8 dias ou menos volta ao cronograma; desmarcar volta ao período, com as horas
+  bloqueia vale em todas as sessões daquele dia da semana. O dia com setor bloqueado fica com o botão marcado.
+- **Bloqueio de assento** (21/12/2026, pedido do Victor: "além de bloquear setor, permita bloquear assento também").
+  No editor do mapa (da sessão ou do dia), o setor escolhido mostra os assentos em filas, e cada um se bloqueia com um
+  toque; com o setor inteiro bloqueado, a grade some. Os assentos são de exemplo (até seis filas de 12). O resumo diz
+  o que ficou fora de venda ("1 setor e 3 assentos bloqueados").
+- **Sem datas especiais na criação, por enquanto** (21/12/2026, pedido do Victor: "nesse primeiro momento, remova o
+  datas especiais"). Somem da ficha e do "Ver no calendário" a seção, o "Mudar este dia" e o tirar uma sessão, que
+  criariam uma data especial que não aparece em lugar nenhum. Encurtar para 8 dias ou menos volta ao cronograma; desmarcar volta ao período, com as horas
   de antes. Só na criação: evento recorrente gravado continua recorrente na edição (REC-14).
 - **Descrição que não responde o essencial.** Ao criar, se a descrição tem menos de 280 caracteres ou não cita algum
   item do núcleo do documento "Descrição eventos" (portões, término, forma de acesso, mesma carteira, menores, meia,

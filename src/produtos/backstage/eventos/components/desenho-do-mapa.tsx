@@ -1,5 +1,5 @@
 import { cx } from "@/utils/cx";
-import { setoresDoMapa } from "../data/setores-do-mapa";
+import { assentosBloqueadosNoSetor, setoresDoMapa } from "../data/setores-do-mapa";
 
 /**
  * O desenho de um mapa de assentos, como placeholder do editor de verdade (21/12/2026, pedido do Victor: "pode fazer um
@@ -64,7 +64,11 @@ export function DesenhoDoMapa({
                                     {s.nome}
                                 </text>
                                 <text x={x + w / 2} y={y + h / 2 + 18} textAnchor="middle" className="fill-fg-tertiary text-sm">
-                                    {bloqueado ? "Bloqueado" : `${s.assentos.toLocaleString("pt-BR")} lugares`}
+                                    {bloqueado
+                                        ? "Bloqueado"
+                                        : assentosBloqueadosNoSetor(s.id, bloqueados)
+                                          ? `${assentosBloqueadosNoSetor(s.id, bloqueados)} ${assentosBloqueadosNoSetor(s.id, bloqueados) === 1 ? "assento bloqueado" : "assentos bloqueados"}`
+                                          : `${s.assentos.toLocaleString("pt-BR")} lugares`}
                                 </text>
                             </>
                         )}

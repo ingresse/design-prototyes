@@ -137,7 +137,10 @@ export function PainelDeHorarios({
     diaInicial,
     onConcluir,
     onFechar,
+    semDatasEspeciais = false,
 }: {
+    /** Sem datas especiais: some a seção e o "Mudar este dia" da prévia (21/12/2026, pedido do Victor). */
+    semDatasEspeciais?: boolean;
     aberto: boolean;
     valor: RegraNoFormulario;
     /** O dia clicado no resumo: o painel abre no mês dele, com ele escolhido. */
@@ -191,7 +194,7 @@ export function PainelDeHorarios({
                             {/* No desktop, esta caixa some (contents) e o editor e o cartão viram células da grade. */}
                             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:contents">
                                 <div className="shrink-0 px-4 py-4 sm:px-6 lg:col-start-1 lg:row-start-2 lg:min-h-0 lg:max-w-[48rem] lg:overflow-y-auto">
-                                    <CampoRecorrencia valor={rascunho} onChange={setRascunho} mostrarErros={tentou} periodo={false} comTotal={false} diaEmFoco={foco} />
+                                    <CampoRecorrencia valor={rascunho} onChange={setRascunho} mostrarErros={tentou} periodo={false} comTotal={false} diaEmFoco={foco} semDatasEspeciais={semDatasEspeciais} />
                                 </div>
                                 <PreviaDoMes
                                     regra={regra}
@@ -210,6 +213,7 @@ export function PainelDeHorarios({
                                         });
                                     }}
                                     onVoltarAoPadrao={(dia) => setRascunho((r) => voltarAoPadrao(r, dia))}
+                                    semMudarODia={semDatasEspeciais}
                                 />
                             </div>
 
@@ -426,6 +430,7 @@ function PreviaDoMes({
     onFoco,
     onMudarDia,
     onVoltarAoPadrao,
+    semMudarODia = false,
 }: {
     regra: RegraDaAgenda;
     diaInicial?: string | null;
@@ -433,6 +438,7 @@ function PreviaDoMes({
     onFoco: (dia: string | null) => void;
     onMudarDia: (dia: string) => void;
     onVoltarAoPadrao: (dia: string) => void;
+    semMudarODia?: boolean;
 }) {
     const transicao = useTransicao();
     const m = useMesDaAgenda(regra, diaInicial);
@@ -468,7 +474,8 @@ function PreviaDoMes({
                         </p>
                     </div>
                     {/* Mudar o dia: cria a data especial dele em Datas especiais; numa data especial, volta ao horário da semana (REC-13). */}
-                    {estadoEmFoco !== "fora" &&
+                    {!semMudarODia &&
+                        estadoEmFoco !== "fora" &&
                         estadoEmFoco !== "outro-mes" &&
                         (especial(emFoco) ? (
                             <Button color="tertiary" size="sm" iconLeading={ReverseLeft} onClick={() => onVoltarAoPadrao(emFoco)}>
@@ -498,7 +505,8 @@ function PreviaDoMes({
                                     >
                                         <span className="text-sm font-medium text-utility-blue-700 tabular-nums">{horario}</span>
                                         {/* Aparece no hover e no foco; em tela de toque, sempre. */}
-                                        <ButtonUtility
+                                        {/* Tirar uma sessão cria a data especial do dia: sem datas especiais, não aparece. */}
+                                        {!semMudarODia && <ButtonUtility
                                             icon={Trash01}
                                             size="xs"
                                             color="tertiary"
@@ -506,7 +514,7 @@ function PreviaDoMes({
                                             aria-label={`Tirar a sessão das ${horario}`}
                                             onClick={() => onTirarSessao(s)}
                                             className="opacity-0 transition duration-100 ease-linear group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
-                                        />
+                                        />}
                                     </motion.li>
                                 );
                             })}
