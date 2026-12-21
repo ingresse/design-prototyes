@@ -2233,8 +2233,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     que o banner tem"); com `auto`, ele colava no formulário e a sobra ia toda para a direita.
                     Abaixo do lg, sem o banner ao lado, o teto vai na própria grade. Era
                     `lg:max-w-[1736px] lg:grid-cols-[minmax(0,1fr)_auto]`. */}
-                {/* Sem a coluna dos ícones (20/12/2026), a coluna é só a dos campos: 40rem. Eram 42rem, com os 2rem do ícone. */}
-                <div className="relative grid max-w-[40rem] items-start gap-8 lg:max-w-[1736px] lg:grid-cols-[minmax(0,40rem)_1fr] lg:grid-rows-[auto_auto] lg:gap-x-9 lg:gap-y-8">
+                {/* Sem a coluna dos ícones (20/12/2026, desfeito no mesmo dia), a coluna era só a dos campos, de 40rem:
+                <div className="relative grid max-w-[40rem] items-start gap-8 lg:max-w-[1736px] lg:grid-cols-[minmax(0,40rem)_1fr] lg:grid-rows-[auto_auto] lg:gap-x-9 lg:gap-y-8"> */}
+                <div className="relative grid max-w-[42rem] items-start gap-8 lg:max-w-[1736px] lg:grid-cols-[minmax(0,42rem)_1fr] lg:grid-rows-[auto_auto] lg:gap-x-9 lg:gap-y-8">
                     {/* A faixa da capa (EVT-211, porte do `heroBand` do Backstage): textura atrás da primeira linha da
                         grade, o nome e o Quando e Onde, e não fundo da página — embaixo ficam os campos, e poeira atrás
                         deles atrapalha a leitura. A altura sai da grade: a faixa se ancora em `row-start-1 row-end-2` e
@@ -2519,8 +2520,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 icone={MarkerPin01}
                                 rotulo="Onde"
                                 id="rotulo-onde"
-                                // O bloco do local diz o que é ("Adicionar local do evento"), como no Luma (20/12/2026).
-                                semRotulo
+                                // No bloco do local (20/12/2026, desfeito no mesmo dia), sem o rótulo à vista: `semRotulo`.
                                 aoLado={
                                     <CampoSefaz
                                         valor={f.codigoSefaz}
@@ -2528,11 +2528,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         local={f.local}
                                         // Gravado uma vez, o código não muda: a API só sabe criar (EVT-202).
                                         somenteLeitura={editando && !!inicial.codigoSefaz}
-                                        // Sem a coluna dos ícones e sem o rótulo "Onde" (20/12/2026), ao lado do bloco do local. O rótulo
-                                        // "Código SEFAZ" sobe para cima da linha (os 32 px dele e do vão), e o campo, de 68 px, fica na
-                                        // altura do bloco do local. Era
-                                        // `col-span-2 sm:col-span-1 sm:col-start-2 md:col-start-3 md:row-span-2 md:row-start-1`.
-                                        className="md:col-start-2 md:row-start-1 md:-mt-8"
+                                        // Sem a coluna dos ícones e sem o rótulo "Onde" (20/12/2026, desfeito no mesmo dia), o rótulo
+                                        // "Código SEFAZ" subia para cima da linha e o campo ficava na altura do bloco do local:
+                                        // `md:col-start-2 md:row-start-1 md:-mt-8`.
+                                        className="col-span-2 sm:col-span-1 sm:col-start-2 md:col-start-3 md:row-span-2 md:row-start-1"
                                     />
                                 }
                             >
@@ -2585,11 +2584,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             )} */}
                             {/* O Quando está sempre à vista (EVT-216, EVT-217). Era
                             `{(f.tipo === "futebol" || f.tipoDefinido || editando) && (`. */}
-                            <LinhaDaFicha icone={Clock} rotulo="Quando" id="rotulo-quando" grupo semRotulo>
+                            <LinhaDaFicha icone={Clock} rotulo="Quando" id="rotulo-quando" grupo>
                                 {/* Um bloco só, com fundo, para o Início, o Fim e o "Dividir em sessões" (20/12/2026, pedido do
-                                    Victor, com o Luma de referência). O cronograma não tem caixas próprias, então cabe dentro
-                                    sem virar cartão no cartão. Antes as três coisas ficavam soltas, com o relógio na margem. */}
-                                <div className="flex flex-col gap-3 rounded-xl bg-secondary p-3">
+                                    Victor, com o Luma de referência), sem o rótulo à vista (`semRotulo`). O bloco
+                                    voltou atrás no mesmo dia (pedido do Victor: "volte os campos ao que eram, a faixa etária tá cortada"). Era:
+                                <div className="flex flex-col gap-3 rounded-xl bg-secondary p-3"> */}
                                 {campoQuando}
                                 {/* As sessões entram por um interruptor (EVT-217): a maioria dos eventos tem um horário só
                                     (Wander, 18/12/2026), e desligar volta atrás, o que o botão de 18/12 não deixava. Alinhado
@@ -2629,7 +2628,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         </div>
                                     </DividirEmSessoes>
                                 )}
-                                </div>
+                                {/* </div> (o fim do bloco do Quando) */}
                             </LinhaDaFicha>
                         </div>
 
@@ -3633,25 +3632,27 @@ const Grade = ({ children }: { children: ReactNode }) => <div className="grid ga
  * 0,75 rem), e não num gap-x, que sobraria ao lado de uma coluna vazia.
  */
 /*
- * Sem a coluna dos ícones desde 20/12/2026 (pedido do Victor, com o Luma de referência: "algo semelhante a isso,
- * removendo os ícones na lateral esquerda"): o rótulo e os campos começam na margem, alinhados ao nome do evento.
- * `icone` continua no tipo para as chamadas não mudarem, mas não aparece. Era a coluna de 2 rem com o ícone de 20 px.
+ * Sem a coluna dos ícones em 20/12/2026 (pedido do Victor, com o Luma de referência: "algo semelhante a isso,
+ * removendo os ícones na lateral esquerda"): o rótulo e os campos começavam na margem, alinhados ao nome do evento,
+ * e a idade escolhida ficava com o contorno cortado na margem. A mudança voltou atrás no mesmo dia (pedido do Victor: "volte os campos ao que eram, a faixa etária tá cortada").
+ * O que ela trocava fica comentado aqui embaixo: `semRotulo` (o rótulo só para o leitor de tela, no Onde e no
+ * Quando), a grade sem a coluna de 2 rem e o ícone fora.
  */
 const LinhaDaFicha = ({
-    // icone: Icone,
+    icone: Icone,
     rotulo,
     id,
     grupo = false,
     aoLado,
     solta = false,
     ajuda,
-    semRotulo = false,
+    // semRotulo = false,
     children,
 }: {
-    icone?: FC<{ className?: string }>;
+    icone: FC<{ className?: string }>;
     rotulo: string;
-    /** O rótulo só para o leitor de tela: o bloco já diz do que trata (o Onde e o Quando, como no Luma, 20/12/2026). */
-    semRotulo?: boolean;
+    // /** O rótulo só para o leitor de tela: o bloco já diz do que trata (o Onde e o Quando, como no Luma, 20/12/2026). */
+    // semRotulo?: boolean;
     id: string;
     /** O ícone de ajuda do rótulo, quando o campo dentro esconde o dele (o programa de membros). */
     ajuda?: string;
@@ -3666,19 +3667,20 @@ const LinhaDaFicha = ({
     // Sem divisor (EVT-222), 32 px entre as linhas: o espaço agrupa. Com divisor eram 40 e 48 (`py-5 md:py-6`).
     <div
         className={cx(
-            // "grid grid-cols-[2rem_minmax(0,1fr)] gap-y-3",
-            "grid gap-y-3",
+            "grid grid-cols-[2rem_minmax(0,1fr)] gap-y-3",
+            // "grid gap-y-3",  (sem a coluna dos ícones, 20/12/2026, desfeito no mesmo dia)
             !solta && (FICHA_CONTINUA ? "py-4 first:pt-0 last:pb-0" : "py-5 first:pt-0 last:pb-0 md:py-6"),
-            // aoLado != null && "md:grid-cols-[2rem_minmax(0,1fr)_auto]",
-            aoLado != null && "md:grid-cols-[minmax(0,1fr)_auto]",
+            aoLado != null && "md:grid-cols-[2rem_minmax(0,1fr)_auto]",
+            // aoLado != null && "md:grid-cols-[minmax(0,1fr)_auto]",
         )}
     >
-        {/* <Icone aria-hidden="true" className="size-5 self-center text-fg-quaternary" /> */}
-        <Label id={id} elementType="span" tooltip={ajuda} className={cx("self-center md:col-start-1", semRotulo && "sr-only")}>
+        <Icone aria-hidden="true" className="size-5 self-center text-fg-quaternary" />
+        <Label id={id} elementType="span" tooltip={ajuda} className="self-center">
             {rotulo}
         </Label>
-        {/* Era `col-span-2 … sm:col-span-1 sm:col-start-2`, com os campos na coluna do rótulo e o ícone na margem. */}
-        <div role={grupo ? "group" : undefined} aria-labelledby={grupo ? id : undefined} className="flex min-w-0 flex-col gap-4 md:col-start-1">
+        {/* Sem a coluna dos ícones: `className={cx("self-center md:col-start-1", semRotulo && "sr-only")}` no rótulo e
+            `flex min-w-0 flex-col gap-4 md:col-start-1` nos campos. */}
+        <div role={grupo ? "group" : undefined} aria-labelledby={grupo ? id : undefined} className="col-span-2 flex min-w-0 flex-col gap-4 sm:col-span-1 sm:col-start-2">
             {children}
         </div>
         {aoLado}
@@ -3717,16 +3719,16 @@ const CampoLocal = ({
     const [resultados, setResultados] = useState<LocalEncontrado[]>([]);
     const [buscando, setBuscando] = useState(false);
     const [renomeando, setRenomeando] = useState<string | null>(null);
-    // Sem local, o bloco mostra "Adicionar local do evento" e a busca abre no clique, no lugar dele (20/12/2026, como o
-    // Luma). Antes a busca ficava sempre à vista.
-    const [buscaAberta, setBuscaAberta] = useState(false);
+    // O bloco "Adicionar local do evento", que abria a busca no clique (20/12/2026, como o Luma), voltou atrás no mesmo dia (pedido do Victor: "volte os campos ao que eram, a faixa etária tá cortada").
+    // Era assim, com o `if (!buscaAberta)` mais abaixo:
+    // const [buscaAberta, setBuscaAberta] = useState(false);
+    // const abrirBusca = () => {
+    //     flushSync(() => setBuscaAberta(true));
+    //     caixaRef.current?.querySelector<HTMLInputElement>("input")?.focus();
+    // };
     const caixaRef = useRef<HTMLDivElement>(null);
     const escolhidoRef = useRef(!!valor);
     escolhidoRef.current = !!valor;
-    const abrirBusca = () => {
-        flushSync(() => setBuscaAberta(true));
-        caixaRef.current?.querySelector<HTMLInputElement>("input")?.focus();
-    };
 
     useEffect(() => {
         if (valor) return;
@@ -3762,10 +3764,10 @@ const CampoLocal = ({
         const mapa = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${valor.nome}, ${valor.cidade}`)}`;
         return (
             <div className="flex flex-col items-start gap-2">
-                {/* O mesmo bloco com fundo do "Adicionar local do evento" e do Quando, sem contorno e sem o alfinete à
-                    esquerda (20/12/2026). Era `bg-primary … ring-1 ring-secondary`, com o `MarkerPin02` antes do nome. */}
-                <div className="flex w-full items-center gap-3 rounded-xl bg-secondary py-3 pr-2 pl-4">
-                    {/* <MarkerPin02 className="size-5 shrink-0 text-fg-quaternary" aria-hidden="true" /> */}
+                {/* No bloco com fundo (20/12/2026, desfeito no mesmo dia) era `bg-secondary py-3 pr-2 pl-4`, sem contorno e
+                    sem o alfinete. */}
+                <div className="flex w-full items-center gap-3 rounded-xl bg-primary py-3 pr-2 pl-4 ring-1 ring-secondary">
+                    <MarkerPin02 className="size-5 shrink-0 text-fg-quaternary" aria-hidden="true" />
                     {renomeando !== null ? (
                         <div
                             className="min-w-0 flex-1"
@@ -3798,8 +3800,7 @@ const CampoLocal = ({
                             onChange(null);
                             setTexto("");
                             setRenomeando(null);
-                            // A busca volta aberta, com o cursor nela.
-                            setBuscaAberta(true);
+                            // A busca volta com o cursor nela. (No bloco, também `setBuscaAberta(true)`.)
                             requestAnimationFrame(() => caixaRef.current?.querySelector<HTMLInputElement>("input")?.focus());
                         }}
                     />
@@ -3812,40 +3813,34 @@ const CampoLocal = ({
     }
 
     const vazio = texto.trim().length >= 3 && !buscando && resultados.length === 0;
-    if (!buscaAberta)
-        return (
-            <div className="flex flex-col gap-1.5">
-                {/* 68 px, a altura do local escolhido e da busca aberta: abrir e escolher não mexem no que vem embaixo. */}
-                <button
-                    type="button"
-                    onClick={abrirBusca}
-                    aria-invalid={erro ? true : undefined}
-                    className={cx(
-                        "flex w-full flex-col items-start rounded-xl bg-secondary px-4 py-3 text-left outline-focus-ring transition duration-100 ease-linear hover:bg-secondary_hover focus-visible:outline-2",
-                        erro && "ring-1 ring-error_subtle ring-inset",
-                    )}
-                >
-                    <span className="text-md font-medium text-secondary">Adicionar local do evento</span>
-                    <span className="text-sm text-tertiary">Busque um estabelecimento ou cidade</span>
-                </button>
-                {erro && <p className="text-sm text-error-primary">{erro}</p>}
-            </div>
-        );
+    // if (!buscaAberta)
+    //     return (
+    //         <div className="flex flex-col gap-1.5">
+    //             {/* 68 px, a altura do local escolhido e da busca aberta: abrir e escolher não mexem no que vem embaixo. */}
+    //             <button
+    //                 type="button"
+    //                 onClick={abrirBusca}
+    //                 aria-invalid={erro ? true : undefined}
+    //                 className={cx(
+    //                     "flex w-full flex-col items-start rounded-xl bg-secondary px-4 py-3 text-left outline-focus-ring transition duration-100 ease-linear hover:bg-secondary_hover focus-visible:outline-2",
+    //                     erro && "ring-1 ring-error_subtle ring-inset",
+    //                 )}
+    //             >
+    //                 <span className="text-md font-medium text-secondary">Adicionar local do evento</span>
+    //                 <span className="text-sm text-tertiary">Busque um estabelecimento ou cidade</span>
+    //             </button>
+    //             {erro && <p className="text-sm text-error-primary">{erro}</p>}
+    //         </div>
+    //     );
     return (
         // Com erro, o contorno do campo fica como o do Input (o ComboBox do DS só pinta o texto de apoio).
-        // A busca mora no mesmo bloco com fundo do "Adicionar local do evento" (20/12/2026); antes era só o campo.
+        // No bloco com fundo (20/12/2026, desfeito no mesmo dia) era `cx("rounded-xl bg-secondary p-3.5", erro && CONTORNO_DE_ERRO)`,
+        // e sair sem escolher também fazia `setBuscaAberta(false)`.
         <div
             ref={caixaRef}
-            className={cx("rounded-xl bg-secondary p-3.5", erro && CONTORNO_DE_ERRO)}
-            // Texto solto não é local: ao sair do campo sem escolher, ele some (CEV-25), e o bloco volta a ser o
-            // "Adicionar local do evento".
-            onBlur={() =>
-                setTimeout(() => {
-                    if (escolhidoRef.current || caixaRef.current?.contains(document.activeElement)) return;
-                    setTexto("");
-                    setBuscaAberta(false);
-                }, 150)
-            }
+            className={erro ? CONTORNO_DE_ERRO : undefined}
+            // Texto solto não é local: ao sair do campo sem escolher, ele some (CEV-25).
+            onBlur={() => setTimeout(() => !escolhidoRef.current && !caixaRef.current?.contains(document.activeElement) && setTexto(""), 150)}
         >
             <ComboBox
                 aria-label="Local do evento"
@@ -3861,10 +3856,8 @@ const CampoLocal = ({
                 onSelectionChange={(k) => {
                     if (k == null) return;
                     const l = resultados.find((r) => r.id === k);
-                    if (!l) return;
-                    onChange(l);
-                    // Escolhido, o bloco vira o local; se ele sair depois, volta o "Adicionar local do evento".
-                    setBuscaAberta(false);
+                    if (l) onChange(l);
+                    // No bloco (20/12/2026, desfeito no mesmo dia), também `setBuscaAberta(false)`.
                 }}
                 items={resultados.map((r) => ({ id: r.id, label: r.nome, supportingText: r.cidade }))}
                 status={

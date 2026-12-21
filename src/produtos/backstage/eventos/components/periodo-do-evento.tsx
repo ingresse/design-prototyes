@@ -193,9 +193,10 @@ function LinhasDoPeriodo(props: PeriodoDoEventoProps) {
 
     return (
         <div className="flex flex-col gap-3">
-            {/* 8 px entre o Início e o Fim, dentro do bloco do Quando (20/12/2026, com o Luma de referência). Eram 16. */}
-            {/* <div className="flex flex-col gap-4"> */}
-            <div className="flex flex-col gap-2">
+            {/* 8 px entre o Início e o Fim, dentro do bloco do Quando (20/12/2026, com o Luma de referência); o bloco
+                voltou atrás no mesmo dia (pedido do Victor: "volte os campos ao que eram, a faixa etária tá cortada"). Era:
+            <div className="flex flex-col gap-2"> */}
+            <div className="flex flex-col gap-4">
                 <LinhaDoPeriodo rotulo="Início" ponto="cheio" erro={erroInicio}>
                     <CampoData
                         label="Data de início"
@@ -263,13 +264,14 @@ function LinhaDoPeriodo({ rotulo, ponto, erro, children }: { rotulo: string; pon
             </span>
             {ponto === "cheio" && (
                 // Do pé deste ponto à cabeça do próximo, com 3 px de folga em cada um: atravessa o resto desta linha e o
-                // espaço entre as duas (gap-2 desde 20/12/2026; com o gap-4 era `-bottom-4.5 … sm:-bottom-7`).
-                <span aria-hidden="true" className="absolute top-4.5 -bottom-2.5 left-1.25 w-0 border-l border-dashed border-primary sm:top-7 sm:-bottom-5" />
+                // espaço entre as duas (gap-4). Com o gap-2 do bloco do Quando (20/12/2026, desfeito no mesmo dia) era
+                // `-bottom-2.5 … sm:-bottom-5`.
+                <span aria-hidden="true" className="absolute top-4.5 -bottom-4.5 left-1.25 w-0 border-l border-dashed border-primary sm:top-7 sm:-bottom-7" />
             )}
             <div className="flex min-w-0 flex-col gap-1.5">
-                {/* O rótulo à esquerda e os campos à direita, como no Luma (20/12/2026). Antes os campos vinham colados ao
-                    rótulo (`sm:gap-3`, sem `sm:justify-between`). */}
-                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                {/* No bloco do Quando (20/12/2026, desfeito no mesmo dia), o rótulo à esquerda e os campos à direita, como no
+                    Luma, com `sm:justify-between`. */}
+                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
                     <span className="text-sm font-medium text-secondary sm:w-10 sm:shrink-0">{rotulo}</span>
                     <div className="flex min-w-0 items-end gap-2">{children}</div>
                 </div>
