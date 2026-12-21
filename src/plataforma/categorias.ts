@@ -369,4 +369,34 @@ export async function lerBanner(dataUrl: string): Promise<string | null> {
     }
 }
 
+/** Até 1024 px no lado maior, em JPEG: a ponte só lê PNG e JPG, e a imagem da descrição pode vir em WebP. */
+async function emJpeg(dataUrl: string): Promise<string> {
+    const img = new Image();
+    img.src = dataUrl;
+    await img.decode();
+    const escala = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight));
+    const tela = document.createElement("canvas");
+    tela.width = Math.round(img.naturalWidth * escala);
+    tela.height = Math.round(img.naturalHeight * escala);
+    tela.getContext("2d")?.drawImage(img, 0, 0, tela.width, tela.height);
+    return tela.toDataURL("image/jpeg", 0.85);
+}
+
+/**
+ * O texto alternativo de uma imagem (alt), escrito pelo Claude logado nesta máquina (21/12/2026, critique do Wander e
+ * pedido do Victor: "quando subir a imagem também pode preencher o texto alternativo"). Só no `npm run dev`: sem a
+ * ponte ou com erro, devolve null e a imagem fica sem descrição, para a pessoa escrever.
+ */
+export async function descreverImagem(dataUrl: string): Promise<string | null> {
+    try {
+        const imagem = await emJpeg(dataUrl);
+        const res = await fetch("/api/ia-local", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tipo: "alt", imagem }) });
+        if (!res.ok || !(res.headers.get("content-type") ?? "").includes("application/json")) return null;
+        const r = (await res.json()) as { ok: boolean; descricao?: string };
+        return r.ok && r.descricao ? r.descricao.trim() : null;
+    } catch {
+        return null;
+    }
+}
+
 export { CATEGORIAS, GRUPOS_DE_TAG, TAGS, type CategoriaDoMapa, type GrupoDeTag, type Tag };

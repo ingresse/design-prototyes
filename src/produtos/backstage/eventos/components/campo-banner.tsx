@@ -9,7 +9,7 @@ import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { CloseButton } from "@/components/base/buttons/close-button";
 import { Input } from "@/components/base/input/input";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
-import { lerBanner } from "@/plataforma/categorias";
+import { descreverImagem } from "@/plataforma/categorias";
 import { CURVA, DURACAO, emSegundos } from "./movimento";
 // import { Surgir } from "@/components/foundations/transicao";
 import { Surgir } from "./movimento";
@@ -222,7 +222,8 @@ export function CampoBanner({ capa, onCapa, galeria, onGaleria, validar, enderec
             pedidosDeAlt.current.add(url);
             setLendoAlt((l) => [...l, url]);
             void exportarRecorte(p.imagem, p.recorte)
-                .then(lerBanner, () => null)
+                // Pedido próprio de alt desde o mesmo dia; antes, `lerBanner`, a leitura que descreve o evento.
+                .then(descreverImagem, () => null)
                 .then((descricao) => {
                     setLendoAlt((l) => l.filter((u) => u !== url));
                     if (descricao) guardarAlt(url, descricao.trim());

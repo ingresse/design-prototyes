@@ -24,6 +24,7 @@ import { lerRespostaDaDescricao, promptDaDescricao, type PedidoDaDescricao } fro
 /*                                                                     */
 /*  GET  /api/ia-local                       → { ok: true } (a ponte existe)
  *  POST /api/ia-local { imagem: dataUrl }   → { ok: true, descricao }
+ *  POST /api/ia-local { tipo: "alt", imagem: dataUrl } → { ok: true, descricao } (texto alternativo)
  *  POST /api/ia-local { tipo: "descricao", campos, cartaz?, marcacoes, categorias }
  *                                           → { ok: true, html, tags, categories } (EVT-194)
  */
@@ -108,6 +109,24 @@ async function lerBanner(dataUrl: string) {
     return { descricao };
 }
 
+/* ---------------- texto alternativo (21/12/2026) ---------------- */
+
+/**
+ * O alt de uma imagem do Criar evento (capa, galeria e imagem no meio da descrição): o que ela mostra, curto, para
+ * quem usa leitor de tela. Pedido próprio, e não a leitura do banner, que descreve o evento e vinha com cara de
+ * legenda ("Banner de…").
+ */
+async function descreverParaAlt(dataUrl: string) {
+    const m = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(dataUrl);
+    if (!m) throw new Error("Mande a imagem como PNG ou JPG.");
+    const descricao = await perguntarAoClaude(
+        "Você escreve o texto alternativo (alt) de imagens para quem usa leitor de tela, numa plataforma de ingressos brasileira. Responda só com o texto, em português, sem aspas.",
+        "Escreva o texto alternativo desta imagem: o que ela mostra, numa frase de até 125 caracteres. Comece pelo que importa, sem \"Imagem de\", \"Foto de\" nem \"Banner de\". Cite um texto escrito na arte só se ele for o principal. Não use travessão.",
+        { tipo: m[1], base64: m[2] },
+    );
+    return { descricao };
+}
+
 /* ---------------- rascunho da descrição (EVT-194) ---------------- */
 
 async function escreverDescricao(pedido: Omit<PedidoDaDescricao, "temCartaz"> & { cartaz?: string }, sinal: AbortSignal) {
@@ -155,6 +174,10 @@ export function iaLocal(): Plugin {
                 try {
                     const corpo = JSON.parse(await lerCorpo(req)) as { imagem?: string; tipo?: string } & Omit<PedidoDaDescricao, "temCartaz"> & { cartaz?: string };
                     if (corpo.tipo === "descricao") return responder(res, 200, { ok: true, ...(await escreverDescricao(corpo, cancelar.signal)) });
+                    if (corpo.tipo === "alt") {
+                        if (!corpo.imagem) return responder(res, 400, { ok: false, erro: "Mande a imagem." });
+                        return responder(res, 200, { ok: true, ...(await descreverParaAlt(corpo.imagem)) });
+                    }
                     if (!corpo.imagem) return responder(res, 400, { ok: false, erro: "Mande a imagem do banner." });
                     return responder(res, 200, { ok: true, ...(await lerBanner(corpo.imagem)) });
                 } catch (e) {

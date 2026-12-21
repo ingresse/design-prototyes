@@ -121,6 +121,17 @@ interface PeriodoDoEventoProps {
     fimSegueInicio?: boolean;
     /** A pessoa escreveu o fim: a sugestão para de acontecer neste formulário. */
     onFimAjustado?: () => void;
+    /** A abertura dos portões, uma linha antes do Início (21/12/2026, pedido do Victor: "4 etapas"). */
+    abertura?: LinhaDosPortoes;
+    /** O fechamento dos portões, uma linha depois do Fim. */
+    fechamento?: LinhaDosPortoes;
+}
+
+/** Uma linha dos portões: o rótulo, o id dele (o campo se rotula por ele) e o campo de hora com o que mais vier. */
+export interface LinhaDosPortoes {
+    rotulo: string;
+    idDoRotulo: string;
+    campo: ReactNode;
 }
 
 export function PeriodoDoEvento(props: PeriodoDoEventoProps) {
@@ -175,7 +186,7 @@ export function fraseDoPeriodo(inicio: string, fim: string, umDia: boolean): str
  * cima dos campos. Embaixo, a frase que relê o período.
  */
 function LinhasDoPeriodo(props: PeriodoDoEventoProps) {
-    const { inicio, fim, onChange, erroInicio, erroFim, semHorarios = false, complemento, onFimAjustado, umDia = false } = props;
+    const { inicio, fim, onChange, erroInicio, erroFim, semHorarios = false, complemento, onFimAjustado, umDia = false, abertura, fechamento } = props;
     const minimo = primeiroDiaEscolhivel(inicio).toString();
     const virada = terminaNoDiaSeguinte(inicio, fim);
     // const frase = fraseDoPeriodo(inicio, fim, umDia);
@@ -196,8 +207,19 @@ function LinhasDoPeriodo(props: PeriodoDoEventoProps) {
             {/* 8 px entre o Início e o Fim, dentro do bloco do Quando (20/12/2026, com o Luma de referência); o bloco
                 voltou atrás no mesmo dia (pedido do Victor: "volte os campos ao que eram, a faixa etária tá cortada"). Era:
             <div className="flex flex-col gap-2"> */}
-            <div className="flex flex-col gap-4">
-                <LinhaDoPeriodo rotulo="Início" ponto="cheio" erro={erroInicio}>
+            {/* Quatro etapas, quando há portões (21/12/2026, pedido do Victor: "consegue fazer 4 etapas com abertura dos
+                portões, início, fim e fechamento dos portões"): os portões entram deslizando antes do Início e depois do
+                Fim, ligados pelo mesmo traço. O vão entre as linhas virou espaço de cada linha (era `gap-4` aqui), para o
+                traço não sair da linha que desliza, que corta o que passa da borda. */}
+            <div className="flex flex-col">
+                <Surgir visivel={!!abertura}>
+                    {abertura && (
+                        <LinhaDoPeriodo rotulo={abertura.rotulo} idDoRotulo={abertura.idDoRotulo} ponto="portao" abaixo espaco="abaixo" larga>
+                            {abertura.campo}
+                        </LinhaDoPeriodo>
+                    )}
+                </Surgir>
+                <LinhaDoPeriodo rotulo="Início" ponto="cheio" erro={erroInicio} acima={!!abertura} abaixo>
                     <CampoData
                         label="Data de início"
                         rotuloOculto
@@ -218,7 +240,7 @@ function LinhasDoPeriodo(props: PeriodoDoEventoProps) {
                         />
                     )}
                 </LinhaDoPeriodo>
-                <LinhaDoPeriodo rotulo="Fim" ponto="vazado" erro={erroFim}>
+                <LinhaDoPeriodo rotulo="Fim" ponto="vazado" erro={erroFim} espaco="acima" acima abaixo={!!fechamento}>
                     {umDia ? (
                         // Num dia só a data do fim é a do início, ou a do dia seguinte quando passa da meia-noite (EVT-129).
                         <span className={cx(LARGURA_DA_DATA, "flex h-10 items-center text-sm text-tertiary")}>{virada ? "No dia seguinte" : "No mesmo dia"}</span>
@@ -238,6 +260,13 @@ function LinhasDoPeriodo(props: PeriodoDoEventoProps) {
                     )}
                     {!semHorarios && <SeletorDeHora label="Hora de fim" rotuloOculto valor={hora(fim)} onChange={mudarHoraDeFim} isInvalid={!!erroFim} className={LARGURA_DA_HORA} />}
                 </LinhaDoPeriodo>
+                <Surgir visivel={!!fechamento}>
+                    {fechamento && (
+                        <LinhaDoPeriodo rotulo={fechamento.rotulo} idDoRotulo={fechamento.idDoRotulo} ponto="portao" espaco="acima" acima larga>
+                            {fechamento.campo}
+                        </LinhaDoPeriodo>
+                    )}
+                </Surgir>
             </div>
             {/* A frase que relia o período saiu em 20/12/2026 (pedido do Victor: "o texto 'Quarta-feira, 23 de dezembro,
                 das 00:00 às 01:15.' não precisa"); `fraseDoPeriodo` continua no arquivo. Era, alinhada aos rótulos:
@@ -252,27 +281,68 @@ const LARGURA_DA_DATA = "min-w-0 flex-1 sm:w-48 sm:flex-none";
 const LARGURA_DA_HORA = "w-28 shrink-0";
 
 /**
- * Uma linha do período: o ponto do traço, o rótulo e os campos. O ponto do Início leva o traço até o do Fim,
- * passando pelo erro quando há um, e fica na altura do campo (no celular, na do rótulo, que sobe).
+ * Uma linha do período: o ponto, o rótulo e os campos. Desde 21/12/2026 (os portões na linha do tempo) cada linha
+ * desenha o seu pedaço do traço: de cima até o ponto (`acima`) e do ponto até embaixo (`abaixo`), e o vão entre as
+ * linhas é espaço da linha (`espaco`), não `gap` de quem as junta. Assim o traço nunca sai da linha, e a linha dos
+ * portões pode deslizar com a borda cortada sem perder o pedaço dela. O ponto fica na altura do campo (no celular, na
+ * do rótulo, que sobe), com 3 px de folga do traço.
  */
-function LinhaDoPeriodo({ rotulo, ponto, erro, children }: { rotulo: string; ponto: "cheio" | "vazado"; erro?: string; children: ReactNode }) {
+function LinhaDoPeriodo({
+    rotulo,
+    idDoRotulo,
+    ponto,
+    erro,
+    acima = false,
+    abaixo = false,
+    espaco,
+    larga = false,
+    children,
+}: {
+    rotulo: string;
+    idDoRotulo?: string;
+    /** Cheio no Início, vazado no Fim e pequeno nos portões, que são etapas de apoio. */
+    ponto: "cheio" | "vazado" | "portao";
+    erro?: string;
+    /** O traço vem da linha de cima até o ponto. */
+    acima?: boolean;
+    /** O traço sai do ponto e vai até o pé da linha. */
+    abaixo?: boolean;
+    /** De que lado da linha fica o vão de 16 px até a vizinha. */
+    espaco?: "acima" | "abaixo";
+    /** O rótulo ocupa o lugar da data: os portões só têm a hora, alinhada com a do Início e a do Fim. */
+    larga?: boolean;
+    children: ReactNode;
+}) {
+    const comVaoAcima = espaco === "acima";
     return (
-        <div className="relative grid grid-cols-[0.625rem_minmax(0,1fr)] gap-x-3">
+        <div className={cx("relative grid grid-cols-[0.625rem_minmax(0,1fr)] gap-x-3", comVaoAcima && "pt-4", espaco === "abaixo" && "pb-4")}>
             {/* O ponto fica no meio da primeira linha da coluna: a do rótulo no celular (20 px), a do campo a partir do sm (40 px). */}
             <span aria-hidden="true" className="flex justify-center pt-1.25 sm:pt-3.75">
-                <span className={cx("size-2.5 rounded-full", ponto === "cheio" ? "bg-fg-quaternary" : "ring-2 ring-fg-quaternary ring-inset")} />
+                <span className="flex size-2.5 items-center justify-center">
+                    <span
+                        className={cx(
+                            "rounded-full",
+                            ponto === "cheio" && "size-2.5 bg-fg-quaternary",
+                            ponto === "vazado" && "size-2.5 ring-2 ring-fg-quaternary ring-inset",
+                            ponto === "portao" && "size-1.5 bg-fg-quaternary",
+                        )}
+                    />
+                </span>
             </span>
-            {ponto === "cheio" && (
-                // Do pé deste ponto à cabeça do próximo, com 3 px de folga em cada um: atravessa o resto desta linha e o
-                // espaço entre as duas (gap-4). Com o gap-2 do bloco do Quando (20/12/2026, desfeito no mesmo dia) era
-                // `-bottom-2.5 … sm:-bottom-5`.
-                <span aria-hidden="true" className="absolute top-4.5 -bottom-4.5 left-1.25 w-0 border-l border-dashed border-primary sm:top-7 sm:-bottom-7" />
+            {acima && (
+                <span aria-hidden="true" className={cx("absolute top-0 left-1.25 w-0 border-l border-dashed border-primary", comVaoAcima ? "h-4.5 sm:h-7" : "h-0.5 sm:h-3")} />
+            )}
+            {abaixo && (
+                <span aria-hidden="true" className={cx("absolute bottom-0 left-1.25 w-0 border-l border-dashed border-primary", comVaoAcima ? "top-8.5 sm:top-11" : "top-4.5 sm:top-7")} />
             )}
             <div className="flex min-w-0 flex-col gap-1.5">
                 {/* No bloco do Quando (20/12/2026, desfeito no mesmo dia), o rótulo à esquerda e os campos à direita, como no
                     Luma, com `sm:justify-between`. */}
                 <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-                    <span className="text-sm font-medium text-secondary sm:w-10 sm:shrink-0">{rotulo}</span>
+                    {/* Largo, o rótulo cobre a coluna do rótulo, o vão e a data (40 + 12 + 192 + 8 = 252 px, menos o vão de 12). */}
+                    <span id={idDoRotulo} className={cx("text-sm font-medium text-secondary sm:shrink-0", larga ? "sm:w-60" : "sm:w-10")}>
+                        {rotulo}
+                    </span>
                     <div className="flex min-w-0 items-end gap-2">{children}</div>
                 </div>
                 {erro && <p className="text-sm text-error-primary">{erro}</p>}
@@ -280,6 +350,37 @@ function LinhaDoPeriodo({ rotulo, ponto, erro, children }: { rotulo: string; pon
         </div>
     );
 }
+
+/*
+ * A linha do período até 21/12/2026, quando o traço era desenhado só pelo ponto cheio, do pé dele à cabeça do
+ * próximo, atravessando o `gap-4` de quem juntava as linhas:
+ *
+ * function LinhaDoPeriodo({ rotulo, ponto, erro, children }: { rotulo: string; ponto: "cheio" | "vazado"; erro?: string; children: ReactNode }) {
+ *     return (
+ *         <div className="relative grid grid-cols-[0.625rem_minmax(0,1fr)] gap-x-3">
+ *             {/* O ponto fica no meio da primeira linha da coluna: a do rótulo no celular (20 px), a do campo a partir do sm (40 px). * /}
+ *             <span aria-hidden="true" className="flex justify-center pt-1.25 sm:pt-3.75">
+ *                 <span className={cx("size-2.5 rounded-full", ponto === "cheio" ? "bg-fg-quaternary" : "ring-2 ring-fg-quaternary ring-inset")} />
+ *             </span>
+ *             {ponto === "cheio" && (
+ *                 // Do pé deste ponto à cabeça do próximo, com 3 px de folga em cada um: atravessa o resto desta linha e o
+ *                 // espaço entre as duas (gap-4). Com o gap-2 do bloco do Quando (20/12/2026, desfeito no mesmo dia) era
+ *                 // `-bottom-2.5 … sm:-bottom-5`.
+ *                 <span aria-hidden="true" className="absolute top-4.5 -bottom-4.5 left-1.25 w-0 border-l border-dashed border-primary sm:top-7 sm:-bottom-7" />
+ *             )}
+ *             <div className="flex min-w-0 flex-col gap-1.5">
+ *                 {/* No bloco do Quando (20/12/2026, desfeito no mesmo dia), o rótulo à esquerda e os campos à direita, como no
+ *                     Luma, com `sm:justify-between`. * /}
+ *                 <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+ *                     <span className="text-sm font-medium text-secondary sm:w-10 sm:shrink-0">{rotulo}</span>
+ *                     <div className="flex min-w-0 items-end gap-2">{children}</div>
+ *                 </div>
+ *                 {erro && <p className="text-sm text-error-primary">{erro}</p>}
+ *             </div>
+ *         </div>
+ *     );
+ * }
+ */
 
 /**
  * Início e fim sempre à vista (18/12/2026, pedido do Victor): duas duplas de data e hora, como o resto do

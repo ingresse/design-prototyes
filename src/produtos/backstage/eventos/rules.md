@@ -216,10 +216,18 @@ Critique do Victor com o Wander Vieira sobre a ficha contínua. Transcrição: "
   é o contorno, sem fundo. Marcadas, ficam como as outras. _(components/escolhas-da-ficha.tsx `PilulasDeVarias`)_
 - **Descrição da imagem no lugar do nome do arquivo.** Embaixo do cartaz, em vez de "foto.webp", a descrição da peça à
   vista para quem usa leitor de tela (alt). Chega preenchida: ao entrar uma imagem, o Claude lê o recorte e escreve a
-  descrição (a mesma leitura do banner, `lerBanner`), com "Descrevendo a imagem…" enquanto lê. Tocar abre o campo para
+  descrição (~~a mesma leitura do banner, `lerBanner`~~ um pedido próprio de alt desde o mesmo dia: o que a imagem
+  mostra, até 125 caracteres, sem "Imagem de" nem "Banner de"; `descreverImagem`, ponte `tipo: "alt"`), com
+  "Descrevendo a imagem…" enquanto lê. Tocar abre o campo para
   editar; Enter ou sair salva, Esc desiste. Vídeo não é lido: fica "Descrição do vídeo" para escrever. Sem a ponte do
   Claude (Vercel), a imagem fica com "Descrição da imagem" para escrever. A capa guarda em `altBanner`; a galeria, em
-  cada peça (`BannerDoEvento.alt`). _(components/campo-banner.tsx `TextoAlternativo`, pages/CriarEvento.tsx)_
+  cada peça (`BannerDoEvento.alt`). _(components/campo-banner.tsx `TextoAlternativo`, pages/CriarEvento.tsx,
+  ../../../plataforma/categorias.ts `descreverImagem`, ../../../../ia-local/plugin.ts `descreverParaAlt`)_
+- **Imagem na descrição também ganha o alt** (pedido do Victor no mesmo dia: "quando subir a imagem também pode
+  preencher o texto alternativo"). A imagem que entra pela barra da descrição aparece na hora e o alt chega depois,
+  pelo mesmo pedido, gravado no HTML da descrição. Sem a ponte, fica sem alt. Ainda não dá para ver nem editar esse
+  alt dentro do editor (ver Em aberto). _(../components/descricao-rica.tsx `InserirImagem`, prop `descreverImagem`;
+  só o Criar evento passa)_
 - **Aprimorar com mais destaque.** O botão é retangular (`rounded-lg`), no sólido da marca, com o símbolo da Ingresse no
   lugar da varinha; a borda de metal que gira continua (Wander: "vamos estudar melhor"). Ver o desenho do botão em EVT-204.
   _(components/botao-de-aprimorar.tsx `SimboloIngresse`)_
@@ -238,9 +246,17 @@ Critique do Victor com o Wander Vieira sobre a ficha contínua. Transcrição: "
   components/antes-de-ir.tsx `RespostaDaPergunta`, components/escolhas-da-ficha.tsx `PilulasDeUma`)_
   - **Documento** é uma opção só, "Com foto do titular", que entra na página como "Documento oficial com foto, no nome
     de quem está no ingresso.". As outras saíram (Wander: o documento é sempre o do titular).
-  - **Portões e entrada até vão para o Quando**, atrás de "+ Adicionar abertura dos portões", como o "+ Adicionar mapa
-    do lugar" no Onde; abertos, os dois campos de hora lado a lado, com o rótulo em cima. Já nasce aberto quando há
-    resposta.
+  - **Portões e entrada até vão para o Quando**, atrás de ~~"+ Adicionar abertura dos portões"~~ "+ Adicionar horário
+    dos portões", como o "+ Adicionar mapa do lugar" no Onde. ~~Abertos, os dois campos de hora lado a lado, com o
+    rótulo em cima.~~ Desde o mesmo dia (pedido do Victor: "consegue fazer 4 etapas com abertura dos portões, inicio,
+    fim e fechamento dos portões"), abertos, viram linhas da linha do tempo do Quando: **Abertura dos portões** antes do
+    Início e **Fechamento dos portões** depois do Fim, ligadas pelo mesmo traço, com um ponto menor (etapas de apoio). Só
+    a hora, na coluna da hora do Início e do Fim; o rótulo ocupa o lugar da data. Entram e saem deslizando. "Entrada
+    permitida até" virou "Fechamento dos portões", com a pílula **No fim** (era "O fim"); na página, "Os portões fecham
+    às 23:00. Depois disso, a entrada não é mais permitida, mesmo com ingresso válido." ou "Os portões ficam abertos até
+    o fim do evento.". O fechamento fica depois do Fim mesmo quando a hora é anterior a ele. Já nasce aberto quando há
+    resposta. _(components/periodo-do-evento.tsx `LinhaDoPeriodo`, `abertura`, `fechamento`; pages/CriarEvento.tsx
+    `linhaDoPortao`)_
   - **Menores vai para baixo da Idade mínima**, com o rótulo da idade ("Menores de 14 anos"), só de 10 a 16.
 - **Dividir em sessões herda o horário de cima.** Marcado, o cronograma já vem com uma sessão por dia do período na hora
   de início (até 8 dias); com fim de madrugada (22:00 às 04:00), o último dia é só a virada e fica sem sessão. Com mais
@@ -1101,13 +1117,19 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Borda de metal do aprimorar**: continua; o Wander quer estudar melhor.
 - **Descrição da imagem não vai para o banco.** O salvar grava só os endereços das imagens; a descrição vive no
   formulário. Quando a página do evento existir, ela precisa ir junto.
-- **A descrição da imagem usa a leitura do banner** (o mesmo pedido que lê a categoria), não um pedido próprio de alt:
+- ~~**A descrição da imagem usa a leitura do banner** (o mesmo pedido que lê a categoria), não um pedido próprio de alt:
   o texto pode vir com cara de legenda ("Banner de…"). Um pedido só para a descrição, com o limite de tamanho de alt
-  (até 125 caracteres), seria melhor.
+  (até 125 caracteres), seria melhor.~~ Resolvido no mesmo dia: pedido próprio de alt.
+- **O alt da imagem na descrição não se vê nem se edita no editor.** Ele vai no HTML; conferir ou corrigir pede um
+  controle na imagem (um menu ao selecionar, por exemplo). A descrição do ingresso e os termos de uso usam o mesmo
+  editor sem o alt.
 - **Contraste da secundária.** No sólido a 80%, o texto branco fica perto de 3,2:1 (a principal, 3,8:1); as duas já
   ficavam abaixo de 4,5:1 no tema do DS.
 - **"Dividir em sessões" herda o horário uma vez.** Mudar o início depois não move as sessões criadas; é a mesma
   questão de EVT-219.
+- **Fechamento dos portões depois do Fim.** A ordem é a pedida (abertura, início, fim, fechamento), mas a hora de fechar
+  costuma vir antes do fim (a entrada fecha e o show segue); nesse caso a linha do tempo não está em ordem de relógio.
+  Confirmar com quem vende se o fechamento é o fim da entrada (como gravado) ou a hora em que a casa fecha.
 
 ### De 21/12/2026 (EVT-223, Antes de ir)
 

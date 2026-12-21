@@ -59,7 +59,7 @@ import { Popover } from "@/components/base/select/popover";
 import { Toggle } from "@/components/base/toggle/toggle";
 // import { Surgir, useTransicao } from "@/components/foundations/transicao";
 import { atualizarEvento, useColecao, useDoc, type AntesDeIr, type RespostaAntesDeIr, type CategoriaLimite, type ConfiguracoesAvancadas, type EntradaDoLocal, type Evento as EventoDoBanco, type Modalidade, type TipoEvento } from "@/plataforma";
-import { categoriaDoEvento, doMapa, registrarCriacao, TAG_POR_ID, TAGS, tagsValidas } from "@/plataforma/categorias";
+import { categoriaDoEvento, descreverImagem, doMapa, registrarCriacao, TAG_POR_ID, TAGS, tagsValidas } from "@/plataforma/categorias";
 import { cx } from "@/utils/cx";
 import { BackstageLayout, prepararGuiaDoEventoNovo } from "../../components/Backstage";
 import { DescricaoRica, paragrafosDoHtml } from "../../components/descricao-rica";
@@ -77,7 +77,7 @@ import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-
 import { CURVA, CURVA_CSS, DURACAO, Surgir, TextoQueTroca, emSegundos, useTransicao } from "../components/movimento";
 import { ResumoDaAbertura, textoDoQuando } from "../components/resumo-da-abertura";
 import { CampoTipoDeEvento, type TipoDeEvento } from "../components/tipo-de-evento";
-import { fimEfetivo, horaFimSugerida, PeriodoDoEvento } from "../components/periodo-do-evento";
+import { fimEfetivo, horaFimSugerida, type LinhaDosPortoes, PeriodoDoEvento } from "../components/periodo-do-evento";
 import { IDADES_COM_CLASSIFICACAO } from "../components/classificacao-indicativa";
 import { criarEvento, useEventoAtual } from "../data/eventos";
 import { useTagsDoEvento } from "../data/tags-do-evento";
@@ -2014,6 +2014,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     // Na ficha, o nome do editor é o rótulo da linha, "Descrição" (critique de 20/12/2026, WCAG 2.5.3):
                     // quem fala com o computador diz o que vê. Fora dela, a pergunta continua sendo o rótulo.
                     label={naFicha ? "Descrição" : "Como você descreveria seu evento?"}
+                    descreverImagem={descreverImagem}
                 ocultarLabel={naFicha}
                     valor={f.descricao}
                     onChange={(html) => {
@@ -2101,6 +2102,29 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const portoesAbertos = abertos.portoes || perguntasDoQuando.some((p) => (f.antesDeIr?.[p.id]?.opcoes ?? []).some((id) => id !== NAO_INFORMAR));
     const menoresDaIdade = comAntesDeIr(f.tipo) ? perguntasQueValem(ctxAntesDeIr).find((p) => p.lugar === "idade") : undefined;
     const respostaDoAntesDeIr = (p: { id: string }) => (r: RespostaAntesDeIr) => setF((a) => ({ ...a, antesDeIr: { ...a.antesDeIr, [p.id]: r } }));
+    // Os portões na linha do tempo do Quando: a abertura antes do Início e o fechamento depois do Fim (21/12/2026, pedido
+    // do Victor: "4 etapas com abertura dos portões, início, fim e fechamento dos portões").
+    const linhaDoPortao = (id: string): LinhaDosPortoes | undefined => {
+        const p = portoesAbertos ? perguntasDoQuando.find((x) => x.id === id) : undefined;
+        if (!p) return undefined;
+        return {
+            rotulo: rotuloDaPergunta(p, ctxAntesDeIr),
+            idDoRotulo: `rotulo-${p.id}`,
+            campo: (
+                <div id={`pergunta-${p.id}`} className="min-w-0">
+                    <RespostaDaPergunta
+                        pergunta={p}
+                        resposta={f.antesDeIr?.[p.id]}
+                        ctx={ctxAntesDeIr}
+                        mostrarErro={!!erros.antesDeIr}
+                        rotuladoPor={`rotulo-${p.id}`}
+                        onChange={respostaDoAntesDeIr(p)}
+                    />
+                </div>
+            ),
+        };
+    };
+    const portoes = { abertura: linhaDoPortao("portoes"), fechamento: linhaDoPortao("limite") };
     const derivadosDoBloco: DerivadosDoBloco = {
         endereco: f.local ? [f.local.apelido?.trim() || f.local.nome, f.local.cidade].filter(Boolean).join(", ") : undefined,
         termino: !emSessoes(f) && !ehRecorrente(f) && f.fim ? fimEfetivo(f.inicio, f.fim).slice(11, 16) || undefined : undefined,
@@ -2365,6 +2389,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 avisoAoAplicar={(d1, d2) => (f.horariosConfigurados ? avisoDosDiasDaRegra(f, d1, d2) : null)}
                                 semHorarios
                                 erroInicio={tentou && erroDaRegra?.campo === "periodo" ? erroDaRegra.texto : undefined}
+                                {...portoes}
                             />
                         </div>
                         {/* O resumo com o calendário e o painel de horários foram para dentro do "Dividir em sessões" em
@@ -2399,6 +2424,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     }
                     erroInicio={erros.inicio}
                     erroFim={erros.fim}
+                    {...portoes}
                     // Em sessões os horários do evento continuam à vista (18/12/2026): primeiro se diz quando o
                     // evento inteiro começa e termina, depois se divide em sessões. Antes era
                     // `semHorarios={f.formato === "sessoes" && f.tipo !== "futebol"}`, e eles saíam deslizando.
@@ -2914,11 +2940,14 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     ir" (21/12/2026, critique do Wander: "abertura de portões é parte dos horários lá em cima. Com
                                     certeza"). Opcionais, atrás do "+", como o mapa do lugar no Onde; já respondidas, abertas. Um
                                     `div` só, para o vão do Quando não mudar quando um sai e o outro entra. */}
+                                {/* Desde o mesmo dia (pedido do Victor: "4 etapas"), as duas viraram linhas da linha do tempo do
+                                    Quando, antes do Início e depois do Fim (`portoes`); aqui fica só o "+". Antes, uma grade de
+                                    dois campos embaixo dos horários: */}
                                 {perguntasDoQuando.length > 0 && (
                                     <div>
-                                        <Surgir visivel={portoesAbertos}>
+                                        {/* <Surgir visivel={portoesAbertos}>
                                             <div id="campo-portoes" className="grid gap-4 sm:grid-cols-2">
-                                                {/* O rótulo fora do campo: dentro, ele ficava na largura da hora e quebrava em duas linhas. */}
+                                                {/ * O rótulo fora do campo: dentro, ele ficava na largura da hora e quebrava em duas linhas. * /}
                                                 {perguntasDoQuando.map((p) => (
                                                     <div key={p.id} id={`pergunta-${p.id}`} className="flex min-w-0 flex-col gap-1.5">
                                                         <span id={`rotulo-${p.id}`} className="text-sm font-medium text-secondary">
@@ -2935,11 +2964,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                     </div>
                                                 ))}
                                             </div>
-                                        </Surgir>
+                                        </Surgir> */}
                                         <Surgir visivel={!portoesAbertos} troca>
                                             <div>
-                                                <Button size="sm" color="link-gray" iconLeading={Plus} onClick={() => abrir("portoes", "#campo-portoes input")}>
-                                                    Adicionar abertura dos portões
+                                                {/* Era "Adicionar abertura dos portões", com o foco em `#campo-portoes input`. */}
+                                                <Button size="sm" color="link-gray" iconLeading={Plus} onClick={() => abrir("portoes", "#pergunta-portoes input")}>
+                                                    Adicionar horário dos portões
                                                 </Button>
                                             </div>
                                         </Surgir>

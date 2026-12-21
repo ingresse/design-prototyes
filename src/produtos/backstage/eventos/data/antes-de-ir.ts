@@ -168,20 +168,23 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
     },
     {
         id: "limite",
-        rotulo: "Entrada permitida até",
+        // "Fechamento dos portões" desde 21/12/2026 (pedido do Victor: as quatro etapas do Quando, "abertura dos portões,
+        // início, fim e fechamento dos portões"). Era "Entrada permitida até", com a pílula "O fim" e as frases "Até o fim
+        // do evento." e "Até 23:00. Depois disso, a entrada não é mais permitida, mesmo com ingresso válido.".
+        rotulo: "Fechamento dos portões",
         tema: "horarios",
         campo: "hora",
         par: true,
         lugar: "quando",
         perto: ({ inicio }) => inicio,
-        opcoes: () => [{ id: "fim", label: "O fim" }],
+        opcoes: () => [{ id: "fim", label: "No fim" }],
         frase: (r) =>
             r.opcoes[0] === "fim"
-                ? "Até o fim do evento."
+                ? "Os portões ficam abertos até o fim do evento."
                 : r.opcoes[0] === DO_CAMPO && r.detalhe
-                  ? `Até ${r.detalhe}. Depois disso, a entrada não é mais permitida, mesmo com ingresso válido.`
+                  ? `Os portões fecham às ${r.detalhe}. Depois disso, a entrada não é mais permitida, mesmo com ingresso válido.`
                   : null,
-        destaque: (r) => (r.opcoes[0] === "fim" ? "O fim" : (r.opcoes[0] === DO_CAMPO && r.detalhe) || null),
+        destaque: (r) => (r.opcoes[0] === "fim" ? "No fim" : (r.opcoes[0] === DO_CAMPO && r.detalhe) || null),
     },
     {
         id: "documento",

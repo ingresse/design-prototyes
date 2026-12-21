@@ -47,7 +47,7 @@ const Separador = () => (
  * Imagem no meio da descrição. O botão do DS grava um endereço temporário do navegador, que some ao
  * recarregar; aqui a imagem entra como data URL, sem limite de tamanho (EVT-86).
  */
-const InserirImagem = () => {
+const InserirImagem = ({ descreverImagem }: { descreverImagem?: (dataUrl: string) => Promise<string | null> }) => {
     const { editor, isDisabled } = useEditorContext();
     const arquivo = useRef<HTMLInputElement>(null);
     return (
@@ -61,7 +61,26 @@ const InserirImagem = () => {
                     const file = e.target.files?.[0];
                     e.target.value = "";
                     if (!file) return;
-                    editor.chain().focus().setImage({ src: await lerComoDataUrl(file), alt: "" }).run();
+                    const src = await lerComoDataUrl(file);
+                    editor.chain().focus().setImage({ src, alt: "" }).run();
+                    // A imagem entra na hora e a descrição chega depois, no alt dela (21/12/2026, pedido do Victor:
+                    // "quando subir a imagem também pode preencher o texto alternativo"). Sem resposta, fica sem alt.
+                    const alt = await descreverImagem?.(src);
+                    if (!alt || editor.isDestroyed) return;
+                    editor
+                        .chain()
+                        .command(({ tr }) => {
+                            tr.doc.descendants((no, pos) => {
+                                if (no.type.name === "image" && no.attrs.src === src && !no.attrs.alt) tr.setNodeMarkup(pos, undefined, { ...no.attrs, alt });
+                            });
+                            return true;
+                        })
+                        .run();
+                    // A imagem com alças de redimensionar não relê o alt na tela; o HTML gravado já leva. Sincroniza a da
+                    // tela para o leitor de tela de quem está editando ouvir o mesmo.
+                    editor.view.dom.querySelectorAll("img").forEach((img) => {
+                        if (img.getAttribute("src") === src && !img.alt) img.alt = alt;
+                    });
                 }}
             />
             <EditorButton aria-label="Inserir imagem" isDisabled={isDisabled} onClick={() => arquivo.current?.click()}>
@@ -72,7 +91,7 @@ const InserirImagem = () => {
 };
 
 /** Sem link, porque o editor pede a URL num prompt em inglês. */
-const Barra = () => (
+const Barra = ({ descreverImagem }: { descreverImagem?: (dataUrl: string) => Promise<string | null> }) => (
     <div role="toolbar" aria-label="Formatação da descrição" className="flex w-max flex-wrap gap-0.5">
         <Tooltip title="Negrito ⌘B">
             <TextEditorBold />
@@ -96,7 +115,7 @@ const Barra = () => (
         </Tooltip>
         <Separador />
         <Tooltip title="Inserir imagem">
-            <InserirImagem />
+            <InserirImagem descreverImagem={descreverImagem} />
         </Tooltip>
     </div>
 );
@@ -140,9 +159,27 @@ interface DescricaoRicaProps {
      * e não rola junto quando o texto passa dos 400 px.
      */
     rodape?: ReactNode;
+    /** Escreve o texto alternativo de cada imagem que entra pela barra (o Criar evento usa o Claude da máquina). */
+    descreverImagem?: (dataUrl: string) => Promise<string | null>;
 }
 
-export function DescricaoRica({ label, ocultarLabel = false, valor, onChange, placeholder, isRequired, erro, hint, className, ocupado = false, sobreACaixa, modelo, revelar = false, rodape }: DescricaoRicaProps) {
+export function DescricaoRica({
+    label,
+    ocultarLabel = false,
+    valor,
+    onChange,
+    placeholder,
+    isRequired,
+    erro,
+    hint,
+    className,
+    ocupado = false,
+    sobreACaixa,
+    modelo,
+    revelar = false,
+    rodape,
+    descreverImagem,
+}: DescricaoRicaProps) {
     // React 18 não tem a prop `inert`: vai por atributo. Bloqueia clique, foco e leitor de tela de uma vez.
     const caixaRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -223,7 +260,7 @@ export function DescricaoRica({ label, ocultarLabel = false, valor, onChange, pl
                             )}
                         >
                             <div className={cx("border-b border-secondary px-2 py-1.5", RECUO, ocupado && RECUADO)}>
-                                <Barra />
+                                <Barra descreverImagem={descreverImagem} />
                             </div>
                             {/* O modelo é desenhado por baixo do texto, com o mesmo respiro da primeira linha:
                                 dica, e não conteúdo. Sem clique e fora do leitor de tela, como qualquer dica. */}

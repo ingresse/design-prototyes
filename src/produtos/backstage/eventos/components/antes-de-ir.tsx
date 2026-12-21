@@ -87,7 +87,8 @@ export function RespostaDaPergunta({
                             onChange={responder}
                             perto={p.perto?.(ctx)}
                             isInvalid={campoErrado}
-                            className="w-32"
+                            // A largura da hora do Início e do Fim, na mesma coluna da linha do tempo (21/12/2026). Era `w-32`.
+                            className="w-28"
                         />
                     ) : (
                         <div className="w-full sm:w-64">
@@ -370,7 +371,8 @@ export function BlocoAntesDeIr({ respostas, ctx, derivados }: { respostas: Antes
     const doId = (id: string) => itens.find((i) => i.id === id);
     const destaques = [
         { titulo: "Abertura dos portões", valor: doId("portoes")?.destaque },
-        { titulo: "Entrada permitida até", valor: doId("limite")?.destaque },
+        // Era "Entrada permitida até" (até 21/12/2026, quando virou o fechamento dos portões).
+        { titulo: "Fechamento dos portões", valor: doId("limite")?.destaque },
         { titulo: "Término previsto", valor: derivados.termino },
         { titulo: "Classificação", valor: derivados.classificacao },
         // Saiu em 21/12/2026 com a pergunta (a forma de acesso vem do ingresso): { titulo: "Acesso", valor: doId("acesso")?.destaque },
