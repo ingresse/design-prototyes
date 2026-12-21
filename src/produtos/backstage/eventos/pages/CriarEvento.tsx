@@ -3591,15 +3591,24 @@ function CampoDeTags({
                     </AriaListBox>
                 </Popover>
             </AriaComboBox>
-            {/* Enquanto a leitura automática procura, os atalhos somem: o campo está bloqueado. */}
-            {atalhos.length > 0 && !isDisabled && (
-                <div role="group" aria-label={`Sugestões para ${rotulo.replace(" (Opcional)", "")}`} className="flex flex-wrap gap-2">
+            {/* Enquanto a leitura automática procura, o campo está bloqueado, e os atalhos ficam no lugar, esmaecidos e sem
+                clique, como ele (20/12/2026, pedido do Victor: "a parte com o botão de aprimorar some e faz a altura do campo
+                pular"). Antes eles sumiam: no clique do aprimorar, as duas fileiras, 72 px, saíam de uma vez, e a descrição
+                inteira subia. Era `atalhos.length > 0 && !isDisabled`. */}
+            {atalhos.length > 0 && (
+                <div
+                    role="group"
+                    aria-label={`Sugestões para ${rotulo.replace(" (Opcional)", "")}`}
+                    aria-disabled={isDisabled || undefined}
+                    className={cx("flex flex-wrap gap-2 transition-opacity duration-100 ease-linear", isDisabled && "opacity-50")}
+                >
                     {atalhos.map((t) => (
                         <AriaButton
                             key={t.id}
                             aria-label={`Adicionar ${t.nome}`}
+                            isDisabled={isDisabled}
                             onPress={() => mudar([...escolhidas, t.id])}
-                            className="flex cursor-pointer items-center gap-1 rounded-md py-1 pr-2 pl-1.5 text-sm font-medium text-secondary ring-1 ring-primary outline-focus-ring ring-inset transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
+                            className="flex cursor-pointer items-center gap-1 rounded-md py-1 pr-2 pl-1.5 text-sm font-medium text-secondary ring-1 ring-primary outline-focus-ring ring-inset transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                         >
                             <Plus aria-hidden="true" className="size-4 shrink-0 text-fg-quaternary" />
                             {t.nome}

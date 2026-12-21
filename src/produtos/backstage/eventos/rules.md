@@ -686,7 +686,10 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       tem valor. A ~~borda que anda~~ espera da leitura automática (EVT-189; skeleton desde 20/12/2026) continua nas duas.
     - **Gênero musical e O que o público vai viver** mantêm a busca e ganham, embaixo, até cinco atalhos de um toque
       ("+ Pagode"). Os atalhos seguem a ordem do catálogo, um pouco de cada grupo, sem as que só valem em outra
-      categoria e sem sazonal enquanto o evento não tem data. Somem enquanto a leitura automática procura.
+      categoria e sem sazonal enquanto o evento não tem data. ~~Somem enquanto a leitura automática procura.~~ Enquanto a
+      leitura automática procura, ficam no lugar, esmaecidos e sem clique, como o campo (desde 20/12/2026, pedido do
+      Victor: "a parte com o botão de aprimorar some e faz a altura do campo pular"). Quando sumiam, as duas fileiras
+      (72 px) saíam no clique do aprimorar e a descrição inteira subia.
     - **Descrição** continua o editor rico com o aprimorar (EVT-204), sob o rótulo "Descrição".
     - **Limite por usuário** vem antes das quantidades (EVT-199) e continua o campo de antes: "Defina um limite", o
       apoio no ícone de ajuda e "Mais opções" colado, abrindo os limites por tipo (EVT-178). O rótulo é o da linha.
