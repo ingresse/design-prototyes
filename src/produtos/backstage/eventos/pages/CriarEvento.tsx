@@ -2242,7 +2242,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     `lg:max-w-[1736px] lg:grid-cols-[minmax(0,1fr)_auto]`. */}
                 {/* Sem a coluna dos ícones (20/12/2026, desfeito no mesmo dia), a coluna era só a dos campos, de 40rem:
                 <div className="relative grid max-w-[40rem] items-start gap-8 lg:max-w-[1736px] lg:grid-cols-[minmax(0,40rem)_1fr] lg:grid-rows-[auto_auto] lg:gap-x-9 lg:gap-y-8"> */}
-                <div className="relative grid max-w-[42rem] items-start gap-8 lg:max-w-[1736px] lg:grid-cols-[minmax(0,42rem)_1fr] lg:grid-rows-[auto_auto] lg:gap-x-9 lg:gap-y-8">
+                {/* 800 px desde o mesmo dia (pedido do Victor: "a largura máxima pode mudar para 800px"), com os containers da
+                    ficha e sem os ícones: os campos ficam com 760 px, entre os 20 px de respiro do container. Era 42rem:
+                <div className="relative grid max-w-[42rem] items-start gap-8 lg:max-w-[1736px] lg:grid-cols-[minmax(0,42rem)_1fr] lg:grid-rows-[auto_auto] lg:gap-x-9 lg:gap-y-8"> */}
+                <div className="relative grid max-w-[50rem] items-start gap-8 lg:max-w-[1736px] lg:grid-cols-[minmax(0,50rem)_1fr] lg:grid-rows-[auto_auto] lg:gap-x-9 lg:gap-y-8">
                     {/* A faixa da capa (EVT-211, porte do `heroBand` do Backstage): textura atrás da primeira linha da
                         grade, o nome e o Quando e Onde, e não fundo da página — embaixo ficam os campos, e poeira atrás
                         deles atrapalha a leitura. A altura sai da grade: a faixa se ancora em `row-start-1 row-end-2` e
@@ -2543,7 +2546,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         // Sem a coluna dos ícones e sem o rótulo "Onde" (20/12/2026, desfeito no mesmo dia), o rótulo
                                         // "Código SEFAZ" subia para cima da linha e o campo ficava na altura do bloco do local:
                                         // `md:col-start-2 md:row-start-1 md:-mt-8`.
-                                        className="col-span-2 sm:col-span-1 sm:col-start-2 md:col-start-3 md:row-span-2 md:row-start-1"
+                                        // Sem a coluna dos ícones de novo (20/12/2026), a segunda coluna, com o rótulo na linha do "Onde".
+                                        // Com o ícone era `col-span-2 sm:col-span-1 sm:col-start-2 md:col-start-3 md:row-span-2 md:row-start-1`.
+                                        className="md:col-start-2 md:row-span-2 md:row-start-1"
                                     />
                                 }
                             >
@@ -3658,8 +3663,13 @@ const Grade = ({ children }: { children: ReactNode }) => <div className="grid ga
  * O que ela trocava fica comentado aqui embaixo: `semRotulo` (o rótulo só para o leitor de tela, no Onde e no
  * Quando), a grade sem a coluna de 2 rem e o ícone fora.
  */
+/*
+ * Sem o ícone ao lado do rótulo de novo, ainda em 20/12/2026 (pedido do Victor: "ao lado do label pode remover o ícone"), agora com os containers da ficha: o respiro de
+ * 20 px do container (16 no celular) afasta os campos da margem, e a idade escolhida não encosta mais nela. O rótulo
+ * fica à vista, como era. `icone` continua no tipo para as chamadas não mudarem, mas não aparece.
+ */
 const LinhaDaFicha = ({
-    icone: Icone,
+    // icone: Icone,
     rotulo,
     id,
     grupo = false,
@@ -3669,7 +3679,7 @@ const LinhaDaFicha = ({
     // semRotulo = false,
     children,
 }: {
-    icone: FC<{ className?: string }>;
+    icone?: FC<{ className?: string }>;
     rotulo: string;
     // /** O rótulo só para o leitor de tela: o bloco já diz do que trata (o Onde e o Quando, como no Luma, 20/12/2026). */
     // semRotulo?: boolean;
@@ -3687,20 +3697,21 @@ const LinhaDaFicha = ({
     // Sem divisor (EVT-222), 32 px entre as linhas: o espaço agrupa. Com divisor eram 40 e 48 (`py-5 md:py-6`).
     <div
         className={cx(
-            "grid grid-cols-[2rem_minmax(0,1fr)] gap-y-3",
-            // "grid gap-y-3",  (sem a coluna dos ícones, 20/12/2026, desfeito no mesmo dia)
+            // Com o ícone (até 20/12/2026): "grid grid-cols-[2rem_minmax(0,1fr)] gap-y-3".
+            "grid gap-y-3",
             !solta && (FICHA_CONTINUA ? "py-4 first:pt-0 last:pb-0" : "py-5 first:pt-0 last:pb-0 md:py-6"),
-            aoLado != null && "md:grid-cols-[2rem_minmax(0,1fr)_auto]",
-            // aoLado != null && "md:grid-cols-[minmax(0,1fr)_auto]",
+            // Com o ícone: aoLado != null && "md:grid-cols-[2rem_minmax(0,1fr)_auto]".
+            aoLado != null && "md:grid-cols-[minmax(0,1fr)_auto]",
         )}
     >
-        <Icone aria-hidden="true" className="size-5 self-center text-fg-quaternary" />
-        <Label id={id} elementType="span" tooltip={ajuda} className="self-center">
+        {/* <Icone aria-hidden="true" className="size-5 self-center text-fg-quaternary" /> */}
+        {/* Com o `aoLado`, o rótulo e os campos ficam na primeira coluna (`md:col-start-1`); sem isso, os campos subiriam
+            para a segunda. Com o ícone eram `self-center` no rótulo e
+            `col-span-2 … sm:col-span-1 sm:col-start-2` nos campos. */}
+        <Label id={id} elementType="span" tooltip={ajuda} className="self-center md:col-start-1">
             {rotulo}
         </Label>
-        {/* Sem a coluna dos ícones: `className={cx("self-center md:col-start-1", semRotulo && "sr-only")}` no rótulo e
-            `flex min-w-0 flex-col gap-4 md:col-start-1` nos campos. */}
-        <div role={grupo ? "group" : undefined} aria-labelledby={grupo ? id : undefined} className="col-span-2 flex min-w-0 flex-col gap-4 sm:col-span-1 sm:col-start-2">
+        <div role={grupo ? "group" : undefined} aria-labelledby={grupo ? id : undefined} className="flex min-w-0 flex-col gap-4 md:col-start-1">
             {children}
         </div>
         {aoLado}

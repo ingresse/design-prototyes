@@ -473,9 +473,9 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
       `rounded-2xl`)~~ **as linhas soltas na página, sem cartão nem padding em volta** (pedido do Victor no mesmo
       dia: "e se tira essa box gigante também, tirando o padding"), alinhadas ao nome, uma para cada pergunta,
       separadas por divisor: **Onde** (pino), ~~**Datas**
-      (calendário)~~ (saiu em EVT-217) e **Quando** (relógio). Cada linha tem o ícone e o rótulo do DS em cima e os campos embaixo;
-      a partir do `sm` os campos começam na coluna do rótulo, com o ícone sozinho na margem, como na ficha do
-      Luma. A primeira linha começa no respiro do nome e a última termina no do botão. Saíram os títulos soltos
+      (calendário)~~ (saiu em EVT-217) e **Quando** (relógio). Cada linha tem ~~o ícone e~~ o rótulo do DS em cima e os campos embaixo;
+      ~~a partir do `sm` os campos começam na coluna do rótulo, com o ícone sozinho na margem, como na ficha do
+      Luma.~~ (sem os ícones desde 20/12/2026, com os containers da ficha: ver EVT-222) A primeira linha começa no respiro do nome e a última termina no do botão. Saíram os títulos soltos
       ("Onde", a pergunta das datas, "Quando"). No futebol a ficha tem só Onde e
       Quando; os times, o campeonato e o programa ficam em cima, como antes. No esportivo, a modalidade e o
       programa em cima, e a ficha igual à do entretenimento. Entre os blocos, `gap-6` (era `gap-8`).
@@ -672,7 +672,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
   afins"). Os mesmos dados de antes, com menos trabalho para preencher. Vale na criação e na edição, nos três tipos.
   O desenho em cartões continua no código, atrás de `FICHA_CONTINUA`.
     - **Linhas da ficha, sem cartão e sem divisor.** Cada pergunta é uma linha como as do Onde e do Quando (EVT-216):
-      o ícone na margem, o rótulo e o campo embaixo. As seções mantêm o título e perdem o cartão; o accordion das
+      ~~o ícone na margem,~~ o rótulo e o campo embaixo (sem ícone desde 20/12/2026). As seções mantêm o título e perdem o cartão; o accordion das
       Configurações avançadas também perde a caixa e o recuo. Nenhum divisor, nem entre as linhas da ficha: 32 px
       entre as linhas e 48 px entre as seções, a ficha inclusive (antes 40 a 48 px com divisor entre as linhas e
       32 px entre as seções).
@@ -727,9 +727,12 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
         - O erro da categoria ("Escolha a categoria do evento.") entra e sai deslizando, como o dos campos do DS.
         - O editor da descrição na ficha se chama "Descrição", o rótulo que se vê (WCAG 2.5.3); antes o leitor de
           tela dizia "Como você descreveria seu evento?". Fora da ficha a pergunta continua sendo o rótulo.
-    - **A coluna dos campos tem teto de 640 px** (20/12/2026, pedido do Victor: "estou achando os campos bem largos e
-      poderiam ser mais estreitos"; plano aprovado com "Sim, limitar a 640"). A coluna do formulário vai até 42rem: os
-      2rem do ícone da ficha e 40rem (640 px) dos campos. Antes ela crescia com a tela: 747 px em 1280, 868 em 1440 e
+    - **A coluna dos campos tem teto de ~~640~~ 800 px** (20/12/2026, pedido do Victor: "estou achando os campos bem largos e
+      poderiam ser mais estreitos"; plano aprovado com "Sim, limitar a 640"). A coluna do formulário vai até ~~42rem: os
+      2rem do ícone da ficha e 40rem (640 px) dos campos~~ 50rem (800 px) desde o mesmo dia (pedido do Victor: "a largura
+      máxima pode mudar para 800px"), com os containers e sem os ícones: os campos ficam com 760 px, entre os 20 px de
+      respiro do container. Com o banner ao lado, ela encolhe quando a tela não comporta os dois: 767 px em 1280 e
+      572 em 1024; em 1440 e 1920 fica com 800. Antes ela crescia com a tela: 747 px em 1280, 868 em 1440 e
       1207 em 1920, e a descrição passava de 100 caracteres por linha. Os campos curtos não mudam (data 152 px, limite
       até 384 px). Abaixo do lg o teto vai na própria grade (578 px no tablet de 768). Fontes: USWDS (formulário de
       320 a 480 px, tokens até 640), GOV.UK (conteúdo em dois terços, cerca de 640 px, para até 75 caracteres por
@@ -759,7 +762,9 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
         - Sobre o evento, Venda e Configurações avançadas, cada um com o título dentro, 20 px acima da primeira linha.
           O título das Configurações é o gatilho do accordion, por isso os títulos moram dentro.
       Cada container tem a largura da coluna (42rem), alinhado ao nome do evento, com 20 px de respiro (16 no celular)
-      e cantos de 16 px; dentro, as linhas são as de sempre, com o ícone na margem. Fundo branco a 5% no escuro
+      e cantos de 16 px; dentro, as linhas são as de sempre, ~~com o ícone na margem~~ sem o ícone ao lado do rótulo
+      (no mesmo dia, pedido do Victor: "ao lado do label pode remover o ícone"): rótulo e campos começam no respiro do
+      container, e o código SEFAZ fica na segunda coluna, ao lado do local, com o rótulo na linha do "Onde". Fundo branco a 5% no escuro
       (`dark:bg-alpha-black/5`: o DS inverte o `alpha-black` no tema escuro), translúcido, com a textura do topo passando
       por ele; no claro, branco (`bg-primary`), como o card do evento (pedido do Victor no mesmo dia: "o fundo na
       versão light, tem que ter a cor branca"; por algumas horas foi preto a 5%). Vale na criação e na edição. Com o respiro do container, a idade escolhida não encosta mais
@@ -837,14 +842,15 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 - **Onde e Quando em blocos, sem os ícones da margem** (como na ficha do Luma). Feito e desfeito em 20/12/2026 (commit
   d89124b): sem a coluna dos ícones, os campos começavam na margem e o contorno da idade escolhida ficava cortado.
-  O desenho está comentado no código, para voltar se a decisão mudar:
-    - `LinhaDaFicha` sem a coluna de 2 rem e com `semRotulo`;
+  Parte dele voltou no mesmo dia por outro caminho: os containers da ficha e a `LinhaDaFicha` sem a coluna dos ícones
+  (o respiro do container resolveu o corte). O resto segue comentado no código, para voltar se a decisão mudar:
+    - `semRotulo` na `LinhaDaFicha` (o rótulo só para o leitor de tela);
     - `CampoLocal` com o bloco "Adicionar local do evento", que abre a busca no clique (`buscaAberta`);
     - o bloco com fundo em volta do Início, do Fim e do "Dividir em sessões";
     - `LinhasDoPeriodo` com 8 px entre as linhas e os campos à direita;
     - o código SEFAZ ao lado do bloco do local (`md:-mt-8`);
-    - a coluna de 40rem.
-  Se voltar, os campos precisam de folga na margem para o contorno da escolha. Ficaram duas perguntas da referência:
+    - a coluna de 40rem (hoje é de 800 px).
+  Ficaram duas perguntas da referência:
   o fuso horário (o evento não guarda fuso, e o Brasil tem quatro: vem do local? o produtor troca?) e o evento on-line
   (o Luma aceita link virtual; o nosso só busca estabelecimento ou cidade).
 - **A régua da base ainda pede cartão** (critique de 20/12/2026): UI-VIS-019 e UI-FRM-006 dizem que cada seção do
