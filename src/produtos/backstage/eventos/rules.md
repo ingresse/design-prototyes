@@ -252,16 +252,17 @@ Critique do Victor com o Wander Vieira sobre a ficha contínua. Transcrição: "
     fim e fechamento dos portões"), abertos, viram linhas da linha do tempo do Quando: **Abertura** antes do Início e
     **Fechamento** depois do Fim, ligadas pelo mesmo traço, no mesmo molde das duas (pedido do Victor: "ficou horrível",
     escolhendo "linhas iguais" entre três desenhos): rótulo curto, o mesmo ponto vazado do Fim e só a hora, colada no
-    rótulo, sem data. Com os portões, a coluna do rótulo cresce de 40 para 84 px, deslizando, e os campos das quatro
-    começam juntos. Os campos se chamam "Abertura dos portões" e "Fechamento dos portões" para o leitor de tela. Entram
-    e saem deslizando. ~~Primeira versão, no mesmo dia: rótulo longo no lugar da data, a hora na coluna da hora do Início
+    rótulo, sem data. Os rótulos são **Horário de abertura** e **Horário de fechamento** (pedido do Victor no mesmo dia;
+    ~~"Abertura" e "Fechamento"~~). Com os portões, a coluna do rótulo cresce de 40 para 156 px (~~84 px~~), deslizando,
+    e os campos das quatro começam juntos. Os campos se chamam "Abertura dos portões" e "Fechamento dos portões" para o
+    leitor de tela. Entram e saem deslizando. ~~Primeira versão, no mesmo dia: rótulo longo no lugar da data, a hora na coluna da hora do Início
     e um ponto menor.~~ "Entrada permitida até" virou "Fechamento dos portões", ~~com a pílula **No fim** (era "O fim")~~
     sem pílula (fechar no fim é escrever a hora do fim); na página, "Os portões fecham às 23:00. Depois disso, a entrada
     não é mais permitida, mesmo com ingresso válido.". O fechamento fica depois do Fim mesmo quando a hora é anterior a
-    ele. Já nasce aberto quando há resposta. **Cada linha sai pelo X** ao lado da hora ("Tirar a abertura dos portões",
-    "Tirar o fechamento dos portões"; pedido do Victor: "não consigo fechar a abertura e fechamento dos portões"), que
+    ele. Já nasce aberto quando há resposta. **Cada linha sai pelo X** ao lado da hora ("Tirar o horário de abertura",
+    "Tirar o horário de fechamento"; pedido do Victor: "não consigo fechar a abertura e fechamento dos portões"), que
     apaga a hora e leva o foco para o "+". O "+" repõe o que falta: "Adicionar horário dos portões" com as duas fora,
-    "Adicionar abertura dos portões" ou "Adicionar fechamento dos portões" com uma só. _(components/periodo-do-evento.tsx
+    "Adicionar horário de abertura" ou "Adicionar horário de fechamento" com uma só. _(components/periodo-do-evento.tsx
     `LinhaDoPeriodo` `rotuloLargo`, `abertura`, `fechamento`; pages/CriarEvento.tsx `linhaDoPortao`, `tirarPortao`,
     `abrirPortoes`)_
   - **Menores vai para baixo da Idade mínima**, com o rótulo da idade ("Menores de 14 anos"), só de 10 a 16.

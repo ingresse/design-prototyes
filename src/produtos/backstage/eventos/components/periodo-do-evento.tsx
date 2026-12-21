@@ -314,7 +314,7 @@ function LinhaDoPeriodo({
     abaixo?: boolean;
     /** De que lado da linha fica o vão de 16 px até a vizinha. */
     espaco?: "acima" | "abaixo";
-    /** A coluna do rótulo na largura do "Fechamento", quando os portões estão na linha do tempo. */
+    /** A coluna do rótulo na largura do "Horário de fechamento", quando os portões estão na linha do tempo. */
     rotuloLargo?: boolean;
     children: ReactNode;
 }) {
@@ -343,12 +343,13 @@ function LinhaDoPeriodo({
                 {/* No bloco do Quando (20/12/2026, desfeito no mesmo dia), o rótulo à esquerda e os campos à direita, como no
                     Luma, com `sm:justify-between`. */}
                 <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-                    {/* A coluna cresce de 40 para 84 px com os portões, o "Fechamento" e um respiro, deslizando. */}
+                    {/* A coluna cresce de 40 para 156 px com os portões, o "Horário de fechamento" e um respiro, deslizando.
+                        Era `sm:w-21` (84 px), com os rótulos "Abertura" e "Fechamento", até o mesmo dia. */}
                     <span
                         id={idDoRotulo}
                         className={cx(
                             "text-sm font-medium text-secondary sm:shrink-0 sm:transition-[width] sm:duration-200 sm:ease-out motion-reduce:transition-none",
-                            rotuloLargo ? "sm:w-21" : "sm:w-10",
+                            rotuloLargo ? "sm:w-39" : "sm:w-10",
                         )}
                     >
                         {rotulo}

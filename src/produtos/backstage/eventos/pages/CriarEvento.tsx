@@ -2116,7 +2116,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         return {
             // Rótulo curto, no molde do Início e do Fim; o campo continua se chamando "Abertura dos portões" para o leitor
             // de tela. Era `rotuloDaPergunta(p, ctxAntesDeIr)` na linha também.
-            rotulo: p.id === "portoes" ? "Abertura" : "Fechamento",
+            // "Horário de abertura" e "Horário de fechamento" desde o mesmo dia (pedido do Victor); eram "Abertura" e "Fechamento".
+            rotulo: p.id === "portoes" ? "Horário de abertura" : "Horário de fechamento",
             idDoRotulo: `rotulo-${p.id}`,
             campo: (
                 <div id={`pergunta-${p.id}`} className="flex min-w-0 items-start gap-1">
@@ -2134,7 +2135,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             size="sm"
                             color="tertiary"
                             icon={XClose}
-                            tooltip={p.id === "portoes" ? "Tirar a abertura dos portões" : "Tirar o fechamento dos portões"}
+                            tooltip={p.id === "portoes" ? "Tirar o horário de abertura" : "Tirar o horário de fechamento"}
                             onClick={() => tirarPortao(p.id)}
                         />
                     </span>
@@ -2157,7 +2158,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         if (primeiro) requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>(`#pergunta-${primeiro.id} input`)?.focus({ preventScroll: true })));
     };
     const rotuloDoMaisPortoes =
-        portoesFaltando.length > 1 ? "Adicionar horário dos portões" : portoesFaltando[0]?.id === "portoes" ? "Adicionar abertura dos portões" : "Adicionar fechamento dos portões";
+        portoesFaltando.length > 1 ? "Adicionar horário dos portões" : portoesFaltando[0]?.id === "portoes" ? "Adicionar horário de abertura" : "Adicionar horário de fechamento";
     const derivadosDoBloco: DerivadosDoBloco = {
         endereco: f.local ? [f.local.apelido?.trim() || f.local.nome, f.local.cidade].filter(Boolean).join(", ") : undefined,
         termino: !emSessoes(f) && !ehRecorrente(f) && f.fim ? fimEfetivo(f.inicio, f.fim).slice(11, 16) || undefined : undefined,
