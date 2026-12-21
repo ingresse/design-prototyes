@@ -86,7 +86,7 @@ import { ModeloDaDescricao } from "../components/modelo-da-descricao";
 import { CampoBanner, exportarRecorte, FORMATOS_DE_IMAGEM, MAXIMO_DA_FOTO_MB, MAXIMO_NA_GALERIA, SAIDA_DA_GALERIA, TIPOS_DE_IMAGEM, useBannerNaColuna, type BannerDoEvento, type ImagemDoBanner, type Recorte } from "../components/campo-banner";
 import { CampoDoMapa } from "../components/campo-do-mapa";
 import { faltasDaDescricao } from "../data/descricao-essencial";
-import { EditorDeSetores, MapaPorSessao } from "../components/mapa-por-sessao";
+import { EditorDeSetores, EditorDoDia, MapaPorSessao } from "../components/mapa-por-sessao";
 import { SeletorDeMapas } from "../components/seletor-de-mapas";
 import { CampoSefaz, localEmSalvador } from "../components/campo-sefaz";
 import { entradasParaGravar } from "../components/campo-entradas";
@@ -837,6 +837,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const [compartilharReservas, setCompartilharReservas] = useState(false);
     /** O dia da semana com o mapa aberto, no evento recorrente com mapa de lugar marcado (21/12/2026). */
     const [mapaDoDia, setMapaDoDia] = useState<number | null>(null);
+    /** O dia do cronograma com o mapa aberto, no evento em sessões com mapa de lugar marcado (21/12/2026). */
+    const [mapaDaData, setMapaDaData] = useState<string | null>(null);
     // Cronograma fechado até a pessoa pedir; com sessões já marcadas, fica aberto (EVT-89).
     const set = <K extends keyof Formulario>(k: K, v: Formulario[K]) => setF((atual) => ({ ...atual, [k]: v }));
 
@@ -2077,7 +2079,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 }}
                 onFechar={() => setEscolhendoMapa(false)}
             />
-            {f.mapaTipo === "assentos" && !!f.mapaId && emSessoes(f) && f.sessoesExtras.some((s) => /T\d{2}:\d{2}/.test(s.valor)) && (
+            {/* A lista de sessões com "Usar o mesmo mapa em todas as sessões" saiu daqui (21/12/2026, pedido do Victor: "só
+                nessa versão que ficou horrível"): o mapa de cada sessão agora fica no próprio dia do cronograma, como no
+                evento recorrente. Fica comentada enquanto a decisão não fecha. */}
+            {false && f.mapaTipo === "assentos" && !!f.mapaId && emSessoes(f) && f.sessoesExtras.some((s) => /T\d{2}:\d{2}/.test(s.valor)) && (
                 <MapaPorSessao
                     mapaId={f.mapaId}
                     nomeDoMapa={mapasDaOrg.find((m) => m.id === f.mapaId)?.label ?? "escolhido"}
@@ -2820,11 +2825,31 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                     sessoes={f.sessoesExtras}
                                                     onChange={(sessoesExtras) => set("sessoesExtras", sessoesExtras)}
                                                     item={itemDoCronograma}
+                                                    onMapaDoDia={f.mapaTipo === "assentos" && f.mapaId ? setMapaDaData : undefined}
+                                                    diasComBloqueio={f.sessoesExtras
+                                                        .filter((x) => (bloqueiosDoMapa[`sessao-${x.id}`] ?? []).length > 0)
+                                                        .map((x) => x.valor.slice(0, 10))}
                                                 />
                                             ) : (
                                                 <p className="text-sm text-tertiary">Os dias aparecem aqui quando o início tiver data.</p>
                                             )}
                                             {erros.sessoes && <p className="text-sm text-error-primary">{erros.sessoes}</p>}
+                                          <EditorDoDia
+                                              aberto={mapaDaData !== null}
+                                              titulo={mapaDaData ? `Mapa de ${new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${mapaDaData}T12:00`))}` : ""}
+                                              nomeDoMapa={mapasDaOrg.find((m) => m.id === f.mapaId)?.label ?? "escolhido"}
+                                              mapaId={f.mapaId}
+                                              sessoes={f.sessoesExtras
+                                                  .filter((x) => x.valor.slice(0, 10) === mapaDaData && /T\d{2}:\d{2}/.test(x.valor))
+                                                  .sort((a, b) => a.valor.localeCompare(b.valor))
+                                                  .map((x) => ({ chave: `sessao-${x.id}`, hora: x.valor.slice(11, 16) }))}
+                                              bloqueios={bloqueiosDoMapa}
+                                              onSalvar={(b) => {
+                                                  setBloqueiosDoMapa(b);
+                                                  setMapaDaData(null);
+                                              }}
+                                              onFechar={() => setMapaDaData(null)}
+                                          />
                                         </div>
                                         )}
                                     </DividirEmSessoes>

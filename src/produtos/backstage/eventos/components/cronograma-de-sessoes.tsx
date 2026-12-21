@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Check, Plus, XClose } from "@untitledui/icons";
+import { Check, Map01, Plus, XClose } from "@untitledui/icons";
 import { Dialog as AriaDialog, DialogTrigger as AriaDialogTrigger, Popover as AriaPopover } from "react-aria-components";
 import { parseDate } from "@internationalized/date";
 import { Calendar } from "@/components/application/date-picker/calendar";
@@ -99,6 +99,10 @@ interface CronogramaProps {
     onChange: (sessoes: SessaoExtra[]) => void;
     /** Vocabulário: "sessão" ou "largada" (evento esportivo). */
     item: string;
+    /** Com mapa de lugar marcado: o ícone de mapa no fim de cada dia com sessão, para os setores e assentos (21/12/2026). */
+    onMapaDoDia?: (dia: string) => void;
+    /** Os dias com algum bloqueio: o botão do mapa fica marcado. */
+    diasComBloqueio?: string[];
 }
 
 /**
@@ -107,7 +111,7 @@ interface CronogramaProps {
  * me incomoda"). Como no Calendly e no Cal.com, cada sessão é o mesmo campo de hora do Início e do Fim, do mesmo
  * tamanho antes e depois de mexer: sem etiqueta para ler e campo para mudar (dois modos, NN/g), sem confirmar.
  */
-export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item }: CronogramaProps) {
+export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item, onMapaDoDia, diasComBloqueio = [] }: CronogramaProps) {
     const dias = diasEntre(inicio, fim);
     const plural = item === "sessão" ? "sessões" : "largadas";
     // O horário novo: o dia e o id que a sessão vai ter, para o campo continuar o mesmo (com o cursor) quando valer.
@@ -147,6 +151,8 @@ export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item }: Cr
                         onRemover={remover}
                         onNovo={() => setNovo((n) => (n?.dia === d ? n : { dia: d, id: Date.now() }))}
                         onDescartarNovo={() => setNovo((n) => (n?.dia === d ? null : n))}
+                        onMapa={onMapaDoDia && (() => onMapaDoDia(d))}
+                        comBloqueio={diasComBloqueio.includes(d)}
                     />
                 ))}
             </ul>
@@ -178,7 +184,11 @@ function LinhaDoDia({
     onRemover,
     onNovo,
     onDescartarNovo,
+    onMapa,
+    comBloqueio = false,
 }: {
+    onMapa?: () => void;
+    comBloqueio?: boolean;
     d: string;
     item: string;
     horarios: SessaoExtra[];
@@ -241,7 +251,11 @@ function LinhaDoDia({
             ref={linha}
             onFocus={entrou}
             onBlur={saiu}
-            className={cx("grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-4 py-3", !ultima && "border-b border-secondary")}
+            className={cx(
+                "grid items-start gap-4 py-3",
+                onMapa ? "grid-cols-[6.5rem_minmax(0,1fr)_auto]" : "grid-cols-[6.5rem_minmax(0,1fr)]",
+                !ultima && "border-b border-secondary",
+            )}
             aria-label={porExtenso(d)}
         >
             <span className="flex h-10 items-center tabular-nums" aria-hidden="true">
@@ -306,6 +320,21 @@ function LinhaDoDia({
                 </div>
                 {repetida && <p className="text-sm text-error-primary">{`Já existe uma ${item} às ${repetida}.`}</p>}
             </div>
+            {/* O mapa do dia no fim da linha, como no evento recorrente (21/12/2026, pedido do Victor, com as referências
+                do Fanbase e do Eventbrite: o ajuste de uma data fica na própria data). Só no dia com sessão. */}
+            {onMapa && (
+                <span className="flex h-10 items-center">
+                    {horarios.length > 0 && (
+                        <ButtonUtility
+                            icon={Map01}
+                            size="sm"
+                            color={comBloqueio ? "secondary" : "tertiary"}
+                            tooltip={comBloqueio ? `Setores e assentos em ${porExtenso(d)}, com bloqueio` : `Setores e assentos em ${porExtenso(d)}`}
+                            onClick={onMapa}
+                        />
+                    )}
+                </span>
+            )}
         </li>
     );
 }

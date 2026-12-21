@@ -39,8 +39,13 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
   O mapa escolhido entra no mesmo quadro da imagem, com a miniatura, o nome, "Trocar mapa" (reabre o slideout) e
   "Remover mapa de assentos" (volta às duas opções).
   Com um mapa de assentos escolhido e o evento em sessões, aparece "Usar o mesmo mapa em todas as sessões", marcado de
-  saída. Desmarcado, cada sessão ganha "Editar mapa" (botão terciário com ícone), que abre o mapa num slideout: toca-se
-  no setor e ele fica bloqueado ou liberado só naquela sessão. Os setores são de exemplo (`data/setores-do-mapa.ts`) e
+  saída. ~~Desmarcado, cada sessão ganha "Editar mapa" (botão terciário com ícone), que abre o mapa num slideout: toca-se
+  no setor e ele fica bloqueado ou liberado só naquela sessão.~~ Desde o mesmo dia (pedido do Victor: "só nessa versão
+  que ficou horrível", com as referências do Fanbase, do Eventbrite e do Calendly, em que o ajuste de uma data fica na
+  própria data), a caixa e a lista saíram de baixo do mapa: cada dia do cronograma com sessão ganha o ícone de mapa no
+  fim da linha, como no evento recorrente. Ele abre "Mapa de sáb., 20 de mar."; com mais de um horário no dia, os
+  horários ficam em botões no topo para escolher a sessão, e salvar grava todas as do dia. O dia com bloqueio fica com
+  o botão marcado. O bloqueio é guardado pela sessão, e não pela hora: mudar o horário não perde o que foi bloqueado. Os setores são de exemplo (`data/setores-do-mapa.ts`) e
   o desenho é um placeholder do editor (`components/desenho-do-mapa.tsx`). Os bloqueios ainda não vão gravados no evento.
 - **Evento recorrente pelas sessões.** No show ou festa, com "Dividir em sessões" marcado e mais de 8 dias entre o início
   e o fim, o cronograma de um dia por linha vira a repetição por dia da semana (a regra de REC-10 a REC-13): o Início

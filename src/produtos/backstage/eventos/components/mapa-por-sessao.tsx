@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Edit05, XClose } from "@untitledui/icons";
+import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { ToggleButton as AriaToggleButton } from "react-aria-components";
 import { Dialog, Modal, ModalOverlay, SlideoutMenu } from "@/components/application/slideout-menus/slideout-menu";
 import { Button } from "@/components/base/buttons/button";
@@ -103,13 +104,10 @@ export function EditorDeSetores({
     onFechar: () => void;
 }) {
     const [rascunho, setRascunho] = useState<string[]>([]);
-    const [setorAtual, setSetorAtual] = useState<string | null>(null);
-    const setores = setoresDoMapa(mapaId);
     // Cada abertura começa do que está salvo.
     useEffect(() => {
         if (!aberto) return;
         setRascunho(bloqueados);
-        setSetorAtual(null);
     }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return (
@@ -123,6 +121,44 @@ export function EditorDeSetores({
                         <p className="text-sm text-tertiary">{descricao}</p>
                     </SlideoutMenu.Header>
                     <SlideoutMenu.Content className="pb-6">
+                        <PainelDeSetores mapaId={mapaId} bloqueados={rascunho} onChange={setRascunho} rotuloDoBloqueio={rotuloDoBloqueio} chave={aberto} />
+                    </SlideoutMenu.Content>
+                    <SlideoutMenu.Footer className="mt-auto flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                        <Button color="secondary" size="md" onClick={onFechar}>
+                            Cancelar
+                        </Button>
+                        <Button color="primary" size="md" onClick={() => onSalvar(rascunho)}>
+                            {salvar}
+                        </Button>
+                    </SlideoutMenu.Footer>
+                </Dialog>
+            </Modal>
+        </ModalOverlay>
+    );
+}
+
+/**
+ * O mapa com os setores clicáveis, o setor escolhido com o "bloqueado" e os assentos dele em filas, e o resumo do
+ * que está fora de venda. Controlado: quem usa guarda o rascunho. `chave` volta o setor escolhido a nenhum.
+ */
+function PainelDeSetores({
+    mapaId,
+    bloqueados: rascunho,
+    onChange,
+    rotuloDoBloqueio,
+    chave,
+}: {
+    mapaId: string;
+    bloqueados: string[];
+    onChange: (b: string[]) => void;
+    rotuloDoBloqueio: string;
+    chave?: unknown;
+}) {
+    const [setorAtual, setSetorAtual] = useState<string | null>(null);
+    const setores = setoresDoMapa(mapaId);
+    useEffect(() => setSetorAtual(null), [chave]);
+    return (
+        <>
                         <div className="rounded-xl bg-secondary p-3">
                             <DesenhoDoMapa mapaId={mapaId} bloqueados={rascunho} selecionado={setorAtual} onSelecionar={setSetorAtual} />
                         </div>
@@ -140,7 +176,7 @@ export function EditorDeSetores({
                                         size="sm"
                                         label={rotuloDoBloqueio}
                                         isSelected={bloqueado}
-                                        onChange={(v) => setRascunho((r) => (v ? [...r, setor.id] : r.filter((id) => id !== setor.id)))}
+                                        onChange={(v) => onChange(v ? [...rascunho, setor.id] : rascunho.filter((id) => id !== setor.id))}
                                     />
                                 </div>
                             );
@@ -166,7 +202,7 @@ export function EditorDeSetores({
                                                         <AriaToggleButton
                                                             key={id}
                                                             isSelected={fora}
-                                                            onChange={(v) => setRascunho((r) => (v ? [...r, id] : r.filter((x) => x !== id)))}
+                                                            onChange={(v) => onChange(v ? [...rascunho, id] : rascunho.filter((x) => x !== id))}
                                                             aria-label={`Fila ${fila}, assento ${i + 1}${fora ? ", bloqueado" : ""}`}
                                                             className={cx(
                                                                 "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sm font-medium outline-focus-ring transition duration-100 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2",
@@ -186,13 +222,81 @@ export function EditorDeSetores({
                             );
                         })()}
                         {rascunho.length > 0 && <p className="text-sm text-secondary">Fora de venda: {detalheDosBloqueios(mapaId, rascunho)}.</p>}
+        </>
+    );
+}
+
+/**
+ * O mapa de um dia do cronograma (21/12/2026, pedido do Victor, com as referências do Fanbase e do Eventbrite: o
+ * ajuste fica na própria data, e não numa lista à parte embaixo do mapa). Com mais de um horário no dia, os horários
+ * em botões no topo escolhem a sessão; o rascunho é de todas as sessões do dia e vale junto, ao salvar.
+ */
+export function EditorDoDia({
+    aberto,
+    titulo,
+    nomeDoMapa,
+    mapaId,
+    sessoes,
+    bloqueios,
+    onSalvar,
+    onFechar,
+}: {
+    aberto: boolean;
+    titulo: string;
+    nomeDoMapa: string;
+    mapaId: string;
+    /** As sessões do dia: a chave do bloqueio e a hora. */
+    sessoes: { chave: string; hora: string }[];
+    bloqueios: Record<string, string[]>;
+    onSalvar: (b: Record<string, string[]>) => void;
+    onFechar: () => void;
+}) {
+    const [rascunho, setRascunho] = useState<Record<string, string[]>>({});
+    const [atual, setAtual] = useState("");
+    useEffect(() => {
+        if (!aberto) return;
+        setRascunho(Object.fromEntries(sessoes.map((x) => [x.chave, bloqueios[x.chave] ?? []])));
+        setAtual(sessoes[0]?.chave ?? "");
+    }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
+    const varias = sessoes.length > 1;
+    const hora = sessoes.find((x) => x.chave === atual)?.hora;
+
+    return (
+        <ModalOverlay isOpen={aberto} onOpenChange={(a) => !a && onFechar()} isDismissable>
+            <Modal className="max-w-[760px]">
+                <Dialog aria-labelledby="titulo-editor-do-dia">
+                    <SlideoutMenu.Header onClose={onFechar} className="flex flex-col gap-1 pr-14 pb-5 md:pr-16">
+                        <h2 id="titulo-editor-do-dia" className="text-lg font-semibold text-primary">
+                            {titulo}
+                        </h2>
+                        <p className="text-sm text-tertiary">{`No mapa ${nomeDoMapa}. Toque num setor para bloquear ele inteiro ou só alguns assentos${varias ? " na sessão escolhida" : ""}.`}</p>
+                    </SlideoutMenu.Header>
+                    <SlideoutMenu.Content className="pb-6">
+                        {varias && (
+                            <ButtonGroup size="sm" aria-label="Sessão" selectedKeys={new Set([atual])} onSelectionChange={(k) => k.size && setAtual(String([...k][0]))}>
+                                {sessoes.map((x) => (
+                                    <ButtonGroupItem key={x.chave} id={x.chave}>
+                                        {`${x.hora}${(rascunho[x.chave] ?? []).length ? " (com bloqueio)" : ""}`}
+                                    </ButtonGroupItem>
+                                ))}
+                            </ButtonGroup>
+                        )}
+                        {atual && (
+                            <PainelDeSetores
+                                mapaId={mapaId}
+                                bloqueados={rascunho[atual] ?? []}
+                                onChange={(b) => setRascunho((r) => ({ ...r, [atual]: b }))}
+                                rotuloDoBloqueio={varias && hora ? `Bloqueado na sessão das ${hora}` : "Bloqueado nesta sessão"}
+                                chave={atual}
+                            />
+                        )}
                     </SlideoutMenu.Content>
                     <SlideoutMenu.Footer className="mt-auto flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                         <Button color="secondary" size="md" onClick={onFechar}>
                             Cancelar
                         </Button>
-                        <Button color="primary" size="md" onClick={() => onSalvar(rascunho)}>
-                            {salvar}
+                        <Button color="primary" size="md" onClick={() => onSalvar({ ...bloqueios, ...rascunho })}>
+                            Salvar mapa do dia
                         </Button>
                     </SlideoutMenu.Footer>
                 </Dialog>
