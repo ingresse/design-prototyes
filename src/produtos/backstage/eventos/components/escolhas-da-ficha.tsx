@@ -145,7 +145,8 @@ export function PilulasDeVarias({
     isInvalid = false,
 }: {
     rotulo: string;
-    opcoes: { id: string; label: string; icon?: FC<{ className?: string }> }[];
+    /** `sazonal`: a data do ano, com cor própria enquanto não está marcada (21/12/2026, Design Weekly). */
+    opcoes: { id: string; label: string; icon?: FC<{ className?: string }>; sazonal?: boolean }[];
     valor: string[];
     onChange: (v: string[]) => void;
     maximo?: number;
@@ -173,7 +174,9 @@ export function PilulasDeVarias({
                             "flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-primary px-3.5 text-sm font-semibold whitespace-nowrap ring-inset transition duration-100 ease-linear data-disabled:cursor-not-allowed",
                             isSelected
                                 ? cx("bg-brand-solid text-white ring-1 ring-brand-solid", isHovered && "bg-brand-solid_hover ring-brand-solid_hover")
-                                : cx("text-secondary ring-1", isInvalid ? "ring-error" : "ring-primary", isHovered && "bg-primary_hover"),
+                                : o.sazonal
+                                  ? cx("bg-utility-fuchsia-50 text-utility-fuchsia-700 ring-1", isInvalid ? "ring-error" : "ring-utility-fuchsia-200", isHovered && "bg-utility-fuchsia-100")
+                                  : cx("text-secondary ring-1", isInvalid ? "ring-error" : "ring-primary", isHovered && "bg-primary_hover"),
                             // Só a que sobrou de fora quando o máximo foi atingido; o grupo bloqueado inteiro já esmaece acima.
                             semClique && !isDisabled && "opacity-50",
                             isFocusVisible && "outline-2 outline-offset-2 outline-focus-ring",
@@ -182,7 +185,7 @@ export function PilulasDeVarias({
                 >
                     {({ isSelected }) => (
                         <>
-                            {o.icon && <o.icon aria-hidden="true" className={cx("size-4 shrink-0", isSelected ? "text-current" : "text-fg-quaternary")} />}
+                            {o.icon && <o.icon aria-hidden="true" className={cx("size-4 shrink-0", isSelected ? "text-current" : o.sazonal ? "text-utility-fuchsia-500" : "text-fg-quaternary")} />}
                             {o.label}
                         </>
                     )}

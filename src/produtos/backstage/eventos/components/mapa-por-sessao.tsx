@@ -93,6 +93,7 @@ export function EditorDeSetores({
     salvar,
     mapaId,
     bloqueados,
+    rotuloDeTodos,
     onSalvar,
     onFechar,
 }: {
@@ -103,14 +104,18 @@ export function EditorDeSetores({
     salvar: string;
     mapaId: string;
     bloqueados: string[];
-    onSalvar: (bloqueados: string[]) => void;
+    /** Com rótulo, a caixa de usar o mesmo mapa nos outros dias, no rodapé (21/12/2026, Design Weekly). */
+    rotuloDeTodos?: string;
+    onSalvar: (bloqueados: string[], emTodos: boolean) => void;
     onFechar: () => void;
 }) {
     const [rascunho, setRascunho] = useState<string[]>([]);
-    // Cada abertura começa do que está salvo.
+    const [emTodos, setEmTodos] = useState(false);
+    // Cada abertura começa do que está salvo, e a caixa de usar em todos, desmarcada.
     useEffect(() => {
         if (!aberto) return;
         setRascunho(bloqueados);
+        setEmTodos(false);
     }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return (
@@ -126,13 +131,18 @@ export function EditorDeSetores({
                     <SlideoutMenu.Content className="pb-6">
                         <PainelDeSetores mapaId={mapaId} bloqueados={rascunho} onChange={setRascunho} rotuloDoBloqueio={rotuloDoBloqueio} chave={aberto} />
                     </SlideoutMenu.Content>
-                    <SlideoutMenu.Footer className="mt-auto flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                        <Button color="secondary" size="md" onClick={onFechar}>
-                            Cancelar
-                        </Button>
-                        <Button color="primary" size="md" onClick={() => onSalvar(rascunho)}>
-                            {salvar}
-                        </Button>
+                    {/* A caixa de usar em todos no rodapé, junto do salvar (21/12/2026, Design Weekly, Wander: "você pode pôr um
+                        copiar para todos"). Era só `flex flex-col-reverse gap-3 sm:flex-row sm:justify-end` com os dois botões. */}
+                    <SlideoutMenu.Footer className="mt-auto flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        {rotuloDeTodos ? <Checkbox size="sm" label={rotuloDeTodos} isSelected={emTodos} onChange={setEmTodos} /> : <span />}
+                        <div className="flex flex-col-reverse gap-3 sm:flex-row">
+                            <Button color="secondary" size="md" onClick={onFechar}>
+                                Cancelar
+                            </Button>
+                            <Button color="primary" size="md" onClick={() => onSalvar(rascunho, emTodos)}>
+                                {salvar}
+                            </Button>
+                        </div>
                     </SlideoutMenu.Footer>
                 </Dialog>
             </Modal>
@@ -273,6 +283,7 @@ export function EditorDoDia({
     nomeDoMapa,
     mapaId,
     sessoes,
+    todasAsSessoes = [],
     bloqueios,
     onSalvar,
     onFechar,
@@ -283,17 +294,25 @@ export function EditorDoDia({
     mapaId: string;
     /** As sessões do dia: a chave do bloqueio e a hora. */
     sessoes: { chave: string; hora: string }[];
+    /** As chaves de todas as sessões do evento: com mais de um dia, o rodapé oferece usar o mapa em todas. */
+    todasAsSessoes?: string[];
     bloqueios: Record<string, string[]>;
     onSalvar: (b: Record<string, string[]>) => void;
     onFechar: () => void;
 }) {
     const [rascunho, setRascunho] = useState<Record<string, string[]>>({});
     const [atual, setAtual] = useState("");
+    const [emTodas, setEmTodas] = useState(false);
     useEffect(() => {
         if (!aberto) return;
         setRascunho(Object.fromEntries(sessoes.map((x) => [x.chave, bloqueios[x.chave] ?? []])));
         setAtual(sessoes[0]?.chave ?? "");
+        setEmTodas(false);
     }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Usar em todas: o que está na tela (a sessão escolhida) vale para cada sessão do evento (21/12/2026, Design Weekly).
+    const outrasSessoes = todasAsSessoes.some((k) => !sessoes.some((x) => x.chave === k));
+    const salvar = () =>
+        onSalvar(emTodas ? { ...bloqueios, ...Object.fromEntries(todasAsSessoes.map((k) => [k, rascunho[atual] ?? []])) } : { ...bloqueios, ...rascunho });
     const varias = sessoes.length > 1;
     const hora = sessoes.find((x) => x.chave === atual)?.hora;
 
@@ -327,13 +346,18 @@ export function EditorDoDia({
                             />
                         )}
                     </SlideoutMenu.Content>
-                    <SlideoutMenu.Footer className="mt-auto flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                        <Button color="secondary" size="md" onClick={onFechar}>
-                            Cancelar
-                        </Button>
-                        <Button color="primary" size="md" onClick={() => onSalvar({ ...bloqueios, ...rascunho })}>
-                            Salvar mapa do dia
-                        </Button>
+                    {/* Com o usar em todas as sessões no rodapé (21/12/2026, Design Weekly). Era só os dois botões, com
+                        `flex flex-col-reverse gap-3 sm:flex-row sm:justify-end` e `onClick={() => onSalvar({ ...bloqueios, ...rascunho })}`. */}
+                    <SlideoutMenu.Footer className="mt-auto flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        {outrasSessoes ? <Checkbox size="sm" label="Usar em todas as sessões" isSelected={emTodas} onChange={setEmTodas} /> : <span />}
+                        <div className="flex flex-col-reverse gap-3 sm:flex-row">
+                            <Button color="secondary" size="md" onClick={onFechar}>
+                                Cancelar
+                            </Button>
+                            <Button color="primary" size="md" onClick={salvar}>
+                                Salvar mapa do dia
+                            </Button>
+                        </div>
                     </SlideoutMenu.Footer>
                 </Dialog>
             </Modal>

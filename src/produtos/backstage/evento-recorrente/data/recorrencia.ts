@@ -53,7 +53,7 @@ export const diaDaSemana = (iso: string) => dataDoDia(iso).getDay() as DiaDaSema
 
 /* ---------------- agenda ---------------- */
 
-export type RegraDaAgenda = Pick<Recorrencia, "inicio" | "fim" | "semana" | "duracao" | "excecoes" | "duracoesDasExcecoes" | "diasDaSemana" | "horarios">;
+export type RegraDaAgenda = Pick<Recorrencia, "inicio" | "fim" | "semana" | "duracao" | "intervalo" | "excecoes" | "duracoesDasExcecoes" | "diasDaSemana" | "horarios">;
 
 /** A duração que vale numa data: a da data especial, se ela tem uma (REC-13), ou a da semana. */
 export const duracaoDaData = (r: RegraDaAgenda, dia: string) => r.duracoesDasExcecoes?.[dia] ?? r.duracao;
@@ -88,15 +88,19 @@ const horaDosMinutos = (m: number) => `${pad(Math.floor(m / 60) % 24)}:${pad(m %
  * As sessões de um horário, em minutos desde o começo do dia (REC-11). Sem duração, o horário inteiro é uma
  * sessão. Com duração, uma sessão começa a cada `duracao` minutos e só entra se couber inteira: 10:00 às
  * 18:00 em sessões de 1 h 30 dá 10:00, 11:30, 13:00, 14:30 e 16:00. Fim antes do início vira a madrugada.
+ * Com `intervalo`, a próxima começa esse tanto de minutos depois do fim da anterior (21/12/2026, Design Weekly,
+ * Juliana: "às vezes ele tem alguns minutinhos ali para limpar a sala"): sessões de 1 h com 15 min de intervalo, das
+ * 10:00 às 13:00, dão 10:00 e 11:15.
  */
-export function sessoesDoHorario(h: { inicio: string; fim: string }, duracao?: number): { inicio: number; fim: number }[] {
+export function sessoesDoHorario(h: { inicio: string; fim: string }, duracao?: number, intervalo = 0): { inicio: number; fim: number }[] {
     if (!horarioCompleto(h)) return [];
     const inicio = minutosDaHora(h.inicio);
     let fim = minutosDaHora(h.fim);
     if (fim <= inicio) fim += 24 * 60;
     if (!duracao) return [{ inicio, fim }];
     const out: { inicio: number; fim: number }[] = [];
-    for (let t = inicio; t + duracao <= fim; t += duracao) out.push({ inicio: t, fim: t + duracao });
+    // Era `t += duracao`: as sessões emendadas, sem intervalo.
+    for (let t = inicio; t + duracao <= fim; t += duracao + intervalo) out.push({ inicio: t, fim: t + duracao });
     return out;
 }
 
@@ -127,7 +131,7 @@ export const diasDaAgenda = (r: RegraDaAgenda, de?: string, ate?: string) => dat
 
 /** Quantas sessões a regra gera, sem montar a agenda: conta por data (REC-12). */
 export const contarSessoes = (r: RegraDaAgenda) =>
-    datasComHorarios(r).reduce((n, x) => n + x.horarios.reduce((m, h) => m + sessoesDoHorario(h, duracaoDaData(r, x.dia)).length, 0), 0);
+    datasComHorarios(r).reduce((n, x) => n + x.horarios.reduce((m, h) => m + sessoesDoHorario(h, duracaoDaData(r, x.dia), r.intervalo).length, 0), 0);
 
 export interface SessaoRecorrente {
     id: string;
@@ -149,7 +153,7 @@ const quando = (dia: string, minutos: number) => `${minutos >= 24 * 60 ? somarDi
 export function sessoesEntre(eventoId: string, r: RegraDaAgenda, de?: string, ate?: string): SessaoRecorrente[] {
     return datasComHorarios(r, de, ate).flatMap(({ dia, horarios }) =>
         horarios
-            .flatMap((h) => sessoesDoHorario(h, duracaoDaData(r, dia)))
+            .flatMap((h) => sessoesDoHorario(h, duracaoDaData(r, dia), r.intervalo))
             .sort((a, b) => a.inicio - b.inicio)
             .map((t) => ({
                 id: idDaSessao(eventoId, dia, `${pad(Math.floor(t.inicio / 60))}:${pad(t.inicio % 60)}`),
@@ -162,7 +166,9 @@ export function sessoesEntre(eventoId: string, r: RegraDaAgenda, de?: string, at
 }
 
 /** O que muda a agenda: período, semana, duração e datas especiais. Chave dos caches. */
-export const chaveDaRegra = (r: RegraDaAgenda) => JSON.stringify([r.inicio, r.fim, semanaDaRegra(r), r.duracao ?? 0, r.excecoes ?? {}, r.duracoesDasExcecoes ?? {}]);
+// O intervalo só entra na chave quando existe, para a chave das regras gravadas antes dele não mudar.
+export const chaveDaRegra = (r: RegraDaAgenda) =>
+    JSON.stringify([r.inicio, r.fim, semanaDaRegra(r), r.duracao ?? 0, r.excecoes ?? {}, r.duracoesDasExcecoes ?? {}, ...(r.intervalo ? [r.intervalo] : [])]);
 
 const cacheDaAgenda = new Map<string, SessaoRecorrente[]>();
 /** A agenda inteira, guardada por regra: a lista, o resumo e as tarefas leem a mesma (UI-LST-002). */
@@ -668,8 +674,13 @@ export function textoDaSemana(r: RegraDaAgenda): string[] {
     return [...grupos.values()].map((dias) => `${textoDosDias(dias)}, ${textoDosHorarios(semana[dias[0]])}.`);
 }
 
-/** "Cada horário é uma sessão." ou "Uma sessão a cada 1 h." */
-export const textoDaDuracao = (duracao?: number) => (duracao ? `Uma sessão a cada ${formatarDuracao(duracao)}.` : "Cada horário é uma sessão.");
+/** "Cada horário é uma sessão.", "Uma sessão a cada 1 h." ou "Sessões de 1 h, com 15 min de intervalo." */
+export const textoDaDuracao = (duracao?: number, intervalo?: number) =>
+    duracao
+        ? intervalo
+            ? `Sessões de ${formatarDuracao(duracao)}, com ${formatarDuracao(intervalo)} de intervalo.`
+            : `Uma sessão a cada ${formatarDuracao(duracao)}.`
+        : "Cada horário é uma sessão.";
 
 /** "2 datas com horário diferente." ou nada. */
 export const textoDasDatas = (r: RegraDaAgenda) => {

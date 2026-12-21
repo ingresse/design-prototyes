@@ -290,6 +290,8 @@ export interface Recorrencia {
     semana: Partial<Record<DiaDaSemana, HorarioDaRecorrencia[]>>;
     /** Minutos de cada sessão dentro de um horário. Sem valor, cada horário é uma sessão inteira. */
     duracao?: number;
+    /** Minutos sem sessão entre uma e a próxima, só com `duracao` (a limpeza da sala, 21/12/2026). Sem valor, emendadas. */
+    intervalo?: number;
     /** Datas (`AAAA-MM-DD`) com horário diferente da semana. Lista vazia = fechado no dia. */
     excecoes?: Record<string, HorarioDaRecorrencia[]>;
     /** Duração própria de uma data especial, em minutos (0 = cada horário é uma sessão). Sem a data aqui, vale `duracao`. */

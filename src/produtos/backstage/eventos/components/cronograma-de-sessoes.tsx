@@ -324,14 +324,18 @@ function LinhaDoDia({
                 do Fanbase e do Eventbrite: o ajuste de uma data fica na própria data). Só no dia com sessão. */}
             {onMapa && (
                 <span className="flex h-10 items-center">
+                    {/* Com um ponto no canto quando o dia tem bloqueio (21/12/2026, Design Weekly). Antes, só o botão secundário. */}
                     {horarios.length > 0 && (
-                        <ButtonUtility
-                            icon={Map01}
-                            size="sm"
-                            color={comBloqueio ? "secondary" : "tertiary"}
-                            tooltip={comBloqueio ? `Setores e assentos em ${porExtenso(d)}, com bloqueio` : `Setores e assentos em ${porExtenso(d)}`}
-                            onClick={onMapa}
-                        />
+                        <span className="relative inline-flex">
+                            <ButtonUtility
+                                icon={Map01}
+                                size="sm"
+                                color={comBloqueio ? "secondary" : "tertiary"}
+                                tooltip={comBloqueio ? `Setores e assentos em ${porExtenso(d)}, com bloqueio` : `Setores e assentos em ${porExtenso(d)}`}
+                                onClick={onMapa}
+                            />
+                            {comBloqueio && <span aria-hidden="true" className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-fg-primary ring-[1.5px] ring-bg-primary" />}
+                        </span>
                     )}
                 </span>
             )}

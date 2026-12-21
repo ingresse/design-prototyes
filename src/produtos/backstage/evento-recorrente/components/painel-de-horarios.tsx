@@ -145,7 +145,7 @@ export function PainelDeHorarios({
     valor: RegraNoFormulario;
     /** O dia clicado no resumo: o painel abre no mês dele, com ele escolhido. */
     diaInicial?: string | null;
-    onConcluir: (v: Pick<RegraNoFormulario, "semana" | "duracao" | "datasEspeciais">) => void;
+    onConcluir: (v: Pick<RegraNoFormulario, "semana" | "duracao" | "intervalo" | "datasEspeciais">) => void;
     onFechar: () => void;
 }) {
     const [rascunho, setRascunho] = useState(valor);
@@ -160,7 +160,10 @@ export function PainelDeHorarios({
         setTentou(false);
     }, [aberto]);
 
-    const mudou = JSON.stringify([rascunho.semana, rascunho.duracao, rascunho.datasEspeciais]) !== JSON.stringify([valor.semana, valor.duracao, valor.datasEspeciais]);
+    // Com o intervalo desde 21/12/2026.
+    const mudou =
+        JSON.stringify([rascunho.semana, rascunho.duracao, rascunho.intervalo ?? 0, rascunho.datasEspeciais]) !==
+        JSON.stringify([valor.semana, valor.duracao, valor.intervalo ?? 0, valor.datasEspeciais]);
     const pedirFechar = () => (mudou ? setDescartar(true) : onFechar());
     const concluir = () => {
         setTentou(true);
@@ -168,7 +171,7 @@ export function PainelDeHorarios({
             requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-painel-horarios] [data-erro]")?.scrollIntoView({ behavior: "smooth", block: "center" }));
             return;
         }
-        onConcluir({ semana: rascunho.semana, duracao: rascunho.duracao, datasEspeciais: rascunho.datasEspeciais });
+        onConcluir({ semana: rascunho.semana, duracao: rascunho.duracao, intervalo: rascunho.intervalo ?? 0, datasEspeciais: rascunho.datasEspeciais });
     };
     const regra = regraDoFormulario(rascunho);
 

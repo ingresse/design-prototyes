@@ -11,6 +11,7 @@ import {
     Diamond01,
     Disc01,
     FaceSmile,
+    Feather,
     Flag01,
     Gift01,
     Globe01,
@@ -58,7 +59,7 @@ type Icone = FC<{ className?: string }>;
 /* ------------------------------------------------------------------ */
 
 /** As 10 categorias do mapa do Grupo, na ordem dele, com o ícone do AFTER DS que vira marca na escolha. */
-export const CATEGORIAS_DO_FORMULARIO: { id: string; label: string; icon: Icone }[] = [
+export const CATEGORIAS_DO_FORMULARIO: { id: string; label: string; icon: Icone; sazonal?: boolean }[] = [
     { id: "shows", label: "Shows", icon: Microphone01 },
     { id: "festivais", label: "Festivais", icon: Stars01 },
     { id: "festas-e-baladas", label: "Festas e baladas", icon: Disc01 },
@@ -69,7 +70,15 @@ export const CATEGORIAS_DO_FORMULARIO: { id: string; label: string; icon: Icone 
     { id: "humor", label: "Stand-up", icon: FaceSmile },
     { id: "kids-e-familia", label: "Kids e família", icon: PuzzlePiece01 },
     { id: "feiras-e-exposicoes", label: "Feiras e exposições", icon: ShoppingBag01 },
+    // As sazonais (21/12/2026, Design Weekly): os ícones das tags da mesma data, menos o Carnaval, que nas tags divide
+    // as estrelas com Festivais. Aqui é a pluma da fantasia.
+    { id: "carnaval", label: "Carnaval", icon: Feather, sazonal: true },
+    { id: "reveillon", label: "Réveillon", icon: Stars02, sazonal: true },
+    { id: "festa-junina", label: "Festa junina", icon: Flag01, sazonal: true },
 ];
+
+/** As categorias que são datas do ano: escolher uma também marca a tag dela. */
+export const CATEGORIAS_SAZONAIS = new Set(CATEGORIAS_DO_FORMULARIO.filter((c) => c.sazonal).map((c) => c.id));
 
 /** A linha de voltar atrás da subcategoria, com ícone como as outras para a coluna de nomes não entortar. */
 export const NENHUMA_SUBCATEGORIA = { id: "__nenhuma__", label: "Nenhuma", icon: SlashCircle01 as Icone };

@@ -30,6 +30,7 @@ import {
     MarkerPin02,
     MusicNote01,
     Plus,
+    SwitchHorizontal01,
     ShoppingCart01,
     Stars02,
     Tag01,
@@ -79,7 +80,8 @@ import { IDADES_COM_CLASSIFICACAO } from "../components/classificacao-indicativa
 import { criarEvento, useEventoAtual } from "../data/eventos";
 import { useTagsDoEvento } from "../data/tags-do-evento";
 import { pedirRascunhoAoModelo, type CamposDoRascunho, type RascunhoDoModelo } from "../data/descricao-do-modelo";
-import { CATEGORIAS_DO_FORMULARIO, GRUPO_DA_TAG, iconeDaTag, NENHUMA_SUBCATEGORIA, TAGS_SO_DE_ESPORTE } from "../data/icones-do-evento";
+import { CATEGORIAS_DO_FORMULARIO, CATEGORIAS_SAZONAIS, GRUPO_DA_TAG, iconeDaTag, NENHUMA_SUBCATEGORIA, TAGS_SO_DE_ESPORTE } from "../data/icones-do-evento";
+import { CATEGORIAS } from "@/plataforma/categorias-catalogo";
 import { CampoSugerindo } from "../components/campo-sugerindo";
 import { CampoDeBrasas } from "../components/campo-de-brasas";
 import { ModeloDaDescricao } from "../components/modelo-da-descricao";
@@ -595,6 +597,23 @@ const fimDoCronograma = (ordenadas: SessaoExtra[]) =>
         .sort()
         .at(-1)!;
 
+
+/**
+ * As categorias escolhidas, com a tag de cada sazonal junto (21/12/2026, Design Weekly, Wander: a sazonal vira
+ * categoria "e deixa ela também considerando o que o público vai viver"). A tag entra com a categoria, até o máximo de
+ * duas sazonais, e sai quando a categoria sai.
+ */
+function comTagsSazonais<T extends { categoriaId: string; subcategoriaId: string; tagsEscolhidas: string[]; tagsAutomaticas: string[] }>(a: T, ids: string[]): T {
+    const antes = [a.categoriaId, a.subcategoriaId].filter((id) => CATEGORIAS_SAZONAIS.has(id));
+    const agora = ids.filter((id) => CATEGORIAS_SAZONAIS.has(id));
+    let tagsEscolhidas = a.tagsEscolhidas.filter((t) => !antes.includes(t) || agora.includes(t));
+    for (const id of agora) {
+        const sazonais = tagsEscolhidas.filter((t) => TAG_POR_ID.get(t)?.grupo === "sazonal").length;
+        if (!tagsEscolhidas.includes(id) && sazonais < 2) tagsEscolhidas = [...tagsEscolhidas, id];
+    }
+    return { ...a, categoriaId: ids[0] ?? "", subcategoriaId: ids[1] ?? "", tagsEscolhidas, tagsAutomaticas: a.tagsAutomaticas.filter((t) => tagsEscolhidas.includes(t)) };
+}
+
 export function CriarEvento() {
     const [params] = useSearchParams();
     const tipo = tipoDeEvento(params.get("tipo"));
@@ -868,16 +887,18 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // Show ou festa: as 10 categorias do mapa do Grupo que o banco tem, na ordem dele, com o nome e o ícone do
     // Backstage (EVT-97, EVT-189).
     const todasAsCategorias = useColecao("categorias");
-    const opcoesDeCategoria = useMemo<Opcao[]>(
-        () =>
-            [...doMapa(todasAsCategorias)]
-                .sort((a, b) => a.ordem - b.ordem)
-                .map((c) => {
-                    const doFormulario = CATEGORIAS_DO_FORMULARIO.find((x) => x.id === c.id);
-                    return { id: c.id, label: doFormulario?.label ?? c.nome, icon: doFormulario?.icon };
-                }),
-        [todasAsCategorias],
-    );
+    // As sazonais (21/12/2026, Design Weekly) vêm do catálogo enquanto a coleção não as tem, sempre no fim. Era só
+    // `[...doMapa(todasAsCategorias)]`, ordenada e com o nome e o ícone do formulário.
+    const opcoesDeCategoria = useMemo<(Opcao & { sazonal?: boolean })[]>(() => {
+        const doBanco = doMapa(todasAsCategorias);
+        const sazonais = CATEGORIAS.filter((c) => c.sazonal && !doBanco.some((b) => b.id === c.id));
+        return [...doBanco, ...sazonais]
+            .sort((a, b) => a.ordem - b.ordem)
+            .map((c) => {
+                const doFormulario = CATEGORIAS_DO_FORMULARIO.find((x) => x.id === c.id);
+                return { id: c.id, label: doFormulario?.label ?? c.nome, icon: doFormulario?.icon, sazonal: doFormulario?.sazonal };
+            });
+    }, [todasAsCategorias]);
     // Subcategoria: "Nenhuma" para voltar atrás e a mesma lista, sem a principal (EVT-172, EVT-189).
     const opcoesDeSubcategoria: Opcao[] = [NENHUMA_SUBCATEGORIA, ...opcoesDeCategoria.filter((c) => c.id !== f.categoriaId)];
     const [maisLimites, setMaisLimites] = useState(() => Object.values(inicial.limitesPorTipo).some(Boolean));
@@ -2101,6 +2122,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     Remover mapa do lugar
                 </Button>
             </div> */}
+            {/* O compartilhar reservas saiu do Onde para o fim das sessões (21/12/2026, Design Weekly, Wander e Juliana:
+                "a pessoa já passou, ele não vai voltar ali em cima"; "a partir do momento que ele divide em sessões, isso
+                vai ser uma opção de configuração dentro"). Ver `reservasEntreSessoes`. Era:
             {f.mapaTipo === "assentos" && !!f.mapaId && (emSessoes(f) || ehRecorrente(f)) && (
                 <Checkbox
                     size="sm"
@@ -2109,8 +2133,19 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     isSelected={compartilharReservas}
                     onChange={setCompartilharReservas}
                 />
-            )}
+            )} */}
         </div>
+    );
+    // Depois da lista de sessões ou dos horários da semana, onde a decisão acontece (21/12/2026, Design Weekly). Só com
+    // mapa de assentos: sem ele não há reserva de lugar a compartilhar.
+    const reservasEntreSessoes = f.mapaTipo === "assentos" && !!f.mapaId && (
+        <Checkbox
+            size="sm"
+            label="Compartilhar reservas de assentos entre sessões"
+            hint="O assento vendido numa sessão fica indisponível nas outras."
+            isSelected={compartilharReservas}
+            onChange={setCompartilharReservas}
+        />
     );
     // "Adicionar mapa do lugar" desde 20/12/2026 (pedido do Victor: "troque o 'Ver no mapa' por 'Adicionar mapa do
     // lugar'"): o texto diz a ação, então o `aria-label="Adicionar o mapa do lugar"` saiu. Era "Mapa do lugar".
@@ -2171,8 +2206,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 salvar="Salvar setores do dia"
                 mapaId={f.mapaId}
                 bloqueados={mapaDoDia !== null ? (bloqueiosDoMapa[`dia-${mapaDoDia}`] ?? []) : []}
-                onSalvar={(b) => {
-                    if (mapaDoDia !== null) setBloqueiosDoMapa((x) => ({ ...x, [`dia-${mapaDoDia}`]: b }));
+                // "Usar em todos os dias da semana" grava o mesmo bloqueio nos sete (21/12/2026, Design Weekly).
+                rotuloDeTodos="Usar em todos os dias da semana"
+                onSalvar={(b, emTodos) => {
+                    if (mapaDoDia !== null)
+                        setBloqueiosDoMapa((x) => ({ ...x, ...(emTodos ? Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [`dia-${d}`, b])) : { [`dia-${mapaDoDia}`]: b }) }));
                     setMapaDoDia(null);
                 }}
                 onFechar={() => setMapaDoDia(null)}
@@ -2814,6 +2852,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                 {/* Saiu a frase de apoio (21/12/2026, pedido do Victor):
                                                 <p className="text-sm text-tertiary">Mais de {LIMITE_DO_CRONOGRAMA} dias: as sessões se repetem por dia da semana.</p> */}
                                                 {repeticaoDaAgenda}
+                                                {reservasEntreSessoes}
                                             </div>
                                         ) : (
                                         <div id="campo-sessoes" className="flex flex-col gap-2" data-erro={erros.sessoes ? "" : undefined}>
@@ -2834,6 +2873,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                 <p className="text-sm text-tertiary">Os dias aparecem aqui quando o início tiver data.</p>
                                             )}
                                             {erros.sessoes && <p className="text-sm text-error-primary">{erros.sessoes}</p>}
+                                            {reservasEntreSessoes && <div className="pt-3">{reservasEntreSessoes}</div>}
                                           <EditorDoDia
                                               aberto={mapaDaData !== null}
                                               titulo={mapaDaData ? `Mapa de ${new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${mapaDaData}T12:00`))}` : ""}
@@ -2843,6 +2883,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                   .filter((x) => x.valor.slice(0, 10) === mapaDaData && /T\d{2}:\d{2}/.test(x.valor))
                                                   .sort((a, b) => a.valor.localeCompare(b.valor))
                                                   .map((x) => ({ chave: `sessao-${x.id}`, hora: x.valor.slice(11, 16) }))}
+                                              todasAsSessoes={f.sessoesExtras.filter((x) => /T\d{2}:\d{2}/.test(x.valor)).map((x) => `sessao-${x.id}`)}
                                               bloqueios={bloqueiosDoMapa}
                                               onSalvar={(b) => {
                                                   setBloqueiosDoMapa(b);
@@ -2965,10 +3006,29 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                             opcoes={opcoesDeCategoria}
                                                             valor={[f.categoriaId, f.subcategoriaId].filter(Boolean)}
                                                             // A primeira marcada vai como principal e a segunda como secundária: o evento ainda guarda as duas assim.
-                                                            onChange={(ids) => setF((a) => ({ ...a, categoriaId: ids[0] ?? "", subcategoriaId: ids[1] ?? "" }))}
+                                                            // A sazonal também marca a tag da data, e sai com ela (21/12/2026, Design Weekly). Era
+                                                            // `onChange={(ids) => setF((a) => ({ ...a, categoriaId: ids[0] ?? "", subcategoriaId: ids[1] ?? "" }))}`.
+                                                            onChange={(ids) => setF((a) => comTagsSazonais(a, ids))}
                                                             isDisabled={esperando.categoria || esperando.subcategoria}
                                                             isInvalid={!esperando.categoria && !!erros.categoria}
                                                         />
+                                                        {/* Com duas, qual é a principal e o trocar, sem desmarcar (21/12/2026, Design Weekly, Wander: "a gente
+                                                            já perde a referência de qual é a primeira"; Victor: trocar pedia desmarcar e marcar de novo). */}
+                                                        <Surgir visivel={!!f.categoriaId && !!f.subcategoriaId && !esperando.categoria} gap={6}>
+                                                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                                                <p className="text-sm text-tertiary">
+                                                                    <span className="font-medium text-secondary">{rotuloDaCategoria(f.categoriaId)}</span> é a principal e vai no endereço do evento.
+                                                                </p>
+                                                                <Button
+                                                                    size="sm"
+                                                                    color="link-gray"
+                                                                    iconLeading={SwitchHorizontal01}
+                                                                    onClick={() => setF((a) => ({ ...a, categoriaId: a.subcategoriaId, subcategoriaId: a.categoriaId }))}
+                                                                >
+                                                                    Trocar a principal
+                                                                </Button>
+                                                            </div>
+                                                        </Surgir>
                                                         {/* O erro entra deslizando, como o dos campos do DS (critique de 20/12/2026, UI-VIS-008). Era
                                                             `{erros.categoria && !esperando.categoria && <p …>{erros.categoria}</p>}`. */}
                                                         <Surgir visivel={!!erros.categoria && !esperando.categoria} gap={6}>

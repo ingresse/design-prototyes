@@ -59,6 +59,7 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 - **Compartilhar reservas de assentos entre sessões** (21/12/2026, pedido do Victor). O "Remover mapa do lugar" deu
   lugar a esta caixa, que só aparece com mapa de lugar marcado e o evento em sessões: o assento vendido numa sessão
   fica indisponível nas outras. Ainda não vai gravada no evento. Sem o botão, o mapa sai pelo lixo do quadro.
+  _Desde a Design Weekly do mesmo dia, ~~embaixo do mapa~~ no fim das sessões (ver "Feedbacks da Design Weekly")._
 - **Bloqueio de assento** (21/12/2026, pedido do Victor: "além de bloquear setor, permita bloquear assento também").
   No editor do mapa (da sessão ou do dia), o setor escolhido mostra os assentos em filas, e cada um se bloqueia com um
   toque; com o setor inteiro bloqueado, a grade some. Os assentos são de exemplo (até seis filas de 12). O resumo diz
@@ -88,6 +89,38 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
   proibidos, documento, contato; o endereço vem do Onde), uma confirmação lista até cinco do que falta, com "Completar a
   descrição" (volta ao campo) e "Criar assim mesmo". A conferência é por palavras (`data/descricao-essencial.ts`): é um
   primeiro filtro, não julga o texto.
+
+### Feedbacks da Design Weekly (21/12/2026, branch cadastro-sessoes-e-recorrencia)
+
+Apresentação do Victor para Wander, Juliana e David. Transcrição: "Design Weekly - Raising the bar", 21/12/2026.
+
+- **Compartilhar reservas no fim das sessões.** A caixa saiu de baixo do mapa, no Onde, e foi para depois da lista de
+  sessões (cronograma) ou dos horários da semana e do "Ver no calendário" (recorrente). Wander: "a pessoa já passou,
+  ele não vai voltar ali em cima"; Juliana: "a partir do momento que ele divide em sessões, isso vai ser uma opção de
+  configuração dentro". Só com mapa de assentos escolhido. _(pages/CriarEvento.tsx `reservasEntreSessoes`)_
+- **Usar o mapa em todas as sessões.** No rodapé do slideout do mapa, à esquerda do Cancelar e do Salvar, uma caixa
+  desmarcada a cada abertura (Wander: "você pode pôr um copiar para todos"). No mapa de um dia do cronograma, "Usar em
+  todas as sessões", só com sessões em outros dias: ao salvar, o que está na tela (a sessão escolhida) vale para cada
+  sessão do evento. No recorrente, "Usar em todos os dias da semana": grava o mesmo bloqueio nos sete dias.
+  _(components/mapa-por-sessao.tsx `EditorDoDia`, `EditorDeSetores` `rotuloDeTodos`)_
+- **Ponto no mapa do dia com bloqueio.** O botão do mapa do dia com algum setor ou assento fora de venda, além de
+  secundário, ganha um ponto no canto, na cor de maior contraste (`fg-primary`; a de marca é neutra no tema do Backstage
+  e o ponto sumia). Victor: "eu não tenho aviso que eu editei aqui". _(components/cronograma-de-sessoes.tsx,
+  ../evento-recorrente/components/campo-recorrencia.tsx `AcoesDoDia`)_
+- **Qual é a categoria principal, e trocar sem desmarcar.** Com duas categorias, uma linha embaixo das pílulas diz
+  "Shows é a principal e vai no endereço do evento." com **Trocar a principal** (link com o ícone de troca), que inverte
+  a ordem sem desmarcar nada. Wander: "a gente já perde a referência de qual é a primeira"; trocar pedia desmarcar e
+  marcar de novo. A linha entra e sai deslizando. Com uma só, nada: ela é a principal. _(pages/CriarEvento.tsx)_
+- **Datas do ano como categoria.** Carnaval, Réveillon e Festa junina entram no fim das pílulas, com cor própria
+  (fúcsia da paleta utilitária: fundo, contorno, texto e ícone) enquanto não estão marcadas; marcadas, ficam como as
+  outras. Juliana: "o pessoal pediu para criar já a categoria de carnaval"; Wander: "elas deveriam ficar com uma
+  corzinha diferente". Contam no limite de duas e podem ser a principal (o endereço vira `ingresse.com/carnaval/…`).
+  Marcar uma também marca a tag da mesma data em "O que o público vai viver" (se ainda cabe: até duas sazonais), e
+  desmarcar tira. Ícones: pluma (Carnaval), estrelas (Réveillon) e bandeira (Festa junina). O id é o da tag.
+  _(../../../plataforma/categorias-catalogo.ts, data/icones-do-evento.ts `CATEGORIAS_SAZONAIS`,
+  components/escolhas-da-ficha.tsx `PilulasDeVarias`, pages/CriarEvento.tsx `comTagsSazonais`)_
+- **Intervalo entre sessões** no recorrente, embaixo da duração (Juliana: "às vezes ele tem alguns minutinhos ali para
+  limpar a sala"). Ver REC-11 em `../evento-recorrente/rules.md`.
 
 ### Métricas (banco)
 - **EVT-90** Vendidos, faturamento, série diária e pagamentos somam o histórico do evento e os pedidos pagos do banco. _(data/vendas.ts)_
@@ -920,6 +953,20 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
   nesta sessão" e os assentos em filas de 12 ficam **comentados** em `components/desenho-do-mapa.tsx`,
   `components/mapa-por-sessao.tsx` e `data/setores-do-mapa.ts`, até o Victor fechar o desenho novo. Os assentos não
   se alcançam pelo teclado, só os setores; no celular, a pinça de dois dedos não aproxima (só os botões).
+- **Categoria principal.** O plano combinado era marcar "Principal" dentro da pílula; ficou numa linha embaixo, porque
+  um selo dentro da pílula a alarga e empurra as outras de linha (pulo, UI-VIS-008). Trocar se for preciso.
+- **Sazonais como categoria.** A coleção `categorias` do banco só ganha as três quando `SEED_VERSAO` subir (não subiu:
+  a branch é local); até lá o Criar evento lê do catálogo. Aparecem o ano todo, sem a janela de data das tags
+  sazonais. A leitura do banner (IA) recebe as 13 e pode escolher uma sazonal; escolhida assim, a tag não entra junto
+  (só no toque). O site novo e a página Categorias ainda não as mostram.
+- **Usar em todas as sessões.** Vale para as sessões que existem ao salvar; sessão criada depois nasce sem bloqueio. No
+  recorrente, o bloqueio vai também para os dias fechados.
+- **Compartilhar reservas** segue sem ir gravado no evento.
+- **Feedbacks da Design Weekly fora deste ajuste:** fechar um dia direto no calendário do recorrente (evento privado,
+  feriado), com o X no dia (Juliana e Wander); terminar a recorrência depois de N sessões ou nunca (Wander);
+  classificação diferente com acompanhante e o termo de autorização para menores em PDF (Juliana e Wander); mínimo de
+  caracteres na descrição (Victor, com a Fran); comodidades do local (acessível, estacionamento, praça de alimentação)
+  indo para o cadastro de local (Wander); feriados nacionais no calendário a partir da localização (Victor).
 
 ### De 20/12/2026 (EVT-222)
 

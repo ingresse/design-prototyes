@@ -26,6 +26,8 @@ export interface CategoriaDoMapa {
     tipo: TipoEvento;
     /** Palavras que, ditas no texto, sugerem a categoria quando o dropdown ainda está vazio. */
     termos?: string[];
+    /** Data do ano (Carnaval, Réveillon, Festa junina): também é tag, e tem cor própria na escolha. */
+    sazonal?: boolean;
 }
 
 /** As 10 categorias do mapa do Grupo. Ids sem colisão com as candidatas da versão anterior, que podem estar no banco. */
@@ -40,6 +42,13 @@ export const CATEGORIAS: CategoriaDoMapa[] = [
     { id: "humor", nome: "Stand-up", ordem: 8, tipo: "show", termos: ["stand-up", "stand up", "comédia", "humor", "comediante", "humorista"] },
     { id: "kids-e-familia", nome: "Kids e Família", ordem: 9, tipo: "show", termos: ["infantil", "criança", "kids", "família", "crianças"] },
     { id: "feiras-e-exposicoes", nome: "Feiras e Exposições", ordem: 10, tipo: "show", termos: ["feira", "exposição", "expo", "mostra", "convenção", "congresso"] },
+    // As três datas de destaque do ano também como categoria (21/12/2026, Design Weekly, Juliana: "o pessoal pediu
+    // para criar já a categoria de carnaval"; Wander: "a gente replica ela como categoria e deixa ela também
+    // considerando o que o público vai viver"). O id é o da tag da mesma data. Na coleção `categorias` só entram
+    // quando SEED_VERSAO subir; até lá o Criar evento lê daqui.
+    { id: "carnaval", nome: "Carnaval", ordem: 11, tipo: "show", sazonal: true, termos: ["carnaval", "bloco de carnaval", "folia", "abadá", "pré-carnaval", "trio elétrico"] },
+    { id: "reveillon", nome: "Réveillon", ordem: 12, tipo: "show", sazonal: true, termos: ["réveillon", "virada do ano", "passagem de ano", "ano novo"] },
+    { id: "festa-junina", nome: "Festa junina", ordem: 13, tipo: "show", sazonal: true, termos: ["festa junina", "arraiá", "são joão", "quadrilha", "arraial"] },
 ];
 
 /**

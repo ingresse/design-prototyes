@@ -107,7 +107,7 @@ export function ResumoDaRecorrencia({
                             <p key={linha}>{linha}</p>
                         ))}
                         <p>
-                            {textoDaDuracao(r.duracao)} {textoDasDatas(r)}
+                            {textoDaDuracao(r.duracao, r.intervalo)} {textoDasDatas(r)}
                         </p>
                         <p>
                             De {formatarDiaLongo(r.inicio)} a {formatarDiaLongo(r.fim)}.

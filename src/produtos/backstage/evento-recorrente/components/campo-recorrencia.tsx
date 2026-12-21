@@ -7,7 +7,7 @@ import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
 import { Toggle } from "@/components/base/toggle/toggle";
-import { useTransicao } from "@/components/foundations/transicao";
+import { Surgir, useTransicao } from "@/components/foundations/transicao";
 import { novoId, type DiaDaSemana, type HorarioDaRecorrencia, type Recorrencia } from "@/plataforma";
 import { cx } from "@/utils/cx";
 import { CampoData, SeletorDeHora } from "../../components/campos-de-data-e-hora";
@@ -57,6 +57,8 @@ export interface RegraNoFormulario {
     semana: SemanaDaAgenda;
     /** Minutos de cada sessão; 0 = o horário inteiro é uma sessão. */
     duracao: number;
+    /** Minutos entre uma sessão e a próxima, só com duração (21/12/2026). Sem valor, 0. */
+    intervalo?: number;
     datasEspeciais: DataEspecial[];
 }
 
@@ -69,13 +71,14 @@ export const REGRA_INICIAL: RegraNoFormulario = {
     periodoFim: "",
     semana: semanaCom(HORARIO_PADRAO),
     duracao: 0,
+    intervalo: 0,
     datasEspeciais: [],
 };
 
 const DATA = /^\d{4}-\d\d-\d\d$/;
 
 /** A regra como o motor e o banco leem: datas especiais sem data ficam de fora (a validação aponta). */
-export function regraDoFormulario(f: RegraNoFormulario): Pick<Recorrencia, "inicio" | "fim" | "semana" | "duracao" | "excecoes" | "duracoesDasExcecoes"> {
+export function regraDoFormulario(f: RegraNoFormulario): Pick<Recorrencia, "inicio" | "fim" | "semana" | "duracao" | "intervalo" | "excecoes" | "duracoesDasExcecoes"> {
     const validas = f.datasEspeciais.filter((x) => DATA.test(x.dia));
     const excecoes = Object.fromEntries(validas.map((x) => [x.dia, x.horarios]));
     // Só a data aberta com duração própria entra; a fechada não tem sessão.
@@ -85,6 +88,8 @@ export function regraDoFormulario(f: RegraNoFormulario): Pick<Recorrencia, "inic
         fim: f.periodoFim,
         semana: f.semana,
         ...(f.duracao ? { duracao: f.duracao } : {}),
+        // O intervalo só vale com duração: sem ela, cada horário já é uma sessão inteira.
+        ...(f.duracao && f.intervalo ? { intervalo: f.intervalo } : {}),
         ...(Object.keys(excecoes).length ? { excecoes } : {}),
         ...(Object.keys(duracoesDasExcecoes).length ? { duracoesDasExcecoes } : {}),
     };
@@ -109,6 +114,7 @@ export const formularioDaRegra = (r: RegraDaAgenda): RegraNoFormulario => ({
     periodoFim: r.fim,
     semana: semanaDaRegra(r),
     duracao: r.duracao ?? 0,
+    intervalo: r.intervalo ?? 0,
     datasEspeciais: Object.entries(r.excecoes ?? {})
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([dia, horarios]) => ({ id: `data_${dia}`, dia, horarios, ...(r.duracoesDasExcecoes?.[dia] !== undefined ? { duracao: r.duracoesDasExcecoes[dia] } : {}) })),
@@ -276,14 +282,19 @@ function AcoesDoDia({
             {/* Com mapa de lugar marcado, o mapa do dia toma o lugar de copiar (21/12/2026, pedido do Victor: "no lugar do
                 ícone de copiar para os dias em aberto, coloque o ícone de mapa para editar setores disponíveis no dia").
                 O dia com setor bloqueado fica com o botão marcado. */}
+            {/* Com um ponto no canto quando o dia tem bloqueio (21/12/2026, Design Weekly, Victor: "eu não tenho aviso que eu
+                editei aqui"). Antes, só o botão secundário marcava o dia. */}
             {aberto && onMapa ? (
-                <ButtonUtility
-                    size="sm"
-                    color={setoresBloqueados > 0 ? "secondary" : "tertiary"}
-                    icon={Map01}
-                    tooltip={setoresBloqueados > 0 ? `Setores e assentos ${nome}, com bloqueio` : `Setores e assentos ${nome}`}
-                    onClick={onMapa}
-                />
+                <span className="relative inline-flex">
+                    <ButtonUtility
+                        size="sm"
+                        color={setoresBloqueados > 0 ? "secondary" : "tertiary"}
+                        icon={Map01}
+                        tooltip={setoresBloqueados > 0 ? `Setores e assentos ${nome}, com bloqueio` : `Setores e assentos ${nome}`}
+                        onClick={onMapa}
+                    />
+                    {setoresBloqueados > 0 && <span aria-hidden="true" className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-fg-primary ring-[1.5px] ring-bg-primary" />}
+                </span>
             ) : (
                 aberto && onCopiar && <ButtonUtility size="sm" color="tertiary" icon={Copy01} tooltip="Copiar para os outros dias abertos" onClick={onCopiar} />
             )}
@@ -376,10 +387,29 @@ function SeletorDeDuracao({
     );
 }
 
-function CampoDuracao({ valor, onChange }: { valor: number; onChange: (minutos: number) => void }) {
+/** Os intervalos da lista: o tempo de limpar a sala ou trocar o público (21/12/2026). */
+const INTERVALOS = [0, 5, 10, 15, 20, 30];
+
+/**
+ * Com duração, o intervalo entre as sessões embaixo dela (21/12/2026, Design Weekly, Juliana: "às vezes ele tem alguns
+ * minutinhos ali para limpar a sala"). À parte da duração para a sessão não parecer mais longa do que é ("a pessoa vai
+ * achar que a sessão dura 1 hora e meia"). Era só a duração, com `({ valor, onChange })`.
+ */
+function CampoDuracao({ valor, onChange, intervalo, onIntervalo }: { valor: number; onChange: (minutos: number) => void; intervalo: number; onIntervalo: (minutos: number) => void }) {
     return (
         <Secao icone={Clock} titulo="Duração de cada sessão">
             <SeletorDeDuracao valor={valor} onChange={(m) => onChange(m ?? 0)} rotulo="Duração de cada sessão" />
+            <Surgir visivel={valor > 0}>
+                <Select
+                    label="Intervalo entre sessões"
+                    className="w-full sm:w-52"
+                    items={INTERVALOS.map((m) => ({ id: String(m), label: m ? formatarDuracao(m) : "Sem intervalo" }))}
+                    selectedKey={String(INTERVALOS.includes(intervalo) ? intervalo : 0)}
+                    onSelectionChange={(k) => onIntervalo(Number(k))}
+                >
+                    {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+                </Select>
+            </Surgir>
         </Secao>
     );
 }
@@ -525,7 +555,7 @@ export function CampoRecorrencia({
                         {linha}
                     </p>
                 ))}
-                <p className="text-sm text-secondary">{textoDaDuracao(regra.duracao)}</p>
+                <p className="text-sm text-secondary">{textoDaDuracao(regra.duracao, regra.intervalo)}</p>
                 {textoDasDatas(regra) && <p className="text-sm text-secondary">{textoDasDatas(regra)}</p>}
                 <p className="text-sm text-secondary">
                     De {formatarDiaLongo(regra.inicio)} a {formatarDiaLongo(regra.fim)}.
@@ -564,7 +594,7 @@ export function CampoRecorrencia({
             )}
 
             {/* Duração: corta cada horário em sessões (REC-11). O horário inteiro é o padrão de quem vende o dia. */}
-            <CampoDuracao valor={valor.duracao} onChange={(m) => set("duracao", m)} />
+            <CampoDuracao valor={valor.duracao} onChange={(m) => set("duracao", m)} intervalo={valor.intervalo ?? 0} onIntervalo={(m) => set("intervalo", m)} />
 
             {/* A semana: uma linha por dia, como a disponibilidade geral do Google Agenda (REC-10). */}
             {/* Como no Google Agenda: o dia, os horários e as ações numa linha só; fechado, "Fechado" e o +.
@@ -701,7 +731,7 @@ export function CampoRecorrencia({
                         {total.toLocaleString("pt-BR")} {total === 1 ? "sessão" : "sessões"}
                     </p>
                     <p className="text-sm text-secondary">
-                        De {formatarDiaLongo(regra.inicio)} a {formatarDiaLongo(regra.fim)}. {textoDaDuracao(regra.duracao)}
+                        De {formatarDiaLongo(regra.inicio)} a {formatarDiaLongo(regra.fim)}. {textoDaDuracao(regra.duracao, regra.intervalo)}
                     </p>
                     {erro?.campo === "limite" ? (
                         <p className="text-sm text-error-primary" data-erro="">
