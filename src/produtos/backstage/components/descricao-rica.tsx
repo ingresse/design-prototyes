@@ -101,6 +101,10 @@ const Barra = () => (
     </div>
 );
 
+/** O recuo do que está dentro da caixa enquanto o texto é reescrito (EVT-190): apagado e fora de foco. */
+const RECUO = "transition-[opacity,filter] duration-500 ease-out";
+const RECUADO = "opacity-30 blur-[4px]";
+
 interface DescricaoRicaProps {
     label: string;
     /** O rótulo só para leitor de tela: a linha da ficha já diz o que é (EVT-222). */
@@ -115,8 +119,9 @@ interface DescricaoRicaProps {
     hint?: string;
     className?: string;
     /**
-     * Enquanto o texto é reescrito (EVT-190): a caixa recua, apagada e fora de foco, e não recebe clique nem
-     * foco. O texto de antes continua ali, só deixa de disputar a leitura com o aviso que vai por cima.
+     * Enquanto o texto é reescrito (EVT-190): a barra e o texto recuam, apagados e fora de foco, o rodapé some, e a
+     * caixa não recebe clique nem foco. Até 20/12/2026 a caixa inteira recuava, borda junto; agora a borda fica nítida.
+     * O texto de antes continua ali, só deixa de disputar a leitura com o aviso que vai por cima.
      */
     ocupado?: boolean;
     /** O que fica por cima da caixa, dentro dela: o aviso do rascunho e o botão de refazer. */
@@ -169,7 +174,11 @@ export function DescricaoRica({ label, ocultarLabel = false, valor, onChange, pl
                 "min-h-40 resize-y rounded-none rounded-b-lg bg-transparent px-3.5 pt-2 pb-3 shadow-none ring-0 focus:ring-0",
                 // A altura do modelo, cheia ou vazia: na altura de sempre ele aparecia pela metade, com barra de
                 // rolagem numa caixa onde ainda não há o que rolar.
-                modelo && "min-h-70",
+                // E fixa, não mínima (20/12/2026, pedido do Victor: "mantenha a altura constante do campo, não fique
+                // variando quando entra no loading"): com `min-h-70` a caixa crescia com o texto até 400 px, e o texto
+                // aprimorado, de outro tamanho, a fazia pular (de 489 para 369 px). Texto maior rola por dentro; a alça
+                // ainda puxa até os 400 px. Era `modelo && "min-h-70"`.
+                modelo && "h-70 min-h-70",
                 // Só a área de texto tem teto, 400 px como no editor do Backstage local; passou disso, rola por dentro
                 // e a barra de formatação fica parada em cima. Puxar a alça também para nos 400 px.
                 "max-h-100 overflow-y-auto",
@@ -202,19 +211,23 @@ export function DescricaoRica({ label, ocultarLabel = false, valor, onChange, pl
                     // Devagar de propósito: a troca rápida passa despercebida. Um segundo é o tempo de notar o texto novo.
                     transition={{ duration: 1.1, ease: "easeOut" }}
                 >
-                    <div ref={caixaRef} className={cx("transition-[opacity,filter] duration-500 ease-out", ocupado && "opacity-30 blur-[4px]")}>
+                    {/* Quem recua é o que está dentro: a barra e o texto recuam, e o rodapé some. A moldura (a borda e o
+                        fundo) fica nítida (20/12/2026, pedido do Victor: "durante o aprimoramento, não esconda a borda"):
+                        a caixa continua ali, e o aviso por cima diz o que está acontecendo. Era a caixa inteira:
+                        `cx("transition-[opacity,filter] duration-500 ease-out", ocupado && "opacity-30 blur-[4px]")`. */}
+                    <div ref={caixaRef}>
                         <div
                             className={cx(
                                 "flex flex-col overflow-hidden rounded-lg bg-primary shadow-xs ring-1 ring-primary transition duration-100 ease-linear ring-inset focus-within:ring-2 focus-within:ring-brand",
                                 erro && "ring-error_subtle focus-within:ring-error",
                             )}
                         >
-                            <div className="border-b border-secondary px-2 py-1.5">
+                            <div className={cx("border-b border-secondary px-2 py-1.5", RECUO, ocupado && RECUADO)}>
                                 <Barra />
                             </div>
                             {/* O modelo é desenhado por baixo do texto, com o mesmo respiro da primeira linha:
                                 dica, e não conteúdo. Sem clique e fora do leitor de tela, como qualquer dica. */}
-                            <div className="relative">
+                            <div className={cx("relative", RECUO, ocupado && RECUADO)}>
                                 {modelo && (!valor.trim() || valor.trim() === "<p></p>") && (
                                     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 px-3.5 pt-2 pb-3">
                                         {modelo}
@@ -222,7 +235,16 @@ export function DescricaoRica({ label, ocultarLabel = false, valor, onChange, pl
                                 )}
                                 <TextEditor.Content />
                             </div>
-                            {rodape && <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-2.5 pb-2.5">{rodape}</div>}
+                            {/* O rodapé some enquanto o texto é reescrito (20/12/2026, pedido do Victor: "esconda o botão durante o
+                                loading"), mas guarda o lugar: a caixa não muda de altura no meio do aviso. */}
+                            {rodape && (
+                                <div
+                                    aria-hidden={ocupado || undefined}
+                                    className={cx("flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-2.5 pb-2.5", RECUO, ocupado && "opacity-0")}
+                                >
+                                    {rodape}
+                                </div>
+                            )}
                         </div>
                     </div>
                 </motion.div>

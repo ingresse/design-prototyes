@@ -2910,7 +2910,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                             Mais opções
                                                         </Button>
                                                     </div> */}
-                                                    <div id="campo-limite" data-erro={erros.limite ? "" : undefined} className="sm:max-w-sm">
+                                                    {/* Na largura toda do container (20/12/2026, pedido do Victor: "coloca o input em full width no container"). Era `sm:max-w-sm`, 384 px. */}
+                                                    <div id="campo-limite" data-erro={erros.limite ? "" : undefined}>
                                                         <InputGroup
                                                             label="Limite por usuário"
                                                             className="label:hidden"
@@ -2957,11 +2958,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             {comQuantidade(f.tipo) && (
                                                 <LinhaDaFicha solta icone={Ticket01} rotulo="Ingressos colocados à venda" id="rotulo-ingressos" grupo>
                                                     {/* "Colocados à venda", as palavras do Decreto 13.108 (pedido do Victor no mesmo dia). Era "Ingressos à venda". */}
-                                                    {/* Não ocupam a largura toda (20/12/2026, pergunta do Victor): são números de poucos dígitos, e
-                                                        o tamanho do campo diz o tamanho do que se espera nele. Mas dividem a coluna do limite, 384 px,
-                                                        em duas metades de 184: as bordas da direita se alinham, e no celular as duas cabem lado a
-                                                        lado. Era `flex flex-wrap items-start gap-4`, com `w-40` (160 px) em cada uma. */}
-                                                    <div className="grid grid-cols-2 items-start gap-4 sm:max-w-sm">
+                                                    {/* As duas metades da largura toda do container, como o limite em cima (20/12/2026, pedido do Victor: "coloca o input em full width no container").
+                                                        Por algumas horas do mesmo dia dividiram só a coluna do limite, 384 px (`sm:max-w-sm`), porque
+                                                        são números de poucos dígitos; antes disso, `flex flex-wrap items-start gap-4` com `w-40`
+                                                        (160 px) em cada uma. */}
+                                                    <div className="grid grid-cols-2 items-start gap-4">
                                                         <div id="campo-quantidade" data-erro={erros.quantidade ? "" : undefined} className="min-w-0">
                                                             <Input
                                                                 label="Total, com as meias"
