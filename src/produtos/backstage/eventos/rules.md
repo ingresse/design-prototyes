@@ -85,11 +85,50 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
   datas especiais"). Somem da ficha e do "Ver no calendário" a seção, o "Mudar este dia" e o tirar uma sessão, que
   criariam uma data especial que não aparece em lugar nenhum. Encurtar para 8 dias ou menos volta ao cronograma; desmarcar volta ao período, com as horas
   de antes. Só na criação: evento recorrente gravado continua recorrente na edição (REC-14).
-- **Descrição que não responde o essencial.** Ao criar, se a descrição tem menos de 280 caracteres ou não cita algum
+- ~~**Descrição que não responde o essencial.** Ao criar, se a descrição tem menos de 280 caracteres ou não cita algum
   item do núcleo do documento "Descrição eventos" (portões, término, forma de acesso, mesma carteira, menores, meia,
   proibidos, documento, contato; o endereço vem do Onde), uma confirmação lista até cinco do que falta, com "Completar a
   descrição" (volta ao campo) e "Criar assim mesmo". A conferência é por palavras (`data/descricao-essencial.ts`): é um
-  primeiro filtro, não julga o texto.
+  primeiro filtro, não julga o texto.~~ Saiu no mesmo dia: o núcleo virou o "Antes de ir" (EVT-223). A confirmação
+  continua no código, sem nada que a abra.
+
+### Antes de ir (21/12/2026, EVT-223)
+
+Pedido do Victor ("faça uma pesquisa, confronte alternativas e então desenhe") a partir da conversa com o Fran, no
+mesmo dia: "Se deixarmos o preenchimento opcional nas mãos do produtor, as informações necessárias nunca vão ser
+preenchidas"; "O importante é que ele tenha que passar por todos os campos. Mesmo que marque 'Não consta', ele precisa
+responder." Destino: o esboço do Fran "Página de evento Ingresse, descrição padronizada" (bloco "Antes de ir, tudo o
+que você precisa saber", com destaques no topo e itens por tema).
+
+- **Alternativas confrontadas.** (A) Mínimo de caracteres: sem estudo que mostre ganho de qualidade; tamanho não é
+  conteúdo. (B) Texto livre conferido por palavras, com aviso e "Criar assim mesmo" (o que havia): aviso que se fecha
+  com um clique é ignorado em até 70% das vezes (Google, "Alice in Warningland") e confirmação demais ensina a clicar
+  sem ler (NN/g). (C) Perguntas obrigatórias de resposta pronta, com escape (o Fran): nenhuma plataforma de eventos
+  pesquisada obriga (Eventbrite, DICE, Fever e Sympla deixam opcional); hospedagem obriga e mostra em destaque
+  (Airbnb, Booking). Resposta forçada sem escape aumenta abandono e resposta falsa (Décieux 2015, Sischka 2022); o
+  escape "não informar" reduz isso. Escolhida a C, com o escape, sem repetir o que o formulário já pergunta (campo
+  estruturado que contradiz o texto é o problema do Eventbrite e do DICE).
+- **Nove perguntas, uma por linha da ficha, depois de "Sobre o evento":** abertura dos portões (o campo de hora),
+  entrada permitida até (o fim do evento ou um horário), forma de acesso (QR Code no app, reconhecimento facial,
+  pulseira; sem escape, todo evento tem um jeito de entrar), entrada com acompanhante, documento na entrada, menores de
+  idade, meia-entrada, itens proibidos (marca vários) e canal oficial para dúvidas (Instagram, e-mail ou WhatsApp).
+  Toda pergunta, menos a forma de acesso, tem "Não informar" por último, que deixa o item fora da página. Opção que pede
+  mais (a hora, o perfil, o que doar, outros itens) abre o campo embaixo dela. _(data/antes-de-ir.ts,
+  components/antes-de-ir.tsx)_
+- **O que já é perguntado não se repete:** endereço (Onde), término previsto (Quando, só com um fim; com sessões fica
+  de fora) e faixa etária (Idade mínima) entram no bloco direto. A idade muda as opções dos menores: em Livre, "Só com
+  responsável" e "Sem restrição"; nas outras, "Não entram" e "Só com responsável". Uma resposta que deixa de valer volta
+  a faltar.
+- **Obrigatório na criação.** "Criar evento" sem todas as respostas mostra o erro em cada pergunta que falta, e a
+  pendência do rodapé diz "Faltam N respostas no Antes de ir", levando à primeira delas. "Não informar" conta como
+  resposta. Na edição, não trava o salvar: evento criado antes não tem as respostas.
+- **Contagem e prévia.** Ao lado do título, "Faltam N" (ou "Tudo respondido") e "Ver na página", que abre num
+  slideout o bloco como a página mostraria: os destaques (portões, entrada até, término, classificação, acesso) e os
+  itens por tema (Horários, Acesso e entrada, Público e meia-entrada, Regras do local, Políticas e contato), os itens
+  proibidos em etiquetas. Os destaques ficam no cinza do DS, não escuros como no esboço.
+- **Só show, festa e futebol.** Na corrida (esportivo), portões e itens proibidos são outra conversa.
+- **A dica da descrição perdeu "Regras de entrada"** (idade, documentos, o que não pode entrar): agora são perguntas, e
+  pedir de novo no texto abre espaço para o texto dizer uma coisa e a resposta outra. _(components/modelo-da-descricao.tsx)_
 
 ### Feedbacks da Design Weekly (21/12/2026, branch cadastro-sessoes-e-recorrencia)
 
@@ -945,6 +984,13 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Métricas:** tempo do menu até "Criar evento" concluído; erros de validação por campo; taxa de descarte (EVT-64).
 - **Eventos a instrumentar:** `evento_tipo_escolhido` (tipo), `evento_criacao_erro` (campos), `evento_criacao_descartada` (tipo, campos preenchidos), `evento_criado` (tipo, tem sessões extras, limites usados, avançadas alteradas).
 - **Validar com:** 3 a 5 produtores, um de cada tipo (clube de futebol, casa de shows, organizador de corrida), criando um evento real deles no protótipo.
+- **Antes de ir (EVT-223):** Observamos que 10% a 12% dos cerca de 600 mil chamados do SAC por ano são dúvidas sobre o
+  próprio evento (documento "Descrição eventos"). Acreditamos que perguntas obrigatórias de resposta pronta põem essas
+  respostas na página. Mediremos, por pergunta, a taxa de "Não informar" e, por evento, os chamados sobre horário,
+  acesso, idade e itens proibidos. Estaremos certos se esses chamados caírem nos eventos criados com o bloco e o
+  "Não informar" ficar baixo. Pergunta com "Não informar" alto está mal feita ou é opcional de verdade. Eventos:
+  `antes_de_ir_respondida` (pergunta, opção), `antes_de_ir_previa_aberta`, `evento_criacao_erro` com `antesDeIr`.
+  > LACUNA: chamados por tema hoje, por evento; o documento dá só o total.
 
 ## Depende de / afeta
 
@@ -952,6 +998,21 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Afeta:** site (só lista publicados, via `apareceNoSite`); link de compra `/e/<slug>` e seleção (`/comprar/:id`) só vendem em privado ou publicado (`vendeNoLink`); checkout e carteiras recebem pedidos só desses eventos. O evento em contexto escolhido aqui alimenta Ingressos, Informações do evento e o cartão do menu do evento.
 
 ## Em aberto
+
+### De 21/12/2026 (EVT-223, Antes de ir)
+
+- **Textos com peso legal sem revisão.** As frases de meia-entrada ("para quem tem direito por lei", sem a lista de
+  quem) e de menores ("só entram com pai, mãe ou responsável legal") são do design. Conferir com o jurídico (Lei
+  12.933/2013, ECA) antes de ir para produção; a lista do esboço do Fran (com professores da rede pública) varia por
+  estado.
+- **A página do evento não existe neste protótipo.** O bloco aparece só na prévia; o resumo na caixa de compra do
+  esboço do Fran também fica para quando houver página.
+- **Recomendados por tipo ficam de fora** (open bar, cashless, line-up com horários, saída e reentrada, guarda-volumes,
+  estacionamento, o que cada setor inclui): o documento os separa do núcleo. Próximo passo provável: atrás de um "+",
+  como os opcionais da ficha.
+- **Forma de acesso não lê o acesso facial** das configurações avançadas (`acessoFacialId`): as duas podem discordar.
+- **Evento já criado** fica sem as respostas até alguém editar; a edição não cobra.
+- **"Não consta" virou "Não informar"**: diz o que acontece (não vai para a página), em vez de afirmar um fato.
 
 ### De 21/12/2026 (branch cadastro-sessoes-e-recorrencia)
 

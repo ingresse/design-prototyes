@@ -192,6 +192,20 @@ export interface Vitrine {
 }
 
 /**
+ * Uma resposta do "Antes de ir" (EVT-223, 21/12/2026): o que quem vai ao evento mais pergunta, respondido em opções
+ * prontas na criação e mostrado num bloco da página do evento. `opcoes` traz o id escolhido (ou os ids, nas que marcam
+ * várias); `"nao-informar"` é a resposta de quem não quer informar, e não aparece na página. `detalhe` é o que a opção
+ * pede (a hora, o perfil, o texto).
+ */
+export interface RespostaAntesDeIr {
+    opcoes: string[];
+    detalhe?: string;
+}
+
+/** As respostas do "Antes de ir", pelo id da pergunta (`backstage/eventos/data/antes-de-ir.ts`). */
+export type AntesDeIr = Record<string, RespostaAntesDeIr>;
+
+/**
  * Tipo escolhido ao criar o evento. Muda os campos e o vocabulário (esportivo: inscrição, largada). O evento
  * recorrente não é tipo desde 14/12/2026: é um show ou festa com `recorrencia` (EVT-171). Eventos gravados antes
  * com `tipo: "recorrente"` são lidos como show (db/index.ts).
@@ -851,6 +865,8 @@ export interface Evento {
     partida?: Partida;
     avancado?: ConfiguracoesAvancadas;
     vitrine?: Vitrine;
+    /** O "Antes de ir" da página do evento (EVT-223). Ausente: evento criado antes dele. */
+    antesDeIr?: AntesDeIr;
     /** Marcos e anotações da Visão geral (EVT). Ausente: a tela deriva os iniciais dos dados do evento. */
     marcos?: MarcoDoEvento[];
     criadoEm: string;

@@ -30,6 +30,7 @@ import {
     MarkerPin02,
     MusicNote01,
     Plus,
+    Eye,
     SwitchHorizontal01,
     ShoppingCart01,
     Stars02,
@@ -57,7 +58,7 @@ import { TagCloseX } from "@/components/base/tags/base-components/tag-close-x";
 import { Popover } from "@/components/base/select/popover";
 import { Toggle } from "@/components/base/toggle/toggle";
 // import { Surgir, useTransicao } from "@/components/foundations/transicao";
-import { atualizarEvento, useColecao, useDoc, type CategoriaLimite, type ConfiguracoesAvancadas, type EntradaDoLocal, type Evento as EventoDoBanco, type Modalidade, type TipoEvento } from "@/plataforma";
+import { atualizarEvento, useColecao, useDoc, type AntesDeIr, type CategoriaLimite, type ConfiguracoesAvancadas, type EntradaDoLocal, type Evento as EventoDoBanco, type Modalidade, type TipoEvento } from "@/plataforma";
 import { categoriaDoEvento, doMapa, registrarCriacao, TAG_POR_ID, TAGS, tagsValidas } from "@/plataforma/categorias";
 import { cx } from "@/utils/cx";
 import { BackstageLayout, prepararGuiaDoEventoNovo } from "../../components/Backstage";
@@ -88,6 +89,8 @@ import { ModeloDaDescricao } from "../components/modelo-da-descricao";
 import { CampoBanner, exportarRecorte, FORMATOS_DE_IMAGEM, MAXIMO_DA_FOTO_MB, MAXIMO_NA_GALERIA, SAIDA_DA_GALERIA, TIPOS_DE_IMAGEM, useBannerNaColuna, type BannerDoEvento, type ImagemDoBanner, type Recorte } from "../components/campo-banner";
 import { CampoDoMapa } from "../components/campo-do-mapa";
 import { faltasDaDescricao } from "../data/descricao-essencial";
+import { PERGUNTAS_ANTES_DE_IR, faltamResponder } from "../data/antes-de-ir";
+import { PreviaAntesDeIr, RespostaDaPergunta, type DerivadosDoBloco } from "../components/antes-de-ir";
 import { EditorDeSetores, EditorDoDia, MapaPorSessao } from "../components/mapa-por-sessao";
 import { SeletorDeMapas } from "../components/seletor-de-mapas";
 import { CampoSefaz, localEmSalvador } from "../components/campo-sefaz";
@@ -193,6 +196,8 @@ interface Formulario extends RegraNoFormulario {
     moeda: string;
     idadeMinima: string;
     descricao: string;
+    /** As respostas do "Antes de ir" (EVT-223), pelo id da pergunta. */
+    antesDeIr: AntesDeIr;
     /** Ingressos colocados à venda e meias (Decreto 13.108), como digitados. Só show ou festa (EVT-173). */
     quantidadeTotal: string;
     quantidadeMeias: string;
@@ -247,6 +252,7 @@ const INICIAL: Omit<Formulario, "tipo"> = {
     moeda: "BRL",
     idadeMinima: "0",
     descricao: "",
+    antesDeIr: {},
     quantidadeTotal: "",
     quantidadeMeias: "",
     limitePorUsuario: "",
@@ -293,7 +299,7 @@ const hojeLocal = () => {
 
 
 type Erros = Partial<
-    Record<"mandante" | "visitante" | "campeonato" | "programa" | "modalidade" | "categoria" | "nome" | "local" | "inicio" | "fim" | "descricao" | "quantidade" | "meias" | "limite" | "video" | "instagram" | "sessoes" | "mapa" | "recorrencia" | "tipoDeEvento", string>
+    Record<"mandante" | "visitante" | "campeonato" | "programa" | "modalidade" | "categoria" | "nome" | "local" | "inicio" | "fim" | "descricao" | "quantidade" | "meias" | "limite" | "video" | "instagram" | "sessoes" | "mapa" | "recorrencia" | "tipoDeEvento" | "antesDeIr", string>
 >;
 
 /**
@@ -382,6 +388,9 @@ const fimDaSessao = (s: SessaoExtra) => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}T${s.fim}`;
 };
 
+/** O "Antes de ir" é de show, festa e futebol: na corrida, portões e itens proibidos são outra conversa (EVT-223). */
+const comAntesDeIr = (tipo: TipoEvento) => tipo !== "esportivo";
+
 /**
  * Validação da criação e da edição (EVT-60, EVT-61). Na edição, data e hora no passado só contam se a pessoa
  * mexeu nelas: evento antigo não fica refém da própria data (CEV-16).
@@ -403,6 +412,12 @@ function validar(f: Formulario, inicial?: Formulario): Erros {
     // o salvar sem ter onde corrigir. Era sem a condição `!FICHA_CONTINUA`.
     if (!FICHA_CONTINUA && f.instagram.trim() && !lerInstagram(f.instagram)) e.instagram = "Use o @ do perfil ou o link do Instagram.";
     if (!paragrafosDoHtml(f.descricao).length) e.descricao = "Conte o que vai acontecer no evento.";
+    // O "Antes de ir" pede todas as respostas na criação (EVT-223, Fran: "ele tenha que passar por todos os campos"); o
+    // "Não informar" conta como resposta. Na edição não trava o salvar: evento antigo não tem as respostas.
+    if (!inicial && comAntesDeIr(f.tipo)) {
+        const faltam = faltamResponder(f.antesDeIr, { idadeMinima: f.idadeMinima }).length;
+        if (faltam) e.antesDeIr = faltam === 1 ? "Falta 1 resposta no Antes de ir." : `Faltam ${faltam} respostas no Antes de ir.`;
+    }
     if (f.mapaTipo === "assentos" && !f.mapaId) e.mapa = "Escolha o mapa de assentos ou envie uma imagem.";
     // Decreto 13.108 (EVT-173): quantos foram colocados à venda e quantos são meia; meias não passam do total.
     if (comQuantidade(f.tipo)) {
@@ -711,6 +726,7 @@ function formularioDoEvento(e: EventoDoBanco): Formulario {
         sessoesExtras: varias ? sessoes.map((s, i) => ({ id: i + 1, valor: s.inicio.slice(0, 16), fim: s.fim?.slice(11, 16) ?? "" })) : [],
         moeda: e.moeda ?? "BRL",
         idadeMinima: String(e.idadeMinima ?? 0),
+        antesDeIr: e.antesDeIr ?? {},
         descricao: e.vitrine?.descricaoHtml ?? (e.vitrine?.descricao ?? []).map((p) => `<p>${escaparHtml(p)}</p>`).join(""),
         banner: e.capa ? { nome: "Capa atual", url: e.capa } : null,
         recorteBanner: e.capa ? RECORTE_INTEIRO : null,
@@ -804,6 +820,7 @@ async function salvarEdicao({
                 : undefined,
         avancado: f.avancado,
         vitrine: { ...evento.vitrine, descricao: paragrafosDoHtml(f.descricao), descricaoHtml: f.descricao },
+        antesDeIr: comAntesDeIr(f.tipo) ? f.antesDeIr : evento.antesDeIr,
     });
 }
 
@@ -848,6 +865,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const [confirmarSalvar, setConfirmarSalvar] = useState(false);
     // Descrição curta ou sem o essencial pede confirmação antes de criar (21/12/2026, pedido do Victor).
     const [confirmarDescricao, setConfirmarDescricao] = useState(false);
+    // A prévia do "Antes de ir" como a página do evento mostraria (EVT-223).
+    const [verAntesDeIr, setVerAntesDeIr] = useState(false);
     // Mapa de assentos por sessão (21/12/2026, pedido do Victor): o mesmo em todas, de saída, e os setores bloqueados de cada uma.
     const [mesmoMapa, setMesmoMapa] = useState(true);
     const [bloqueiosDoMapa, setBloqueiosDoMapa] = useState<Record<string, string[]>>({});
@@ -1341,7 +1360,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const ORDEM: (keyof Erros)[] = [
         "nome", "mandante", "visitante", "campeonato", "modalidade", "local", "tipoDeEvento",
         "inicio", "fim", "sessoes", "recorrencia",
-        "categoria", "descricao", "instagram", "quantidade", "meias", "limite", "mapa",
+        "categoria", "descricao", "instagram", "antesDeIr", "quantidade", "meias", "limite", "mapa",
     ];
     const campoPendente = ORDEM.find((k) => pendencias[k]);
     const proximaPendencia = campoPendente
@@ -1364,6 +1383,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             local: "campo-local",
             descricao: "campo-sobre",
             instagram: "campo-instagram",
+            antesDeIr: "campo-antes-de-ir",
             // As sessões abriam a segunda parte desde EVT-215; desde 20/12/2026 ficam embaixo do Início e do Fim.
             sessoes: "campo-sessoes",
             recorrencia: "campo-quando",
@@ -1383,7 +1403,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 return q;
             }, { replace: true });
         }
-        const el = alvo[campo] ? document.getElementById(alvo[campo]!) : null;
+        // No "Antes de ir", vai para a primeira pergunta sem resposta, não para o começo da seção.
+        const primeiraSemResposta = campo === "antesDeIr" ? faltamResponder(f.antesDeIr, { idadeMinima: f.idadeMinima })[0] : undefined;
+        const el = primeiraSemResposta ? document.getElementById(`pergunta-${primeiraSemResposta.id}`) : alvo[campo] ? document.getElementById(alvo[campo]!) : null;
         el?.scrollIntoView({ behavior: "smooth", block: "center" });
         (el?.matches("input, textarea, button") ? el : el?.querySelector<HTMLElement>("input, textarea, button"))?.focus({ preventScroll: true });
     };
@@ -1763,15 +1785,19 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             setConfirmarSalvar(true);
             return;
         }
-        // Na criação, descrição curta ou que não responde o essencial para quem vai ao evento pede confirmação: dá para
+        // Na criação, descrição curta ou que não responde o essencial para quem vai ao evento pedia confirmação: dá para
         // voltar e completar ou criar assim mesmo (21/12/2026, pedido do Victor, com o documento "Descrição eventos").
-        if (!evento && !descricaoConfirmada) {
-            const { curta, faltando } = faltasDaDescricao(descricaoEmTexto);
-            if (curta || faltando.length > 0) {
-                setConfirmarDescricao(true);
-                return;
-            }
-        }
+        // Saiu no mesmo dia, com o "Antes de ir" (EVT-223): o essencial virou perguntas obrigatórias, e o aviso com
+        // "Criar assim mesmo" se fecha com um clique (o Fran: "se deixarmos livre, ele não vai preencher"; no Chrome,
+        // 70% passam por aviso de um clique, Google, "Alice in Warningland"). Era:
+        // if (!evento && !descricaoConfirmada) {
+        //     const { curta, faltando } = faltasDaDescricao(descricaoEmTexto);
+        //     if (curta || faltando.length > 0) {
+        //         setConfirmarDescricao(true);
+        //         return;
+        //     }
+        // }
+        void descricaoConfirmada;
         setConfirmarDescricao(false);
         setConfirmarSalvar(false);
         setCriando(true);
@@ -1863,6 +1889,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         : undefined,
                 avancado: f.avancado,
                 ...(f.descricao ? { vitrine: { descricao: paragrafosDoHtml(f.descricao), descricaoHtml: f.descricao } } : {}),
+                antesDeIr: comAntesDeIr(f.tipo) ? f.antesDeIr : undefined,
             },
         });
         // A criação fica guardada (texto, banner, vetor) para recalibrar as tags com eventos reais.
@@ -2022,6 +2049,15 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const mapaAberto = abertos.mapa || !!f.mapaImagem || !!f.mapaId || !!erros.mapa;
     // Esportivo não tem limite nem quantidade: fica sem a Venda.
     const temVenda = comLimite(f.tipo) || comQuantidade(f.tipo);
+    // O "Antes de ir" (EVT-223): a idade muda as opções dos menores; endereço, término e faixa etária vêm do que já foi
+    // preenchido e só aparecem na prévia, sem pergunta repetida (o selo e o texto se contradizendo, como no Eventbrite).
+    const ctxAntesDeIr = { idadeMinima: f.idadeMinima };
+    const faltamAntesDeIr = faltamResponder(f.antesDeIr, ctxAntesDeIr).length;
+    const derivadosDoBloco: DerivadosDoBloco = {
+        endereco: f.local ? [f.local.apelido?.trim() || f.local.nome, f.local.cidade].filter(Boolean).join(", ") : undefined,
+        termino: !emSessoes(f) && !ehRecorrente(f) && f.fim ? fimEfetivo(f.inicio, f.fim).slice(11, 16) || undefined : undefined,
+        classificacao: IDADES.find((i) => i.id === f.idadeMinima)?.label ?? "Livre",
+    };
     const abrir = (qual: keyof typeof abertos, foco: string) => {
         setAbertos((a) => ({ ...a, [qual]: true }));
         // O foco vai para o campo que abriu, e não se perde com o botão que sumiu.
@@ -3153,6 +3189,45 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     </div>
                                 </Secao>
 
+                                {/* O "Antes de ir" (EVT-223, 21/12/2026, pedido do Victor a partir da proposta do Fran): o núcleo do
+                                    documento "Descrição eventos" em perguntas de resposta pronta, uma por linha da ficha, todas
+                                    obrigatórias na criação, com o "Não informar" de escape. As respostas montam o bloco da página do
+                                    evento (o esboço do Fran), que o "Ver na página" mostra. */}
+                                {comAntesDeIr(f.tipo) && (
+                                    <Secao
+                                        titulo="Antes de ir"
+                                        descricao="Vai para a página do evento. O que você não informar fica de fora."
+                                        cartao={false}
+                                        container
+                                        acao={
+                                            <div className="flex items-center gap-4">
+                                                <span className="text-sm text-tertiary tabular-nums" aria-live="polite">
+                                                    {faltamAntesDeIr ? `Faltam ${faltamAntesDeIr}` : "Tudo respondido"}
+                                                </span>
+                                                <Button size="sm" color="link-gray" iconLeading={Eye} onClick={() => setVerAntesDeIr(true)}>
+                                                    Ver na página
+                                                </Button>
+                                            </div>
+                                        }
+                                    >
+                                        <div id="campo-antes-de-ir" className="flex flex-col gap-8" data-erro={erros.antesDeIr ? "" : undefined}>
+                                            {PERGUNTAS_ANTES_DE_IR.map((p) => (
+                                                <div key={p.id} id={`pergunta-${p.id}`}>
+                                                    <LinhaDaFicha solta rotulo={p.rotulo} id={`rotulo-${p.id}`}>
+                                                        <RespostaDaPergunta
+                                                            pergunta={p}
+                                                            resposta={f.antesDeIr?.[p.id]}
+                                                            ctx={ctxAntesDeIr}
+                                                            mostrarErro={!!erros.antesDeIr}
+                                                            onChange={(r) => setF((a) => ({ ...a, antesDeIr: { ...a.antesDeIr, [p.id]: r } }))}
+                                                        />
+                                                    </LinhaDaFicha>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </Secao>
+                                )}
+
                                 {/* Venda: o limite em cima e as quantidades do Decreto 13.108 depois, como decidido com a Viviane
                                     (EVT-199). A moeda foi para as configurações avançadas: vem em real e quase nunca muda. */}
                                 {temVenda && (
@@ -3713,6 +3788,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     </Dialog>
                 </Modal>
             </ModalOverlay>
+            <PreviaAntesDeIr aberto={verAntesDeIr} onFechar={() => setVerAntesDeIr(false)} respostas={f.antesDeIr} ctx={ctxAntesDeIr} derivados={derivadosDoBloco} />
             {confirmacaoDoMapa}
         </BackstageLayout>
     );
@@ -3994,10 +4070,13 @@ const Secao = ({
     cartao = true,
     container = false,
     classeDoCartao,
+    acao,
     children,
 }: {
     titulo: string;
     descricao?: string;
+    /** À direita do título (o "Ver na página" e a contagem do Antes de ir, EVT-223). */
+    acao?: ReactNode;
     cartao?: boolean;
     /** A seção inteira, com o título, no container da ficha (`CONTAINER_DA_FICHA`, 20/12/2026). */
     container?: boolean;
@@ -4007,9 +4086,12 @@ const Secao = ({
 }) => (
     // No container, 20 px entre o título e a primeira linha. Era sempre `flex flex-col gap-3`.
     <section className={cx("flex flex-col", container ? cx("gap-5", CONTAINER_DA_FICHA) : "gap-3")}>
-        <div className="flex flex-col gap-0.5">
-            <h2 className="text-lg font-semibold text-primary">{titulo}</h2>
-            {descricao && <p className="max-w-[65ch] text-sm text-tertiary">{descricao}</p>}
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            <div className="flex flex-col gap-0.5">
+                <h2 className="text-lg font-semibold text-primary">{titulo}</h2>
+                {descricao && <p className="max-w-[65ch] text-sm text-tertiary">{descricao}</p>}
+            </div>
+            {acao}
         </div>
         <div className={cx("flex flex-col", cartao ? "gap-5 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6" : "gap-4", classeDoCartao)}>{children}</div>
     </section>

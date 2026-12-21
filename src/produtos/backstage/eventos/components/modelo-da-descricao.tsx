@@ -22,7 +22,9 @@ import type { TipoEvento } from "@/plataforma";
  */
 const SECOES: { titulo: string; dica: string; soEntretenimento?: boolean }[] = [
     { titulo: "Line-up", dica: "Liste as atrações, por horário ou em ordem alfabética.", soEntretenimento: true },
-    { titulo: "Regras de entrada", dica: "Idade mínima, documentos aceitos e o que não pode entrar." },
+    // Saiu em 21/12/2026 com o "Antes de ir" (EVT-223): idade, documento e itens proibidos viraram perguntas próprias,
+    // e pedir de novo no texto abre espaço para o texto dizer uma coisa e a resposta outra. Era:
+    // { titulo: "Regras de entrada", dica: "Idade mínima, documentos aceitos e o que não pode entrar." },
     { titulo: "Área VIP", dica: "O que o ingresso VIP dá, e o que ele não dá.", soEntretenimento: true },
     { titulo: "Reembolso", dica: "Até quando dá para pedir e como o dinheiro volta." },
 ];
