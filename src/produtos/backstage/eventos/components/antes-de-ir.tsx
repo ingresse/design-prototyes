@@ -10,12 +10,15 @@ import {
     type ItemDaPagina,
     type PerguntaAntesDeIr,
     type TemaAntesDeIr,
+    DO_CAMPO,
     NAO_INFORMAR,
     TEMAS,
+    contatoReconhecido,
     detalheValido,
     itensDaPagina,
     opcaoComDetalhe,
     respondida,
+    rotuloDaPergunta,
 } from "../data/antes-de-ir";
 import { PilulasDeEscolha, PilulasDeVarias } from "./escolhas-da-ficha";
 import { Surgir } from "./movimento";
@@ -30,11 +33,12 @@ const ESCAPE = { id: NAO_INFORMAR, label: "Não informar" };
 
 const ERRO_DO_DETALHE: Record<DetalheDaOpcao, string> = {
     hora: "Use o formato 00:00.",
-    email: "Use um e-mail válido.",
-    whatsapp: "Use o DDD e o número.",
-    instagram: "Use o @ do perfil.",
+    // Até 21/12/2026, um por tipo: "Use um e-mail válido.", "Use o DDD e o número.", "Use o @ do perfil.".
+    contato: "Use o @ do perfil, um e-mail ou o WhatsApp com DDD.",
     texto: "Escreva o que é.",
 };
+
+const FALTA_NO_CAMPO = { hora: "Informe o horário", contato: "Informe um contato" } as const;
 
 export function RespostaDaPergunta({
     pergunta: p,
@@ -50,6 +54,7 @@ export function RespostaDaPergunta({
     mostrarErro: boolean;
 }) {
     const opcoes = p.opcoes(ctx);
+    const rotulo = rotuloDaPergunta(p, ctx);
     const marcadas = resposta?.opcoes ?? [];
     const comDetalhe = opcaoComDetalhe(p, resposta, ctx);
     const ok = respondida(p, resposta, ctx);
@@ -57,32 +62,90 @@ export function RespostaDaPergunta({
     const semEscolha = mostrarErro && !ok && !marcadas.some((id) => id === NAO_INFORMAR || opcoes.some((o) => o.id === id));
     const detalheErrado = mostrarErro && !ok && !semEscolha && !!comDetalhe?.detalhe;
 
-    if (p.soHora) {
-        const naoInformar = marcadas.includes(NAO_INFORMAR);
+    // A resposta é o campo; as opções (o "O fim" do limite) e o "Não informar" ficam ao lado. Escrever responde, tocar numa
+    // pílula limpa o campo (21/12/2026, no lugar da pílula "Um horário" que abria o campo embaixo).
+    if (p.campo) {
+        const tipo = p.campo;
+        const doCampo = marcadas[0] === DO_CAMPO;
+        const valor = doCampo ? (resposta?.detalhe ?? "") : "";
+        const responder = (v: string) => onChange(v.trim() ? { opcoes: [DO_CAMPO], detalhe: v } : { opcoes: [] });
+        const campoErrado = mostrarErro && doCampo && !ok;
+        const reconhecido = tipo === "contato" && doCampo ? contatoReconhecido(valor) : null;
         return (
             <div className="flex flex-col gap-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                    <SeletorDeHora
-                        label={p.rotulo}
-                        rotuloOculto
-                        valor={naoInformar ? "" : (resposta?.detalhe ?? "")}
-                        onChange={(v) => onChange(v ? { opcoes: ["horario"], detalhe: v } : { opcoes: [] })}
-                        isInvalid={semEscolha || (mostrarErro && !naoInformar && !!resposta?.detalhe && !detalheValido("hora", resposta.detalhe))}
-                        className="w-32"
+                <div className="flex flex-wrap items-start gap-2">
+                    {tipo === "hora" ? (
+                        <SeletorDeHora
+                            label={rotulo}
+                            rotuloOculto
+                            valor={valor}
+                            onChange={responder}
+                            perto={p.perto?.(ctx)}
+                            isInvalid={semEscolha || campoErrado}
+                            className="w-32"
+                        />
+                    ) : (
+                        <div className="w-full sm:w-64">
+                            <Input
+                                aria-label={rotulo}
+                                placeholder="@perfil, e-mail ou WhatsApp"
+                                value={valor}
+                                onChange={responder}
+                                isInvalid={semEscolha || campoErrado}
+                            />
+                        </div>
+                    )}
+                    <PilulasDeEscolha
+                        rotulo={`${rotulo}: outras respostas`}
+                        opcoes={[...opcoes, ESCAPE]}
+                        valor={doCampo ? "" : (marcadas[0] ?? "")}
+                        onChange={(id) => onChange({ opcoes: [id] })}
+                        isInvalid={semEscolha}
                     />
-                    <PilulasDeEscolha rotulo={`${p.rotulo}: não informar`} opcoes={[ESCAPE]} valor={naoInformar ? NAO_INFORMAR : ""} onChange={() => onChange({ opcoes: [NAO_INFORMAR] })} isInvalid={semEscolha} />
                 </div>
-                {semEscolha && <p className="text-sm text-error-primary">Informe o horário ou escolha não informar.</p>}
+                {semEscolha ? (
+                    <p className="text-sm text-error-primary">
+                        {FALTA_NO_CAMPO[tipo]}
+                        {opcoes.length ? " ou escolha uma opção." : " ou escolha não informar."}
+                    </p>
+                ) : campoErrado ? (
+                    <p className="text-sm text-error-primary">{ERRO_DO_DETALHE[tipo]}</p>
+                ) : reconhecido ? (
+                    <p className="text-sm text-tertiary">{reconhecido}</p>
+                ) : null}
             </div>
         );
     }
 
-    const comEscape = p.semEscape ? opcoes : [...opcoes, ESCAPE];
+    /* Até 21/12/2026: a hora dos portões (`soHora`), com o "Não informar" ao lado. Virou o caso geral do `campo`.
+     *     if (p.soHora) {
+     *         const naoInformar = marcadas.includes(NAO_INFORMAR);
+     *         return (
+     *             <div className="flex flex-col gap-1.5">
+     *                 <div className="flex flex-wrap items-center gap-2">
+     *                     <SeletorDeHora
+     *                         label={p.rotulo}
+     *                         rotuloOculto
+     *                         valor={naoInformar ? "" : (resposta?.detalhe ?? "")}
+     *                         onChange={(v) => onChange(v ? { opcoes: ["horario"], detalhe: v } : { opcoes: [] })}
+     *                         isInvalid={semEscolha || (mostrarErro && !naoInformar && !!resposta?.detalhe && !detalheValido("hora", resposta.detalhe))}
+     *                         className="w-32"
+     *                     />
+     *                     <PilulasDeEscolha rotulo={`${p.rotulo}: não informar`} opcoes={[ESCAPE]} valor={naoInformar ? NAO_INFORMAR : ""} onChange={() => onChange({ opcoes: [NAO_INFORMAR] })} isInvalid={semEscolha} />
+     *                 </div>
+     *                 {semEscolha && <p className="text-sm text-error-primary">Informe o horário ou escolha não informar.</p>}
+     *             </div>
+     *         );
+     *     }
+     */
+
+    // Até 21/12/2026 a forma de acesso não tinha o "Não informar" (`semEscape`); ela saiu, e toda pergunta tem.
+    const comEscape = [...opcoes, ESCAPE];
     return (
         <div className="flex flex-col gap-3">
             {p.varias ? (
                 <PilulasDeVarias
-                    rotulo={p.rotulo}
+                    rotulo={rotulo}
                     opcoes={comEscape}
                     valor={marcadas}
                     maximo={comEscape.length}
@@ -97,7 +160,7 @@ export function RespostaDaPergunta({
                 />
             ) : (
                 <PilulasDeEscolha
-                    rotulo={p.rotulo}
+                    rotulo={rotulo}
                     opcoes={comEscape}
                     valor={marcadas[0] ?? ""}
                     // Trocar de opção zera o detalhe: a hora de uma não vira o perfil de outra.
@@ -105,7 +168,7 @@ export function RespostaDaPergunta({
                     isInvalid={semEscolha}
                 />
             )}
-            {semEscolha && <p className="text-sm text-error-primary">{p.semEscape ? "Escolha uma opção." : "Escolha uma opção ou não informar."}</p>}
+            {semEscolha && <p className="text-sm text-error-primary">Escolha uma opção ou não informar.</p>}
             <Surgir visivel={!!comDetalhe}>
                 {comDetalhe?.detalhe === "hora" ? (
                     // O rótulo só para o leitor de tela: a linha já diz de que hora se trata ("Entrada permitida até").
@@ -123,7 +186,8 @@ export function RespostaDaPergunta({
                         <Input
                             label={comDetalhe.rotuloDoDetalhe ?? comDetalhe.label}
                             placeholder={comDetalhe.placeholder}
-                            type={comDetalhe.detalhe === "email" ? "email" : comDetalhe.detalhe === "whatsapp" ? "tel" : "text"}
+                            // Até 21/12/2026 o contato vinha por aqui, com "email" e "tel"; só sobrou o texto ("Outros" dos proibidos).
+                            type="text"
                             value={resposta?.detalhe ?? ""}
                             onChange={(v) => onChange({ opcoes: marcadas, detalhe: v })}
                             isInvalid={detalheErrado}
@@ -144,13 +208,15 @@ export interface DerivadosDoBloco {
     /** `HH:mm`, só quando o evento tem um fim só (sem sessões). */
     termino?: string;
     classificacao: string;
+    /** Tem meia-entrada à venda: a lei vale para todo evento, e a Venda diz quantas (21/12/2026, no lugar da pergunta). */
+    meia?: boolean;
 }
 
 const ORDEM_DOS_TEMAS: TemaAntesDeIr[] = ["horarios", "acesso", "publico", "regras", "contato"];
 
 /**
  * O "Antes de ir" como a página do evento mostraria, no desenho do esboço do Fran: os destaques no topo (portões,
- * entrada até, término, classificação e acesso) e, embaixo, os itens por tema. Só o que foi respondido; o "Não
+ * entrada até, término e classificação; o acesso saiu em 21/12/2026) e, embaixo, os itens por tema. Só o que foi respondido; o "Não
  * informar" fica de fora. O endereço, o término e a faixa etária vêm do Onde, do Quando e da Idade mínima.
  */
 export function BlocoAntesDeIr({ respostas, ctx, derivados }: { respostas: AntesDeIr; ctx: ContextoAntesDeIr; derivados: DerivadosDoBloco }) {
@@ -161,7 +227,7 @@ export function BlocoAntesDeIr({ respostas, ctx, derivados }: { respostas: Antes
         { titulo: "Entrada permitida até", valor: doId("limite")?.destaque },
         { titulo: "Término previsto", valor: derivados.termino },
         { titulo: "Classificação", valor: derivados.classificacao },
-        { titulo: "Acesso", valor: doId("acesso")?.destaque },
+        // Saiu em 21/12/2026 com a pergunta (a forma de acesso vem do ingresso): { titulo: "Acesso", valor: doId("acesso")?.destaque },
     ].filter((d): d is { titulo: string; valor: string } => !!d.valor);
 
     const derivadosPorTema: Partial<Record<TemaAntesDeIr, { antes?: ItemDaPagina[]; depois?: ItemDaPagina[] }>> = {
@@ -172,10 +238,28 @@ export function BlocoAntesDeIr({ respostas, ctx, derivados }: { respostas: Antes
                 {
                     id: "faixa",
                     titulo: "Faixa etária",
-                    frase: ctx.idadeMinima === "0" ? "Livre para todas as idades." : `Proibido para menores de ${ctx.idadeMinima} anos.`,
+                    // Até 21/12/2026: "Proibido para menores de X anos." em toda idade, que contradizia quem deixa entrar
+                    // com responsável. Abaixo de 18 a classificação recomenda; em 18 proíbe (Portaria MJSP 502/2021).
+                    // Em Livre, o ECA (art. 75): menor de 10 só entra acompanhado.
+                    frase:
+                        ctx.idadeMinima === "0"
+                            ? "Livre para todas as idades. Menores de 10 anos só entram com pai, mãe ou responsável legal."
+                            : ctx.idadeMinima === "18"
+                              ? "Proibido para menores de 18 anos."
+                              : `Não recomendado para menores de ${ctx.idadeMinima} anos.`,
                     tema: "publico",
                 },
             ],
+            depois: derivados.meia
+                ? [
+                      {
+                          id: "meia",
+                          titulo: "Meia-entrada",
+                          frase: "Para quem tem direito por lei. Apresente o comprovante original junto com um documento com foto.",
+                          tema: "publico",
+                      },
+                  ]
+                : [],
         },
     };
     const temas = ORDEM_DOS_TEMAS.map((t) => ({

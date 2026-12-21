@@ -10,12 +10,27 @@ import type { AntesDeIr, RespostaAntesDeIr } from "@/plataforma";
  *
  * Fica de fora o que o formulário já pergunta: o endereço (Onde), o término (Quando) e a faixa etária (Idade mínima).
  * Eles entram no bloco direto do que foi preenchido.
+ *
+ * Mais curto no mesmo dia (pedido do Victor: "Ficou ruim, parece muito longo de preencher"; "Formato de acesso vem no
+ * ingresso, não precisa responder aqui"). De nove perguntas para cinco, seis quando a idade mínima é de 10 a 16:
+ * - Saem a forma de acesso e a entrada com acompanhante: as duas dependem do jeito de entrar, que vem do ingresso.
+ * - Sai a meia-entrada: a lei vale para todo evento (Lei 12.933/2013) e a Venda já diz quantas meias há; o item vai
+ *   para a página sozinho. O ingresso solidário é um tipo de ingresso, não uma resposta daqui.
+ * - Os menores só aparecem de 10 a 16, onde o produtor decide: abaixo da classificação, entram com responsável ou não
+ *   entram (Portaria MJSP 502/2021). Em Livre e em 18 a lei já responde, e a página diz isso na faixa etária.
+ * - O canal para dúvidas é um campo só, que reconhece o @, o e-mail ou o WhatsApp, em vez de escolher o tipo e depois
+ *   digitar.
+ * - A abertura e o limite de entrada são campos de hora em par, como início e fim; a lista abre perto do início.
  */
 
 export const NAO_INFORMAR = "nao-informar";
 
 /** O que uma opção pede para completar a resposta. */
-export type DetalheDaOpcao = "hora" | "instagram" | "email" | "whatsapp" | "texto";
+// Até 21/12/2026 o contato era escolhido antes ("instagram" | "email" | "whatsapp"); virou um campo só, o "contato".
+export type DetalheDaOpcao = "hora" | "contato" | "texto";
+
+/** A resposta que veio do campo principal da pergunta (a hora digitada, o contato), e não de uma pílula. */
+export const DO_CAMPO = "campo";
 
 export interface OpcaoAntesDeIr {
     id: string;
@@ -41,19 +56,31 @@ export const TEMAS: Record<TemaAntesDeIr, string> = {
 export interface ContextoAntesDeIr {
     /** `"0"` é Livre. */
     idadeMinima: string;
+    /** A hora do início (`HH:mm`): a lista de horas abre perto dela. */
+    inicio?: string;
 }
 
 export interface PerguntaAntesDeIr {
     id: string;
     /** O rótulo no formulário e o título do item na página. */
     rotulo: string;
+    /** O rótulo no formulário, quando depende do que já foi preenchido (a idade dos menores). */
+    rotuloNoFormulario?: (ctx: ContextoAntesDeIr) => string;
     tema: TemaAntesDeIr;
-    /** Só a hora, com o "Não informar" ao lado (a abertura dos portões). */
-    soHora?: boolean;
+    // Até 21/12/2026: `soHora` (só a hora, com o "Não informar" ao lado) e `semEscape` (a forma de acesso, que saiu).
+    /**
+     * A resposta é um campo (a hora, o contato), e as `opcoes` viram pílulas ao lado dele, antes do "Não informar".
+     * Escrever no campo responde; tocar numa pílula limpa o campo.
+     */
+    campo?: "hora" | "contato";
+    /** Onde a lista de horas abre, sem hora no campo. */
+    perto?: (ctx: ContextoAntesDeIr) => string | undefined;
+    /** Lado a lado com a vizinha a partir do `md`, como início e fim (a abertura e o limite de entrada). */
+    par?: boolean;
+    /** Só pergunta quando vale (os menores, abaixo de 18). */
+    aplica?: (ctx: ContextoAntesDeIr) => boolean;
     /** Marca várias (os itens proibidos). */
     varias?: boolean;
-    /** Sem o "Não informar": toda entrada tem um jeito de entrar. */
-    semEscape?: boolean;
     opcoes: (ctx: ContextoAntesDeIr) => OpcaoAntesDeIr[];
     /** A frase da página. `null`: não aparece. */
     frase: (r: RespostaAntesDeIr, ctx: ContextoAntesDeIr) => string | null;
@@ -63,7 +90,8 @@ export interface PerguntaAntesDeIr {
     destaque?: (r: RespostaAntesDeIr) => string | null;
 }
 
-const menoresDe = (idade: string) => (idade === "18" ? "menores de 18 anos" : `menores de ${idade} anos`);
+// Só as frases antigas dos menores usavam (comentadas embaixo, 21/12/2026).
+// const menoresDe = (idade: string) => (idade === "18" ? "menores de 18 anos" : `menores de ${idade} anos`);
 const listaEmTexto = (itens: string[]) => (itens.length < 2 ? (itens[0] ?? "") : `${itens.slice(0, -1).join(", ")} e ${itens[itens.length - 1]}`);
 
 /** As opções fixas de quem marca várias, para a frase saber o nome de cada uma. */
@@ -77,63 +105,67 @@ const PROIBIDOS: OpcaoAntesDeIr[] = [
     { id: "outros", label: "Outros", detalhe: "texto", rotuloDoDetalhe: "Outros itens proibidos", placeholder: "Ex.: bastão de selfie, caixa de som" },
 ];
 
+/** Uma hora antes do início, para a lista dos portões abrir perto do provável. */
+const umaHoraAntes = (hora?: string) => {
+    if (!hora || !/^\d{2}:\d{2}$/.test(hora)) return undefined;
+    const [h, m] = hora.split(":").map(Number);
+    return `${String((h + 23) % 24).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+};
+
+/** O que o campo do contato reconheceu: o @ do Instagram, o e-mail ou o WhatsApp. */
+export function lerContato(texto: string | undefined): { tipo: "instagram" | "email" | "whatsapp"; valor: string } | null {
+    const t = (texto ?? "").trim();
+    if (!t) return null;
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) return { tipo: "email", valor: t.toLowerCase() };
+    const digitos = t.replace(/\D/g, "");
+    if (/^[\d\s()+-]+$/.test(t) && digitos.length >= 10 && digitos.length <= 13) {
+        const n = digitos.length > 11 ? digitos.slice(-11) : digitos;
+        const meio = n.length === 11 ? 5 : 4;
+        return { tipo: "whatsapp", valor: `(${n.slice(0, 2)}) ${n.slice(2, 2 + meio)}-${n.slice(2 + meio)}` };
+    }
+    const perfil = t.match(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([^/?#]+)/i)?.[1] ?? t;
+    const semArroba = perfil.replace(/^@/, "");
+    if ((t.startsWith("@") || perfil !== t) && /^[A-Za-z0-9._]{1,30}$/.test(semArroba) && !/^\.|\.$|\.\./.test(semArroba)) {
+        return { tipo: "instagram", valor: `@${semArroba.toLowerCase()}` };
+    }
+    return null;
+}
+
+const NOME_DO_CONTATO = { instagram: "Instagram", email: "E-mail", whatsapp: "WhatsApp" } as const;
+
+/** A dica do campo do contato: o que ele reconheceu. */
+export const contatoReconhecido = (texto: string | undefined) => {
+    const c = lerContato(texto);
+    return c ? `${NOME_DO_CONTATO[c.tipo]} ${c.valor}` : null;
+};
+
 export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
     {
         id: "portoes",
         rotulo: "Abertura dos portões",
         tema: "horarios",
-        soHora: true,
-        opcoes: () => [{ id: "horario", label: "Horário", detalhe: "hora" }],
-        frase: (r) => (r.detalhe ? r.detalhe : null),
-        destaque: (r) => r.detalhe || null,
+        campo: "hora",
+        par: true,
+        perto: ({ inicio }) => umaHoraAntes(inicio),
+        opcoes: () => [],
+        frase: (r) => (r.opcoes[0] === DO_CAMPO && r.detalhe ? r.detalhe : null),
+        destaque: (r) => (r.opcoes[0] === DO_CAMPO && r.detalhe) || null,
     },
     {
         id: "limite",
         rotulo: "Entrada permitida até",
         tema: "horarios",
-        opcoes: () => [
-            { id: "fim", label: "O fim do evento" },
-            { id: "horario", label: "Um horário", detalhe: "hora", rotuloDoDetalhe: "Entrada até" },
-        ],
+        campo: "hora",
+        par: true,
+        perto: ({ inicio }) => inicio,
+        opcoes: () => [{ id: "fim", label: "O fim" }],
         frase: (r) =>
             r.opcoes[0] === "fim"
                 ? "Até o fim do evento."
-                : r.detalhe
+                : r.opcoes[0] === DO_CAMPO && r.detalhe
                   ? `Até ${r.detalhe}. Depois disso, a entrada não é mais permitida, mesmo com ingresso válido.`
                   : null,
-        destaque: (r) => (r.opcoes[0] === "fim" ? "O fim" : r.detalhe || null),
-    },
-    {
-        id: "acesso",
-        rotulo: "Forma de acesso",
-        tema: "acesso",
-        semEscape: true,
-        opcoes: () => [
-            { id: "qr", label: "QR Code no app" },
-            { id: "facial", label: "Reconhecimento facial" },
-            { id: "pulseira", label: "Pulseira" },
-        ],
-        frase: (r) =>
-            ({
-                qr: "QR Code no app da Ingresse.",
-                facial: "Reconhecimento facial. Cadastre o rosto no app antes do evento.",
-                pulseira: "Pulseira, retirada na entrada com o ingresso.",
-            })[r.opcoes[0]] ?? null,
-        destaque: (r) => ({ qr: "QR Code no app", facial: "Facial", pulseira: "Pulseira" })[r.opcoes[0]] ?? null,
-    },
-    {
-        id: "acompanhante",
-        rotulo: "Entrada com acompanhante",
-        tema: "acesso",
-        opcoes: () => [
-            { id: "juntos", label: "Entram juntos" },
-            { id: "cada-um", label: "Cada um com o seu" },
-        ],
-        frase: (r) =>
-            ({
-                juntos: "Ingressos na mesma carteira entram juntos, com o titular.",
-                "cada-um": "Cada pessoa entra com o próprio ingresso. Comprou para alguém? Transfira o ingresso para a carteira da pessoa antes do evento.",
-            })[r.opcoes[0]] ?? null,
+        destaque: (r) => (r.opcoes[0] === "fim" ? "O fim" : (r.opcoes[0] === DO_CAMPO && r.detalhe) || null),
     },
     {
         id: "documento",
@@ -154,38 +186,19 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
     {
         id: "menores",
         rotulo: "Menores de idade",
+        rotuloNoFormulario: ({ idadeMinima }) => `Menores de ${idadeMinima} anos`,
         tema: "publico",
-        // Livre não tem de quem barrar: a escolha é se a criança precisa de alguém junto.
-        opcoes: ({ idadeMinima }) =>
-            idadeMinima === "0"
-                ? [
-                      { id: "responsavel", label: "Só com responsável" },
-                      { id: "livre", label: "Sem restrição" },
-                  ]
-                : [
-                      { id: "nao", label: "Não entram" },
-                      { id: "responsavel", label: "Só com responsável" },
-                  ],
-        frase: (r, { idadeMinima }) => {
-            const quem = idadeMinima === "0" ? "Crianças e adolescentes" : `Os ${menoresDe(idadeMinima)}`;
-            if (r.opcoes[0] === "nao") return `Não é permitida a entrada de ${menoresDe(idadeMinima)}, nem acompanhados de responsável.`;
-            if (r.opcoes[0] === "responsavel") return `${quem} só entram com pai, mãe ou responsável legal.`;
-            if (r.opcoes[0] === "livre") return "Entrada livre para todas as idades.";
-            return null;
-        },
-    },
-    {
-        id: "meia",
-        rotulo: "Meia-entrada",
-        tema: "publico",
+        // Só entre 10 e 16: abaixo da classificação, a criança pode entrar com os pais (Portaria MJSP 502/2021), e é o
+        // produtor quem diz se deixa. Em Livre, menor de 10 só entra acompanhado (ECA, art. 75); em 18, ninguém abaixo
+        // entra. Os dois casos vão para a página sem pergunta, na faixa etária.
+        aplica: ({ idadeMinima }) => idadeMinima !== "0" && idadeMinima !== "18",
         opcoes: () => [
-            { id: "lei", label: "Pela lei" },
-            { id: "solidario", label: "Pela lei e ingresso solidário", detalhe: "texto", rotuloDoDetalhe: "O que doar e onde entregar", placeholder: "Ex.: 1 kg de alimento não perecível, no portão A" },
+            { id: "responsavel", label: "Entram com responsável" },
+            { id: "nao", label: "Não entram" },
         ],
-        frase: (r) => {
-            const lei = "Para quem tem direito por lei. Apresente o comprovante original junto com um documento com foto.";
-            if (r.opcoes[0] === "lei") return lei;
-            if (r.opcoes[0] === "solidario" && r.detalhe?.trim()) return `${lei} Ingresso solidário: ${r.detalhe.trim().replace(/\.$/, "")}.`;
+        frase: (r, { idadeMinima }) => {
+            if (r.opcoes[0] === "responsavel") return `Menores de ${idadeMinima} anos só entram com pai, mãe ou responsável legal.`;
+            if (r.opcoes[0] === "nao") return `Menores de ${idadeMinima} anos não entram, nem com pai, mãe ou responsável.`;
             return null;
         },
     },
@@ -208,22 +221,171 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
     },
     {
         id: "contato",
-        rotulo: "Canal oficial para dúvidas",
+        rotulo: "Contato para dúvidas",
         tema: "contato",
-        opcoes: () => [
-            { id: "instagram", label: "Instagram", detalhe: "instagram", rotuloDoDetalhe: "Perfil", placeholder: "@perfil" },
-            { id: "email", label: "E-mail", detalhe: "email", rotuloDoDetalhe: "E-mail", placeholder: "contato@produtora.com" },
-            { id: "whatsapp", label: "WhatsApp", detalhe: "whatsapp", rotuloDoDetalhe: "Número", placeholder: "(11) 90000-0000" },
-        ],
+        // Na linha toda: em meia coluna o "Não informar" caía embaixo do campo.
+        campo: "contato",
+        opcoes: () => [],
         frase: (r) => {
-            const d = r.detalhe?.trim();
-            if (!d) return null;
-            if (r.opcoes[0] === "instagram") return d.startsWith("@") ? d : `@${d}`;
-            if (r.opcoes[0] === "whatsapp") return `WhatsApp ${d}`;
-            return d;
+            const c = r.opcoes[0] === DO_CAMPO ? lerContato(r.detalhe) : null;
+            return c ? (c.tipo === "whatsapp" ? `WhatsApp ${c.valor}` : c.valor) : null;
         },
     },
 ];
+
+/*
+ * As perguntas que saíram em 21/12/2026 (pedido do Victor: "Ficou ruim, parece muito longo de preencher" e "Formato de
+ * acesso vem no ingresso, não precisa responder aqui"), e a versão longa das que ficaram. Ficam aqui até a decisão
+ * fechar.
+ *
+ * export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
+ *     {
+ *         id: "portoes",
+ *         rotulo: "Abertura dos portões",
+ *         tema: "horarios",
+ *         soHora: true,
+ *         opcoes: () => [{ id: "horario", label: "Horário", detalhe: "hora" }],
+ *         frase: (r) => (r.detalhe ? r.detalhe : null),
+ *         destaque: (r) => r.detalhe || null,
+ *     },
+ *     {
+ *         id: "limite",
+ *         rotulo: "Entrada permitida até",
+ *         tema: "horarios",
+ *         opcoes: () => [
+ *             { id: "fim", label: "O fim do evento" },
+ *             { id: "horario", label: "Um horário", detalhe: "hora", rotuloDoDetalhe: "Entrada até" },
+ *         ],
+ *         frase: (r) =>
+ *             r.opcoes[0] === "fim"
+ *                 ? "Até o fim do evento."
+ *                 : r.detalhe
+ *                   ? `Até ${r.detalhe}. Depois disso, a entrada não é mais permitida, mesmo com ingresso válido.`
+ *                   : null,
+ *         destaque: (r) => (r.opcoes[0] === "fim" ? "O fim" : r.detalhe || null),
+ *     },
+ *     {
+ *         id: "acesso",
+ *         rotulo: "Forma de acesso",
+ *         tema: "acesso",
+ *         semEscape: true,
+ *         opcoes: () => [
+ *             { id: "qr", label: "QR Code no app" },
+ *             { id: "facial", label: "Reconhecimento facial" },
+ *             { id: "pulseira", label: "Pulseira" },
+ *         ],
+ *         frase: (r) =>
+ *             ({
+ *                 qr: "QR Code no app da Ingresse.",
+ *                 facial: "Reconhecimento facial. Cadastre o rosto no app antes do evento.",
+ *                 pulseira: "Pulseira, retirada na entrada com o ingresso.",
+ *             })[r.opcoes[0]] ?? null,
+ *         destaque: (r) => ({ qr: "QR Code no app", facial: "Facial", pulseira: "Pulseira" })[r.opcoes[0]] ?? null,
+ *     },
+ *     {
+ *         id: "acompanhante",
+ *         rotulo: "Entrada com acompanhante",
+ *         tema: "acesso",
+ *         opcoes: () => [
+ *             { id: "juntos", label: "Entram juntos" },
+ *             { id: "cada-um", label: "Cada um com o seu" },
+ *         ],
+ *         frase: (r) =>
+ *             ({
+ *                 juntos: "Ingressos na mesma carteira entram juntos, com o titular.",
+ *                 "cada-um": "Cada pessoa entra com o próprio ingresso. Comprou para alguém? Transfira o ingresso para a carteira da pessoa antes do evento.",
+ *             })[r.opcoes[0]] ?? null,
+ *     },
+ *     {
+ *         id: "documento",
+ *         rotulo: "Documento na entrada",
+ *         tema: "acesso",
+ *         opcoes: () => [
+ *             { id: "foto", label: "Com foto" },
+ *             { id: "titular", label: "Com foto, do titular" },
+ *             { id: "nao", label: "Não precisa" },
+ *         ],
+ *         frase: (r) =>
+ *             ({
+ *                 foto: "Documento oficial com foto.",
+ *                 titular: "Documento oficial com foto, no nome de quem está no ingresso.",
+ *                 nao: "Não precisa de documento.",
+ *             })[r.opcoes[0]] ?? null,
+ *     },
+ *     {
+ *         id: "menores",
+ *         rotulo: "Menores de idade",
+ *         tema: "publico",
+ *         // Livre não tem de quem barrar: a escolha é se a criança precisa de alguém junto.
+ *         opcoes: ({ idadeMinima }) =>
+ *             idadeMinima === "0"
+ *                 ? [
+ *                       { id: "responsavel", label: "Só com responsável" },
+ *                       { id: "livre", label: "Sem restrição" },
+ *                   ]
+ *                 : [
+ *                       { id: "nao", label: "Não entram" },
+ *                       { id: "responsavel", label: "Só com responsável" },
+ *                   ],
+ *         frase: (r, { idadeMinima }) => {
+ *             const quem = idadeMinima === "0" ? "Crianças e adolescentes" : `Os ${menoresDe(idadeMinima)}`;
+ *             if (r.opcoes[0] === "nao") return `Não é permitida a entrada de ${menoresDe(idadeMinima)}, nem acompanhados de responsável.`;
+ *             if (r.opcoes[0] === "responsavel") return `${quem} só entram com pai, mãe ou responsável legal.`;
+ *             if (r.opcoes[0] === "livre") return "Entrada livre para todas as idades.";
+ *             return null;
+ *         },
+ *     },
+ *     {
+ *         id: "meia",
+ *         rotulo: "Meia-entrada",
+ *         tema: "publico",
+ *         opcoes: () => [
+ *             { id: "lei", label: "Pela lei" },
+ *             { id: "solidario", label: "Pela lei e ingresso solidário", detalhe: "texto", rotuloDoDetalhe: "O que doar e onde entregar", placeholder: "Ex.: 1 kg de alimento não perecível, no portão A" },
+ *         ],
+ *         frase: (r) => {
+ *             const lei = "Para quem tem direito por lei. Apresente o comprovante original junto com um documento com foto.";
+ *             if (r.opcoes[0] === "lei") return lei;
+ *             if (r.opcoes[0] === "solidario" && r.detalhe?.trim()) return `${lei} Ingresso solidário: ${r.detalhe.trim().replace(/\.$/, "")}.`;
+ *             return null;
+ *         },
+ *     },
+ *     {
+ *         id: "proibidos",
+ *         rotulo: "Itens proibidos",
+ *         tema: "regras",
+ *         varias: true,
+ *         opcoes: () => PROIBIDOS,
+ *         // Na ordem da lista, não na do toque.
+ *         frase: (r) => {
+ *             const nomes = PROIBIDOS.filter((o) => o.id !== "outros" && r.opcoes.includes(o.id)).map((o) => o.label);
+ *             if (r.opcoes.includes("outros") && r.detalhe?.trim()) nomes.push(r.detalhe.trim());
+ *             return nomes.length ? `${listaEmTexto(nomes)}.` : null;
+ *         },
+ *         etiquetas: (r) => [
+ *             ...PROIBIDOS.filter((o) => o.id !== "outros" && r.opcoes.includes(o.id)).map((o) => o.label),
+ *             ...(r.opcoes.includes("outros") && r.detalhe?.trim() ? r.detalhe.split(",").map((x) => x.trim()) : []),
+ *         ].filter(Boolean),
+ *     },
+ *     {
+ *         id: "contato",
+ *         rotulo: "Canal oficial para dúvidas",
+ *         tema: "contato",
+ *         opcoes: () => [
+ *             { id: "instagram", label: "Instagram", detalhe: "instagram", rotuloDoDetalhe: "Perfil", placeholder: "@perfil" },
+ *             { id: "email", label: "E-mail", detalhe: "email", rotuloDoDetalhe: "E-mail", placeholder: "contato@produtora.com" },
+ *             { id: "whatsapp", label: "WhatsApp", detalhe: "whatsapp", rotuloDoDetalhe: "Número", placeholder: "(11) 90000-0000" },
+ *         ],
+ *         frase: (r) => {
+ *             const d = r.detalhe?.trim();
+ *             if (!d) return null;
+ *             if (r.opcoes[0] === "instagram") return d.startsWith("@") ? d : `@${d}`;
+ *             if (r.opcoes[0] === "whatsapp") return `WhatsApp ${d}`;
+ *             return d;
+ *         },
+ *     },
+ * ];
+ */
 
 /** A opção marcada que pede detalhe, se houver. */
 export function opcaoComDetalhe(p: PerguntaAntesDeIr, r: RespostaAntesDeIr | undefined, ctx: ContextoAntesDeIr): OpcaoAntesDeIr | undefined {
@@ -237,16 +399,15 @@ const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 export function detalheValido(tipo: DetalheDaOpcao, valor: string | undefined): boolean {
     const v = (valor ?? "").trim();
     if (tipo === "hora") return HORA.test(v);
-    if (tipo === "email") return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
-    if (tipo === "whatsapp") return v.replace(/\D/g, "").length >= 10;
-    if (tipo === "instagram") return /^@?[\w.]{1,30}$/.test(v);
+    if (tipo === "contato") return !!lerContato(v);
     return v.length > 0;
 }
 
 /** Respondida: escolheu uma opção que ainda vale (a idade muda as dos menores) e completou o detalhe que ela pede, ou escolheu não informar. */
 export function respondida(p: PerguntaAntesDeIr, r: RespostaAntesDeIr | undefined, ctx: ContextoAntesDeIr): boolean {
     if (!r || r.opcoes.length === 0) return false;
-    if (r.opcoes.includes(NAO_INFORMAR)) return !p.semEscape;
+    if (r.opcoes.includes(NAO_INFORMAR)) return true;
+    if (p.campo && r.opcoes[0] === DO_CAMPO) return detalheValido(p.campo, r.detalhe);
     const validas = new Set(p.opcoes(ctx).map((o) => o.id));
     if (!r.opcoes.every((id) => validas.has(id))) return false;
     const comDetalhe = opcaoComDetalhe(p, r, ctx);
@@ -255,8 +416,14 @@ export function respondida(p: PerguntaAntesDeIr, r: RespostaAntesDeIr | undefine
 
 // `respostas` pode faltar num rascunho guardado antes do "Antes de ir": conta como nada respondido.
 export function faltamResponder(respostas: AntesDeIr | undefined, ctx: ContextoAntesDeIr): PerguntaAntesDeIr[] {
-    return PERGUNTAS_ANTES_DE_IR.filter((p) => !respondida(p, respostas?.[p.id], ctx));
+    return perguntasQueValem(ctx).filter((p) => !respondida(p, respostas?.[p.id], ctx));
 }
+
+/** O rótulo da pergunta no formulário. */
+export const rotuloDaPergunta = (p: PerguntaAntesDeIr, ctx: ContextoAntesDeIr) => p.rotuloNoFormulario?.(ctx) ?? p.rotulo;
+
+/** As perguntas deste evento: os menores só de 10 a 16. */
+export const perguntasQueValem = (ctx: ContextoAntesDeIr) => PERGUNTAS_ANTES_DE_IR.filter((p) => !p.aplica || p.aplica(ctx));
 
 /** Um item do bloco da página: o título e a frase (ou as etiquetas). */
 export interface ItemDaPagina {
@@ -270,7 +437,7 @@ export interface ItemDaPagina {
 
 /** O bloco da página: só o respondido, sem o "Não informar", na ordem das perguntas. */
 export function itensDaPagina(respostas: AntesDeIr | undefined, ctx: ContextoAntesDeIr): ItemDaPagina[] {
-    return PERGUNTAS_ANTES_DE_IR.flatMap((p) => {
+    return perguntasQueValem(ctx).flatMap((p) => {
         const r = respostas?.[p.id];
         if (!r || r.opcoes.includes(NAO_INFORMAR) || !respondida(p, r, ctx)) return [];
         const frase = p.frase(r, ctx);

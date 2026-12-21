@@ -108,17 +108,48 @@ que você precisa saber", com destaques no topo e itens por tema).
   (Airbnb, Booking). Resposta forçada sem escape aumenta abandono e resposta falsa (Décieux 2015, Sischka 2022); o
   escape "não informar" reduz isso. Escolhida a C, com o escape, sem repetir o que o formulário já pergunta (campo
   estruturado que contradiz o texto é o problema do Eventbrite e do DICE).
-- **Nove perguntas, uma por linha da ficha, depois de "Sobre o evento":** abertura dos portões (o campo de hora),
+- ~~**Nove perguntas, uma por linha da ficha, depois de "Sobre o evento":** abertura dos portões (o campo de hora),
   entrada permitida até (o fim do evento ou um horário), forma de acesso (QR Code no app, reconhecimento facial,
   pulseira; sem escape, todo evento tem um jeito de entrar), entrada com acompanhante, documento na entrada, menores de
   idade, meia-entrada, itens proibidos (marca vários) e canal oficial para dúvidas (Instagram, e-mail ou WhatsApp).
   Toda pergunta, menos a forma de acesso, tem "Não informar" por último, que deixa o item fora da página. Opção que pede
   mais (a hora, o perfil, o que doar, outros itens) abre o campo embaixo dela. _(data/antes-de-ir.ts,
-  components/antes-de-ir.tsx)_
-- **O que já é perguntado não se repete:** endereço (Onde), término previsto (Quando, só com um fim; com sessões fica
+  components/antes-de-ir.tsx)_~~
+- ~~**O que já é perguntado não se repete:** endereço (Onde), término previsto (Quando, só com um fim; com sessões fica
   de fora) e faixa etária (Idade mínima) entram no bloco direto. A idade muda as opções dos menores: em Livre, "Só com
   responsável" e "Sem restrição"; nas outras, "Não entram" e "Só com responsável". Uma resposta que deixa de valer volta
-  a faltar.
+  a faltar.~~ Até o mesmo dia; ver "Mais curto" embaixo.
+- **Mais curto, no mesmo dia** (pedido do Victor: "Ficou ruim, parece muito longo de preencher, pesquise os melhores
+  tipos de interação e campo para cada informação"; "Formato de acesso vem no ingresso, não precisa responder aqui").
+  De nove perguntas para cinco, seis quando a idade mínima é de 10 a 16; a seção caiu de 1.062 para cerca de 600 px no desktop.
+  - **Saem a forma de acesso e a entrada com acompanhante**: as duas dependem do jeito de entrar, que vem do ingresso.
+  - **Sai a meia-entrada**: a lei vale para todo evento (Lei 12.933/2013) e a Venda já diz quantas meias há. O item
+    "Meia-entrada" entra no bloco sozinho: no show, com meia à venda; no futebol, sempre. O ingresso solidário é um tipo
+    de ingresso, não uma resposta daqui.
+  - **Abertura dos portões e entrada permitida até em par**, lado a lado a partir do `md`, como início e fim. As duas são
+    o campo de hora direto; a lista abre perto do provável (os portões uma hora antes do início; o limite no início). No
+    limite, "O fim" e "Não informar" são pílulas ao lado do campo: digitar a hora responde, tocar numa pílula limpa o
+    campo. Sai a pílula "Um horário", que abria o campo embaixo.
+  - **Documento na entrada** fica como era: três pílulas e "Não informar".
+  - **Menores só de 10 a 16**, com o rótulo da idade ("Menores de 14 anos"): "Entram com responsável" ou "Não entram".
+    Abaixo da classificação, a criança pode entrar com os pais (Portaria MJSP 502/2021), e é o produtor quem decide. Em
+    Livre e em 18 a lei já responde e a pergunta some: em Livre, menor de 10 só entra acompanhado (ECA, art. 75); em 18,
+    ninguém abaixo entra. A faixa etária da página diz isso: "Livre para todas as idades. Menores de 10 anos só entram com
+    pai, mãe ou responsável legal."; "Não recomendado para menores de X anos." (era "Proibido", que contradizia quem
+    deixa entrar com responsável); "Proibido para menores de 18 anos.". Em Livre, "Sem restrição" saiu: ia contra o ECA.
+  - **Itens proibidos** ficam nas pílulas de marcar várias.
+  - **Contato para dúvidas é um campo só**, que reconhece o @ (ou o link) do Instagram, o e-mail ou o WhatsApp com DDD e
+    diz embaixo o que reconheceu ("WhatsApp (11) 91234-5678"). Antes, escolher o tipo e depois digitar.
+  - Os destaques da prévia perdem o "Acesso".
+  - **Pesquisa que guiou o campo de cada uma:** escolha à vista (pílulas) em vez de lista suspensa para poucas opções
+    (NN/g, Baymard); nada pré-marcado, porque o padrão classifica errado quem discorda e a escolha forçada rende o mesmo
+    que o padrão (Johnson e Goldstein 2004; GOV.UK não pré-marca); campo que revela outro não cabe em opções em linha
+    (GOV.UK), por isso o limite virou campo com pílulas ao lado; cortar o que ninguém usa e derivar o que já se sabe
+    (GOV.UK, question protocol); portões e limite na mesma linha, como a faixa de check-in do Booking. A pesquisa sugeria
+    "1h antes" e "2h antes" como opções para os portões, sem estudo comparando com o campo de hora: ficou o campo, com a
+    lista aberta perto do provável. Para o contato, sugeria escolher o canal e pré-preencher com o da conta; ficou o campo
+    que reconhece o tipo, um passo a menos, porque o protótipo não tem o contato da conta.
+  _(data/antes-de-ir.ts `campo`, `par`, `aplica`, `perto`, `lerContato`; components/antes-de-ir.tsx; pages/CriarEvento.tsx)_
 - **Obrigatório na criação.** "Criar evento" sem todas as respostas mostra o erro em cada pergunta que falta, e a
   pendência do rodapé diz "Faltam N respostas no Antes de ir", levando à primeira delas. "Não informar" conta como
   resposta. Na edição, não trava o salvar: evento criado antes não tem as respostas.
@@ -1002,7 +1033,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 ### De 21/12/2026 (EVT-223, Antes de ir)
 
 - **Textos com peso legal sem revisão.** As frases de meia-entrada ("para quem tem direito por lei", sem a lista de
-  quem) e de menores ("só entram com pai, mãe ou responsável legal") são do design. Conferir com o jurídico (Lei
+  quem), de menores ("só entram com pai, mãe ou responsável legal") e da faixa etária ("Não recomendado para menores de
+  X anos"; em Livre, o acompanhante abaixo de 10 pelo ECA, art. 75) são do design. Conferir com o jurídico (Lei
   12.933/2013, ECA) antes de ir para produção; a lista do esboço do Fran (com professores da rede pública) varia por
   estado.
 - **A página do evento não existe neste protótipo.** O bloco aparece só na prévia; o resumo na caixa de compra do
@@ -1010,7 +1042,12 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Recomendados por tipo ficam de fora** (open bar, cashless, line-up com horários, saída e reentrada, guarda-volumes,
   estacionamento, o que cada setor inclui): o documento os separa do núcleo. Próximo passo provável: atrás de um "+",
   como os opcionais da ficha.
-- **Forma de acesso não lê o acesso facial** das configurações avançadas (`acessoFacialId`): as duas podem discordar.
+- ~~**Forma de acesso não lê o acesso facial** das configurações avançadas (`acessoFacialId`): as duas podem discordar.~~
+  A pergunta saiu no mesmo dia: o acesso vem do ingresso.
+- **Ingresso solidário** saiu com a pergunta da meia-entrada; falta decidir onde o produtor diz o que doar (no ingresso,
+  provavelmente).
+- **A meia-entrada do bloco vem da Venda** só no show (quantidade de meias); no futebol entra sempre, porque a ficha não
+  pergunta quantidade. Conferir com o jurídico se o texto vale para todo evento.
 - **Evento já criado** fica sem as respostas até alguém editar; a edição não cobra.
 - **"Não consta" virou "Não informar"**: diz o que acontece (não vai para a página), em vez de afirmar um fato.
 

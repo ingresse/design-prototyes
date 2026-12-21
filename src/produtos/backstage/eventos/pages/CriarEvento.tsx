@@ -89,7 +89,7 @@ import { ModeloDaDescricao } from "../components/modelo-da-descricao";
 import { CampoBanner, exportarRecorte, FORMATOS_DE_IMAGEM, MAXIMO_DA_FOTO_MB, MAXIMO_NA_GALERIA, SAIDA_DA_GALERIA, TIPOS_DE_IMAGEM, useBannerNaColuna, type BannerDoEvento, type ImagemDoBanner, type Recorte } from "../components/campo-banner";
 import { CampoDoMapa } from "../components/campo-do-mapa";
 import { faltasDaDescricao } from "../data/descricao-essencial";
-import { PERGUNTAS_ANTES_DE_IR, faltamResponder } from "../data/antes-de-ir";
+import { faltamResponder, perguntasQueValem, rotuloDaPergunta } from "../data/antes-de-ir";
 import { PreviaAntesDeIr, RespostaDaPergunta, type DerivadosDoBloco } from "../components/antes-de-ir";
 import { EditorDeSetores, EditorDoDia, MapaPorSessao } from "../components/mapa-por-sessao";
 import { SeletorDeMapas } from "../components/seletor-de-mapas";
@@ -2051,12 +2051,15 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const temVenda = comLimite(f.tipo) || comQuantidade(f.tipo);
     // O "Antes de ir" (EVT-223): a idade muda as opções dos menores; endereço, término e faixa etária vêm do que já foi
     // preenchido e só aparecem na prévia, sem pergunta repetida (o selo e o texto se contradizendo, como no Eventbrite).
-    const ctxAntesDeIr = { idadeMinima: f.idadeMinima };
+    // O início leva a lista de horas dos portões e do limite para perto dele (21/12/2026).
+    const ctxAntesDeIr = { idadeMinima: f.idadeMinima, inicio: f.inicio.slice(11, 16) || undefined };
     const faltamAntesDeIr = faltamResponder(f.antesDeIr, ctxAntesDeIr).length;
     const derivadosDoBloco: DerivadosDoBloco = {
         endereco: f.local ? [f.local.apelido?.trim() || f.local.nome, f.local.cidade].filter(Boolean).join(", ") : undefined,
         termino: !emSessoes(f) && !ehRecorrente(f) && f.fim ? fimEfetivo(f.inicio, f.fim).slice(11, 16) || undefined : undefined,
         classificacao: IDADES.find((i) => i.id === f.idadeMinima)?.label ?? "Livre",
+        // A meia-entrada saiu das perguntas (21/12/2026): a lei vale para todo evento; no show, só com meia à venda.
+        meia: comQuantidade(f.tipo) ? /^\d+$/.test(f.quantidadeMeias.trim()) && Number(f.quantidadeMeias) > 0 : true,
     };
     const abrir = (qual: keyof typeof abertos, foco: string) => {
         setAbertos((a) => ({ ...a, [qual]: true }));
@@ -3190,9 +3193,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 </Secao>
 
                                 {/* O "Antes de ir" (EVT-223, 21/12/2026, pedido do Victor a partir da proposta do Fran): o núcleo do
-                                    documento "Descrição eventos" em perguntas de resposta pronta, uma por linha da ficha, todas
-                                    obrigatórias na criação, com o "Não informar" de escape. As respostas montam o bloco da página do
-                                    evento (o esboço do Fran), que o "Ver na página" mostra. */}
+                                    documento "Descrição eventos" em perguntas de resposta pronta, todas obrigatórias na criação, com
+                                    o "Não informar" de escape. As respostas montam o bloco da página do evento (o esboço do Fran), que
+                                    o "Ver na página" mostra. Mais curto no mesmo dia ("parece muito longo de preencher"): cinco ou seis
+                                    perguntas em vez de nove, e as horas em par, como início e fim. Antes, uma por linha, com 32 px
+                                    entre elas ("flex flex-col gap-8"). */}
                                 {comAntesDeIr(f.tipo) && (
                                     <Secao
                                         titulo="Antes de ir"
@@ -3210,10 +3215,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             </div>
                                         }
                                     >
-                                        <div id="campo-antes-de-ir" className="flex flex-col gap-8" data-erro={erros.antesDeIr ? "" : undefined}>
-                                            {PERGUNTAS_ANTES_DE_IR.map((p) => (
-                                                <div key={p.id} id={`pergunta-${p.id}`}>
-                                                    <LinhaDaFicha solta rotulo={p.rotulo} id={`rotulo-${p.id}`}>
+                                        <div id="campo-antes-de-ir" className="grid gap-x-4 gap-y-6 md:grid-cols-2" data-erro={erros.antesDeIr ? "" : undefined}>
+                                            {perguntasQueValem(ctxAntesDeIr).map((p) => (
+                                                <div key={p.id} id={`pergunta-${p.id}`} className={cx("min-w-0", !p.par && "md:col-span-2")}>
+                                                    <LinhaDaFicha solta rotulo={rotuloDaPergunta(p, ctxAntesDeIr)} id={`rotulo-${p.id}`}>
                                                         <RespostaDaPergunta
                                                             pergunta={p}
                                                             resposta={f.antesDeIr?.[p.id]}
