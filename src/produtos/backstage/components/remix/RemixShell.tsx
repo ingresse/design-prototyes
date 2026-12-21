@@ -17,7 +17,8 @@ const LARGURA_DOCA = 400;
  * Shader metálico da borda: um cone neutro que alterna brilho e sombra. Girando,
  * lê como um anel de metal escovado pegando luz.
  */
-const BORDA_METALICA =
+// Exportada desde 20/12/2026: o botão de aprimorar a descrição do Criar evento usa o mesmo anel para dizer "IA".
+export const BORDA_METALICA =
     "bg-[conic-gradient(from_0deg,#71717a_0%,#f4f4f5_8%,#52525b_18%,#27272a_28%,#a1a1aa_42%,#ffffff_50%,#8a8a93_58%,#3f3f46_72%,#d4d4d8_84%,#71717a_100%)]";
 
 /** Espaço reservado na shell para a doca do agente. */

@@ -24,7 +24,7 @@ import {
     Clock,
     // LinkExternal01,  (era do "Ver no mapa", que saiu em 20/12/2026)
     Loading01,
-    MagicWand02,
+    // MagicWand02,  (era do botão de aprimorar; desde 20/12/2026 o ícone mora no BotaoDeAprimorar)
     Map01,
     MarkerPin01,
     MarkerPin02,
@@ -61,6 +61,7 @@ import { cx } from "@/utils/cx";
 import { BackstageLayout, prepararGuiaDoEventoNovo } from "../../components/Backstage";
 import { DescricaoRica, paragrafosDoHtml } from "../../components/descricao-rica";
 import { DividirEmSessoes } from "../components/dividir-em-sessoes";
+import { BotaoDeAprimorar } from "../components/botao-de-aprimorar";
 import { useOrganizacaoAtual } from "../../organizacoes/data/organizacao-atual";
 import { AVANCADO_PADRAO } from "../data/configuracoes-avancadas";
 import { CampoDeParticulas } from "../../components/campo-de-particulas";
@@ -1876,10 +1877,26 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     ocupado={!!etapaDoRascunho}
                     sobreACaixa={<AvisoDoRascunho etapa={etapaDoRascunho} />}
                     revelar={versaoDoRascunho > 0}
+                    // O aprimorar mora dentro da caixa, no canto de baixo à direita (20/12/2026, pedido do Victor: "coloque o botão de aprimorar descrição dentro do campo de descrição no canto inferior direito"), numa faixa
+                    // própria embaixo do texto (ver o `rodape` da DescricaoRica). O "Voltar ao que escrevi" vai junto: é o
+                    // desfazer do aprimorar, e separado dele perderia o sentido.
+                    rodape={
+                        <>
+                            {textoGerado && !aprimorarFalhou && antesDoRascunho.current !== null && (
+                                <Button size="sm" color="link-gray" onClick={voltarAoQueEscrevi}>
+                                    Voltar ao que escrevi
+                                </Button>
+                            )}
+                            <BotaoDeAprimorar onPress={() => void aprimorarDescricao()} isDisabled={!descricaoEmTexto.trim() || !!etapaDoRascunho}>
+                                {textoGerado ? "Aprimorar de novo" : "Aprimorar descrição"}
+                            </BotaoDeAprimorar>
+                        </>
+                    }
                 />
-                {/* Embaixo da caixa, fora do texto: no canto de dentro o botão cobriria a última linha e a alça
-                    de redimensionar. À esquerda, o que aconteceu com o texto; à direita, o botão. */}
-                <div className="flex items-start justify-between gap-3">
+                {/* Embaixo da caixa, só o que aconteceu com o texto. Até 20/12/2026 os botões moravam aqui também, à
+                    direita, porque no canto de dentro cobririam a última linha e a alça de redimensionar; a faixa
+                    própria dentro da caixa resolveu isso. Era `flex items-start justify-between gap-3`. */}
+                <div className="flex items-start gap-3">
                     <p className="text-sm text-tertiary">
                         {/* Só o que aconteceu com o texto. O convite para escrever saiu (EVT-212): o
                             botão desabilitado ao lado já diz que falta escrever, e a frase enchia a
@@ -1890,6 +1907,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                               ? "Aprimorado com o que você escreveu. Edite à vontade."
                               : null}
                     </p>
+                    {/* Os dois botões foram para o `rodape` da caixa (20/12/2026). Eram:
                     <div className="flex shrink-0 items-center gap-1">
                         {textoGerado && !aprimorarFalhou && antesDoRascunho.current !== null && (
                             <Button size="sm" color="link-gray" onClick={voltarAoQueEscrevi}>
@@ -1905,7 +1923,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         >
                             {textoGerado ? "Aprimorar de novo" : "Aprimorar descrição"}
                         </Button>
-                    </div>
+                    </div> */}
                 </div>
             </div>
     );
@@ -2937,8 +2955,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             {comQuantidade(f.tipo) && (
                                                 <LinhaDaFicha solta icone={Ticket01} rotulo="Ingressos colocados à venda" id="rotulo-ingressos" grupo>
                                                     {/* "Colocados à venda", as palavras do Decreto 13.108 (pedido do Victor no mesmo dia). Era "Ingressos à venda". */}
-                                                    <div className="flex flex-wrap items-start gap-4">
-                                                        <div id="campo-quantidade" data-erro={erros.quantidade ? "" : undefined} className="w-40">
+                                                    {/* Não ocupam a largura toda (20/12/2026, pergunta do Victor): são números de poucos dígitos, e
+                                                        o tamanho do campo diz o tamanho do que se espera nele. Mas dividem a coluna do limite, 384 px,
+                                                        em duas metades de 184: as bordas da direita se alinham, e no celular as duas cabem lado a
+                                                        lado. Era `flex flex-wrap items-start gap-4`, com `w-40` (160 px) em cada uma. */}
+                                                    <div className="grid grid-cols-2 items-start gap-4 sm:max-w-sm">
+                                                        <div id="campo-quantidade" data-erro={erros.quantidade ? "" : undefined} className="min-w-0">
                                                             <Input
                                                                 label="Total, com as meias"
                                                                 tooltip="O Decreto 13.108 obriga a mostrar na página do evento quantos ingressos foram colocados à venda e quantos são meia-entrada."
@@ -2951,7 +2973,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                                 hint={erros.quantidade}
                                                             />
                                                         </div>
-                                                        <div id="campo-meias" data-erro={erros.meias ? "" : undefined} className="w-40">
+                                                        <div id="campo-meias" data-erro={erros.meias ? "" : undefined} className="min-w-0">
                                                             <Input
                                                                 label="Meias-entradas"
                                                                 inputMode="numeric"

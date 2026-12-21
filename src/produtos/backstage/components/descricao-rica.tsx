@@ -129,9 +129,15 @@ interface DescricaoRicaProps {
     modelo?: ReactNode;
     /** Ao montar, a caixa entra de apagada e fora de foco para nítida (texto novo chegando, EVT-190). */
     revelar?: boolean;
+    /**
+     * Ações dentro da caixa, no canto de baixo à direita, numa faixa só delas embaixo da área de texto (o aprimorar da
+     * descrição, 20/12/2026). Na faixa, e não por cima do texto: não cobre a última linha nem a alça de redimensionar,
+     * e não rola junto quando o texto passa dos 400 px.
+     */
+    rodape?: ReactNode;
 }
 
-export function DescricaoRica({ label, ocultarLabel = false, valor, onChange, placeholder, isRequired, erro, hint, className, ocupado = false, sobreACaixa, modelo, revelar = false }: DescricaoRicaProps) {
+export function DescricaoRica({ label, ocultarLabel = false, valor, onChange, placeholder, isRequired, erro, hint, className, ocupado = false, sobreACaixa, modelo, revelar = false, rodape }: DescricaoRicaProps) {
     // React 18 não tem a prop `inert`: vai por atributo. Bloqueia clique, foco e leitor de tela de uma vez.
     const caixaRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -216,6 +222,7 @@ export function DescricaoRica({ label, ocultarLabel = false, valor, onChange, pl
                                 )}
                                 <TextEditor.Content />
                             </div>
+                            {rodape && <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-2.5 pb-2.5">{rodape}</div>}
                         </div>
                     </div>
                 </motion.div>
