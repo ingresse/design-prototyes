@@ -498,7 +498,8 @@ export function LinhaSessoes({
             {visiveis.map((s) => (
                 <ChipDeSessao key={s.id} eventoId={evento.id} s={s} sessao={sessao} onEscolherSessao={onEscolherSessao} onFechada={onFechada} livre={livre} />
             ))}
-            {ocultas > 0 && <MaisSessoes evento={evento} sessoes={sessoes} sessao={sessao} ocultas={ocultas} onEscolherSessao={onEscolherSessao} livre={livre} />}
+            {/* O "+N" lista só as sessões que não couberam na linha (21/12/2026, pedido da designer). */}
+            {ocultas > 0 && <MaisSessoes evento={evento} sessoes={sessoes.filter((s) => !visiveis.includes(s))} sessao={sessao} ocultas={ocultas} onEscolherSessao={onEscolherSessao} livre={livre} />}
             {/* Régua invisível: os mesmos chips, para medir quanto cabe (o último é o "+N" com o maior número possível). */}
             <div ref={medidas} aria-hidden="true" className="invisible absolute top-0 left-0 flex h-0 w-0 gap-2 overflow-hidden *:shrink-0">
                 {sessoes.map((s) => (
@@ -569,8 +570,8 @@ export function MaisSessoes({
 export const TXT_SESSOES = {
     rotulo: (n: number) => `+${n}`,
     aria: (n: number) => `Ver mais ${n} ${n === 1 ? "sessão" : "sessões"}`,
-    tooltip: "Ver todas as sessões",
-    titulo: "Todas as sessões",
+    tooltip: "Ver outras sessões",
+    titulo: "Outras sessões",
     /** Igual ao tooltip dos chips fechados ("Entrada abre às 16h"), mais curto. */
     abre: (s: SessaoV2) => (sessaoDeHoje(s) ? `Abre às ${aberturaSessao(s)}` : `Abre ${aberturaComDia(s)}`),
 };
