@@ -905,7 +905,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const alternarSessoes = (ligado: boolean) =>
         setF((a) => {
             if (ligado && a.tipo === "show" && diasDoPeriodo(a.inicio, a.fim) > LIMITE_DO_CRONOGRAMA)
-                return diasDaRegraMudados({ ...a, tipoDefinido: true, formato: "recorrente" as const }, a.inicio.slice(0, 10), a.fim.slice(0, 10));
+                return diasDaRegraMudados({ ...a, tipoDefinido: true, formato: "recorrente" as const, horariosConfigurados: true }, a.inicio.slice(0, 10), a.fim.slice(0, 10));
             if (!ligado && a.formato === "recorrente")
                 return { ...a, formato: "continuo" as const, inicio: `${a.periodoInicio}${a.inicio.slice(10)}`, fim: `${a.periodoFim}${a.fim.slice(10)}` };
             return ligado ? { ...a, tipoDefinido: true, formato: "sessoes" as const } : { ...a, formato: "continuo" as const };
@@ -915,7 +915,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     useEffect(() => {
         if (editando || f.tipo !== "show") return;
         if (f.formato === "sessoes" && diasDoPeriodo(f.inicio, f.fim) > LIMITE_DO_CRONOGRAMA)
-            setF((a) => diasDaRegraMudados({ ...a, formato: "recorrente" as const }, a.inicio.slice(0, 10), a.fim.slice(0, 10)));
+            setF((a) => diasDaRegraMudados({ ...a, formato: "recorrente" as const, horariosConfigurados: true }, a.inicio.slice(0, 10), a.fim.slice(0, 10)));
         else if (f.formato === "recorrente" && f.periodoInicio && f.periodoFim && diasDoPeriodo(f.periodoInicio, f.periodoFim) <= LIMITE_DO_CRONOGRAMA)
             setF((a) => ({ ...a, formato: "sessoes" as const, inicio: `${a.periodoInicio}${a.inicio.slice(10)}`, fim: `${a.periodoFim}${a.fim.slice(10)}` }));
     }, [editando, f.tipo, f.formato, f.inicio, f.fim, f.periodoInicio, f.periodoFim]);
@@ -2119,8 +2119,22 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // de 8 dias (21/12/2026, pedido do Victor). Antes ficavam no campo do Quando, embaixo do período.
     const repeticaoDaAgenda = (
         <>
-            {/* Os horários se editam no painel (REC-18); aqui fica o resumo, com o calendário do mês, só depois dos dias. */}
-            <ResumoDosHorarios valor={f} configurado={f.horariosConfigurados} mostrarErros={tentou} onEditar={(dia) => setHorariosAbertos({ dia })} />
+            {/* Os horários de cada dia da semana direto na ficha, com "Ver no calendário" para o mês inteiro (21/12/2026,
+                pedido do Victor: "quando o usuário tem várias sessões (+8) é isso que vai aparecer, para ele configurar
+                como as sessões se comportam, e também tem o botão para ver no calendário"). Antes ficava o resumo, que
+                pedia "Configurar horários" para abrir o painel:
+            <ResumoDosHorarios valor={f} configurado={f.horariosConfigurados} mostrarErros={tentou} onEditar={(dia) => setHorariosAbertos({ dia })} /> */}
+            <CampoRecorrencia
+                valor={f}
+                onChange={(regra) => setF((a) => ({ ...a, ...regra, horariosConfigurados: true }))}
+                mostrarErros={tentou}
+                periodo={false}
+            />
+            <div className="flex">
+                <Button size="sm" color="tertiary" iconLeading={Calendar} onClick={() => setHorariosAbertos({})}>
+                    Ver no calendário
+                </Button>
+            </div>
             <PainelDeHorarios
                 aberto={!!horariosAbertos}
                 valor={f}

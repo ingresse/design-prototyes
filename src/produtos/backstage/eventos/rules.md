@@ -36,14 +36,17 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 - **Mapa de assentos por sessão.** A opção "Escolha ou cadastre um mapa" está liberada e abre o slideout "Selecione
   um mapa", com a miniatura, o ID e o nome de cada mapa publicado e "Criar mapa" no topo (abre Mapas numa aba nova).
+  O mapa escolhido entra no mesmo quadro da imagem, com a miniatura, o nome, "Trocar mapa" (reabre o slideout) e
+  "Remover mapa de assentos" (volta às duas opções).
   Com um mapa de assentos escolhido e o evento em sessões, aparece "Usar o mesmo mapa em todas as sessões", marcado de
   saída. Desmarcado, cada sessão ganha "Editar mapa" (botão terciário com ícone), que abre o mapa num slideout: toca-se
   no setor e ele fica bloqueado ou liberado só naquela sessão. Os setores são de exemplo (`data/setores-do-mapa.ts`) e
   o desenho é um placeholder do editor (`components/desenho-do-mapa.tsx`). Os bloqueios ainda não vão gravados no evento.
 - **Evento recorrente pelas sessões.** No show ou festa, com "Dividir em sessões" marcado e mais de 8 dias entre o início
-  e o fim, o cronograma de um dia por linha vira a repetição por dia da semana com o calendário do mês (a regra de
-  REC-10 a REC-13): o Início e o Fim perdem a hora, e o resumo com o calendário e o painel de horários aparecem dentro
-  do "Dividir em sessões". Encurtar para 8 dias ou menos volta ao cronograma; desmarcar volta ao período, com as horas
+  e o fim, o cronograma de um dia por linha vira a repetição por dia da semana (a regra de REC-10 a REC-13): o Início
+  e o Fim perdem a hora, e dentro do "Dividir em sessões" ficam, na própria ficha, a duração de cada sessão, os
+  horários de cada dia da semana, as datas especiais e o total, com "Ver no calendário" para o painel com o mês.
+  Os horários padrão (10:00 às 18:00) já contam como configurados. Encurtar para 8 dias ou menos volta ao cronograma; desmarcar volta ao período, com as horas
   de antes. Só na criação: evento recorrente gravado continua recorrente na edição (REC-14).
 - **Descrição que não responde o essencial.** Ao criar, se a descrição tem menos de 280 caracteres ou não cita algum
   item do núcleo do documento "Descrição eventos" (portões, término, forma de acesso, mesma carteira, menores, meia,

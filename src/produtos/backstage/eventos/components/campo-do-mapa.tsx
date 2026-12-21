@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type FC, type SyntheticEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type FC, type ReactNode, type SyntheticEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Crop01, Grid01, LinkExternal01, RefreshCw01, SearchLg, Trash01, UploadCloud02, XClose } from "@untitledui/icons";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { Select } from "@/components/base/select/select";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 // import { Surgir } from "@/components/foundations/transicao";
 import { CURVA, CURVA_CSS, DURACAO, Surgir, emSegundos } from "./movimento";
+import { DesenhoDoMapa } from "./desenho-do-mapa";
 import { Cropper } from "@/components/shared-assets/image-cropper/cropper";
 import { cx } from "@/utils/cx";
 import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
@@ -153,6 +154,11 @@ export function CampoDoMapa({
     const semEscolha = tipo === "imagem" && !imagem;
     /** O mapa na tela, já sem as opções saindo: é quando o quadro toma o cartão. */
     const mostrarMapa = tipo === "imagem" && !!imagem && !saindo;
+    /**
+     * O mapa de assentos escolhido no slideout entra no mesmo quadro da imagem, com a miniatura, o nome e as
+     * mesmas ações (21/12/2026, pedido do Victor: "tem que exibir a miniatura exatamente igual ao mapa de imagem").
+     */
+    const mostrarAssentos = tipo === "assentos" && !!mapaId && !!onAbrirMapasDeAssentos;
 
     /**
      * A imagem escolhida passa pelo enquadrar antes de virar o mapa do evento (17/12/2026), como no Backstage e
@@ -239,7 +245,7 @@ export function CampoDoMapa({
             {/* O quadro, o mesmo cheio ou vazio. No estreito as opções empilham e ele cresce com elas; a altura
                 fixa só vale onde elas ficam lado a lado. Com mapa dentro, o `data-map-filled` faz o cartão da
                 seção abrir mão do padding e os 24 px que saem viram altura e largura. */}
-            {tipo !== "assentos" && (
+            {(tipo !== "assentos" || mostrarAssentos) && (
                 <div
                     className={cx(
                         "relative flex w-full items-center justify-center overflow-hidden",
@@ -249,10 +255,10 @@ export function CampoDoMapa({
                         "transition-[height] motion-reduce:transition-none",
                         semEscolha ? "border-dashed border-primary" : "border-solid border-primary",
                         // O quadro não muda de altura quando o mapa entra: a imagem é que se encaixa nele (EVT-209).
-                        mostrarMapa && "rounded-2xl",
+                        (mostrarMapa || mostrarAssentos) && "rounded-2xl",
                         sobre && "ring-2 ring-brand ring-inset",
                     )}
-                    data-map-filled={mostrarMapa || undefined}
+                    data-map-filled={mostrarMapa || mostrarAssentos || undefined}
                     // A altura no compasso da criação (EVT-214); antes, `duration-200` na curva padrão.
                     style={{ transitionDuration: `${DURACAO.base}ms`, transitionTimingFunction: CURVA_CSS.entrada }}
                     onDragOver={(e) => {
@@ -274,11 +280,27 @@ export function CampoDoMapa({
                             onRemover={semRemover ? undefined : () => setRemovendo(true)}
                         />
                     )}
+
+                    {mostrarAssentos && (
+                        <MapaEscolhido
+                            imagem={{ nome: rotuloDe(mapaId), url: "" }}
+                            miniatura={<DesenhoDoMapa mapaId={mapaId} miniatura className="mx-auto h-full w-auto max-w-full p-3 sm:mx-0" />}
+                            aparecer
+                            onTrocar={onAbrirMapasDeAssentos!}
+                            rotuloTrocar="Trocar mapa"
+                            onRemover={() => {
+                                onMapa("");
+                                onTipo("imagem");
+                                setEscolha(null);
+                            }}
+                            rotuloRemover="Remover mapa de assentos"
+                        />
+                    )}
                 </div>
             )}
 
             {/* Mapa de assentos: os publicados da organização; cadastrar abre Mapas numa aba nova. */}
-            <Surgir visivel={tipo === "assentos"}>
+            <Surgir visivel={tipo === "assentos" && !onAbrirMapasDeAssentos}>
                 <div className="flex flex-col gap-3">
                     <div className="flex items-start gap-2">
                         <div ref={lista} className="min-w-0 flex-1">
@@ -472,7 +494,24 @@ function EscolhaDoMapa({ onEscolher, escolha }: { onEscolher: (lado: "imagem" | 
  * camada fica em fluxo nos dois tamanhos, esticada na altura do quadro, que não muda quando o mapa entra: quem
  * se encaixa é a imagem, na proporção dela (EVT-209).
  */
-function MapaEscolhido({ imagem, aparecer, onTrocar, onRemover }: { imagem: ImagemDoMapa; aparecer: boolean; onTrocar: () => void; onRemover?: () => void }) {
+function MapaEscolhido({
+    imagem,
+    aparecer,
+    onTrocar,
+    onRemover,
+    miniatura,
+    rotuloTrocar = "Trocar mapa",
+    rotuloRemover = "Remover imagem",
+}: {
+    imagem: Pick<ImagemDoMapa, "nome" | "url">;
+    aparecer: boolean;
+    onTrocar: () => void;
+    onRemover?: () => void;
+    /** No lugar da imagem: o desenho do mapa de assentos (21/12/2026). */
+    miniatura?: ReactNode;
+    rotuloTrocar?: string;
+    rotuloRemover?: string;
+}) {
     return (
         <div
             className={cx(
@@ -486,18 +525,22 @@ function MapaEscolhido({ imagem, aparecer, onTrocar, onRemover }: { imagem: Imag
             {/* A imagem se encaixa inteira no quadro, na proporção dela: no desktop toma a altura do quadro e no
                 máximo 60% da largura, para o nome e as ações terem espaço ao lado; no celular, o que sobra de
                 altura acima da faixa de informações (EVT-209). */}
-            <img
-                src={imagem.url}
-                alt="Pré-visualização do mapa"
-                className="mx-auto min-h-0 w-auto max-w-full flex-1 object-contain sm:mx-0 sm:h-full sm:max-w-[60%] sm:flex-none"
-            />
+            {miniatura ? (
+                <div className="flex min-h-0 flex-1 items-center justify-center sm:h-full sm:max-w-[60%] sm:flex-none">{miniatura}</div>
+            ) : (
+                <img
+                    src={imagem.url}
+                    alt="Pré-visualização do mapa"
+                    className="mx-auto min-h-0 w-auto max-w-full flex-1 object-contain sm:mx-0 sm:h-full sm:max-w-[60%] sm:flex-none"
+                />
+            )}
             <div className="flex w-full min-w-0 items-center gap-3 border-t border-secondary px-3 py-2 sm:w-auto sm:flex-1 sm:self-center sm:border-t-0 sm:px-4 sm:py-0">
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-primary">{imagem.nome}</span>
                 <span className="flex shrink-0 items-center gap-1 sm:pr-2">
-                    <ButtonUtility icon={RefreshCw01} color="tertiary" size="sm" tooltip="Trocar mapa" onClick={onTrocar} />
+                    <ButtonUtility icon={RefreshCw01} color="tertiary" size="sm" tooltip={rotuloTrocar} onClick={onTrocar} />
                     {/* "Remover imagem", e não "Remover mapa" (20/12/2026): na ficha contínua o "Remover mapa do lugar" fecha o
                         bloco, e este tira só a imagem, para quem quiser trocá-la pelo mapa de assentos. */}
-                    {onRemover && <ButtonUtility icon={Trash01} color="tertiary" size="sm" tooltip="Remover imagem" onClick={onRemover} />}
+                    {onRemover && <ButtonUtility icon={Trash01} color="tertiary" size="sm" tooltip={rotuloRemover} onClick={onRemover} />}
                 </span>
             </div>
         </div>

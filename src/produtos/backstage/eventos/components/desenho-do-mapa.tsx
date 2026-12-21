@@ -12,12 +12,14 @@ export function DesenhoDoMapa({
     selecionado = null,
     onSelecionar,
     miniatura = false,
+    className,
 }: {
     mapaId: string;
     bloqueados?: string[];
     selecionado?: string | null;
     onSelecionar?: (setorId: string) => void;
     miniatura?: boolean;
+    className?: string;
 }) {
     const setores = setoresDoMapa(mapaId);
     const colunas = setores.length <= 4 ? 2 : 3;
@@ -27,7 +29,7 @@ export function DesenhoDoMapa({
     const h = (altura - vao * (linhas - 1)) / linhas;
 
     return (
-        <svg viewBox="0 0 600 400" className="h-auto w-full" role={onSelecionar ? "group" : "img"} aria-label={onSelecionar ? "Setores do mapa" : "Mapa de assentos"}>
+        <svg viewBox="0 0 600 400" className={cx("h-auto w-full", className)} role={onSelecionar ? "group" : "img"} aria-label={onSelecionar ? "Setores do mapa" : "Mapa de assentos"}>
             <rect x={180} y={28} width={240} height={64} rx={32} className="fill-bg-quaternary" />
             {!miniatura && (
                 <text x={300} y={66} textAnchor="middle" className="fill-fg-secondary text-sm font-semibold">
