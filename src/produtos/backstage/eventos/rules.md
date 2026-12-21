@@ -63,6 +63,21 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
   No editor do mapa (da sessão ou do dia), o setor escolhido mostra os assentos em filas, e cada um se bloqueia com um
   toque; com o setor inteiro bloqueado, a grade some. Os assentos são de exemplo (até seis filas de 12). O resumo diz
   o que ficou fora de venda ("1 setor e 3 assentos bloqueados").
+- **Mapa desenhado, com zoom** (21/12/2026, pedido do Victor: "o mapa de assento, permita zoom e algo mais interativo,
+  além de usar mais cores; pense que dentro de um setor posso ter vários assentos e posso clicar no setor ou no assento
+  para bloquear", com um mapa de referência). ~~O setor escolhido mostra os assentos em filas embaixo do mapa, com o
+  "Bloqueado nesta sessão".~~ O editor do mapa (da sessão ou do dia) mostra o mapa desenhado: palco, setores com cor
+  própria (paleta utilitária do DS), assentos dentro de cada setor, mesas com cadeiras e pistas de pé. Clicar na área
+  do setor bloqueia ele inteiro; clicar num assento (ou cadeira) bloqueia só ele; clicar de novo libera. Com o setor
+  inteiro bloqueado, clicar num assento libera só esse; bloquear um a um todos os assentos vira o setor inteiro. A pista
+  não tem assentos e só se bloqueia inteira. Bloqueado fica cinza, com um X em cada assento e a pista hachurada; o
+  rótulo do setor diz "Bloqueado" ou "2 bloqueados". A roda do mouse (ou a pinça do trackpad) aproxima no ponto do
+  cursor, arrastar move o mapa e os botões do canto aproximam, afastam e voltam ao mapa inteiro; os números dos
+  assentos aparecem quando o zoom deixa caber, sempre com 14 px. Passando o mouse, uma etiqueta acompanha o cursor com
+  o setor, a fila e o assento e o que o clique faz. Pelo teclado, Tab passa pelos setores e Enter bloqueia ou libera.
+  Embaixo do mapa, "Fora de venda: …" com "Liberar tudo". As miniaturas da lista de mapas e do campo mostram o mesmo
+  desenho. Os três mapas de exemplo (Arena, Teatro e Estádio) são inventados. _(components/desenho-do-mapa.tsx,
+  data/setores-do-mapa.ts, components/mapa-por-sessao.tsx)_
 - **Sem datas especiais na criação, por enquanto** (21/12/2026, pedido do Victor: "nesse primeiro momento, remova o
   datas especiais"). Somem da ficha e do "Ver no calendário" a seção, o "Mudar este dia" e o tirar uma sessão, que
   criariam uma data especial que não aparece em lugar nenhum. Encurtar para 8 dias ou menos volta ao cronograma; desmarcar volta ao período, com as horas
@@ -897,6 +912,13 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Afeta:** site (só lista publicados, via `apareceNoSite`); link de compra `/e/<slug>` e seleção (`/comprar/:id`) só vendem em privado ou publicado (`vendeNoLink`); checkout e carteiras recebem pedidos só desses eventos. O evento em contexto escolhido aqui alimenta Ingressos, Informações do evento e o cartão do menu do evento.
 
 ## Em aberto
+
+### De 21/12/2026 (branch cadastro-sessoes-e-recorrencia)
+
+- **Mapa desenhado.** O desenho de antes (setores em grade de retângulos), o painel com o "Bloqueado
+  nesta sessão" e os assentos em filas de 12 ficam **comentados** em `components/desenho-do-mapa.tsx`,
+  `components/mapa-por-sessao.tsx` e `data/setores-do-mapa.ts`, até o Victor fechar o desenho novo. Os assentos não
+  se alcançam pelo teclado, só os setores; no celular, a pinça de dois dedos não aproxima (só os botões).
 
 ### De 20/12/2026 (EVT-222)
 

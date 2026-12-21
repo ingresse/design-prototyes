@@ -1,14 +1,17 @@
 import { useEffect, useState } from "react";
-import { Edit05, XClose } from "@untitledui/icons";
+// import { Edit05, XClose } from "@untitledui/icons"; (o XClose era dos assentos do painel de antes)
+import { Edit05 } from "@untitledui/icons";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
-import { ToggleButton as AriaToggleButton } from "react-aria-components";
+// import { ToggleButton as AriaToggleButton } from "react-aria-components"; (painel de antes)
 import { Dialog, Modal, ModalOverlay, SlideoutMenu } from "@/components/application/slideout-menus/slideout-menu";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
-import { Toggle } from "@/components/base/toggle/toggle";
-import { POR_FILA, detalheDosBloqueios, filasDoSetor, idDoAssento, resumoDosBloqueios, setoresDoMapa } from "../data/setores-do-mapa";
+// import { Toggle } from "@/components/base/toggle/toggle"; (painel de antes)
+// import { POR_FILA, detalheDosBloqueios, filasDoSetor, idDoAssento, resumoDosBloqueios, setoresDoMapa } from "../data/setores-do-mapa"; (painel de antes)
+import { detalheDosBloqueios, resumoDosBloqueios } from "../data/setores-do-mapa";
 import { cx } from "@/utils/cx";
-import { DesenhoDoMapa } from "./desenho-do-mapa";
+// import { DesenhoDoMapa } from "./desenho-do-mapa"; (painel de antes)
+import { MapaDeAssentos } from "./desenho-do-mapa";
 import { Surgir } from "./movimento";
 
 /**
@@ -62,7 +65,7 @@ export function MapaPorSessao({
             <EditorDeSetores
                 aberto={editando !== null}
                 titulo="Mapa da sessão"
-                descricao={editando ? `${sessaoPorExtenso(editando)}, no mapa ${nomeDoMapa}. Toque num setor para bloquear ele inteiro ou só alguns assentos nesta sessão.` : ""}
+                descricao={editando ? `${sessaoPorExtenso(editando)}, no mapa ${nomeDoMapa}. Clique num setor ou num assento para bloquear nesta sessão.` : ""}
                 rotuloDoBloqueio="Bloqueado nesta sessão"
                 salvar="Salvar mapa da sessão"
                 mapaId={mapaId}
@@ -138,93 +141,126 @@ export function EditorDeSetores({
 }
 
 /**
- * O mapa com os setores clicáveis, o setor escolhido com o "bloqueado" e os assentos dele em filas, e o resumo do
- * que está fora de venda. Controlado: quem usa guarda o rascunho. `chave` volta o setor escolhido a nenhum.
+ * O mapa desenhado, com zoom, em que se clica no setor para bloquear ele inteiro ou no assento para bloquear só ele, e
+ * o resumo do que está fora de venda, com o "Liberar tudo" (21/12/2026, pedido do Victor: "o mapa de assento, permita
+ * zoom e algo mais interativo, além de usar mais cores"). Controlado: quem usa guarda o rascunho.
  */
 function PainelDeSetores({
     mapaId,
     bloqueados: rascunho,
     onChange,
-    rotuloDoBloqueio,
-    chave,
 }: {
     mapaId: string;
     bloqueados: string[];
     onChange: (b: string[]) => void;
-    rotuloDoBloqueio: string;
+    rotuloDoBloqueio?: string;
     chave?: unknown;
 }) {
-    const [setorAtual, setSetorAtual] = useState<string | null>(null);
-    const setores = setoresDoMapa(mapaId);
-    useEffect(() => setSetorAtual(null), [chave]);
     return (
         <>
-                        <div className="rounded-xl bg-secondary p-3">
-                            <DesenhoDoMapa mapaId={mapaId} bloqueados={rascunho} selecionado={setorAtual} onSelecionar={setSetorAtual} />
-                        </div>
-                        {(() => {
-                            const setor = setores.find((x) => x.id === setorAtual);
-                            if (!setor) return <p className="text-sm text-tertiary">Nenhum setor escolhido.</p>;
-                            const bloqueado = rascunho.includes(setor.id);
-                            return (
-                                <div className="flex items-center justify-between gap-4">
-                                    <div className="flex min-w-0 flex-col">
-                                        <span className="text-md font-semibold text-primary">{setor.nome}</span>
-                                        <span className="text-sm text-tertiary">{setor.assentos.toLocaleString("pt-BR")} lugares</span>
-                                    </div>
-                                    <Toggle
-                                        size="sm"
-                                        label={rotuloDoBloqueio}
-                                        isSelected={bloqueado}
-                                        onChange={(v) => onChange(v ? [...rascunho, setor.id] : rascunho.filter((id) => id !== setor.id))}
-                                    />
-                                </div>
-                            );
-                        })()}
-                        {(() => {
-                            // Os assentos do setor escolhido, para bloquear um a um (21/12/2026, pedido do Victor: "além de
-                            // bloquear setor, permita bloquear assento também"). Com o setor inteiro bloqueado, a grade some.
-                            const setor = setores.find((x) => x.id === setorAtual);
-                            if (!setor || rascunho.includes(setor.id)) return null;
-                            return (
-                                <div className="flex flex-col gap-3">
-                                    <p className="text-sm text-tertiary">Ou toque nos assentos para bloquear só eles.</p>
-                                    <div role="group" aria-label={`Assentos de ${setor.nome}`} className="flex flex-col gap-1.5 overflow-x-auto pb-1">
-                                        {filasDoSetor(setor).map((fila) => (
-                                            <div key={fila} className="flex items-center gap-1.5">
-                                                <span aria-hidden className="w-5 shrink-0 text-sm font-medium text-tertiary">
-                                                    {fila}
-                                                </span>
-                                                {Array.from({ length: POR_FILA }, (_, i) => {
-                                                    const id = idDoAssento(setor.id, fila, i + 1);
-                                                    const fora = rascunho.includes(id);
-                                                    return (
-                                                        <AriaToggleButton
-                                                            key={id}
-                                                            isSelected={fora}
-                                                            onChange={(v) => onChange(v ? [...rascunho, id] : rascunho.filter((x) => x !== id))}
-                                                            aria-label={`Fila ${fila}, assento ${i + 1}${fora ? ", bloqueado" : ""}`}
-                                                            className={cx(
-                                                                "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sm font-medium outline-focus-ring transition duration-100 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2",
-                                                                fora
-                                                                    ? "border border-dashed border-primary bg-tertiary text-quaternary"
-                                                                    : "bg-brand-secondary text-brand-secondary hover:opacity-80",
-                                                            )}
-                                                        >
-                                                            {fora ? <XClose aria-hidden className="size-4" /> : i + 1}
-                                                        </AriaToggleButton>
-                                                    );
-                                                })}
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            );
-                        })()}
-                        {rascunho.length > 0 && <p className="text-sm text-secondary">Fora de venda: {detalheDosBloqueios(mapaId, rascunho)}.</p>}
+            <MapaDeAssentos mapaId={mapaId} bloqueados={rascunho} onChange={onChange} />
+            <Surgir visivel={rascunho.length > 0}>
+                <div className="flex items-start justify-between gap-4">
+                    <p className="text-sm text-secondary">Fora de venda: {detalheDosBloqueios(mapaId, rascunho)}.</p>
+                    <Button color="link-gray" size="sm" className="shrink-0" onClick={() => onChange([])}>
+                        Liberar tudo
+                    </Button>
+                </div>
+            </Surgir>
         </>
     );
 }
+
+// O painel de antes (setor escolhido com o "Bloqueado" e os assentos em filas de 12 embaixo do mapa), comentado desde
+// 21/12/2026: o mapa desenhado, com o clique no setor ou no assento, o substituiu. Pendência em "Em aberto" no rules.md.
+// /**
+//  * O mapa com os setores clicáveis, o setor escolhido com o "bloqueado" e os assentos dele em filas, e o resumo do
+//  * que está fora de venda. Controlado: quem usa guarda o rascunho. `chave` volta o setor escolhido a nenhum.
+//  */
+// function PainelDeSetores({
+//     mapaId,
+//     bloqueados: rascunho,
+//     onChange,
+//     rotuloDoBloqueio,
+//     chave,
+// }: {
+//     mapaId: string;
+//     bloqueados: string[];
+//     onChange: (b: string[]) => void;
+//     rotuloDoBloqueio: string;
+//     chave?: unknown;
+// }) {
+//     const [setorAtual, setSetorAtual] = useState<string | null>(null);
+//     const setores = setoresDoMapa(mapaId);
+//     useEffect(() => setSetorAtual(null), [chave]);
+//     return (
+//         <>
+//                         <div className="rounded-xl bg-secondary p-3">
+//                             <DesenhoDoMapa mapaId={mapaId} bloqueados={rascunho} selecionado={setorAtual} onSelecionar={setSetorAtual} />
+//                         </div>
+//                         {(() => {
+//                             const setor = setores.find((x) => x.id === setorAtual);
+//                             if (!setor) return <p className="text-sm text-tertiary">Nenhum setor escolhido.</p>;
+//                             const bloqueado = rascunho.includes(setor.id);
+//                             return (
+//                                 <div className="flex items-center justify-between gap-4">
+//                                     <div className="flex min-w-0 flex-col">
+//                                         <span className="text-md font-semibold text-primary">{setor.nome}</span>
+//                                         <span className="text-sm text-tertiary">{setor.assentos.toLocaleString("pt-BR")} lugares</span>
+//                                     </div>
+//                                     <Toggle
+//                                         size="sm"
+//                                         label={rotuloDoBloqueio}
+//                                         isSelected={bloqueado}
+//                                         onChange={(v) => onChange(v ? [...rascunho, setor.id] : rascunho.filter((id) => id !== setor.id))}
+//                                     />
+//                                 </div>
+//                             );
+//                         })()}
+//                         {(() => {
+//                             // Os assentos do setor escolhido, para bloquear um a um (21/12/2026, pedido do Victor: "além de
+//                             // bloquear setor, permita bloquear assento também"). Com o setor inteiro bloqueado, a grade some.
+//                             const setor = setores.find((x) => x.id === setorAtual);
+//                             if (!setor || rascunho.includes(setor.id)) return null;
+//                             return (
+//                                 <div className="flex flex-col gap-3">
+//                                     <p className="text-sm text-tertiary">Ou toque nos assentos para bloquear só eles.</p>
+//                                     <div role="group" aria-label={`Assentos de ${setor.nome}`} className="flex flex-col gap-1.5 overflow-x-auto pb-1">
+//                                         {filasDoSetor(setor).map((fila) => (
+//                                             <div key={fila} className="flex items-center gap-1.5">
+//                                                 <span aria-hidden className="w-5 shrink-0 text-sm font-medium text-tertiary">
+//                                                     {fila}
+//                                                 </span>
+//                                                 {Array.from({ length: POR_FILA }, (_, i) => {
+//                                                     const id = idDoAssento(setor.id, fila, i + 1);
+//                                                     const fora = rascunho.includes(id);
+//                                                     return (
+//                                                         <AriaToggleButton
+//                                                             key={id}
+//                                                             isSelected={fora}
+//                                                             onChange={(v) => onChange(v ? [...rascunho, id] : rascunho.filter((x) => x !== id))}
+//                                                             aria-label={`Fila ${fila}, assento ${i + 1}${fora ? ", bloqueado" : ""}`}
+//                                                             className={cx(
+//                                                                 "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-sm font-medium outline-focus-ring transition duration-100 ease-linear focus-visible:outline-2 focus-visible:outline-offset-2",
+//                                                                 fora
+//                                                                     ? "border border-dashed border-primary bg-tertiary text-quaternary"
+//                                                                     : "bg-brand-secondary text-brand-secondary hover:opacity-80",
+//                                                             )}
+//                                                         >
+//                                                             {fora ? <XClose aria-hidden className="size-4" /> : i + 1}
+//                                                         </AriaToggleButton>
+//                                                     );
+//                                                 })}
+//                                             </div>
+//                                         ))}
+//                                     </div>
+//                                 </div>
+//                             );
+//                         })()}
+//                         {rascunho.length > 0 && <p className="text-sm text-secondary">Fora de venda: {detalheDosBloqueios(mapaId, rascunho)}.</p>}
+//         </>
+//     );
+// }
 
 /**
  * O mapa de um dia do cronograma (21/12/2026, pedido do Victor, com as referências do Fanbase e do Eventbrite: o
@@ -269,7 +305,7 @@ export function EditorDoDia({
                         <h2 id="titulo-editor-do-dia" className="text-lg font-semibold text-primary">
                             {titulo}
                         </h2>
-                        <p className="text-sm text-tertiary">{`No mapa ${nomeDoMapa}. Toque num setor para bloquear ele inteiro ou só alguns assentos${varias ? " na sessão escolhida" : ""}.`}</p>
+                        <p className="text-sm text-tertiary">{`No mapa ${nomeDoMapa}. Clique num setor ou num assento para bloquear${varias ? " na sessão escolhida" : ""}.`}</p>
                     </SlideoutMenu.Header>
                     <SlideoutMenu.Content className="pb-6">
                         {varias && (

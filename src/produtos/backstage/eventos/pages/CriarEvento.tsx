@@ -2164,7 +2164,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 titulo="Setores do dia"
                 descricao={
                     mapaDoDia !== null
-                        ? `${DIAS_POR_EXTENSO[mapaDoDia]}, no mapa ${mapasDaOrg.find((m) => m.id === f.mapaId)?.label ?? "escolhido"}. Toque num setor para bloquear ele inteiro ou só alguns assentos em todas as sessões deste dia.`
+                        ? `${DIAS_POR_EXTENSO[mapaDoDia]}, no mapa ${mapasDaOrg.find((m) => m.id === f.mapaId)?.label ?? "escolhido"}. Clique num setor ou num assento para bloquear em todas as sessões deste dia.`
                         : ""
                 }
                 rotuloDoBloqueio="Bloqueado neste dia"
