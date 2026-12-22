@@ -30,7 +30,7 @@ export const ComoFuncionaModal = ({ isOpen, onClose }: ComoFuncionaModalProps) =
             <div
                 onClick={(e) => e.stopPropagation()}
                 className="relative w-full max-w-[480px] rounded-3xl bg-white shadow-2xl"
-                style={{ fontFamily: "'Work Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-body)" }}
             >
                 <div className="relative px-8 pt-7 pb-8">
                     <button
@@ -42,7 +42,7 @@ export const ComoFuncionaModal = ({ isOpen, onClose }: ComoFuncionaModalProps) =
                     >
                         ×
                     </button>
-                    <h3 className="max-w-[340px] text-2xl font-extrabold" style={{ fontFamily: "'Outfit', sans-serif", color: INK }}>
+                    <h3 className="max-w-[340px] text-2xl font-extrabold" style={{ fontFamily: "var(--font-body)", color: INK }}>
                         Como funciona?
                     </h3>
                     <p className="mt-3 border-t pt-5 text-[15px] leading-[1.6]" style={{ color: MUTED, borderColor: LINE }}>

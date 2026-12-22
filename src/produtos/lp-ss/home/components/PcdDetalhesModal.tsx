@@ -47,7 +47,7 @@ export const PcdDetalhesModal = ({ isOpen, onClose }: PcdDetalhesModalProps) => 
             <div
                 onClick={(e) => e.stopPropagation()}
                 className="relative flex max-h-[90vh] w-full max-w-[620px] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
-                style={{ fontFamily: "'Work Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-body)" }}
             >
                 <div className="relative shrink-0 border-b px-8 pt-7 pb-[22px]" style={{ borderColor: LINE }}>
                     <button
@@ -59,14 +59,14 @@ export const PcdDetalhesModal = ({ isOpen, onClose }: PcdDetalhesModalProps) => 
                     >
                         ×
                     </button>
-                    <h3 className="max-w-[420px] text-3xl font-extrabold" style={{ fontFamily: "'Outfit', sans-serif", color: INK }}>
+                    <h3 className="max-w-[420px] text-3xl font-extrabold" style={{ fontFamily: "var(--font-body)", color: INK }}>
                         Inscrição PCD
                     </h3>
                 </div>
 
                 <div className="flex flex-col gap-6 overflow-y-auto px-8 py-7">
                     <div>
-                        <h4 className="text-base font-bold" style={{ fontFamily: "'Outfit', sans-serif", color: INK }}>
+                        <h4 className="text-base font-bold" style={{ fontFamily: "var(--font-body)", color: INK }}>
                             Modalidades disponíveis
                         </h4>
                         <ul className="mt-3 flex flex-col gap-1.5 text-[15px] leading-[1.5]" style={{ color: MUTED }}>
@@ -92,7 +92,7 @@ export const PcdDetalhesModal = ({ isOpen, onClose }: PcdDetalhesModalProps) => 
                     </p>
 
                     <div>
-                        <h4 className="text-base font-bold" style={{ fontFamily: "'Outfit', sans-serif", color: INK }}>
+                        <h4 className="text-base font-bold" style={{ fontFamily: "var(--font-body)", color: INK }}>
                             Documentos necessários
                         </h4>
                         <ul className="mt-3 flex flex-col gap-1.5 text-[15px] leading-[1.5]" style={{ color: MUTED }}>
@@ -109,7 +109,7 @@ export const PcdDetalhesModal = ({ isOpen, onClose }: PcdDetalhesModalProps) => 
                     <button
                         type="button"
                         className="mt-2 block w-full rounded-[11px] py-3.5 text-center text-base font-semibold"
-                        style={{ backgroundColor: LARANJA_BOTAO, color: "#fff", fontFamily: "'Outfit', sans-serif" }}
+                        style={{ backgroundColor: LARANJA_BOTAO, color: "#fff", fontFamily: "var(--font-body)" }}
                     >
                         Solicitar vaga
                     </button>

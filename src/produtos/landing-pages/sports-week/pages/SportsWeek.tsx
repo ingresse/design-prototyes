@@ -1,7 +1,7 @@
 import { MotionConfig } from "motion/react";
 import { Route, Routes, useNavigate } from "react-router";
 import "../styles/sports-week.css";
-import { useFontesDaCampanha, useTemaFixo } from "../utils/use-campanha";
+import { useTemaFixo } from "../utils/use-campanha";
 import { SwLayoutProvider } from "../components/SwLayout";
 import { Calha, HeaderDaCampanha, PuloParaConteudo, usarAlvoDaCampanha } from "../components/Cromo";
 import { BarraDeProgresso, WipeProvider } from "../components/Chrome";
@@ -44,7 +44,6 @@ function Cromo() {
 }
 
 export function SportsWeek() {
-    useFontesDaCampanha();
     useTemaFixo();
 
     return (

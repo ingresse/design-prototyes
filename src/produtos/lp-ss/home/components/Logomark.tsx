@@ -38,7 +38,7 @@ export const Logomark = ({ gradientId, className, wordmarkClassName }: LogomarkP
         <RunnerIcon id={gradientId} />
         <span
             className={cx("text-[19px] leading-none font-extrabold tracking-[-0.4px] text-[#0A0A0A]", wordmarkClassName)}
-            style={{ fontFamily: "'Outfit', sans-serif" }}
+            style={{ fontFamily: "var(--font-body)" }}
         >
             SÃO SILVESTRE <span style={{ color: ACCENT }}>101</span>
         </span>

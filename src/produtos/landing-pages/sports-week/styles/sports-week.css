@@ -44,9 +44,9 @@
     --sw-muted-on-light: #4f6287;
     --sw-subtle-on-light: #5e7093;
 
-    --sw-display: "Boldonse", "Boldonse Fallback", ui-sans-serif, system-ui, sans-serif;
-    --sw-body: "Sora", ui-sans-serif, system-ui, sans-serif;
-    --sw-ui: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --sw-display: var(--font-body);
+    --sw-body: var(--font-body);
+    --sw-ui: var(--font-body);
 
     color: var(--sw-white);
     font-family: var(--sw-body);
@@ -206,18 +206,9 @@
    que o próprio em. Por isso o tracking negativo e o line-height apertado.
    `text-box` recorta a caixa na altura das maiúsculas, o que deixa empilhar
    blocos de cor colados na letra. Onde não houver suporte, só fica mais folgado. */
-@font-face {
-    font-family: "Boldonse Fallback";
-    src: local("Arial Black"), local("Impact"), local("Haettenschweiler");
-    size-adjust: 135%;
-    ascent-override: 119%;
-    descent-override: 25%;
-    line-gap-override: 0%;
-}
-
 .sw-display {
     font-family: var(--sw-display);
-    font-weight: 400;
+    font-weight: 700;
     font-synthesis: none;
     text-transform: uppercase;
     text-wrap: balance;

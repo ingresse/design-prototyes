@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-const TITLE_FONT = "'Outfit', -apple-system, 'Segoe UI', Roboto, sans-serif";
-const BODY_FONT = "'Work Sans', -apple-system, 'Segoe UI', Roboto, sans-serif";
+const TITLE_FONT = "var(--font-body)";
+const BODY_FONT = "var(--font-body)";
 const ACCENT = "#0099FF";
 const LINK = "#0099FF";
 const TOTAL_ITENS = 4;
