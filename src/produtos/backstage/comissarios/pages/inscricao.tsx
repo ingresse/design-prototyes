@@ -41,16 +41,16 @@ export function InscricaoDeComissario() {
             : caminho === "novo" && jaNaBase
               ? "Este e-mail já tem cadastro com este organizador."
               : caminho === "entrar" && jaNoGrupo
-                ? "Você já está neste grupo ou já pediu para entrar."
+                ? "Você já está nesta equipe ou já pediu para entrar."
                 : undefined,
-        grupo: caminho === "entrar" && !grupo ? "Escolha um grupo." : undefined,
+        grupo: caminho === "entrar" && !grupo ? "Escolha uma equipe." : undefined,
     };
 
     const enviar = () => {
         if (Object.values(erros).some(Boolean)) return setTentou(true);
         if (caminho === "entrar" && grupo) {
             mudarComissario(grupo, base, { membros: [...grupo.membros, { email, nome: d.nome.trim(), status: "pediu-entrada", desde: new Date().toISOString() }] });
-            return setEnviado(`Seu pedido foi para o admin de ${grupo.nome}. Você começa a vender quando ele aprovar.`);
+            return setEnviado(`Seu pedido foi para o admin de ${grupo.nome}. Você começa a vender quando o pedido for aprovado.`);
         }
         const novo = novoComissario(organizacaoId, {
             nome: d.equipe.trim() || d.nome.trim(),
@@ -66,7 +66,7 @@ export function InscricaoDeComissario() {
         });
         // Quem foi reprovado pode tentar de novo: o pedido novo substitui o antigo.
         mudarBase(organizacaoId, base, (l) => [novo, ...l.filter((c) => c.id !== novo.id)]);
-        setEnviado(`${org?.nome} vai analisar sua inscrição. A resposta chega no seu e-mail.`);
+        setEnviado(`${org?.nome} vai analisar sua inscrição.`);
     };
 
     const erro = (k: keyof typeof erros) => ({ isInvalid: tentou && !!erros[k], hint: tentou ? erros[k] : undefined });
@@ -81,7 +81,7 @@ export function InscricaoDeComissario() {
         );
 
     return (
-        <PaginaPublica titulo={`Venda para ${org.nome}`} texto="Peça para ser comissário ou para entrar num grupo que já vende.">
+        <PaginaPublica titulo={`Venda para ${org.nome}`} texto="Peça para ser comissário ou para entrar numa equipe que já vende.">
             <form
                 className="flex flex-col gap-5"
                 noValidate
@@ -100,10 +100,10 @@ export function InscricaoDeComissario() {
                     className="gap-3"
                 >
                     <RadioButton value="novo" label="Ser comissário" hint="Sozinho ou com a sua equipe." />
-                    <RadioButton value="entrar" label="Entrar num grupo" hint="O admin do grupo aprova." isDisabled={grupos.length === 0} />
+                    <RadioButton value="entrar" label="Entrar numa equipe" hint="O admin da equipe aprova." isDisabled={grupos.length === 0} />
                 </RadioGroup>
                 {caminho === "entrar" && (
-                    <Select label="Grupo" isRequired placeholder="Escolha o grupo" selectedKey={d.grupo || null} onSelectionChange={(k) => campo("grupo")(String(k))} items={grupos.map((g) => ({ id: g.id, label: g.nome }))} {...erro("grupo")}>
+                    <Select label="Equipe" isRequired placeholder="Escolha a equipe" selectedKey={d.grupo || null} onSelectionChange={(k) => campo("grupo")(String(k))} items={grupos.map((g) => ({ id: g.id, label: g.nome }))} {...erro("grupo")}>
                         {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
                     </Select>
                 )}

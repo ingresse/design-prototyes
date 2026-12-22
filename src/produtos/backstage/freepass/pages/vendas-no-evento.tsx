@@ -159,7 +159,7 @@ export function VendasNoEvento() {
                                 <li key={i.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                                         <span className="truncate text-sm font-medium text-primary">{i.nome}</span>
-                                        <span className="truncate text-sm text-tertiary">
+                                        <span className="text-sm text-tertiary">
                                             {i.setor}, {p.cond.desconto || p.cond.tipo === "acrescimo" ? `${moeda(precoComCodigo(i.preco, p.cond))} com seu código` : moeda(i.preco)}
                                         </span>
                                     </span>
@@ -202,7 +202,7 @@ export function VendasNoEvento() {
                                         <span className="truncate text-sm font-medium text-primary">
                                             {v.quantidade}× {[v.ingresso, v.setor].filter(Boolean).join(", ")}
                                         </span>
-                                        <span className="truncate text-sm text-tertiary">
+                                        <span className="text-sm text-tertiary">
                                             {nomeCurto(v.comprador)}, {CANAL_CURTO[v.canal].toLowerCase()}, {dataHora(v.data)}
                                             {responsavel && p.comissario.pessoas.length > 1 ? `, por ${v.vendedor}` : ""}
                                         </span>
@@ -217,8 +217,8 @@ export function VendasNoEvento() {
                                             </>
                                         ) : v.abaixoDoMinimo ? (
                                             <>
+                                                <span className="font-medium text-primary">{moeda(v.face * v.quantidade)}</span>
                                                 <span className="text-tertiary">Abaixo do mínimo</span>
-                                                <span className="text-tertiary">de {moeda(v.face * v.quantidade)}</span>
                                             </>
                                         ) : v.canal === "cortesia" ? (
                                             <span className="text-tertiary">Cortesia</span>

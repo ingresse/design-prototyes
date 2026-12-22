@@ -48,10 +48,10 @@ Do briefing de 21/12/2026: a base é da organização, o grupo é do evento e na
 - **BAS-03** O produtor decide, por comissário, se a nota fiscal é exigida. _(idem)_
 - **BAS-04** Entra na base por cadastro, importação de planilha (CSV com nome, e-mail e cidade; linha com problema é listada e não entra) ou link público de inscrição com aprovação. O e-mail do admin não se repete. _(components/modais-da-base.tsx, pages/inscricao.tsx)_
 - **BAS-05** A lista busca por nome ou e-mail, filtra por tipo de evento e cidade e ordena por mais vendas, menos vendas ou nome. Mostra quem nunca vendeu. _(pages/base-de-comissarios.tsx)_
-- **BAS-06** Reprovar uma inscrição pede o motivo. _(components/modais-da-base.tsx)_
+- **BAS-06** Recusar uma inscrição pede o motivo (na tela é "Recusar", o mesmo termo do pedido para entrar numa equipe). _(components/modais-da-base.tsx)_
 - **BAS-10** Perfil: eventos com vendido, comissão e a repassar; dados; consentimento com a Ingresse; anotação privada. _(pages/perfil-do-comissario.tsx)_
 - **BAS-13** A equipe mostra os ingressos de cada pessoa somando os eventos, inclusive quem não vendeu. _(pages/perfil-do-comissario.tsx)_
-- **BAS-20** O link de inscrição oferece dois caminhos: ser comissário (o produtor aprova) ou entrar num grupo do tipo organização (o admin do grupo aprova). _(pages/inscricao.tsx)_
+- **BAS-20** O link de inscrição oferece dois caminhos: ser comissário (o produtor aprova) ou entrar numa equipe (grupo do tipo organização; o admin aprova). Nas telas do comissário, o grupo de pessoas é "equipe"; "grupo" fica para o grupo do evento, no Backstage. _(pages/inscricao.tsx)_
 - **BAS-24** O admin convida por nome e e-mail; a pessoa abre o link, confirma o e-mail e passa a vender nos grupos ativos do comissário. _(pages/convite-de-membro.tsx)_
 - **BAS-30** O convite do evento mostra comissão, desconto, metas, nota fiscal e código antes do aceite. _(pages/convite.tsx)_
 - **BAS-31** O consentimento para a Ingresse usar os dados é separado, opcional e não trava o aceite. Recusar o convite desativa o grupo. _(pages/convite.tsx)_
@@ -164,6 +164,7 @@ Do briefing de 21/12/2026: a base é da organização, o grupo é do evento e na
 ## Em aberto
 
 Da base de comissários (21/12/2026):
+- **Resposta da inscrição não chega:** quem se inscreveu não recebe e-mail nem vê a decisão ou o motivo da recusa. As telas não prometem aviso; falta decidir o canal.
 - **Decisão de 12/11/2026 substituída:** o texto de "O que é" e o `ECO-25` diziam que não há cadastro. Levar a mudança a `ECO-25` e `COM-110` na base de conhecimento.
 - **Cortesia por meta não é emitida:** a tela mostra quantas a pessoa ganhou; falta decidir se sai sozinha, se o produtor libera e o que acontece em cancelamento depois de ganha.
 - **Contagem do mínimo e da cortesia:** no discovery, o mínimo é "por setor", sem dizer o recorte de soma, e a cortesia do companheiro sai no dobro. O protótipo deixa o produtor escolher a contagem e não separa cortesia de companheiro. "Por dia" usa o dia da sessão do ingresso.

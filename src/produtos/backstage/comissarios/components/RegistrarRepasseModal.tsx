@@ -122,7 +122,7 @@ export function RegistrarRepasseModal({
                                     hint={tentou && erroValor ? erroValor : saldo ? `Saldo do evento: ${moeda(saldo.aRepassar)}` : undefined}
                                 />
                                 {exigeNota && (
-                                    <Input label="Número da nota fiscal" isRequired value={nota} onChange={setNota} isInvalid={tentou && !nota.trim()} hint={tentou && !nota.trim() ? "Sem a nota, o repasse não é registrado." : "Você exige nota fiscal deste comissário."} />
+                                    <Input label="Número da nota fiscal" isRequired value={nota} onChange={setNota} isInvalid={tentou && !nota.trim()} hint={tentou && !nota.trim() ? "Informe o número da nota para registrar o repasse." : "Você exige nota fiscal deste comissário."} />
                                 )}
                                 <label className="flex cursor-pointer items-center gap-2 self-start rounded-lg px-3 py-2 text-sm font-semibold break-all text-secondary ring-1 ring-primary ring-inset focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring hover:bg-primary_hover">
                                     <Paperclip className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />

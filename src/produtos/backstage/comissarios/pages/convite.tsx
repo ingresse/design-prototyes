@@ -67,14 +67,14 @@ function Convite({ grupo }: { grupo: GrupoEquipe }) {
     const c = grupo.condicoes;
     const termos: Array<[string, string]> = [
         ["Comissão", c ? textoComissao(c) : "A combinar"],
-        ["Para quem compra", c ? textoDesconto(c) : "Sem desconto"],
+        ["Desconto para quem compra", c ? textoDesconto(c) : "Sem desconto"],
         ["Metas", textoDasMetas(grupo.metas)],
         ["Nota fiscal", naBase?.emiteNotaFiscal ? "Obrigatória para receber" : "Não é exigida"],
         ["Seu código", grupo.codigo ?? ""],
     ];
 
     return (
-        <PaginaPublica titulo={`${org} convidou você`} texto={`Para vender ${evento}${grupo.nome === nome ? "" : ` como ${grupo.nome}`}.`}>
+        <PaginaPublica titulo={`${org} convidou você`} texto={`Venda ${evento}${grupo.nome === nome ? "" : ` como ${grupo.nome}`}.`}>
             <dl className="flex flex-col divide-y divide-secondary rounded-2xl ring-1 ring-secondary">
                 {termos.map(([rotulo, valor]) => (
                     <div key={rotulo} className="flex flex-col gap-0.5 px-4 py-3">
@@ -97,7 +97,7 @@ function Convite({ grupo }: { grupo: GrupoEquipe }) {
                 <p className="text-sm text-tertiary">{org} vê seu cadastro e suas vendas nos eventos dele. Você vê só o que é das suas vendas.</p>
                 <Checkbox
                     label="Quero que a Ingresse me conheça (opcional)"
-                    hint="A Ingresse pode usar seu perfil e suas vendas para convidar você para outras ações. Recusar não muda nada na sua venda."
+                    hint="A Ingresse pode usar seu perfil e suas vendas para convidar você para outras ações. Se não marcar, sua venda não muda."
                     isSelected={consente}
                     onChange={setConsente}
                 />

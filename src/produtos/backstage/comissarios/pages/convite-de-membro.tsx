@@ -37,7 +37,7 @@ export function ConviteDeMembro() {
     const aceitar = () => {
         const e = email.trim().toLowerCase();
         const membro = c.membros.find((m) => m.email.toLowerCase() === e && m.status === "convidado");
-        if (!membro) return setErro("Não há convite para este e-mail. Confira com quem convidou você.");
+        if (!membro) return setErro("Confira o e-mail com quem convidou você. Não há convite para este endereço.");
         mudarComissario(c, base, { membros: c.membros.map((m) => (m === membro ? { ...m, status: "ativo" as const } : m)) });
         // Entra nos grupos ativos deste comissário, para já vender com código próprio.
         for (const g of estado.grupos.filter((x) => x.ativo && grupoDoComissario(x, c) && !x.operadores.includes(membro.email)))
@@ -46,7 +46,7 @@ export function ConviteDeMembro() {
     };
 
     return (
-        <PaginaPublica titulo={`Entre na equipe ${c.nome}`} texto="Confirme o e-mail que recebeu o convite. Você vai ver só o que é das suas vendas.">
+        <PaginaPublica titulo="Convite para a equipe" texto={`${c.nome} chamou você para vender junto. Digite o e-mail que recebeu o convite. Você vai ver só o que é das suas vendas.`}>
             <form
                 noValidate
                 className="flex flex-col gap-4"

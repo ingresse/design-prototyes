@@ -205,7 +205,7 @@ export function ModalImportarPlanilha({ aberto, onFechar, orgId, base }: Casca) 
             </div>
             {falhou && (
                 <p role="alert" className="text-sm text-error-primary">
-                    Não foi possível ler o arquivo. Salve como CSV e tente de novo.
+                    Salve a planilha como CSV e escolha o arquivo de novo. Não foi possível ler este.
                 </p>
             )}
             {linhas && (
@@ -237,13 +237,13 @@ export function ModalDecidirInscricao({ pedido, decisao, onFechar, base }: { ped
     const confirmar = () => {
         if (!aprovar && !motivo.trim()) return setTentou(true);
         mudarComissario(pedido, base, aprovar ? { status: "aprovado", tipo, emiteNotaFiscal: nota } : { status: "reprovado", motivoDaReprovacao: motivo.trim() });
-        toast.success(aprovar ? `${pedido.nome} aprovado.` : `Inscrição de ${pedido.nome} reprovada.`);
+        toast.success(aprovar ? `${pedido.nome} aprovado.` : `Inscrição de ${pedido.nome} recusada.`);
         onFechar();
     };
     return (
         <CascaDoModalDeMembros
             isOpen
-            titulo={aprovar ? `Aprovar ${pedido.nome}` : `Reprovar ${pedido.nome}`}
+            titulo={aprovar ? `Aprovar ${pedido.nome}` : `Recusar ${pedido.nome}`}
             alterado={!!motivo}
             onFechar={onFechar}
             largura="sm:max-w-[520px]"
@@ -253,7 +253,7 @@ export function ModalDecidirInscricao({ pedido, decisao, onFechar, base }: { ped
                         Cancelar
                     </Button>
                     <Button size="lg" color={aprovar ? "primary" : "primary-destructive"} onClick={confirmar}>
-                        {aprovar ? "Aprovar" : "Reprovar"}
+                        {aprovar ? "Aprovar" : "Recusar"}
                     </Button>
                 </>
             )}
@@ -261,7 +261,7 @@ export function ModalDecidirInscricao({ pedido, decisao, onFechar, base }: { ped
             {aprovar ? (
                 <CamposDeTipoENota tipo={tipo} onTipo={setTipo} nota={nota} onNota={setNota} />
             ) : (
-                <TextArea label="Motivo" isRequired rows={3} value={motivo} onChange={setMotivo} isInvalid={tentou && !motivo.trim()} hint={tentou && !motivo.trim() ? "Escreva o motivo." : "Quem se inscreveu lê este texto."} />
+                <TextArea label="Motivo" isRequired rows={3} value={motivo} onChange={setMotivo} isInvalid={tentou && !motivo.trim()} hint={tentou && !motivo.trim() ? "Escreva o motivo." : "Fica registrado na inscrição."} />
             )}
         </CascaDoModalDeMembros>
     );

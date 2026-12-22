@@ -672,7 +672,7 @@ function marcarAbaixoDoMinimo(ev: Evento, grupos: GrupoEquipe[], linhas: PedidoD
         if (!m || m.minimo === null) continue;
         const doGrupo = linhas.filter((l) => l.grupoId === g.id && l.venda);
         const soma = somaPorRecorte(doGrupo.map((l) => l.venda!), m.contagem, dias);
-        for (const l of doGrupo) if ((soma.get(recorteDaVenda(l.venda!, m.contagem, dias)) ?? 0) < m.minimo) l.venda = { ...l.venda!, abaixoDoMinimo: true };
+        for (const l of doGrupo) if (l.venda!.canal !== "cortesia" && (soma.get(recorteDaVenda(l.venda!, m.contagem, dias)) ?? 0) < m.minimo) l.venda = { ...l.venda!, abaixoDoMinimo: true };
     }
 }
 

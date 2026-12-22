@@ -83,7 +83,7 @@ cortesias, reenvio e resgate), removido em 2026-11-11.
 - **FCO-92** "Quanto falta": mínimo (vendas do grupo, só para o responsável; o vendedor lê só a regra) e próxima cortesia (vendas da própria pessoa). Sem metas, a seção não aparece. _(idem)_
 - **FCO-93** Resumo das vendas por dia da venda ou por setor, até 10 linhas. _(idem)_
 - **FCO-94** O responsável vê a equipe com os ingressos de cada um no evento, aprova ou recusa pedidos de entrada e convida; individual não convida. _(idem)_
-- **FCO-95** Venda abaixo do mínimo aparece como "Abaixo do mínimo". _(pages/vendas-no-evento.tsx)_
+- **FCO-95** Venda abaixo do mínimo aparece como "Abaixo do mínimo"; a cortesia não entra nessa marca e aparece como "Cortesia". _(pages/vendas-no-evento.tsx, @/plataforma/comissarios)_
 - **FCO-96** Recebimentos mostra nota fiscal e comprovante registrados pelo organizador. _(pages/recebimentos.tsx)_
 
 ### Permissões

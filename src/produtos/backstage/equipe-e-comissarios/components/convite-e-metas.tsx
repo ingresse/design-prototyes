@@ -38,7 +38,7 @@ export function ConviteEMetas({ grupo }: { grupo: GrupoEquipe }) {
                             </Badge>
                         )}
                     </h2>
-                    <p className="text-sm text-tertiary">Envie o link ao responsável para ele ver as condições e aceitar.</p>
+                    <p className="text-sm text-tertiary">Com o link, o responsável vê as condições e aceita.</p>
                 </div>
                 <Button size="sm" color="secondary" iconLeading={Link01} onClick={copiar}>
                     Copiar link do convite

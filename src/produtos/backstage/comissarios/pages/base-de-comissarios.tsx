@@ -73,7 +73,7 @@ export function BaseDeComissarios() {
             <div className="flex min-w-0 flex-1 flex-col gap-6">
                 <CabecalhoDaPagina
                     titulo="Comissários"
-                    subtitulo="Quem pode vender os seus eventos. Escolha da base em cada evento, em Equipe e comissários."
+                    subtitulo="Quem pode vender os seus eventos. Em cada evento, escolha quem vende em Equipe e comissários."
                     acoes={
                         <div className="flex flex-wrap gap-3">
                             <Button size="md" iconLeading={Plus} onClick={() => setModal("adicionar")}>
@@ -122,7 +122,7 @@ export function BaseDeComissarios() {
                                     <LinhaDaTabela key={c.id} className="flex-col @min-[44rem]:flex-row">
                                         <TituloDaLinha
                                             titulo={c.nome}
-                                            apoio={[c.responsavel.email, c.cidade, c.canais.join(", "), ROTULO_TIPO[c.tipo]].filter(Boolean).join(" · ")}
+                                            apoio={[c.responsavel.email, c.cidade, c.canais.join(" e "), ROTULO_TIPO[c.tipo]].filter(Boolean).join(", ")}
                                             className="w-full"
                                         />
                                         <div className="flex gap-3">
@@ -130,7 +130,7 @@ export function BaseDeComissarios() {
                                                 Aprovar
                                             </Button>
                                             <Button size="sm" color="secondary" onClick={() => setDecidindo({ pedido: c, decisao: "reprovar" })}>
-                                                Reprovar
+                                                Recusar
                                             </Button>
                                         </div>
                                     </LinhaDaTabela>
@@ -159,7 +159,7 @@ export function BaseDeComissarios() {
                         <CartaoDaTabela>
                             <CabecalhoDaTabela>
                                 <span className="min-w-0 flex-1">Comissário</span>
-                                <span className="w-32">Tipo</span>
+                                <span className="w-44">Tipo</span>
                                 <span className="w-24 text-right">Eventos</span>
                                 <span className="w-32 text-right">Vendido</span>
                                 <span className="w-4" />
@@ -183,10 +183,10 @@ export function BaseDeComissarios() {
                                                 className="flex w-full cursor-pointer items-center gap-4 px-5 py-3 text-left outline-focus-ring focus-visible:outline-2 focus-visible:-outline-offset-2 md:px-6"
                                             >
                                                 <span className="flex min-w-0 flex-1 flex-col gap-1 @min-[44rem]:flex-row @min-[44rem]:items-center @min-[44rem]:gap-4">
-                                                    <TituloDaLinha titulo={c.nome} apoio={[c.cidade, ROTULO_ORIGEM[c.origem]].filter(Boolean).join(" · ")} />
-                                                    <span className="@min-[44rem]:w-32">
+                                                    <TituloDaLinha titulo={c.nome} apoio={[c.cidade, c.origem !== "evento" && ROTULO_ORIGEM[c.origem]].filter(Boolean).join(", ")} />
+                                                    <span className="@min-[44rem]:w-44">
                                                         <Badge size="sm" type="pill-color" color="gray">
-                                                            {c.tipo === "organizacao" ? `${ROTULO_TIPO[c.tipo]}, ${c.membros.filter((m) => m.status === "ativo").length + 1}` : ROTULO_TIPO[c.tipo]}
+                                                            {c.tipo === "organizacao" ? `${ROTULO_TIPO[c.tipo]}, ${plural(c.membros.filter((m) => m.status === "ativo").length + 1, "pessoa", "pessoas")}` : ROTULO_TIPO[c.tipo]}
                                                         </Badge>
                                                     </span>
                                                     <Celula rotulo="Eventos" numero className="@min-[44rem]:w-24">

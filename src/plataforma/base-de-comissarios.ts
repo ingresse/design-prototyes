@@ -108,7 +108,7 @@ export function somaPorRecorte(vendas: VendaContavel[], contagem: ContagemDaMeta
 export const cortesiasGanhas = (vendidos: number, m: RegrasDeMeta) => (m.cortesia ? Math.min(m.cortesia.limite, Math.floor(vendidos / m.cortesia.aCada)) : 0);
 
 export function textoDasMetas(m?: RegrasDeMeta) {
-    if (!temMeta(m)) return "Sem mínimo nem cortesia por meta";
+    if (!temMeta(m)) return "Sem metas";
     const partes: string[] = [];
     if (m.minimo !== null) partes.push(`comissão a partir de ${m.minimo} ingressos`);
     if (m.cortesia) partes.push(`1 cortesia a cada ${m.cortesia.aCada} vendidos, até ${m.cortesia.limite}`);

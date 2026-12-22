@@ -69,7 +69,7 @@ export function QuantoFalta({ p }: { p: Participacao }) {
     const recortes = [...new Set([...(responsavel ? doGrupo.keys() : []), ...minhas.keys()])].sort((a, b) => a.localeCompare(b, "pt-BR"));
     const lista = recortes.length ? recortes : [metas.contagem === "evento" ? "Evento todo" : "Nenhuma venda ainda"];
     return (
-        <Cartao titulo="Quanto falta" apoio={`Regras de ${p.organizacao} para este evento, contando ${ROTULO_CONTAGEM[metas.contagem].toLowerCase()}. Cortesia e cancelado não contam.`}>
+        <Cartao titulo="Quanto falta" apoio={`Regras de ${p.organizacao} para este evento, contando ${ROTULO_CONTAGEM[metas.contagem].toLowerCase()}. Cortesias e pedidos cancelados não contam.`}>
             {metas.minimo !== null && !responsavel && (
                 <p className="text-sm text-secondary">A comissão vale a partir de {plural(metas.minimo, "ingresso vendido", "ingressos vendidos")} pelo grupo todo.</p>
             )}
@@ -193,7 +193,7 @@ export function EquipeDoGrupo({ p }: { p: Participacao }) {
     return (
         <Cartao
             titulo="Sua equipe"
-            apoio={individual ? `${p.organizacao} cadastrou você como individual: não há convite de membros.` : "Quem vende pelo grupo neste evento e quanto cada um vendeu."}
+            apoio={individual ? `Você vende sozinho: ${p.organizacao} cadastrou você como individual.` : "Quem vende pelo grupo neste evento e quanto cada um vendeu."}
             acao={
                 c &&
                 !individual && (
@@ -209,7 +209,7 @@ export function EquipeDoGrupo({ p }: { p: Participacao }) {
                         <li key={m.email} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between">
                             <span className="min-w-0">
                                 <span className="block truncate text-sm font-semibold text-primary">{m.nome} quer entrar</span>
-                                <span className="block truncate text-sm text-tertiary">
+                                <span className="block text-sm break-words text-tertiary">
                                     {m.email}, pediu em {dia(m.desde)}
                                 </span>
                             </span>

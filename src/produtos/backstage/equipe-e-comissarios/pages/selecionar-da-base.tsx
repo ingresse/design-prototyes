@@ -165,7 +165,7 @@ export function SelecionarDaBase() {
                                         {paginacao.visiveis.map((c) => (
                                             <LinhaDaTabela key={c.id} interativa selecionada={marcados.includes(c.id)}>
                                                 <Checkbox aria-label={`Selecionar ${c.nome}`} isSelected={marcados.includes(c.id)} onChange={(v) => alternar(c.id, v)} />
-                                                <TituloDaLinha titulo={c.nome} apoio={[ROTULO_TIPO[c.tipo], c.cidade, c.tiposDeEvento.join(", ")].filter(Boolean).join(" · ")} />
+                                                <TituloDaLinha titulo={c.nome} apoio={[ROTULO_TIPO[c.tipo], c.cidade, c.tiposDeEvento.join(" e ")].filter(Boolean).join(", ")} />
                                                 <span className="shrink-0 text-right text-sm tabular-nums">
                                                     {c.vendidos > 0 ? (
                                                         <>
@@ -201,7 +201,7 @@ export function SelecionarDaBase() {
                             <EditorDeMetas valor={metas} onChange={setMetas} mostrarErros={tentou} />
                             <p className="text-sm text-tertiary">{textoDasMetas(metas)}.</p>
                         </Cartao>
-                        <Cartao titulo={`Selecionados (${escolhidos.length})`} apoio="Ajuste quem ganha diferente.">
+                        <Cartao titulo={`Selecionados (${escolhidos.length})`} apoio="Mude a comissão de quem ganha diferente.">
                             <ul className="flex flex-col divide-y divide-secondary">
                                 {escolhidos.map((c) => (
                                     <li key={c.id} className="flex flex-col gap-4 py-3">
@@ -217,7 +217,7 @@ export function SelecionarDaBase() {
                                                     })
                                                 }
                                             >
-                                                {proprias[c.id] ? "Usar a do evento" : "Mudar só este"}
+                                                {proprias[c.id] ? "Usar a do evento todo" : "Mudar só este"}
                                             </Button>
                                         </div>
                                         {proprias[c.id] && (
@@ -229,7 +229,7 @@ export function SelecionarDaBase() {
                                 ))}
                             </ul>
                         </Cartao>
-                        <p className="text-sm text-tertiary">Cada grupo vende todos os ingressos pelo link. Itens e cota se ajustam no canal Comissário do grupo.</p>
+                        <p className="text-sm text-tertiary">Cada grupo vende todos os ingressos pelo link. Para limitar ingressos ou cota, abra o canal Comissário do grupo.</p>
                         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                             <Button size="lg" color="secondary" onClick={() => setPasso(1)}>
                                 Voltar

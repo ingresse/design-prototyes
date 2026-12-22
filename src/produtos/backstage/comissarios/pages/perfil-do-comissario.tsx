@@ -140,7 +140,7 @@ function Perfil({ c, base, vendas }: { c: ComissarioComHistorico; base: Comissar
                 <CamposDeTipoENota
                     tipo={c.tipo}
                     onTipo={(tipo) => {
-                        if (tipo === "individual" && equipe.length > 0) return void toast.error(`${c.nome} tem ${plural(equipe.length, "membro", "membros")}. O admin precisa tirar a equipe antes.`);
+                        if (tipo === "individual" && equipe.length > 0) return void toast.error(`Peça ao admin para tirar a equipe antes de mudar o tipo. ${c.nome} tem ${plural(equipe.length, "membro", "membros")}.`);
                         salvar({ tipo }, "Tipo atualizado.");
                     }}
                     nota={c.emiteNotaFiscal}
@@ -150,7 +150,7 @@ function Perfil({ c, base, vendas }: { c: ComissarioComHistorico; base: Comissar
 
             {c.tipo === "organizacao" && (
                 <Cartao titulo={`Equipe (${numero(equipe.length + 1)})`}>
-                    <p className="text-sm text-tertiary">O admin do grupo convida e aprova os membros. Você acompanha.</p>
+                    <p className="text-sm text-tertiary">O admin convida e aprova quem entra na equipe. Você acompanha.</p>
                     <ul className="flex flex-col divide-y divide-secondary">
                         {[{ email: c.responsavel.email, nome: c.responsavel.nome, papel: "Admin" }, ...equipe.map((m) => ({ ...m, papel: "Membro" }))].map((m) => (
                             <li key={m.email} className="flex items-center justify-between gap-3 py-2.5">
