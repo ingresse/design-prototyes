@@ -65,6 +65,13 @@ import { LotesSincronizados } from '../produtos/backstage/lotes-sincronizados/pa
 import { NovoConjunto } from '../produtos/backstage/lotes-sincronizados/pages/novo-conjunto';
 import { ComprasEmGrupoPagina } from '../produtos/backstage/compras-em-grupo/pages/compras-em-grupo';
 import { TermosDeUso } from '../produtos/backstage/termos-de-uso/pages/termos-de-uso';
+import { MapaDoConcierge } from '../produtos/backstage/concierge/pages/mapa';
+import { PedidosDoConcierge } from '../produtos/backstage/concierge/pages/pedidos';
+import { PedidoDoConcierge } from '../produtos/backstage/concierge/pages/pedido';
+import { OperacaoDoConcierge } from '../produtos/backstage/concierge/pages/operacao';
+import { EspacosDoConcierge } from '../produtos/backstage/concierge/pages/espacos';
+import { CompraPeloMapa, CompraPronta } from '../produtos/backstage/concierge/pages/compra';
+import { PagarCota } from '../produtos/backstage/concierge/pages/cota';
 import { MapasInterativos } from '../produtos/backstage/mapas-interativos/pages/mapas-interativos';
 import { EditorDeMapa } from '../produtos/backstage/mapas-interativos/pages/editor-de-mapa';
 import { ListaDeUsuarios } from '../produtos/backstage/relatorios/pages/lista-de-usuarios';
@@ -305,6 +312,15 @@ export default function App() {
         <Route path="/backstage/pacotes/:multieventosId/aberturas" element={<AberturasDoMultieventos />} />
         <Route path="/backstage/pacotes/:multieventosId/relatorios" element={<RelatoriosDoMultieventos />} />
         <Route path="/backstage/pacotes/:multieventosId/marketing" element={<MarketingDoMultieventos />} />
+        <Route path="/backstage/concierge" element={<MapaDoConcierge />} />
+        <Route path="/backstage/concierge/pedidos" element={<PedidosDoConcierge />} />
+        <Route path="/backstage/concierge/pedidos/:pedidoId" element={<PedidoDoConcierge />} />
+        <Route path="/backstage/concierge/operacao" element={<OperacaoDoConcierge />} />
+        <Route path="/backstage/concierge/espacos" element={<EspacosDoConcierge />} />
+        <Route path="/concierge/comprar" element={<CompraPeloMapa />} />
+        <Route path="/concierge/comprar/pronto/:pedidoId" element={<CompraPronta />} />
+        <Route path="/concierge/cota/:pedidoId/:cotaId" element={<PagarCota />} />
+        <Route path="/concierge/cota/:pedidoId/:cotaId/pago" element={<PagarCota />} />
         <Route path="/backstage/categorias" element={<BackstageCategorias />} />
         <Route path="/backstage/sports" element={<SportsSeusEventos />} />
         <Route path="/backstage/sports/criar-evento" element={<SportsEscolherInicio />} />

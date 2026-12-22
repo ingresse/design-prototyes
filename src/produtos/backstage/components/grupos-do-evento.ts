@@ -6,6 +6,7 @@ import {
     ClipboardCheck,
     Home02,
     Link01,
+    LayoutAlt04,
     Key01,
     ShieldTick,
     ShoppingCart01,
@@ -67,7 +68,7 @@ export interface OpcaoDoMenuDoEvento {
 }
 
 /**
- * Menu do evento (BKS-07), sete opções, todas com destino direto. Desde 22/11/2026: Compras em grupo
+ * Menu do evento (BKS-07), oito opções (Mesas e camarotes desde 22/12/2026), todas com destino direto. Desde 22/11/2026: Compras em grupo
  * entrou no lugar da central Regras de venda (o resto dela já abre pelos atalhos de Ingressos e
  * produtos), e Divulgação virou uma página com as abas Lista de espera e Pixel de rastreamento.
  * Informações do evento abre pelo "Editar informações" da Visão geral. Financeiro saiu em 21/11/2026.
@@ -75,6 +76,7 @@ export interface OpcaoDoMenuDoEvento {
 export const MENU_DO_EVENTO: OpcaoDoMenuDoEvento[] = [
     { id: "visao-geral", nome: "Visão geral", icone: Home02, href: "/backstage/evento/visao-geral" },
     { id: "itens", nome: "Ingressos e produtos", icone: ShoppingCart01, href: "/backstage/catalogo/ingressos" },
+    { id: "concierge", nome: "Mesas e camarotes", icone: LayoutAlt04, href: "/backstage/concierge" },
     { id: "compras-em-grupo", nome: "Compras em grupo", icone: Users01, href: "/backstage/vendas/compras-em-grupo" },
     { id: "equipe-e-comissarios", nome: "Equipe e comissários", icone: UsersPlus, href: "/backstage/evento/equipe" },
     { id: "cortesias", nome: "Bilheteria e cortesias", icone: Ticket01, href: "/backstage/cortesias" },

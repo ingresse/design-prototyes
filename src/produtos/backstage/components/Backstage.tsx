@@ -109,7 +109,9 @@ export type BackstageSection =
     | "comissarios"
     | "marketing"
     // Compras em grupo é opção direta do menu do evento desde 22/11/2026 (BKS-07).
-    | "compras-em-grupo";
+    | "compras-em-grupo"
+    // Mesas e camarotes (CNC).
+    | "concierge";
 
 export type BackstageItem =
     | "visao-geral"
@@ -142,6 +144,7 @@ export type BackstageItem =
     | "minhas-vendas-evento"
     | "formularios-compra"
     | "lista-de-espera"
+    | "concierge"
     // Itens planejados, ainda sem tela (aparecem como "Em breve", BKS-07).
     | "etiquetas"
     | "pixel"
@@ -928,6 +931,7 @@ const SECTION_LABELS: Record<BackstageSection, string> = {
     comissarios: "Comissários",
     marketing: "Divulgação",
     "compras-em-grupo": "Compras em grupo",
+    concierge: "Mesas e camarotes",
 };
 
 const ITEM_LABELS: Record<BackstageItem, string> = {
@@ -956,6 +960,7 @@ const ITEM_LABELS: Record<BackstageItem, string> = {
     "minhas-vendas-evento": "Minhas vendas",
     "formularios-compra": "Perguntas por ingresso",
     "lista-de-espera": "Lista de espera",
+    concierge: "Mesas e camarotes",
 };
 
 const MobileSectionSelector = ({
