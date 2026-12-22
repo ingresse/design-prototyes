@@ -231,16 +231,21 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
         // `responsavel`, e desmarcado a página dizia só "Não recomendado para menores de X anos", que um pai lê como "pode
         // entrar comigo". Quem não deixa entrar nem acompanhado não tinha como dizer. Agora marcado grava `nao`, e o branco
         // é o padrão da lei (`padrao`), escrito por extenso na página. Um `responsavel` antigo aparece desmarcado e dá na mesma.
+        // O rótulo voltou no mesmo dia (pedido do Victor: "troque por 'Menores X anos entram acompanhados. com pai, mãe ou
+        // responsável legal'"): marcado grava `responsavel` de novo, e o branco agora quer dizer "não entram" (`padrao: "nao"`),
+        // escrito por extenso na página. Os dois estados continuam com frases diferentes. No critique eram o rótulo
+        // "Menores de X anos não entram, nem acompanhados", o hint "Sem marcar, entram com pai, mãe ou responsável legal.",
+        // as opções `[nao, responsavel]` e `padrao: "responsavel"`.
         simOuNao: {
-            rotulo: ({ idadeMinima }) => `Menores de ${idadeMinima} anos não entram, nem acompanhados`,
-            hint: "Sem marcar, entram com pai, mãe ou responsável legal.",
+            rotulo: ({ idadeMinima }) => `Menores de ${idadeMinima} anos entram acompanhados`,
+            hint: "Com pai, mãe ou responsável legal.",
         },
-        // O checkbox marca a primeira opção. Era `[responsavel, nao]`, com o `responsavel` marcado.
+        // O checkbox marca a primeira opção.
         opcoes: () => [
-            { id: "nao", label: "Não entram" },
             { id: "responsavel", label: "Entram com responsável" },
+            { id: "nao", label: "Não entram" },
         ],
-        padrao: "responsavel",
+        padrao: "nao",
         frase: (r, { idadeMinima }) => {
             if (r.opcoes[0] === "responsavel") return `Menores de ${idadeMinima} anos só entram com pai, mãe ou responsável legal.`;
             if (r.opcoes[0] === "nao") return `Menores de ${idadeMinima} anos não entram, nem com pai, mãe ou responsável.`;

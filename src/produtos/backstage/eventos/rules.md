@@ -126,14 +126,20 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 - **EVT-230** **Os menores marcam a exceção e o cartão da IA para de competir** (critique `ingresse-design-critique` da
   entrega EVT-229, 60/100, "revisar"; Victor: "Corrigir tudo").
-    - **Menores: o checkbox marca o "não entram"** (UI-CNF-002, crítico). Era "Menores de 14 anos entram acompanhados":
+    - **Menores: os dois estados com frase própria** (UI-CNF-002, crítico). ~~O checkbox marca o "não entram".~~ O rótulo
+      voltou no mesmo dia (pedido do Victor: "troque por 'Menores X anos entram acompanhados. com pai, mãe ou responsável
+      legal'"): "Menores de 14 anos entram acompanhados", com "Com pai, mãe ou responsável legal." embaixo. Marcado grava
+      `responsavel` e a página diz "Menores de 14 anos só entram com pai, mãe ou responsável legal."; em branco vale
+      `padrao: "nao"`, e a página e a IA escrevem "Menores de 14 anos não entram, nem com pai, mãe ou responsável.". O que
+      o critique resolveu fica: o branco não é mais só a classificação.
+      ~~Era "Menores de 14 anos entram acompanhados":
       desmarcado, a página dizia só "Não recomendado para menores de 14 anos.", que um pai lê como "pode entrar comigo", e
       quem não deixa entrar nem acompanhado não tinha como dizer. Agora o checkbox é "Menores de 14 anos não entram, nem
       acompanhados", com "Sem marcar, entram com pai, mãe ou responsável legal." embaixo. Marcado grava `nao` e a página
       diz "Menores de 14 anos não entram, nem com pai, mãe ou responsável."; em branco vale o padrão da lei (`padrao:
       "responsavel"`), e a página e a IA escrevem "Menores de 14 anos só entram com pai, mãe ou responsável legal.". Os
       dois estados dizem coisas diferentes a quem compra. Um `responsavel` gravado antes aparece desmarcado e dá na mesma
-      frase. Continua só de 10 a 16. _(data/antes-de-ir.ts `padrao`, `respostaOuPadrao`, `itensDaPagina`;
+      frase.~~ Continua só de 10 a 16. _(data/antes-de-ir.ts `padrao`, `respostaOuPadrao`, `itensDaPagina`;
       pages/CriarEvento.tsx `respostasParaDescricao`)_
     - **O documento sai da linha da idade** (HEU-08): continua logo depois dos menores, mas a 24 px, com o vão das linhas da
       seção. A 12 px, dentro da linha "Idade mínima", com Livre ou 18 ele parecia uma opção de idade. _(pages/CriarEvento.tsx)_
@@ -1305,9 +1311,9 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ### Do critique de 22/12/2026 (EVT-230)
 
-- **A regra padrão dos menores precisa do Jurídico.** Em branco, a página diz que menores abaixo da classificação entram
-  com pai, mãe ou responsável legal (leitura da Portaria MJSP 502/2021 e do ECA, art. 75, já usada desde EVT-223). Se a
-  leitura não for essa, a frase do branco muda, e talvez o checkbox também.
+- **A regra dos menores precisa do Jurídico.** Em branco, a página diz que menores abaixo da classificação não entram,
+  nem acompanhados; marcado, que entram com pai, mãe ou responsável legal (leitura da Portaria MJSP 502/2021 e do ECA,
+  art. 75, já usada desde EVT-223). Confirmar que o produtor pode barrar quem vem acompanhado e qual deve ser o padrão.
 - **Medir a escolha da descrição** (UI-PRC-005): o protótipo não registra nada. Instrumentar `descricao_escolha`, com
   `caminho` (`gerar` ou `escrever`) e `bloqueado` (o gerar tocado sem nome ou local), para saber se o cartão leva mais
   gente à IA. Junto da taxa de descrições geradas publicadas sem mexida (EVT-225).

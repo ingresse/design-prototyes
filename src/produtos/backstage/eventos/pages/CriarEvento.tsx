@@ -3577,9 +3577,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             <Surgir visivel={!!menoresDaIdade} gap={16}>
                                                 {menoresDaIdade && (
                                                     <div id={`pergunta-${menoresDaIdade.id}`}>
-                                                        {/* Um checkbox desde 22/12/2026. Desde o critique do mesmo dia marca a exceção, "Menores
-                                                            de 14 anos não entram, nem acompanhados"; era "Menores de 14 anos entram acompanhados".
-                                                            Antes, as duas pílulas, primeiro com o rótulo "Entrada de menores de 14 anos" em cima. */}
+                                                        {/* Um checkbox desde 22/12/2026, "Menores de 14 anos entram acompanhados". No critique do
+                                                            mesmo dia foi "Menores de 14 anos não entram, nem acompanhados", e voltou. Antes, as
+                                                            duas pílulas, primeiro com o rótulo "Entrada de menores de 14 anos" em cima. */}
                                                         <RespostaDaPergunta
                                                             pergunta={menoresDaIdade}
                                                             resposta={f.antesDeIr?.[menoresDaIdade.id]}
