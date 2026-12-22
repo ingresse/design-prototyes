@@ -47,9 +47,11 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       rodapé. A faixa preta com o nome desce ao rolar, e abaixo de 1024 px a barra de compra fica presa embaixo.
     - **A capa é a do cadastro**: o recorte 3:4 do banner (`exportarRecorte`) vai para o herói e para o cartão de compra.
       Sem banner, o lugar dela fica cinza.
-    - **Regras de entrada em "Informações gerais"**: depois de Horários, Classificação (com a caixa da ClassInd e a frase
-      dos menores) e Meia-entrada, uma linha para cada resposta do "Antes de ir": portões, limite, documento, itens
+    - **Regras de entrada em "Informações gerais"**: depois de Classificação (com a caixa da ClassInd e a frase dos
+      menores), Horários e Meia-entrada, uma linha para cada resposta do "Antes de ir": portões, limite, documento, itens
       proibidos e contato (`itensDaPagina`). Frase longa ocupa a linha inteira.
+    - **A Classificação abre o quadro** (pedido do Victor no mesmo dia: "coloque a classificação antes dos horários"); na
+      main, os Horários vêm primeiro. Ela ocupa a linha inteira, como os Horários, para não deixar meia linha vazia.
     - **Computador e Celular**: o Computador é desenhado a 1280 px e reduzido para caber no quadro (num notebook o quadro
       tem uns 900 px, e o desenho de computador do site só começa em 1024); o Celular tem 390 px. O desenho muda pela
       largura do quadro (container queries), não pela da janela. As cores da página são as do site e não mudam com o

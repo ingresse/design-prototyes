@@ -237,18 +237,22 @@ export function PaginaDoEvento({ dados }: { dados: DadosDaPagina }) {
 
     const menores = dados.regras.find((r) => r.id === "menores");
     const classificacao = CLASSIFICACOES[dados.idadeMinima];
+    // A Classificação vem antes dos Horários (pedido do Victor, 22/12/2026); na main, os Horários abrem o quadro. Ela
+    // ocupa a linha inteira: na metade, sobrava um buraco ao lado, porque os Horários sempre pegam a linha toda.
+    // Antes: ...(inicio ? [{ termo: "Horários", ... }] : []), e então a Classificação, larga só com a frase dos menores.
     const linhas: { termo: string; valor: string; larga?: boolean; caixa?: typeof classificacao }[] = [
-        ...(inicio ? [{ termo: "Horários", valor: horarios(inicio, fim), larga: true }] : []),
         ...(classificacao
             ? [
                   {
                       termo: "Classificação",
                       valor: dados.idadeMinima === "0" ? "Livre para todos os públicos." : [`${dados.idadeMinima} anos.`, menores?.frase].filter(Boolean).join(" "),
                       caixa: classificacao,
-                      larga: !!menores && dados.idadeMinima !== "0",
+                      // larga: !!menores && dados.idadeMinima !== "0",
+                      larga: true,
                   },
               ]
             : []),
+        ...(inicio ? [{ termo: "Horários", valor: horarios(inicio, fim), larga: true }] : []),
         ...(dados.meiaEntrada ? [{ termo: "Meia-entrada", valor: "Com comprovante na entrada." }] : []),
         ...dados.regras.filter((r) => r.id !== "menores").map((r) => ({ termo: r.titulo, valor: r.frase, larga: r.frase.length > 60 })),
     ];
