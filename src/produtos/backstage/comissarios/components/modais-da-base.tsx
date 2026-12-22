@@ -5,6 +5,7 @@ import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
+import { Tag, TagGroup, TagList } from "@/components/base/tags/tags";
 import { RadioButton, RadioGroup } from "@/components/base/radio-buttons/radio-buttons";
 import { MultiSelect } from "@/components/base/select/multi-select";
 import { TextArea } from "@/components/base/textarea/textarea";
@@ -54,22 +55,36 @@ export function EscolhaDeCategorias({ categorias, generos, onCategorias, onGener
                 </div>
             </fieldset>
             {temGenero(categorias) && (
-                <MultiSelect
-                    label="Gênero musical"
-                    placeholder="Escolha os gêneros"
-                    items={OPCOES_DE_GENERO}
-                    selectedKeys={new Set(generos)}
-                    onSelectionChange={(k) => onGeneros(k === "all" ? OPCOES_DE_GENERO.map((o) => o.id) : [...k].map(String))}
-                    selectedCountFormatter={(n) => (n === 1 ? nomesDosGeneros(generos)[0] : `${n} gêneros`)}
-                    showSearch={false}
-                    showFooter={false}
-                >
-                    {(item) => (
-                        <MultiSelect.Item id={item.id} selectionIndicator="checkbox" selectionIndicatorAlign="left">
-                            {item.label}
-                        </MultiSelect.Item>
+                <div className="flex flex-col gap-3">
+                    <MultiSelect
+                        label="Gênero musical"
+                        placeholder="Escolha os gêneros"
+                        items={OPCOES_DE_GENERO}
+                        selectedKeys={new Set(generos)}
+                        onSelectionChange={(k) => onGeneros(k === "all" ? OPCOES_DE_GENERO.map((o) => o.id) : [...k].map(String))}
+                        selectedCountFormatter={(n) => (n === 1 ? nomesDosGeneros(generos)[0] : `${n} gêneros`)}
+                        showSearch={false}
+                        showFooter={false}
+                    >
+                        {(item) => (
+                            <MultiSelect.Item id={item.id} selectionIndicator="checkbox" selectionIndicatorAlign="left">
+                                {item.label}
+                            </MultiSelect.Item>
+                        )}
+                    </MultiSelect>
+                    {generos.length > 0 && (
+                        // Cada gênero escolhido sai no x da própria tag, sem reabrir a lista (BAS-07).
+                        <TagGroup label="Gêneros escolhidos" size="md" onRemove={(k) => onGeneros(generos.filter((g) => !k.has(g)))}>
+                            <TagList className="flex flex-wrap gap-2">
+                                {OPCOES_DE_GENERO.filter((o) => generos.includes(o.id)).map((o) => (
+                                    <Tag key={o.id} id={o.id}>
+                                        {o.label}
+                                    </Tag>
+                                ))}
+                            </TagList>
+                        </TagGroup>
                     )}
-                </MultiSelect>
+                </div>
             )}
         </>
     );
