@@ -18,7 +18,7 @@ import { codigosEmUso, codigoSugerido,
     type GrupoEquipe,
     type VendasDeExemplo,
 } from "./equipe";
-import { recorteDaVenda, somaPorRecorte, type RegrasDeMeta } from "./base-de-comissarios";
+import { recorteDaVenda, somaPorRecorte, type RegrasDeMeta, type PropostaNoGrupo, type FormaDePagamento } from "./base-de-comissarios";
 
 /* ------------------------------------------------------------------ */
 /*  Comissários (COM) e Equipe e Comissários (ECO): store único,       */
@@ -76,15 +76,19 @@ export interface Condicoes {
     comissao: number;
     /** `null`: sem desconto. */
     desconto: number | null;
+    /** Comissão própria por setor (nome do setor), no mesmo tipo. Hipótese em teste (BAS-73). */
+    porSetor?: Record<string, number>;
 }
 
+export const comissaoNoSetor = (c: Pick<Condicoes, "comissao" | "porSetor">, setor?: string) => (setor ? c.porSetor?.[setor] : undefined) ?? c.comissao;
+
 /** Preço que quem compra pelo código paga, com o desconto ou o valor a mais do comissário. */
-export const precoComCodigo = (preco: number, c: Pick<Condicoes, "tipo" | "comissao" | "desconto">) =>
-    c.tipo === "acrescimo" ? preco + c.comissao : c.desconto ? Math.round(preco * (100 - c.desconto)) / 100 : preco;
+export const precoComCodigo = (preco: number, c: Pick<Condicoes, "tipo" | "comissao" | "desconto" | "porSetor">, setor?: string) =>
+    c.tipo === "acrescimo" ? preco + comissaoNoSetor(c, setor) : c.desconto ? Math.round(preco * (100 - c.desconto)) / 100 : preco;
 
 /** Quanto o comissário ganha por ingresso desse preço. */
-export const ganhoPorIngresso = (preco: number, c: Condicoes) =>
-    c.tipo === "percentual" ? Math.round(precoComCodigo(preco, c) * c.comissao) / 100 : c.comissao;
+export const ganhoPorIngresso = (preco: number, c: Condicoes, setor?: string) =>
+    c.tipo === "percentual" ? Math.round(precoComCodigo(preco, c, setor) * comissaoNoSetor(c, setor)) / 100 : comissaoNoSetor(c, setor);
 
 /** Quem acessa "Suas vendas" pelo comissário. Responsável vê tudo do comissário; vendedor, só o que vendeu. */
 export interface PessoaDoComissario {
@@ -385,7 +389,7 @@ function vendasDeExemplo(ev: Evento, g: GrupoEquipe, ex: VendasDeExemplo, itens:
         const ing = lista[Math.floor(r() * lista.length)];
         const cortesia = canal === "cortesia";
         // O valor a mais vale onde ele vende (link, cupom e bilheteria); o desconto, só no link e no cupom.
-        const acrescimo = cond.tipo === "acrescimo" && !cortesia ? cond.comissao : 0;
+        const acrescimo = cond.tipo === "acrescimo" && !cortesia ? comissaoNoSetor(cond, ing.setor) : 0;
         const desconto = canal === "link" && cond.tipo !== "acrescimo" && cond.desconto ? Math.round(ing.preco * cond.desconto) / 100 : 0;
         const pedido = uuidDe(r);
         const comprador = COMPRADORES[Math.floor(r() * COMPRADORES.length)];
@@ -414,7 +418,7 @@ function vendasDeExemplo(ev: Evento, g: GrupoEquipe, ex: VendasDeExemplo, itens:
             desconto: cortesia ? 0 : desconto,
             acrescimo: cortesia ? 0 : acrescimo,
             tipoAplicado: cortesia ? "fixo" : cond.tipo,
-            comissaoAplicada: cortesia ? 0 : cond.comissao,
+            comissaoAplicada: cortesia ? 0 : comissaoNoSetor(cond, ing.setor),
             status: cancelada ? "cancelada" : "confirmada",
             data,
             origem: "exemplo",
@@ -614,7 +618,7 @@ function linhasDoPedido(ev: Evento, p: Pedido, d: Destino, cond: Condicoes, cat:
                 desconto: !cortesia && cond.tipo !== "acrescimo" ? Math.max(0, centavos(tabela - pago)) : 0,
                 acrescimo: !cortesia && cond.tipo === "acrescimo" ? Math.max(0, centavos(pago - tabela)) : 0,
                 tipoAplicado: cortesia ? "fixo" : cond.tipo,
-                comissaoAplicada: cortesia ? 0 : cond.comissao,
+                comissaoAplicada: cortesia ? 0 : comissaoNoSetor(cond, item?.setor ?? it.detalhe),
                 status: cancelado ? "cancelada" : "confirmada",
                 data,
                 origem: "banco",
@@ -1269,6 +1273,11 @@ export interface ComissarioNovoNoEvento {
     pessoas: Array<{ email: string; nome: string }>;
     condicoes: Condicoes;
     metas: RegrasDeMeta;
+    proposta?: PropostaNoGrupo;
+    pagamento?: FormaDePagamento[];
+    contrato?: string;
+    taxas?: string;
+    aceiteObrigatorio?: boolean;
 }
 
 /** Cria os grupos da seleção numa gravação só. O código vem do nome, sem repetir no evento. */
@@ -1303,6 +1312,11 @@ export function adicionarComissariosNoEvento(eventoId: string, organizacaoId: st
                 comissarioBaseId: x.comissarioBaseId,
                 condicoes: x.condicoes,
                 metas: x.metas,
+                proposta: x.proposta,
+                pagamento: x.pagamento,
+                contrato: x.contrato,
+                taxas: x.taxas,
+                aceiteObrigatorio: x.aceiteObrigatorio,
                 codigo,
                 responsavel: x.responsavel,
                 nomes: Object.fromEntries(x.pessoas.map((p) => [p.email, p.nome])),

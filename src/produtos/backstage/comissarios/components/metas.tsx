@@ -60,7 +60,8 @@ export function EditorDeMetas({ valor, onChange, mostrarErros, ingressos }: { va
                     <CampoQuantidade label="A cada quantos ingressos vendidos" valor={valor.cortesia?.aCada ?? 0} onChange={(aCada) => onChange({ ...valor, cortesia: { limite: 1, ...valor.cortesia, aCada } })} {...erro("aCada")} />
                     <CampoQuantidade label="Máximo de cortesias" valor={valor.cortesia?.limite ?? 0} onChange={(limite) => onChange({ ...valor, cortesia: { aCada: 10, ...valor.cortesia, limite } })} {...erro("limite")} />
                 </div>
-                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                {/* No modelo da organização não há evento: o ingresso se escolhe ao aplicar. */}
+                <div className={ingressos.length ? "mt-4 grid gap-4 md:grid-cols-2" : "hidden"}>
                     <Select
                         label="Ingresso da cortesia"
                         selectedKey={valor.cortesia?.ingressoId ?? ingressos[0]?.id ?? null}

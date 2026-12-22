@@ -11,6 +11,7 @@ import { BackstageLayout } from "../../components/Backstage";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
 import { LinhaDoTempoDeVendas, type Movimento } from "../../components/linha-do-tempo-de-vendas";
 import { useEventoAtual } from "../../eventos/data/eventos";
+import { vendasPausadas } from "@/plataforma/base-de-comissarios";
 import { CompartilharLink, CopiarLink, Metrica } from "../components/comuns";
 import { MateriaisDoEvento } from "../components/materiais-do-evento";
 import { CortesiasDaMeta } from "../components/cortesias-da-meta";
@@ -99,7 +100,8 @@ export function VendasNoEvento() {
                 <AvisosDoEvento p={p} />
 
                 {/* O que ele mais faz: divulgar. */}
-                {p.pausado ? (
+                {/* Pausa por troca de proposta: o aviso com o motivo já está em AvisosDoEvento (BAS-72). */}
+                {vendasPausadas(p.grupo) && !p.passou ? null : p.pausado ? (
                     <section className="flex flex-col gap-1 rounded-2xl bg-secondary p-5">
                         <div className="flex items-center gap-2">
                             <h2 className="text-lg font-semibold text-primary">Vendas pausadas</h2>
@@ -191,11 +193,11 @@ export function VendasNoEvento() {
                                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                                         <span className="truncate text-sm font-medium text-primary">{i.nome}</span>
                                         <span className="text-sm text-tertiary">
-                                            {i.setor}, {p.cond.desconto || p.cond.tipo === "acrescimo" ? `${moeda(precoComCodigo(i.preco, p.cond))} com seu código` : moeda(i.preco)}
+                                            {i.setor}, {p.cond.desconto || p.cond.tipo === "acrescimo" ? `${moeda(precoComCodigo(i.preco, p.cond, i.setor))} com seu código` : moeda(i.preco)}
                                         </span>
                                     </span>
                                     <span className="shrink-0 text-right text-sm tabular-nums">
-                                        <span className="block font-semibold text-primary">{moeda(ganhoPorIngresso(i.preco, p.cond))}</span>
+                                        <span className="block font-semibold text-primary">{moeda(ganhoPorIngresso(i.preco, p.cond, i.setor))}</span>
                                         <span className="text-tertiary">por ingresso</span>
                                     </span>
                                 </li>

@@ -14,9 +14,11 @@ import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
 import { RodapeDePaginacao, usePaginacao } from "../../components/rodape-de-paginacao";
 import { BarraDaLista, CabecalhoDaTabela, CarregandoTabela, CartaoDaTabela, Celula, LinhaDaTabela, SemResultados, TituloDaLinha, VazioDaTabela } from "../../components/tabela";
 import { paraBusca } from "../../itens/components/escala";
-import { moeda, numero, plural } from "../components/comuns";
+import { moeda, numero, plural, textoComissao, textoDesconto } from "../components/comuns";
+import { ModalDeModelo } from "../components/proposta";
+import { ROTULO_PAGAMENTO, textoDasMetas, useModelosDeProposta, useModelosTravados, type ModeloDeProposta } from "@/plataforma/base-de-comissarios";
 import { ModalAdicionarComissario, ModalDecidirInscricao, ModalImportarPlanilha } from "../components/modais-da-base";
-import { BASE_DE_COMISSARIOS, linkDeInscricao, ROTULO_ORIGEM, OPCOES_DE_CATEGORIA, ROTULO_TIPO, textoDosInteresses, useBaseComHistorico, type ComissarioDaBase } from "../data/base";
+import { BASE_DE_COMISSARIOS, linkDeInscricao, ROTULO_ORIGEM, OPCOES_DE_CATEGORIA, ROTULO_TIPO, useBaseComHistorico, type ComissarioDaBase } from "../data/base";
 
 /* ------------------------------------------------------------------ */
 /*  Base de comissários da organização (BAS-01 a BAS-09)               */
@@ -33,10 +35,14 @@ export function BaseDeComissarios() {
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
     const pedida = params.get("aba");
-    const aba = pedida === "inscricoes" || pedida === "eventos" ? pedida : "base";
+    const aba = pedida === "inscricoes" || pedida === "eventos" || pedida === "modelos" ? pedida : "base";
+    /** Modelo aberto no modal; `"novo"` cria. */
+    const [modeloAberto, setModeloAberto] = useState<ModeloDeProposta | "novo" | null>(null);
     const { carregando, organizacao, orgId, base, lista, estado } = useBaseComHistorico();
     const [busca, setBusca] = useState("");
     const organizacoes = useColecao("organizacoes");
+    const modelos = useModelosDeProposta(orgId);
+    const travados = useModelosTravados();
     const [tipo, setTipo] = useState("todos");
     const [cidade, setCidade] = useState("todas");
     const [ordem, setOrdem] = useState<Ordem>("vendas");
@@ -103,12 +109,47 @@ export function BaseDeComissarios() {
                             { id: "eventos", label: "Por evento" },
                             { id: "base", label: "Base", badge: aprovados.length || undefined },
                             { id: "inscricoes", label: "Inscrições", badge: pendentes.length || undefined },
+                            { id: "modelos", label: "Modelos de proposta" },
                         ]}
                     />
                 </Tabs>
 
                 {carregando ? (
                     <CarregandoTabela linhas={5} rotulo="Carregando comissários" />
+                ) : aba === "modelos" ? (
+                    <div className="flex flex-col gap-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <p className="max-w-2xl text-sm text-tertiary">O que você oferece a quem vende. Ao incluir comissários num evento, escolha um modelo. Mudar o modelo não altera evento já aplicado.</p>
+                            <Button size="md" color="secondary" iconLeading={Plus} onClick={() => setModeloAberto("novo")}>
+                                Criar modelo
+                            </Button>
+                        </div>
+                        {modelos.length === 0 ? (
+                            <VazioDaTabela icone={Users01} titulo="Nenhum modelo ainda" texto="Crie o primeiro para aplicar nos seus eventos." acao={<Button size="md" iconLeading={Plus} onClick={() => setModeloAberto("novo")}>Criar modelo</Button>} />
+                        ) : (
+                            <CartaoDaTabela>
+                                <ul className="flex flex-col divide-y divide-secondary">
+                                    {modelos.map((m) => (
+                                        <LinhaDaTabela key={m.id} interativa className="p-0 md:px-0">
+                                            <button type="button" onClick={() => setModeloAberto(m)} className="flex w-full cursor-pointer items-center gap-4 px-5 py-3 text-left outline-focus-ring focus-visible:outline-2 focus-visible:-outline-offset-2 md:px-6">
+                                                <TituloDaLinha
+                                                    titulo={m.nome}
+                                                    apoio={
+                                                        <span className="block whitespace-normal">
+                                                            <span className="block">{[textoComissao(m.condicoes), textoDesconto(m.condicoes).toLowerCase(), m.pagamento.map((f) => ROTULO_PAGAMENTO[f]).join(" ou ")].join(", ")}</span>
+                                                            <span className="block">{textoDasMetas(m.metas)}</span>
+                                                            {travados.has(m.id) && <span className="block font-medium text-secondary">Travado: já tem venda</span>}
+                                                        </span>
+                                                    }
+                                                />
+                                                <ChevronRight className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                                            </button>
+                                        </LinhaDaTabela>
+                                    ))}
+                                </ul>
+                            </CartaoDaTabela>
+                        )}
+                    </div>
                 ) : aba === "eventos" ? (
                     <VisaoPorEvento eventos={organizacao?.eventos ?? []} estado={estado} />
                 ) : aba === "inscricoes" ? (
@@ -133,7 +174,6 @@ export function BaseDeComissarios() {
                                             apoio={
                                                 <span className="block whitespace-normal">
                                                     {[c.responsavel.email, c.cidade, c.canais.join(" e "), ROTULO_TIPO[c.tipo]].filter(Boolean).join(", ")}
-                                                    {c.interesses.length > 0 && <span className="block">Quer vender: {textoDosInteresses(c, organizacao?.nome ?? "", organizacao?.eventos?.find((e) => e.id === c.eventoDeInteresse)?.nome).join(", ")}</span>}
                                                 </span>
                                             }
                                             className="w-full"
@@ -239,6 +279,7 @@ export function BaseDeComissarios() {
             </div>
             <ModalAdicionarComissario aberto={modal === "adicionar"} onFechar={() => setModal(null)} orgId={orgId} base={base} />
             <ModalImportarPlanilha aberto={modal === "importar"} onFechar={() => setModal(null)} orgId={orgId} base={base} />
+            {modeloAberto && <ModalDeModelo organizacaoId={orgId} modelo={modeloAberto === "novo" ? null : modeloAberto} travado={modeloAberto !== "novo" && travados.has(modeloAberto.id)} onFechar={() => setModeloAberto(null)} />}
             {decidindo && <ModalDecidirInscricao {...decidindo} base={base} onFechar={() => setDecidindo(null)} />}
         </BackstageLayout>
     );

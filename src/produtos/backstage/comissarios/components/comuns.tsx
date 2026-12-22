@@ -22,8 +22,8 @@ export const dataHora = (iso: string) => DATA_HORA.format(new Date(iso));
 export const plural = (n: number, um: string, varios: string) => `${numero(n)} ${n === 1 ? um : varios}`;
 
 /** "3% por ingresso" ou "R$ 5,00 por ingresso". */
-export const textoComissao = (c: Pick<Condicoes, "tipo" | "comissao">) =>
-    c.tipo === "acrescimo" ? `${moeda(c.comissao)} a mais por ingresso` : c.tipo === "fixo" ? `${moeda(c.comissao)} por ingresso` : `${String(c.comissao).replace(".", ",")}% por ingresso`;
+export const textoComissao = (c: Pick<Condicoes, "tipo" | "comissao" | "porSetor">) =>
+    (c.tipo === "acrescimo" ? `${moeda(c.comissao)} a mais por ingresso` : c.tipo === "fixo" ? `${moeda(c.comissao)} por ingresso` : `${String(c.comissao).replace(".", ",")}% por ingresso`) + (c.porSetor && Object.keys(c.porSetor).length ? ", varia por setor" : "");
 
 export const textoDesconto = (c: Pick<Condicoes, "desconto">) => (c.desconto ? `${String(c.desconto).replace(".", ",")}% de desconto` : "Sem desconto");
 

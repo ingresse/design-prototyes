@@ -94,7 +94,8 @@ export function comissarioDoCodigo(eventoId: string, codigo: string): NonNullabl
     const c = normalizarCodigoDoComissario(codigo);
     if (!c) return null;
     for (const g of lerEstadoComissarios().grupos) {
-        if (g.eventoId !== eventoId || !g.comissarioId || !g.ativo) continue;
+        // Vendas paradas à espera do aceite da proposta nova: o código não vale (BAS-72).
+        if (g.eventoId !== eventoId || !g.comissarioId || !g.ativo || g.trocaDeProposta?.pausarVendas) continue;
         const nome = (email?: string) => (email ? (g.nomes?.[email] ?? email) : undefined);
         if (g.codigo === c) return { grupoId: g.id, comissarioId: g.comissarioId, codigo: c, vendedor: nome(g.responsavel) };
         const vendedor = Object.entries(g.codigosVendedores ?? {}).find(([, cod]) => cod === c);
