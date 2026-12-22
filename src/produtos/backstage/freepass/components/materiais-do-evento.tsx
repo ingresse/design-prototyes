@@ -44,6 +44,14 @@ function baixar(f: File) {
 
 const SEM_ARQUIVO = "O arquivo não está neste navegador. Peça à produtora para enviar de novo.";
 
+/** Leva até a peça nesta página (do relatório de vendas, BAS-75). */
+export function abrirPeca(id: string) {
+    const el = document.getElementById(`peca-${id}`);
+    el?.closest("details")?.setAttribute("open", "");
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    el?.focus({ preventScroll: true });
+}
+
 export function MateriaisDoEvento({ p }: { p: Participacao }) {
     const { modo } = useBanco();
     const evento = useDoc("eventos", p.evento.id);
@@ -99,7 +107,7 @@ export function MateriaisDoEvento({ p }: { p: Participacao }) {
                 </div>
                 <ul className="flex flex-col divide-y divide-secondary">
                     {comunicados.map((m) => (
-                        <li key={m.id} className="flex flex-col gap-1.5 py-4 first:pt-0 last:pb-0">
+                        <li key={m.id} id={`peca-${m.id}`} tabIndex={-1} className="flex flex-col gap-1.5 py-4 first:pt-0 last:pb-0">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="text-md font-semibold text-primary">{m.titulo}</h3>
                                 {!vistos.includes(m.id) && (
@@ -128,7 +136,7 @@ export function MateriaisDoEvento({ p }: { p: Participacao }) {
             ) : (
                 <ul className="flex flex-col divide-y divide-secondary">
                     {vigentes.map((m) => (
-                        <li key={m.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+                        <li key={m.id} id={`peca-${m.id}`} tabIndex={-1} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="text-md font-semibold text-primary">{m.titulo}</h3>
                                 {!vistos.includes(m.id) && (
@@ -176,7 +184,7 @@ export function MateriaisDoEvento({ p }: { p: Participacao }) {
                     <summary className="cursor-pointer text-sm font-semibold text-secondary">Não poste mais ({antigos.length})</summary>
                     <ul className="mt-3 flex flex-col gap-2">
                         {antigos.map((m) => (
-                            <li key={m.id} className="text-sm text-tertiary">
+                            <li key={m.id} id={`peca-${m.id}`} tabIndex={-1} className="text-sm text-tertiary">
                                 <span className="font-semibold text-secondary">{m.titulo}</span>, substituído em {dia(m.substituidoEm!)}. Se já postou, tire do ar.
                             </li>
                         ))}

@@ -6,14 +6,14 @@ import { Button } from "@/components/base/buttons/button";
 import { marcosDeMeta } from "@/plataforma/base-de-comissarios";
 import { comissaoBruta, comissaoDaVenda, diasDosIngressos, setoresDoEvento, type CanalComissario } from "@/plataforma/comissarios";
 import { useDoc } from "@/plataforma";
-import { materiaisDoEvento, materiaisDoGrupo } from "@/plataforma/materiais-de-divulgacao";
+import { materiaisDoEvento, materiaisDoGrupo, situacaoDoMaterial } from "@/plataforma/materiais-de-divulgacao";
 import { BackstageLayout } from "../../components/Backstage";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
 import { LinhaDoTempoDeVendas, type Movimento } from "../../components/linha-do-tempo-de-vendas";
 import { useEventoAtual } from "../../eventos/data/eventos";
 import { vendasPausadas } from "@/plataforma/base-de-comissarios";
 import { CompartilharLink, CopiarLink, Metrica } from "../components/comuns";
-import { MateriaisDoEvento } from "../components/materiais-do-evento";
+import { abrirPeca, MateriaisDoEvento } from "../components/materiais-do-evento";
 import { CortesiasDaMeta } from "../components/cortesias-da-meta";
 import { AvisosDoEvento, EquipeDoGrupo, QuantoFalta, ResumoDasVendas } from "../components/meu-evento";
 import { nomeCurto, useAcessoNoEvento, useMinhasVendas } from "../data/minhas-vendas";
@@ -174,7 +174,12 @@ export function VendasNoEvento() {
                 <QuantoFalta p={p} />
                 <CortesiasDaMeta p={p} />
 
-                {tempo && <LinhaDoTempoDeVendas {...tempo} escopo={`equipe:${p.comissario.id}`} eventoId={p.evento.id} rotuloDaSerie="Vendedor" publicacoes={materiaisDoGrupo(materiaisDoEvento(documento), p.grupo.id).filter((m) => !m.comunicado).map((m) => ({ id: m.id, data: m.liberarEm, titulo: m.titulo }))} />}
+                {tempo && <LinhaDoTempoDeVendas {...tempo} escopo={`equipe:${p.comissario.id}`} eventoId={p.evento.id} rotuloDaSerie="Vendedor" publicacoes={materiaisDoGrupo(materiaisDoEvento(documento), p.grupo.id).map((m) => {
+                    const foraDoAr = situacaoDoMaterial(m) === "substituido";
+                    // Comunicado tirado do ar e evento encerrado ou pausado não têm a peça na tela.
+                    const naPagina = !p.passou && !p.pausado && !(m.comunicado && foraDoAr);
+                    return { id: m.id, data: m.liberarEm, titulo: m.titulo, comunicado: m.comunicado, foraDoAr, abrir: naPagina ? () => abrirPeca(m.id) : undefined };
+                })} />}
 
                 <section className="flex flex-col gap-4 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
                     <div className="flex flex-col gap-0.5">

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { Image01, MessageTextSquare01, Plus } from "@untitledui/icons";
 import { toast } from "sonner";
 import { Badge } from "@/components/base/badges/badges";
@@ -41,6 +42,13 @@ export function MateriaisDeDivulgacao() {
     const [edicao, setEdicao] = useState<Edicao | null>(null);
     const [avisando, setAvisando] = useState<MaterialDeDivulgacao | null>(null);
     const [apagando, setApagando] = useState<MaterialDeDivulgacao | null>(null);
+
+    // Vindo do relatório de vendas (BAS-75): rola até a peça e a destaca.
+    const destaque = useSearchParams()[0].get("peca");
+    const pronto = !carregando && modo !== "carregando";
+    useEffect(() => {
+        if (pronto && destaque) document.getElementById(`peca-${destaque}`)?.scrollIntoView({ block: "center" });
+    }, [pronto, destaque]);
 
     const comissarios = grupos.filter((x) => x.comissario).map((x) => ({ id: x.grupo.id, nome: x.grupo.nome }));
     const materiais = materiaisDoEvento(evento);
@@ -91,7 +99,7 @@ export function MateriaisDeDivulgacao() {
                             const situacao = situacaoDoMaterial(m);
                             const paraQuem = !m.grupos ? "Todos os comissários" : comissarios.filter((g) => paraOGrupo(m, g.id)).map((g) => g.nome).join(", ") || "Nenhum grupo ativo";
                             return (
-                                <li key={m.id} className="flex flex-col gap-4 rounded-2xl bg-primary p-5 ring-1 ring-secondary sm:flex-row md:p-6">
+                                <li key={m.id} id={`peca-${m.id}`} className={`flex flex-col gap-4 rounded-2xl bg-primary p-5 sm:flex-row md:p-6 ${m.id === destaque ? "ring-2 ring-brand" : "ring-1 ring-secondary"}`}>
                                     {!m.comunicado && (
                                     <div className="flex shrink-0 gap-2">
                                         {m.story && <Peca arquivo={m.story} rotulo={`${m.titulo}, story`} className="h-40 w-[90px]" />}
