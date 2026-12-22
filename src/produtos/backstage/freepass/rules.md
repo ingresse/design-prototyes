@@ -86,6 +86,7 @@ cortesias, reenvio e resgate), removido em 2026-11-11.
 - **FCO-95** Venda abaixo do mínimo aparece como "Abaixo do mínimo"; a cortesia não entra nessa marca e aparece como "Cortesia". _(pages/vendas-no-evento.tsx, @/plataforma/comissarios)_
 - **FCO-97** O responsável vê a linha do tempo de vendas da equipe no evento, com período, critério e anotações próprias da equipe (BAS-50 a BAS-56 em `../comissarios/rules.md`). _(pages/vendas-no-evento.tsx)_
 - **FCO-98** Em Minhas vendas, "Suas cortesias" mostra as ganhas por meta para resgatar ou enviar e com quem cada uma está (BAS-57 a BAS-61 em `../comissarios/rules.md`). _(components/cortesias-da-meta.tsx)_
+- **FCO-100** Em Minhas vendas, abaixo do link, "Materiais de divulgação" mostra o que foi liberado para o grupo: "Novo" no que ainda não foi visto neste navegador, compartilhar, baixar story ou feed e copiar o texto já com o link dele (sem link de venda, só o texto). Substituídos ficam em "Não poste mais", sem download. Pausado ou depois do evento, não aparece. _(components/materiais-do-evento.tsx)_
 - **FCO-96** Recebimentos mostra nota fiscal e comprovante registrados pelo organizador. _(pages/recebimentos.tsx)_
 
 ### Permissões

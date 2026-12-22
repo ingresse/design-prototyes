@@ -800,6 +800,8 @@ export interface Evento {
     comprasEmGrupo?: ComprasEmGrupo;
     /** Equipe e Comissários do evento (ECO). Ausente: nenhum grupo ainda. */
     equipe?: EquipeDoEvento;
+    /** Materiais de divulgação para a rede de comissários (MAT). Ausente: exemplos, se há comissário. */
+    materiais?: MaterialDeDivulgacao[];
     /** Formulário de participação do evento (Público, PUB). Ausente: o evento não tem formulário. */
     formularioDeParticipacao?: { ativo: boolean; limite: "ilimitado" | "limitado"; quantidadeLimite?: number; criadoEm: string };
     /** Pedidos do formulário de participação (PUB-96). Ausente: ainda não gravados; a primeira abertura grava os de exemplo. */
@@ -939,6 +941,36 @@ export interface Pedido {
     alteracoes?: AlteracaoDoPedido[];
     criadoEm: string;
     atualizadoEm: string;
+}
+
+/** Arquivo de uma peça. Enviado: o conteúdo fica no navegador, pelo `id`. Exemplo: vem em `url`. */
+export interface ArquivoDeMaterial {
+    id: string;
+    nome: string;
+    tipo: string;
+    tamanho: number;
+    url?: string;
+}
+
+/** Peça que a produtora publica para a rede (MAT). */
+export interface MaterialDeDivulgacao {
+    id: string;
+    titulo: string;
+    /** Texto sugerido para postar. O link de cada vendedor entra depois dele. */
+    texto: string;
+    /** Como e onde divulgar, quem marcar e onde não postar. */
+    orientacao: string;
+    story?: ArquivoDeMaterial;
+    feed?: ArquivoDeMaterial;
+    /** Grupos que recebem. `null`: todos os grupos com comissário. */
+    grupos: string[] | null;
+    /** ISO. No futuro: a rede ainda não vê. */
+    liberarEm: string;
+    /** ISO de quando deixou de valer. */
+    substituidoEm?: string;
+    /** ISO do último aviso que a produtora abriu para mandar. */
+    avisadoEm?: string;
+    criadoEm: string;
 }
 
 /** Alteração pós-compra registrada no pedido (PED): quem fez, quando e o que virou o quê. */

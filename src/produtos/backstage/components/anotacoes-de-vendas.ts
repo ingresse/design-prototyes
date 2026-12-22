@@ -14,6 +14,8 @@ export interface Anotacao {
     data: string;
     motivo: string;
     texto: string;
+    /** Material de divulgação que explica o dia (MAT-13). */
+    materialId?: string;
 }
 
 const CHAVE = "plataforma:anotacoes-vendas:v1";

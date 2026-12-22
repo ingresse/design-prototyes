@@ -169,6 +169,8 @@ Do briefing de 21/12/2026: a base é da organização, o grupo é do evento e na
 - **BAS-26** A inscrição explica o que é um comissário (também chamado de promoter, influenciador, vendedor ou agência), mostra o que há para quem vende no evento, com a produtora e na Ingresse, e pergunta o que a pessoa quer vender: este evento, a categoria dele, o gênero dele, todos da produtora e toda a Ingresse. Evento, categoria e gênero do evento só aparecem no link do evento (`?evento=id`, copiado em Equipe e comissários > escolher da base); no link geral, categoria e gênero são os que a pessoa marcar. "Toda a Ingresse" vem desmarcada e vale como o consentimento de uso dos dados. _(pages/inscricao.tsx)_
 - **BAS-27** No perfil, a produtora edita categorias, gêneros e o que a pessoa vende, inclusive em cadastro importado. "Toda a Ingresse" fica travada: só a própria pessoa marca. A fila de inscrições mostra o que a pessoa quer vender. _(components/modais-da-base.tsx)_
 
+- **BAS-62** A anotação pode apontar um material publicado naquele evento; a lista mostra o nome dele. _(../components/linha-do-tempo-de-vendas.tsx)_
+
 ### Cortesia ganha por meta (desde 22/12/2026)
 
 - **BAS-57** Quem bate a meta resgata a cortesia em Minhas vendas: para si ou enviando para alguém por nome e e-mail. Cada resgate emite um ingresso sem cobrança, do tipo escolhido pelo produtor (sem escolha, o primeiro do evento), e não consome a cota de envio de cortesias. _(../freepass/components/cortesias-da-meta.tsx, @/plataforma `resgatarCortesiaDeMeta`)_

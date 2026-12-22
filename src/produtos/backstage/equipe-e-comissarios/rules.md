@@ -135,12 +135,31 @@ cima. `data/pedidos.ts` só reexporta o tipo da linha.
 - **ECO-87** Todo número soma exatamente o que é listado: a aba Pedidos (métricas, "Venda por canal" e "Por vendedor") soma as linhas da lista de todos os canais (vendido e ingressos das linhas pagas fora da cortesia, cortesias das linhas pagas de cortesia, comissão das vendas atribuídas, cancelados e estornado); a faixa da lista de grupos soma os grupos-comissário; o relatório de Comissários usa as mesmas linhas por grupo (COM-116). "PDV e bilheteria" com venda mas sem comissão diz "N ingressos, sem comissão". _(@/plataforma/comissarios `totaisDosPedidos`, components/aba-vendas.tsx, pages/equipe-e-comissarios.tsx, data/equipe.ts)_
 - **ECO-88** O uso de cada canal (cartões, cotas, saldo do Freepass) e o "N emitidos" de cada pessoa são somados das linhas pagas do grupo: no canal, só os itens dele (no Comissário com "Todos os ingressos", qualquer ingresso). O `uso` gravado no canal é só a base dos exemplos (ECO-86): a tela nunca o sobrescreve ao salvar o canal. _(@/plataforma/comissarios `comUsoDosPedidos`, `manterBase`)_
 
+### Materiais de divulgação (desde 22/12/2026)
+
+Recorte do primeiro teste de Comissários (estudo "materiais de divulgação", confiança média; ninguém pediu o recurso como tal). Fora: comprovação de postagem, aprovação de peça do vendedor e métricas por peça.
+
+- **MAT-01** Fica em Equipe e Comissários, botão "Materiais de divulgação" (só com comissário no evento). Rota `/backstage/evento/equipe/materiais`. _(pages/materiais.tsx)_
+- **MAT-02** Cada material tem nome, peça story e/ou feed (imagem ou vídeo, até 50 MB), texto sugerido e orientação. Arquivo de outro tipo ou maior é recusado; se o envio falhar, o que foi preenchido continua. _(components/modal-de-material.tsx)_
+- **MAT-03** A arte não é alterada: o arquivo chega ao vendedor como foi enviado. _(@/plataforma/materiais-de-divulgacao)_
+- **MAT-04** Recebem todos os comissários ou os grupos marcados. Um grupo nunca vê o que é só de outro. _(idem)_
+- **MAT-05** Sai na hora ou em data e hora futuras. Programado, a rede não vê. _(idem)_
+- **MAT-06** Vigente, programado ou substituído. "Publicar versão nova" tira a antiga quando a nova entra; dá para marcar como substituído e voltar a valer. _(pages/materiais.tsx)_
+- **MAT-07** A plataforma não dispara aviso: "Avisar a rede" deixa a mensagem pronta para a produtora copiar ou abrir no WhatsApp. _(idem)_
+- **MAT-08** Apagar pede confirmação e tira o material de todo mundo. _(idem)_
+- **MAT-09** Evento com comissário e sem material gravado mostra três exemplos fictícios (um vigente, um substituído, um programado). _(@/plataforma/materiais-de-divulgacao)_
+
 ## Depende de / afeta
 
 - **Depende de:** peças de `../comissarios/` (condições, métricas, repasse), grupos de Membros, catálogo do evento.
 - **Afeta:** Freepass (funcionalidades e cota por evento), Membros (cargo Comissário), PDV e portal de cortesia fora do Backstage (não implementados).
 
 ## Em aberto
+
+- Materiais: os arquivos enviados ficam no navegador de quem enviou; em outro aparelho aparecem como indisponíveis. No produto, precisa de armazenamento, formatos e tamanhos (não informados pelos produtores).
+- Materiais: nada impede link geral dentro da arte, que venderia sem código; hoje só há a orientação na tela.
+- Materiais: vazamento antes da hora. A peça programada some da tela do comissário, mas o protótipo não tem servidor para garantir isso.
+- Materiais: quem pode publicar, além de quem gerencia a equipe do evento.
 
 - O responsável do Comissário aparece pelo e-mail quando a pessoa vem de um grupo de Membros: o cadastro de Membros não tem nome. Mostrar o nome depende de Membros ganhar esse campo.
 - Organização nova recebe comissários e grupos de exemplo em até 3 eventos, inclusive rascunho vazio (`semear`), o que contraria o "num evento vazio" do ECO-06. Fica até decidirmos se os exemplos saem dos rascunhos.

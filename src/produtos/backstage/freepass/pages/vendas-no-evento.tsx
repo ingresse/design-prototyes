@@ -5,11 +5,14 @@ import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { marcosDeMeta } from "@/plataforma/base-de-comissarios";
 import { comissaoBruta, comissaoDaVenda, diasDosIngressos, setoresDoEvento, type CanalComissario } from "@/plataforma/comissarios";
+import { useDoc } from "@/plataforma";
+import { materiaisDoEvento, materiaisDoGrupo } from "@/plataforma/materiais-de-divulgacao";
 import { BackstageLayout } from "../../components/Backstage";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
 import { LinhaDoTempoDeVendas, type Movimento } from "../../components/linha-do-tempo-de-vendas";
 import { useEventoAtual } from "../../eventos/data/eventos";
 import { CompartilharLink, CopiarLink, Metrica } from "../components/comuns";
+import { MateriaisDoEvento } from "../components/materiais-do-evento";
 import { CortesiasDaMeta } from "../components/cortesias-da-meta";
 import { AvisosDoEvento, EquipeDoGrupo, QuantoFalta, ResumoDasVendas } from "../components/meu-evento";
 import { nomeCurto, useAcessoNoEvento, useMinhasVendas } from "../data/minhas-vendas";
@@ -32,6 +35,7 @@ export function VendasNoEvento() {
     // Cota de cortesia vem do grupo de operação (ou da seed, sem grupo): a mesma que limita o envio (COR-94).
     const acesso = useAcessoNoEvento(eventoId);
     const p = participacoes.find((x) => x.evento.id === eventoId);
+    const documento = useDoc("eventos", eventoId);
     const [filtro, setFiltro] = useState<Filtro>("todas");
     const [mostrar, setMostrar] = useState(PASSO);
 
@@ -141,6 +145,8 @@ export function VendasNoEvento() {
                     </section>
                 )}
 
+                <MateriaisDoEvento p={p} />
+
                 <section aria-label="Seu resultado neste evento" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     {responsavel ? (
                         <Metrica rotulo="A receber" valor={moeda(p.t.aRepassar)} apoio={`${moeda(p.t.repassado)} já recebidos`} />
@@ -166,7 +172,7 @@ export function VendasNoEvento() {
                 <QuantoFalta p={p} />
                 <CortesiasDaMeta p={p} />
 
-                {tempo && <LinhaDoTempoDeVendas {...tempo} escopo={`equipe:${p.comissario.id}`} eventoId={p.evento.id} rotuloDaSerie="Vendedor" />}
+                {tempo && <LinhaDoTempoDeVendas {...tempo} escopo={`equipe:${p.comissario.id}`} eventoId={p.evento.id} rotuloDaSerie="Vendedor" publicacoes={materiaisDoGrupo(materiaisDoEvento(documento), p.grupo.id).map((m) => ({ id: m.id, data: m.liberarEm, titulo: m.titulo }))} />}
 
                 <section className="flex flex-col gap-4 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
                     <div className="flex flex-col gap-0.5">

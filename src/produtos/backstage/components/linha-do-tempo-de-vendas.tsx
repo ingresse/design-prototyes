@@ -15,6 +15,14 @@ import { Select } from "@/components/base/select/select";
 import { TextArea } from "@/components/base/textarea/textarea";
 import { apagarAnotacao, MOTIVOS, salvarAnotacao, useAnotacoes, type Anotacao } from "./anotacoes-de-vendas";
 
+/** Peça publicada para a rede, que uma anotação pode apontar (MAT-13). */
+export interface Publicacao {
+    id: string;
+    /** ISO de quando a rede passou a ver. */
+    data: string;
+    titulo: string;
+}
+
 export interface Movimento {
     /** Quem vendeu: o comissário (produtora) ou a pessoa da equipe (admin). */
     serie: string;
@@ -70,14 +78,14 @@ export function LinhaDoTempoDeVendas({
     series,
     escopo,
     eventoId,
-    rotuloDaSerie,
-}: {
+    rotuloDaSerie, publicacoes = [] }: {
     movimentos: Movimento[];
     series: { id: string; nome: string }[];
     escopo: string;
     /** Evento em contexto; sem ele, a visão é de todos os eventos. */
     eventoId?: string;
     rotuloDaSerie: string;
+    publicacoes?: Publicacao[];
 }) {
     const [criterio, setCriterio] = useState<Criterio>("receita");
     const [periodo, setPeriodo] = useState("30");
@@ -299,6 +307,7 @@ export function LinhaDoTempoDeVendas({
                                     {curta(a.data)}, {a.motivo.toLowerCase()}
                                 </p>
                                 {a.texto && <p className="text-sm break-words text-tertiary">{a.texto}</p>}
+                                {publicacoes.some((p) => p.id === a.materialId) && <p className="text-sm break-words text-tertiary">Material: {publicacoes.find((p) => p.id === a.materialId)!.titulo}</p>}
                             </div>
                             <ButtonUtility size="xs" color="tertiary" icon={Edit03} tooltip="Editar anotação" onClick={() => setEdicao(a)} />
                             <ButtonUtility size="xs" color="tertiary" icon={Trash01} tooltip="Apagar anotação" onClick={() => apagarAnotacao(a.id)} />
@@ -350,12 +359,12 @@ export function LinhaDoTempoDeVendas({
                 </div>
             </div>
 
-            {edicao && <ModalDeAnotacao inicial={edicao} existe={visiveis.some((a) => a.id === edicao.id)} onFechar={() => setEdicao(null)} />}
+            {edicao && <ModalDeAnotacao publicacoes={publicacoes} inicial={edicao} existe={visiveis.some((a) => a.id === edicao.id)} onFechar={() => setEdicao(null)} />}
         </section>
     );
 }
 
-function ModalDeAnotacao({ inicial, existe, onFechar }: { inicial: Anotacao; existe: boolean; onFechar: () => void }) {
+function ModalDeAnotacao({ inicial, existe, onFechar, publicacoes }: { inicial: Anotacao; existe: boolean; onFechar: () => void; publicacoes: Publicacao[] }) {
     const [a, setA] = useState(inicial);
     const [tentou, setTentou] = useState(false);
     const semTexto = a.motivo === "Outro" && !a.texto.trim();
@@ -377,6 +386,16 @@ function ModalDeAnotacao({ inicial, existe, onFechar }: { inicial: Anotacao; exi
                         <Select label="Motivo" selectedKey={a.motivo} onSelectionChange={(k) => k && setA({ ...a, motivo: String(k) })} items={MOTIVOS.map((m) => ({ id: m, label: m }))}>
                             {(i) => <Select.Item id={i.id}>{i.label}</Select.Item>}
                         </Select>
+                        {publicacoes.length > 0 && (
+                            <Select
+                                label="Material publicado (opcional)"
+                                selectedKey={a.materialId ?? "nenhum"}
+                                onSelectionChange={(k) => k && setA({ ...a, materialId: k === "nenhum" ? undefined : String(k) })}
+                                items={[{ id: "nenhum", label: "Nenhum" }, ...publicacoes.map((p) => ({ id: p.id, label: `${p.titulo}, ${curta(diaDe(new Date(p.data)))}` }))]}
+                            >
+                                {(i) => <Select.Item id={i.id}>{i.label}</Select.Item>}
+                            </Select>
+                        )}
                         <TextArea
                             label={a.motivo === "Outro" ? "Descrição" : "Detalhe (opcional)"}
                             placeholder="Ex.: 2º lote abriu ao meio-dia"

@@ -8,6 +8,8 @@ import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { cx } from "@/utils/cx";
+import { useDoc } from "@/plataforma";
+import { materiaisDoEvento, situacaoDoMaterial } from "@/plataforma/materiais-de-divulgacao";
 import { BackstageLayout } from "../../components/Backstage";
 import { CarregandoTabela, SemResultados } from "../../components/tabela";
 import { useTodosOsEventos } from "../../components/escopo-dos-relatorios";
@@ -53,6 +55,7 @@ export function RelatorioComissarios() {
     const navigate = useNavigate();
     const todos = useTodosOsEventos();
     const eventoAtual = useEventoAtual();
+    const documento = useDoc("eventos", eventoAtual.id);
     const { carregando, organizacao, comissarios, estado } = useComissariosDaOrganizacao();
     const [busca, setBusca] = useState("");
     // Um jeito só de ordenar, o dos relatórios: clique no cabeçalho da coluna (REL-237, COM-120). Padrão: mais vendas.
@@ -169,6 +172,7 @@ export function RelatorioComissarios() {
                             escopo={`org:${organizacao?.id ?? ""}`}
                             eventoId={todos ? undefined : eventoAtual.id}
                             rotuloDaSerie="Comissário"
+                            publicacoes={todos ? [] : materiaisDoEvento(documento).filter((m) => situacaoDoMaterial(m) !== "agendado").map((m) => ({ id: m.id, data: m.liberarEm, titulo: m.titulo }))}
                         />
 
                         <section className="flex flex-col overflow-hidden rounded-2xl bg-primary ring-1 ring-secondary">

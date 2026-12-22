@@ -49,6 +49,7 @@ import { ConviteDoComissario } from '../produtos/backstage/comissarios/pages/con
 import { ConviteDeMembro } from '../produtos/backstage/comissarios/pages/convite-de-membro';
 import { CortesiaPorMeta } from '../produtos/backstage/comissarios/pages/cortesia';
 import { SelecionarDaBase } from '../produtos/backstage/equipe-e-comissarios/pages/selecionar-da-base';
+import { MateriaisDeDivulgacao } from '../produtos/backstage/equipe-e-comissarios/pages/materiais';
 import { ChaveDeAcesso } from '../produtos/backstage/chave-de-acesso/pages/ChaveDeAcesso';
 import { VenderIngressos } from '../produtos/backstage/bilheteria/pages/VenderIngressos';
 import { IngressoPdf } from '../produtos/backstage/bilheteria/pages/IngressoPdf';
@@ -325,6 +326,7 @@ export default function App() {
         {/* Equipe e Comissários (ECO): Equipe de operação e Comissários do evento num destino só. */}
         <Route path="/backstage/evento/equipe" element={<EquipeEComissarios />} />
         <Route path="/backstage/evento/equipe/selecionar" element={<SelecionarDaBase />} />
+        <Route path="/backstage/evento/equipe/materiais" element={<MateriaisDeDivulgacao />} />
         {/* Central de cada grupo do menu do evento (BKS-07, jornada-do-evento/rules.md). */}
         {/* Financeiro saiu do menu do evento (BKS-07): produção não tem financeiro no evento. */}
         <Route path="/backstage/evento/financeiro" element={<Navigate to="/backstage/evento/visao-geral" replace />} />

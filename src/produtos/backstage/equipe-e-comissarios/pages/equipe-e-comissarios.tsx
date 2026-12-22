@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
-import { ChevronRight, CoinsHand, Plus, UsersPlus } from "@untitledui/icons";
+import { ChevronRight, CoinsHand, Image01, Plus, UsersPlus } from "@untitledui/icons";
 import { BadgeWithIcon } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
@@ -109,6 +109,11 @@ export function EquipeEComissarios() {
                                 <Button size="md" color="secondary" onClick={() => setCriando(true)}>
                                     Criar grupo
                                 </Button>
+                                {comComissarios.length > 0 && (
+                                    <Button size="md" color="secondary" iconLeading={Image01} onClick={() => navigate(`${BASE}/materiais`)}>
+                                        Materiais de divulgação
+                                    </Button>
+                                )}
                             </div>
                         )
                     }
