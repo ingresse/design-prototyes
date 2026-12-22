@@ -15,13 +15,21 @@ import { Select } from "@/components/base/select/select";
 import { TextArea } from "@/components/base/textarea/textarea";
 import { apagarAnotacao, MOTIVOS, salvarAnotacao, useAnotacoes, type Anotacao } from "./anotacoes-de-vendas";
 
-/** Peça publicada para a rede, que uma anotação pode apontar (MAT-13). */
+/** Material ou comunicado publicado para a rede: marca o dia no gráfico (BAS-75) e uma anotação pode apontá-lo. */
 export interface Publicacao {
     id: string;
     /** ISO de quando a rede passou a ver. */
     data: string;
     titulo: string;
+    comunicado?: boolean;
+    /** Nome do evento, quando o relatório soma vários. */
+    evento?: string;
+    foraDoAr?: boolean;
+    /** Leva até a peça. Ausente: quem vê o relatório não tem mais onde abri-la. */
+    abrir?: () => void;
 }
+const tipoDaPublicacao = (p: Publicacao) => (p.comunicado ? "Comunicado" : "Material");
+const letra = (i: number) => String.fromCharCode(65 + (i % 26));
 
 export interface Movimento {
     /** Quem vendeu: o comissário (produtora) ou a pessoa da equipe (admin). */
@@ -145,6 +153,13 @@ export function LinhaDoTempoDeVendas({
         [anotacoes, escopo, eventoId],
     );
     const naTela = visiveis.filter((a) => grupoDo.has(a.data));
+    // Publicações do período, cada uma com a sua letra (as anotações usam número).
+    const publicadas = publicacoes
+        .map((p) => ({ ...p, dia: diaDe(new Date(p.data)) }))
+        .filter((p) => grupoDo.has(p.dia))
+        .sort((a, b) => a.data.localeCompare(b.data))
+        .map((p, i) => ({ ...p, letra: letra(i) }));
+    const marcasDePublicacao = [...new Set(publicadas.map((p) => grupoDo.get(p.dia)!))].map((chave) => ({ chave, itens: publicadas.filter((p) => grupoDo.get(p.dia) === chave) }));
 
     const anotar = (data: string) => setEdicao({ id: crypto.randomUUID(), escopo, eventoId, data, motivo: MOTIVOS[0], texto: "" });
     const alternar = (id: string, v: boolean) => setEscolha(v ? [...marcados, id].slice(-MAXIMO) : marcados.filter((x) => x !== id));
@@ -237,6 +252,7 @@ export function LinhaDoTempoDeVendas({
                                     const l = dados[posicao.get(String(label))!];
                                     if (!l) return null;
                                     const notas = naTela.filter((a) => grupoDo.get(a.data) === label);
+                                    const pecas = publicadas.filter((p) => grupoDo.get(p.dia) === label);
                                     return (
                                         <div className="flex max-w-64 flex-col gap-1 rounded-lg bg-primary px-3 py-2 text-xs shadow-lg ring-1 ring-secondary">
                                             <span className="font-semibold text-primary">
@@ -251,6 +267,11 @@ export function LinhaDoTempoDeVendas({
                                                         <span className="tabular-nums">{formatar(criterio, l[id] as number)}</span>
                                                     </span>
                                                 ))}
+                                            {pecas.map((p) => (
+                                                <span key={p.id} className="border-t border-secondary pt-1 text-primary">
+                                                    {p.letra}. {tipoDaPublicacao(p)}: {p.titulo}
+                                                </span>
+                                            ))}
                                             {notas.map((a) => (
                                                 <span key={a.id} className="border-t border-secondary pt-1 text-primary">
                                                     {a.motivo}
@@ -287,6 +308,35 @@ export function LinhaDoTempoDeVendas({
                                     }}
                                 />
                             ))}
+                            {marcasDePublicacao.map(({ chave, itens }) => (
+                                <ReferenceLine
+                                    key={`pub-${chave}`}
+                                    x={chave}
+                                    stroke="var(--color-bg-brand-solid)"
+                                    strokeDasharray="3 3"
+                                    label={({ viewBox }: { viewBox?: unknown }) => {
+                                        const { x = 0, y = 0 } = (viewBox ?? {}) as { x?: number; y?: number };
+                                        // Com anotação no mesmo dia, o selo vai para o lado.
+                                        const cx = naTela.some((a) => grupoDo.get(a.data) === chave) ? x + 21 : x;
+                                        return (
+                                            <g
+                                                data-publicacao={itens[0].id}
+                                                className={itens[0].abrir ? "cursor-pointer" : undefined}
+                                                onClick={(e) => {
+                                                    if (!itens[0].abrir) return;
+                                                    e.stopPropagation();
+                                                    itens[0].abrir();
+                                                }}
+                                            >
+                                                <rect x={cx - 10} y={y - 19} width={20} height={18} rx={4} fill="var(--color-bg-brand-solid)" />
+                                                <text x={cx} y={y - 6} textAnchor="middle" fontSize={11} fontWeight={600} fill="#fff">
+                                                    {itens.length > 1 ? `${itens[0].letra}+` : itens[0].letra}
+                                                </text>
+                                            </g>
+                                        );
+                                    }}
+                                />
+                            ))}
                         </ComposedChart>
                     </ResponsiveContainer>
                 </div>
@@ -308,6 +358,31 @@ export function LinhaDoTempoDeVendas({
                 </tbody>
             </table>
 
+            {publicadas.length > 0 && (
+                <ol aria-label="Publicado para a rede no período" className="flex max-h-72 flex-col overflow-y-auto divide-y divide-secondary rounded-xl ring-1 ring-secondary">
+                    {publicadas.map((p) => (
+                        <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
+                            <span className="flex size-5 shrink-0 items-center justify-center rounded bg-brand-solid text-xs font-semibold text-white">{p.letra}</span>
+                            <div className="min-w-0 flex-1">
+                                <p className="text-sm font-medium text-primary">
+                                    {curta(p.dia)}, {tipoDaPublicacao(p).toLowerCase()} publicado
+                                </p>
+                                <p className="text-sm break-words text-tertiary">
+                                    {p.titulo}
+                                    {p.evento && `, ${p.evento}`}
+                                    {p.foraDoAr && " (fora do ar)"}
+                                </p>
+                            </div>
+                            {p.abrir && (
+                                <Button size="sm" color="link-color" onClick={p.abrir}>
+                                    Ver {tipoDaPublicacao(p).toLowerCase()}
+                                </Button>
+                            )}
+                        </li>
+                    ))}
+                </ol>
+            )}
+
             {naTela.length > 0 && (
                 <ol aria-label="Anotações do período" className="flex flex-col divide-y divide-secondary rounded-xl ring-1 ring-secondary">
                     {naTela.map((a, i) => (
@@ -318,7 +393,7 @@ export function LinhaDoTempoDeVendas({
                                     {curta(a.data)}, {a.motivo.toLowerCase()}
                                 </p>
                                 {a.texto && <p className="text-sm break-words text-tertiary">{a.texto}</p>}
-                                {publicacoes.some((p) => p.id === a.materialId) && <p className="text-sm break-words text-tertiary">Material: {publicacoes.find((p) => p.id === a.materialId)!.titulo}</p>}
+                                {publicacoes.some((p) => p.id === a.materialId) && <p className="text-sm break-words text-tertiary">Sobre: {publicacoes.find((p) => p.id === a.materialId)!.titulo}</p>}
                             </div>
                             <ButtonUtility size="xs" color="tertiary" icon={Edit03} tooltip="Editar anotação" onClick={() => setEdicao(a)} />
                             <ButtonUtility size="xs" color="tertiary" icon={Trash01} tooltip="Apagar anotação" onClick={() => apagarAnotacao(a.id)} />
@@ -399,7 +474,7 @@ function ModalDeAnotacao({ inicial, existe, onFechar, publicacoes }: { inicial: 
                         </Select>
                         {publicacoes.length > 0 && (
                             <Select
-                                label="Material publicado (opcional)"
+                                label="Material ou comunicado (opcional)"
                                 selectedKey={a.materialId ?? "nenhum"}
                                 onSelectionChange={(k) => k && setA({ ...a, materialId: k === "nenhum" ? undefined : String(k) })}
                                 items={[{ id: "nenhum", label: "Nenhum" }, ...publicacoes.map((p) => ({ id: p.id, label: `${p.titulo}, ${curta(diaDe(new Date(p.data)))}` }))]}

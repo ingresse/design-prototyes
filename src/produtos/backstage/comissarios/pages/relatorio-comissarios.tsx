@@ -97,6 +97,25 @@ export function RelatorioComissarios() {
         return { movimentos, series: [...nomes].map(([id, nome]) => ({ id, nome })) };
     }, [linhas, organizacao, estado.grupos]);
 
+    // O que foi publicado para a rede entra no dia, com o link da peça (BAS-75).
+    const eventosDoEscopo = todos ? (organizacao?.eventos ?? []) : documento ? [documento] : [];
+    const publicacoes = eventosDoEscopo.flatMap((ev) =>
+        materiaisDoEvento(ev)
+            .filter((m) => situacaoDoMaterial(m) !== "agendado")
+            .map((m) => ({
+                id: m.id,
+                data: m.liberarEm,
+                titulo: m.titulo,
+                comunicado: m.comunicado,
+                evento: todos ? ev.nome : undefined,
+                foraDoAr: situacaoDoMaterial(m) === "substituido",
+                abrir: () => {
+                    setEventoAtual(ev.id);
+                    navigate(`/backstage/evento/equipe/materiais?peca=${m.id}`);
+                },
+            })),
+    );
+
     const termo = paraBusca(busca.trim());
     const ordenadas = useMemo(() => {
         const filtradas = termo ? linhas.filter((l) => paraBusca(`${l.c.nome} ${l.c.codigo} ${l.c.email} ${l.evento}`).includes(termo)) : linhas;
@@ -172,7 +191,7 @@ export function RelatorioComissarios() {
                             escopo={`org:${organizacao?.id ?? ""}`}
                             eventoId={todos ? undefined : eventoAtual.id}
                             rotuloDaSerie="Comissário"
-                            publicacoes={todos ? [] : materiaisDoEvento(documento).filter((m) => !m.comunicado && situacaoDoMaterial(m) !== "agendado").map((m) => ({ id: m.id, data: m.liberarEm, titulo: m.titulo }))}
+                            publicacoes={publicacoes}
                         />
 
                         <section className="flex flex-col overflow-hidden rounded-2xl bg-primary ring-1 ring-secondary">
