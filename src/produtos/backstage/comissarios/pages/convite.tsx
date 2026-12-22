@@ -1,0 +1,125 @@
+import { useState } from "react";
+import { useParams } from "react-router";
+import { CheckCircle } from "@untitledui/icons";
+import { Button } from "@/components/base/buttons/button";
+import { Checkbox } from "@/components/base/checkbox/checkbox";
+import { Input } from "@/components/base/input/input";
+import { useColecao } from "@/plataforma";
+import { textoDasMetas, grupoDoComissario, mudarComissario, useBaseDeComissarios } from "@/plataforma/base-de-comissarios";
+import { alterarGrupo, useEstadoComissarios } from "@/plataforma/comissarios";
+import type { GrupoEquipe } from "@/plataforma/equipe";
+import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
+import { textoComissao, textoDesconto } from "../components/comuns";
+import { PaginaPublica } from "../components/pagina-publica";
+
+/* ------------------------------------------------------------------ */
+/*  Convite do comissário para um evento (BAS-30 a BAS-33). O          */
+/*  consentimento para a Ingresse é separado, opcional e não trava.    */
+/* ------------------------------------------------------------------ */
+
+export function ConviteDoComissario() {
+    const { grupoId } = useParams();
+    const estado = useEstadoComissarios();
+    const grupo = estado.grupos.find((g) => g.id === grupoId);
+    if (estado.carregando) return <PaginaPublica carregando titulo="Carregando" />;
+    if (!grupo?.comissarioId) return <PaginaPublica titulo="Convite não encontrado" texto="Ele pode ter sido cancelado. Fale com quem organiza o evento." />;
+    return <Convite grupo={grupo} />;
+}
+
+function Convite({ grupo }: { grupo: GrupoEquipe }) {
+    const organizacoes = useColecao("organizacoes");
+    const eventos = useColecao("eventos");
+    const base = useBaseDeComissarios(grupo.organizacaoId);
+    const org = organizacoes.find((o) => o.id === grupo.organizacaoId)?.nome ?? "O organizador";
+    const evento = eventos.find((e) => e.id === grupo.eventoId)?.nome ?? "o evento";
+    const naBase = base.find((c) => grupoDoComissario(grupo, c));
+    const responsavel = grupo.responsavel ?? grupo.operadores[0];
+
+    const [nome, setNome] = useState(grupo.nomes?.[responsavel] ?? "");
+    const [telefone, setTelefone] = useState(naBase?.responsavel.telefone ?? "");
+    const [cidade, setCidade] = useState(naBase?.cidade ?? "");
+    const [consente, setConsente] = useState(naBase?.consentiuIngresse ?? false);
+    const [tentou, setTentou] = useState(false);
+    const [recusando, setRecusando] = useState(false);
+
+    const aceitar = () => {
+        if (!nome.trim()) return setTentou(true);
+        alterarGrupo(grupo.id, (g) => ({ ...g, conviteAceitoEm: new Date().toISOString(), nomes: { ...g.nomes, [responsavel]: nome.trim() } }));
+        if (naBase)
+            mudarComissario(naBase, base, {
+                responsavel: { ...naBase.responsavel, nome: nome.trim(), telefone: telefone.trim() || undefined },
+                cidade: cidade.trim() || undefined,
+                consentiuIngresse: consente,
+            });
+    };
+
+    if (!grupo.ativo) return <PaginaPublica titulo="Convite encerrado" texto={`Você não está vendendo ${evento}. Se mudar de ideia, fale com ${org}.`} />;
+    if (grupo.conviteAceitoEm)
+        return (
+            <PaginaPublica titulo="Convite aceito" texto={`Você já pode vender ${evento}. Seu código é ${grupo.codigo}.`}>
+                <CheckCircle className="size-10 text-fg-success-primary" aria-hidden="true" />
+                <Button size="lg" href="/freepass/eventos">
+                    Ver meus eventos
+                </Button>
+            </PaginaPublica>
+        );
+
+    const c = grupo.condicoes;
+    const termos: Array<[string, string]> = [
+        ["Comissão", c ? textoComissao(c) : "A combinar"],
+        ["Desconto para quem compra", c ? textoDesconto(c) : "Sem desconto"],
+        ["Metas", textoDasMetas(grupo.metas)],
+        ["Nota fiscal", naBase?.emiteNotaFiscal ? "Obrigatória para receber" : "Não é exigida"],
+        ["Seu código", grupo.codigo ?? ""],
+    ];
+
+    return (
+        <PaginaPublica titulo={`${org} convidou você`} texto={`Venda ${evento}${grupo.nome === nome ? "" : ` como ${grupo.nome}`}.`}>
+            <dl className="flex flex-col divide-y divide-secondary rounded-2xl ring-1 ring-secondary">
+                {termos.map(([rotulo, valor]) => (
+                    <div key={rotulo} className="flex flex-col gap-0.5 px-4 py-3">
+                        <dt className="text-sm text-tertiary">{rotulo}</dt>
+                        <dd className="text-sm font-medium text-primary">{valor}</dd>
+                    </div>
+                ))}
+            </dl>
+            <form
+                noValidate
+                className="flex flex-col gap-4"
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    aceitar();
+                }}
+            >
+                <Input label="Seu nome" isRequired autoComplete="name" value={nome} onChange={setNome} isInvalid={tentou && !nome.trim()} hint={tentou && !nome.trim() ? "Informe seu nome." : undefined} />
+                <Input label="Telefone" type="tel" autoComplete="tel" value={telefone} onChange={setTelefone} />
+                <Input label="Cidade" value={cidade} onChange={setCidade} />
+                <p className="text-sm text-tertiary">{org} vê seu cadastro e suas vendas nos eventos dele. Você vê só o que é das suas vendas.</p>
+                <Checkbox
+                    label="Quero que a Ingresse me conheça (opcional)"
+                    hint="A Ingresse pode usar seu perfil e suas vendas para convidar você para outras ações. Se não marcar, sua venda não muda."
+                    isSelected={consente}
+                    onChange={setConsente}
+                />
+                <Button type="submit" size="lg" className="w-full">
+                    Aceitar convite
+                </Button>
+                <Button size="lg" color="tertiary" className="w-full" onClick={() => setRecusando(true)}>
+                    Recusar
+                </Button>
+            </form>
+            <ModalDeConfirmacao
+                aberto={recusando}
+                titulo="Recusar o convite?"
+                descricao={`Seu link e o cupom de ${evento} deixam de valer. ${org} vê que você recusou.`}
+                confirmar="Recusar convite"
+                destrutiva
+                onConfirmar={() => {
+                    alterarGrupo(grupo.id, (g) => ({ ...g, ativo: false }));
+                    setRecusando(false);
+                }}
+                onFechar={() => setRecusando(false)}
+            />
+        </PaginaPublica>
+    );
+}

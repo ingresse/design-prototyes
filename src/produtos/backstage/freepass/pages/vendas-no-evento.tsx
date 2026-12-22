@@ -3,11 +3,18 @@ import { ChevronRight } from "@untitledui/icons";
 import { TabList, Tabs } from "@/components/application/tabs/tabs";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
-import { comissaoBruta, comissaoDaVenda, setoresDoEvento, type CanalComissario } from "@/plataforma/comissarios";
+import { marcosDeMeta } from "@/plataforma/base-de-comissarios";
+import { comissaoBruta, comissaoDaVenda, diasDosIngressos, setoresDoEvento, type CanalComissario } from "@/plataforma/comissarios";
+import { useDoc } from "@/plataforma";
+import { materiaisDoEvento, materiaisDoGrupo } from "@/plataforma/materiais-de-divulgacao";
 import { BackstageLayout } from "../../components/Backstage";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
+import { LinhaDoTempoDeVendas, type Movimento } from "../../components/linha-do-tempo-de-vendas";
 import { useEventoAtual } from "../../eventos/data/eventos";
 import { CompartilharLink, CopiarLink, Metrica } from "../components/comuns";
+import { MateriaisDoEvento } from "../components/materiais-do-evento";
+import { CortesiasDaMeta } from "../components/cortesias-da-meta";
+import { AvisosDoEvento, EquipeDoGrupo, QuantoFalta, ResumoDasVendas } from "../components/meu-evento";
 import { nomeCurto, useAcessoNoEvento, useMinhasVendas } from "../data/minhas-vendas";
 import { CANAL_CURTO, dataHora, ganhoPorIngresso, precoComCodigo, linkDeVenda, moeda, numero, plural, textoComissao } from "../utils/formato";
 
@@ -28,12 +35,32 @@ export function VendasNoEvento() {
     // Cota de cortesia vem do grupo de operação (ou da seed, sem grupo): a mesma que limita o envio (COR-94).
     const acesso = useAcessoNoEvento(eventoId);
     const p = participacoes.find((x) => x.evento.id === eventoId);
+    const documento = useDoc("eventos", eventoId);
     const [filtro, setFiltro] = useState<Filtro>("todas");
     const [mostrar, setMostrar] = useState(PASSO);
 
     const setores = useMemo(() => (p ? setoresDoEvento(p.evento) : []), [p]);
     const ingressos = useMemo(() => setores.flatMap((s) => s.ingressos).filter((i) => !p?.vinculo.ingressos || p.vinculo.ingressos.includes(i.id)), [setores, p]);
     const vendasFiltradas = useMemo(() => (p ? (filtro === "todas" ? p.vendas : p.vendas.filter((v) => v.canal === filtro)) : []), [p, filtro]);
+
+    // Desempenho da equipe (BAS-56): só o responsável vê, com uma série por pessoa.
+    const tempo = useMemo(() => {
+        if (!p || p.papel !== "responsavel") return null;
+        const de = (v: (typeof p.vendas)[number]): Movimento => {
+            const paga = v.status !== "cancelada" && v.canal !== "cortesia";
+            return {
+                serie: v.vendedor,
+                data: v.data,
+                ingressos: paga ? v.quantidade : 0,
+                receita: paga ? v.face * v.quantidade : 0,
+                comissao: comissaoDaVenda(v),
+                cortesias: v.status !== "cancelada" && v.canal === "cortesia" ? v.quantidade : 0,
+                metas: 0,
+            };
+        };
+        const metas = marcosDeMeta(p.vendas, p.grupo.metas, diasDosIngressos(p.evento)).map((v) => ({ ...de(v), ingressos: 0, receita: 0, comissao: 0, cortesias: 0, metas: 1 }));
+        return { movimentos: [...p.vendas.map(de), ...metas], series: [...new Set([...p.comissario.pessoas.map((x) => x.nome), ...p.vendas.map((v) => v.vendedor)])].map((nome) => ({ id: nome, nome })) };
+    }, [p]);
 
     if (carregando || !p)
         return (
@@ -67,6 +94,9 @@ export function VendasNoEvento() {
                     titulo="Minhas vendas"
                     subtitulo={`${p.organizacao}${p.comissario.pessoas.length > 1 ? `, por ${p.comissario.nome}, seu código ${p.codigo}` : `, código ${p.codigo}`}`}
                 />
+                {/* Aviso fixo do comissário (FCO-90). */}
+                <p className="-mt-3 text-sm text-tertiary">Você vê só o que é das suas vendas.</p>
+                <AvisosDoEvento p={p} />
 
                 {/* O que ele mais faz: divulgar. */}
                 {p.pausado ? (
@@ -115,6 +145,8 @@ export function VendasNoEvento() {
                     </section>
                 )}
 
+                <MateriaisDoEvento p={p} />
+
                 <section aria-label="Seu resultado neste evento" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     {responsavel ? (
                         <Metrica rotulo="A receber" valor={moeda(p.t.aRepassar)} apoio={`${moeda(p.t.repassado)} já recebidos`} />
@@ -137,6 +169,11 @@ export function VendasNoEvento() {
                     </Metrica>
                 </section>
 
+                <QuantoFalta p={p} />
+                <CortesiasDaMeta p={p} />
+
+                {tempo && <LinhaDoTempoDeVendas {...tempo} escopo={`equipe:${p.comissario.id}`} eventoId={p.evento.id} rotuloDaSerie="Vendedor" publicacoes={materiaisDoGrupo(materiaisDoEvento(documento), p.grupo.id).filter((m) => !m.comunicado).map((m) => ({ id: m.id, data: m.liberarEm, titulo: m.titulo }))} />}
+
                 <section className="flex flex-col gap-4 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
                     <div className="flex flex-col gap-0.5">
                         <h2 className="text-lg font-semibold text-primary">Quanto você ganha</h2>
@@ -153,7 +190,7 @@ export function VendasNoEvento() {
                                 <li key={i.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
                                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                                         <span className="truncate text-sm font-medium text-primary">{i.nome}</span>
-                                        <span className="truncate text-sm text-tertiary">
+                                        <span className="text-sm text-tertiary">
                                             {i.setor}, {p.cond.desconto || p.cond.tipo === "acrescimo" ? `${moeda(precoComCodigo(i.preco, p.cond))} com seu código` : moeda(i.preco)}
                                         </span>
                                     </span>
@@ -166,6 +203,9 @@ export function VendasNoEvento() {
                         </ul>
                     )}
                 </section>
+
+                <ResumoDasVendas p={p} />
+                {p.comissario.pessoas.length > 1 || p.grupo.comissarioBaseId ? <EquipeDoGrupo p={p} /> : null}
 
                 <section className="flex flex-col overflow-hidden rounded-2xl bg-primary ring-1 ring-secondary">
                     <div className="flex flex-col gap-3 border-b border-secondary px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-6">
@@ -193,7 +233,7 @@ export function VendasNoEvento() {
                                         <span className="truncate text-sm font-medium text-primary">
                                             {v.quantidade}× {[v.ingresso, v.setor].filter(Boolean).join(", ")}
                                         </span>
-                                        <span className="truncate text-sm text-tertiary">
+                                        <span className="text-sm text-tertiary">
                                             {nomeCurto(v.comprador)}, {CANAL_CURTO[v.canal].toLowerCase()}, {dataHora(v.data)}
                                             {responsavel && p.comissario.pessoas.length > 1 ? `, por ${v.vendedor}` : ""}
                                         </span>
@@ -205,6 +245,11 @@ export function VendasNoEvento() {
                                                     Cancelado
                                                 </Badge>
                                                 <span className="text-tertiary">{moeda(comissaoBruta(v))} estornados</span>
+                                            </>
+                                        ) : v.abaixoDoMinimo ? (
+                                            <>
+                                                <span className="font-medium text-primary">{moeda(v.face * v.quantidade)}</span>
+                                                <span className="text-tertiary">Abaixo do mínimo</span>
                                             </>
                                         ) : v.canal === "cortesia" ? (
                                             <span className="text-tertiary">Cortesia</span>

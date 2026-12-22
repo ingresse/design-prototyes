@@ -39,7 +39,7 @@ export const GuiaMedidasModal = ({ isOpen, onClose }: GuiaMedidasModalProps) => 
             <div
                 onClick={(e) => e.stopPropagation()}
                 className="relative flex max-h-[90vh] w-full max-w-[620px] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
-                style={{ fontFamily: "'Work Sans', sans-serif" }}
+                style={{ fontFamily: "var(--font-body)" }}
             >
                 <div className="relative shrink-0 overflow-hidden border-b px-8 pt-7 pb-[22px]" style={{ borderColor: LINE }}>
                     <button
@@ -52,7 +52,7 @@ export const GuiaMedidasModal = ({ isOpen, onClose }: GuiaMedidasModalProps) => 
                         ×
                     </button>
                     <div className="relative">
-                        <h3 className="text-3xl font-extrabold" style={{ fontFamily: "'Outfit', sans-serif", color: INK }}>
+                        <h3 className="text-3xl font-extrabold" style={{ fontFamily: "var(--font-body)", color: INK }}>
                             Guia de medidas
                         </h3>
                         <p className="mt-2.5 max-w-[420px] text-[15px]" style={{ color: MUTED }}>
@@ -64,7 +64,7 @@ export const GuiaMedidasModal = ({ isOpen, onClose }: GuiaMedidasModalProps) => 
                 <div className="overflow-y-auto px-8 py-7">
                     <table className="w-full border-collapse text-[15px]">
                         <thead>
-                            <tr className="text-left" style={{ color: MUTED, fontFamily: "'Outfit', sans-serif" }}>
+                            <tr className="text-left" style={{ color: MUTED, fontFamily: "var(--font-body)" }}>
                                 <th className="pb-3 text-[13px] font-semibold tracking-[0.5px] uppercase">Tamanho</th>
                                 <th className="pb-3 text-[13px] font-semibold tracking-[0.5px] uppercase">Largura (A)</th>
                                 <th className="pb-3 text-[13px] font-semibold tracking-[0.5px] uppercase">Comprimento (B)</th>
@@ -73,7 +73,7 @@ export const GuiaMedidasModal = ({ isOpen, onClose }: GuiaMedidasModalProps) => 
                         <tbody>
                             {TAMANHOS.map((t) => (
                                 <tr key={t.tamanho} className="border-t" style={{ borderColor: LINE }}>
-                                    <td className="py-3.5 font-bold" style={{ fontFamily: "'Outfit', sans-serif" }}>
+                                    <td className="py-3.5 font-bold" style={{ fontFamily: "var(--font-body)" }}>
                                         {t.tamanho}
                                     </td>
                                     <td className="py-3.5">{t.largura}</td>
@@ -93,11 +93,11 @@ export const GuiaMedidasModal = ({ isOpen, onClose }: GuiaMedidasModalProps) => 
                                 strokeLinejoin="round"
                             />
                             <line x1="20" y1="30" x2="36" y2="30" stroke="#FF0000" strokeWidth="1.6" />
-                            <text x="28" y="27" fontSize="7" fill="#FF0000" textAnchor="middle" fontFamily="Outfit">
+                            <text x="28" y="27" fontSize="7" fill="#FF0000" textAnchor="middle" fontFamily="Elza">
                                 A
                             </text>
                             <line x1="44" y1="26" x2="44" y2="58" stroke={INK} strokeWidth="1.6" />
-                            <text x="49" y="44" fontSize="7" fill={INK} textAnchor="middle" fontFamily="Outfit">
+                            <text x="49" y="44" fontSize="7" fill={INK} textAnchor="middle" fontFamily="Elza">
                                 B
                             </text>
                         </svg>

@@ -1,0 +1,227 @@
+import { useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router";
+import { toast } from "sonner";
+import { ChevronRight, Link01, Plus, Upload01, Users01 } from "@untitledui/icons";
+import { TabList, Tabs } from "@/components/application/tabs/tabs";
+import { Badge } from "@/components/base/badges/badges";
+import { Button } from "@/components/base/buttons/button";
+import { Select } from "@/components/base/select/select";
+import { BackstageLayout } from "../../components/Backstage";
+import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
+import { RodapeDePaginacao, usePaginacao } from "../../components/rodape-de-paginacao";
+import { BarraDaLista, CabecalhoDaTabela, CarregandoTabela, CartaoDaTabela, Celula, LinhaDaTabela, SemResultados, TituloDaLinha, VazioDaTabela } from "../../components/tabela";
+import { paraBusca } from "../../itens/components/escala";
+import { moeda, numero, plural } from "../components/comuns";
+import { ModalAdicionarComissario, ModalDecidirInscricao, ModalImportarPlanilha } from "../components/modais-da-base";
+import { BASE_DE_COMISSARIOS, linkDeInscricao, ROTULO_ORIGEM, OPCOES_DE_CATEGORIA, ROTULO_TIPO, textoDosInteresses, useBaseComHistorico, type ComissarioDaBase } from "../data/base";
+
+/* ------------------------------------------------------------------ */
+/*  Base de comissários da organização (BAS-01 a BAS-09)               */
+/* ------------------------------------------------------------------ */
+
+type Ordem = "vendas" | "menos" | "nome";
+const ORDENS = [
+    { id: "vendas", label: "Mais vendas" },
+    { id: "menos", label: "Menos vendas" },
+    { id: "nome", label: "Nome" },
+];
+
+export function BaseDeComissarios() {
+    const navigate = useNavigate();
+    const [params, setParams] = useSearchParams();
+    const aba = params.get("aba") === "inscricoes" ? "inscricoes" : "base";
+    const { carregando, organizacao, orgId, base, lista } = useBaseComHistorico();
+    const [busca, setBusca] = useState("");
+    const [tipo, setTipo] = useState("todos");
+    const [cidade, setCidade] = useState("todas");
+    const [ordem, setOrdem] = useState<Ordem>("vendas");
+    const [modal, setModal] = useState<"adicionar" | "importar" | null>(null);
+    const [decidindo, setDecidindo] = useState<{ pedido: ComissarioDaBase; decisao: "aprovar" | "reprovar" } | null>(null);
+
+    const aprovados = lista.filter((c) => c.status === "aprovado");
+    const pendentes = lista.filter((c) => c.status === "pendente");
+    const cidades = useMemo(() => [...new Set(lista.map((c) => c.cidade).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, "pt-BR")), [lista]);
+
+    const filtrados = useMemo(() => {
+        const t = paraBusca(busca.trim());
+        return aprovados
+            .filter((c) => (tipo === "todos" || c.categorias.includes(tipo)) && (cidade === "todas" || c.cidade === cidade))
+            .filter((c) => !t || paraBusca(`${c.nome} ${c.responsavel.nome} ${c.responsavel.email}`).includes(t))
+            .sort((a, b) => (ordem === "nome" ? a.nome.localeCompare(b.nome, "pt-BR") : ordem === "menos" ? a.receita - b.receita : b.receita - a.receita));
+    }, [aprovados, busca, tipo, cidade, ordem]);
+    const paginacao = usePaginacao(filtrados, [busca, tipo, cidade, ordem]);
+
+    const copiarLink = () => {
+        navigator.clipboard?.writeText(linkDeInscricao(orgId)).catch(() => {});
+        toast.success("Link de inscrição copiado.", { action: { label: "Abrir", onClick: () => window.open(linkDeInscricao(orgId), "_blank") } });
+    };
+
+    const seletor = (rotulo: string, valor: string, mudar: (v: string) => void, itens: Array<{ id: string; label: string }>) => (
+        <div className="w-full sm:w-44">
+            <Select size="sm" aria-label={rotulo} selectedKey={valor} onSelectionChange={(k) => k && mudar(String(k))} items={itens}>
+                {(item) => (
+                    <Select.Item id={item.id} selectionIndicator="none">
+                        {item.label}
+                    </Select.Item>
+                )}
+            </Select>
+        </div>
+    );
+
+    return (
+        <BackstageLayout activeProducer="comissarios" showEventContext={false}>
+            <div className="flex min-w-0 flex-1 flex-col gap-6">
+                <CabecalhoDaPagina
+                    titulo="Comissários"
+                    subtitulo="Quem pode vender os seus eventos. Em cada evento, escolha quem vende em Equipe e comissários."
+                    acoes={
+                        <div className="flex flex-wrap gap-3">
+                            <Button size="md" iconLeading={Plus} onClick={() => setModal("adicionar")}>
+                                Adicionar comissário
+                            </Button>
+                            <Button size="md" color="secondary" iconLeading={Upload01} onClick={() => setModal("importar")}>
+                                Importar planilha
+                            </Button>
+                            <Button size="md" color="secondary" iconLeading={Link01} onClick={copiarLink}>
+                                Copiar link de inscrição
+                            </Button>
+                        </div>
+                    }
+                />
+
+                <Tabs selectedKey={aba} onSelectionChange={(k) => setParams(k === "inscricoes" ? { aba: "inscricoes" } : {}, { replace: true })}>
+                    <TabList
+                        type="underline"
+                        size="sm"
+                        aria-label="Base de comissários"
+                        items={[
+                            { id: "base", label: "Base", badge: aprovados.length || undefined },
+                            { id: "inscricoes", label: "Inscrições", badge: pendentes.length || undefined },
+                        ]}
+                    />
+                </Tabs>
+
+                {carregando ? (
+                    <CarregandoTabela linhas={5} rotulo="Carregando comissários" />
+                ) : aba === "inscricoes" ? (
+                    pendentes.length === 0 ? (
+                        <VazioDaTabela
+                            icone={Users01}
+                            titulo="Nenhuma inscrição para aprovar"
+                            texto="Quem se inscreve pelo seu link aparece aqui."
+                            acao={
+                                <Button size="md" color="secondary" iconLeading={Link01} onClick={copiarLink}>
+                                    Copiar link de inscrição
+                                </Button>
+                            }
+                        />
+                    ) : (
+                        <CartaoDaTabela>
+                            <ul className="flex flex-col divide-y divide-secondary">
+                                {pendentes.map((c) => (
+                                    <LinhaDaTabela key={c.id} className="flex-col @min-[44rem]:flex-row">
+                                        <TituloDaLinha
+                                            titulo={c.nome}
+                                            apoio={
+                                                <span className="block whitespace-normal">
+                                                    {[c.responsavel.email, c.cidade, c.canais.join(" e "), ROTULO_TIPO[c.tipo]].filter(Boolean).join(", ")}
+                                                    {c.interesses.length > 0 && <span className="block">Quer vender: {textoDosInteresses(c, organizacao?.nome ?? "", organizacao?.eventos?.find((e) => e.id === c.eventoDeInteresse)?.nome).join(", ")}</span>}
+                                                </span>
+                                            }
+                                            className="w-full"
+                                        />
+                                        <div className="flex gap-3">
+                                            <Button size="sm" onClick={() => setDecidindo({ pedido: c, decisao: "aprovar" })}>
+                                                Aprovar
+                                            </Button>
+                                            <Button size="sm" color="secondary" onClick={() => setDecidindo({ pedido: c, decisao: "reprovar" })}>
+                                                Recusar
+                                            </Button>
+                                        </div>
+                                    </LinhaDaTabela>
+                                ))}
+                            </ul>
+                        </CartaoDaTabela>
+                    )
+                ) : aprovados.length === 0 ? (
+                    <VazioDaTabela
+                        icone={Users01}
+                        titulo="Sua base está vazia"
+                        texto="Adicione um a um, importe a planilha que você já usa ou divulgue o link de inscrição."
+                        acao={
+                            <Button size="md" iconLeading={Plus} onClick={() => setModal("adicionar")}>
+                                Adicionar comissário
+                            </Button>
+                        }
+                    />
+                ) : (
+                    <div className="flex flex-col gap-4">
+                        <BarraDaLista busca={{ valor: busca, onChange: setBusca, placeholder: "Nome ou e-mail", rotulo: "Buscar comissário" }}>
+                            {seletor("Categoria", tipo, setTipo, [{ id: "todos", label: "Todas as categorias" }, ...OPCOES_DE_CATEGORIA])}
+                            {seletor("Cidade", cidade, setCidade, [{ id: "todas", label: "Todas as cidades" }, ...cidades.map((c) => ({ id: c, label: c }))])}
+                            {seletor("Ordenar por", ordem, (v) => setOrdem(v as Ordem), ORDENS)}
+                        </BarraDaLista>
+                        <CartaoDaTabela>
+                            <CabecalhoDaTabela>
+                                <span className="min-w-0 flex-1">Comissário</span>
+                                <span className="w-44">Tipo</span>
+                                <span className="w-24 text-right">Eventos</span>
+                                <span className="w-32 text-right">Vendido</span>
+                                <span className="w-4" />
+                            </CabecalhoDaTabela>
+                            {filtrados.length === 0 ? (
+                                <SemResultados
+                                    texto="Nenhum comissário encontrado com essa busca ou esses filtros."
+                                    onLimpar={() => {
+                                        setBusca("");
+                                        setTipo("todos");
+                                        setCidade("todas");
+                                    }}
+                                />
+                            ) : (
+                                <ul className="flex flex-col divide-y divide-secondary">
+                                    {paginacao.visiveis.map((c) => (
+                                        <LinhaDaTabela key={c.id} interativa className="p-0 md:px-0">
+                                            <button
+                                                type="button"
+                                                onClick={() => navigate(`${BASE_DE_COMISSARIOS}/${encodeURIComponent(c.id)}`)}
+                                                className="flex w-full cursor-pointer items-center gap-4 px-5 py-3 text-left outline-focus-ring focus-visible:outline-2 focus-visible:-outline-offset-2 md:px-6"
+                                            >
+                                                <span className="flex min-w-0 flex-1 flex-col gap-1 @min-[44rem]:flex-row @min-[44rem]:items-center @min-[44rem]:gap-4">
+                                                    <TituloDaLinha titulo={c.nome} apoio={[c.cidade, c.origem !== "evento" && ROTULO_ORIGEM[c.origem]].filter(Boolean).join(", ")} />
+                                                    <span className="@min-[44rem]:w-44">
+                                                        <Badge size="sm" type="pill-color" color="gray">
+                                                            {c.tipo === "organizacao" ? `${ROTULO_TIPO[c.tipo]}, ${plural(c.membros.filter((m) => m.status === "ativo").length + 1, "pessoa", "pessoas")}` : ROTULO_TIPO[c.tipo]}
+                                                        </Badge>
+                                                    </span>
+                                                    <Celula rotulo="Eventos" numero className="@min-[44rem]:w-24">
+                                                        {numero(c.historico.length)}
+                                                    </Celula>
+                                                    <Celula rotulo="Vendido" numero className="@min-[44rem]:w-32">
+                                                        {c.vendidos > 0 ? (
+                                                            <>
+                                                                <span className="font-medium">{moeda(c.receita)}</span>
+                                                                <span className="text-tertiary @min-[44rem]:block"> {plural(c.vendidos, "ingresso", "ingressos")}</span>
+                                                            </>
+                                                        ) : (
+                                                            <span className="text-tertiary">Nenhuma venda</span>
+                                                        )}
+                                                    </Celula>
+                                                </span>
+                                                <ChevronRight className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                                            </button>
+                                        </LinhaDaTabela>
+                                    ))}
+                                </ul>
+                            )}
+                            {filtrados.length > 10 && <RodapeDePaginacao {...paginacao} />}
+                        </CartaoDaTabela>
+                    </div>
+                )}
+            </div>
+            <ModalAdicionarComissario aberto={modal === "adicionar"} onFechar={() => setModal(null)} orgId={orgId} base={base} />
+            <ModalImportarPlanilha aberto={modal === "importar"} onFechar={() => setModal(null)} orgId={orgId} base={base} />
+            {decidindo && <ModalDecidirInscricao {...decidindo} base={base} onFechar={() => setDecidindo(null)} />}
+        </BackstageLayout>
+    );
+}

@@ -68,7 +68,8 @@ cima. `data/pedidos.ts` só reexporta o tipo da linha.
 - **ECO-21** Salvar o canal Comissário grava código, responsável e condições direto; mudar as condições vale para as próximas vendas, as feitas mantêm a da hora da venda (COM-66). _(components/formulario-canal.tsx)_
 - **ECO-22** ~~Pessoas: um bloco por grupo de Membros (toggle do grupo inteiro) e as avulsas; cada pessoa tem toggle, "N emitidos" (só quando já emitiu: sem emissão, a linha não mostra nada) e, em grupo-comissário, o cargo (ECO-24) e o código (ECO-27). "Editar pessoas" abre o seletor da criação.~~ substituída por ECO-95 (22/11/2026: em 390 px nome e e-mail ficavam com 0 px, e não havia busca nem página).
 - **ECO-24** "Comissário" é um cargo, não um cadastro: em grupo-comissário, toda pessoa aparece com o cargo "Comissário" e o responsável com "Comissário, responsável". O cargo também está na aba Cargos de Membros (cargo do sistema, por feature). O responsável vê tudo e recebe os repasses; as outras pessoas veem só o que venderam (FCO-60). _(pages/grupo.tsx, ../components/membros-store.ts, @/plataforma/equipe `pessoasDoGrupo`)_
-- **ECO-25** O cadastro de comissários da organização saiu: o menu da organização volta a ser só "Membros", sem a aba Comissários, e `/backstage/comissarios*` leva ao relatório de Comissários. _(src/app/App.tsx, ../components/Backstage.tsx, ../components/navegacao-de-secao.tsx)_
+- **ECO-25** ~~O cadastro de comissários da organização saiu: o menu da organização volta a ser só "Membros", sem a aba Comissários, e `/backstage/comissarios*` leva ao relatório de Comissários.~~ substituída por BAS-01 (21/12/2026, `../comissarios/rules.md`): a base da organização voltou; o grupo continua sendo o comissário no evento.
+- **ECO-110** A lista do evento tem "Selecionar da base" como ação principal e "Criar grupo" como secundária (BAS-35). _(pages/equipe-e-comissarios.tsx)_
 - **ECO-26** O painel da organização virou o relatório Relatórios › Comissários, que soma os grupos-comissário e abre o grupo ao clicar (`../comissarios/rules.md`, COM-110 a COM-115). _(../comissarios/pages/relatorio-comissarios.tsx)_
 - **ECO-23** "Deixar de ser comissário" fica na página do canal Comissário, na seção "Comissário do grupo" (botão destrutivo secundário; antes a seção e o botão tinham o mesmo nome), com confirmação, só sem vendas no evento: o canal volta para não configurado, link e cupom param, PDV e Bilheteria deixam de gerar comissão e as pessoas perdem o cargo; elas continuam no grupo. _(components/formulario-canal.tsx, @/plataforma/comissarios `tornarComissario`)_
 - **ECO-27** Cada vendedor do grupo-comissário tem código próprio de link e cupom (`?ref=<CODIGO>`), único no evento; o código do grupo é do responsável. O código nasce do primeiro nome ("CAIO"); ocupado no evento, junta o do grupo ("ENGENHARIACAIO"); ainda ocupado, um número no fim. Na aba Pessoas, o lápis ao lado do código troca o do vendedor (Enter salva, Esc cancela); o do responsável muda no canal Comissário. Quem sai do grupo perde o código; as vendas antigas ficam. _(components/codigo-vendedor.tsx, @/plataforma/equipe `atribuirCodigos`, `completarCodigos`, @/plataforma/comissarios `definirCodigoVendedor`)_
@@ -134,12 +135,33 @@ cima. `data/pedidos.ts` só reexporta o tipo da linha.
 - **ECO-87** Todo número soma exatamente o que é listado: a aba Pedidos (métricas, "Venda por canal" e "Por vendedor") soma as linhas da lista de todos os canais (vendido e ingressos das linhas pagas fora da cortesia, cortesias das linhas pagas de cortesia, comissão das vendas atribuídas, cancelados e estornado); a faixa da lista de grupos soma os grupos-comissário; o relatório de Comissários usa as mesmas linhas por grupo (COM-116). "PDV e bilheteria" com venda mas sem comissão diz "N ingressos, sem comissão". _(@/plataforma/comissarios `totaisDosPedidos`, components/aba-vendas.tsx, pages/equipe-e-comissarios.tsx, data/equipe.ts)_
 - **ECO-88** O uso de cada canal (cartões, cotas, saldo do Freepass) e o "N emitidos" de cada pessoa são somados das linhas pagas do grupo: no canal, só os itens dele (no Comissário com "Todos os ingressos", qualquer ingresso). O `uso` gravado no canal é só a base dos exemplos (ECO-86): a tela nunca o sobrescreve ao salvar o canal. _(@/plataforma/comissarios `comUsoDosPedidos`, `manterBase`)_
 
+### Materiais de divulgação e comunicados (desde 22/12/2026)
+
+Recorte do primeiro teste de Comissários (estudo "materiais de divulgação", confiança média; ninguém pediu o recurso como tal). Fora: comprovação de postagem, aprovação de peça do vendedor e métricas por peça.
+
+- **MAT-01** Fica em Equipe e Comissários, botão "Materiais e comunicados" (só com comissário no evento). Rota `/backstage/evento/equipe/materiais`. _(pages/materiais.tsx)_
+- **MAT-02** Cada material tem nome, peça story e/ou feed (imagem ou vídeo, até 50 MB), texto sugerido e orientação. Arquivo de outro tipo ou maior é recusado; se o envio falhar, o que foi preenchido continua. _(components/modal-de-material.tsx)_
+- **MAT-03** A arte não é alterada: o arquivo chega ao vendedor como foi enviado. _(@/plataforma/materiais-de-divulgacao)_
+- **MAT-04** Recebem todos os comissários ou os grupos marcados. Um grupo nunca vê o que é só de outro. _(idem)_
+- **MAT-05** Sai na hora ou em data e hora futuras. Programado, a rede não vê. _(idem)_
+- **MAT-06** Vigente, programado ou substituído. "Publicar versão nova" tira a antiga quando a nova entra; dá para marcar como substituído e voltar a valer. _(pages/materiais.tsx)_
+- **MAT-07** A plataforma não dispara aviso: "Avisar a rede" deixa a mensagem pronta para a produtora copiar ou abrir no WhatsApp. _(idem)_
+- **MAT-08** Apagar pede confirmação e tira o material de todo mundo. _(idem)_
+- **MAT-09** Evento com comissário e sem material gravado mostra três exemplos fictícios (um vigente, um substituído, um programado). _(@/plataforma/materiais-de-divulgacao)_
+
+- **MAT-10** Comunicado é um recado só de texto para quem vende: título e mensagem, sem peça. Tem os mesmos destinatários, programação e aviso do material; o aviso leva a mensagem inteira. "Tirar do ar" some com ele para o comissário. _(pages/materiais.tsx, components/modal-de-material.tsx)_
+
 ## Depende de / afeta
 
 - **Depende de:** peças de `../comissarios/` (condições, métricas, repasse), grupos de Membros, catálogo do evento.
 - **Afeta:** Freepass (funcionalidades e cota por evento), Membros (cargo Comissário), PDV e portal de cortesia fora do Backstage (não implementados).
 
 ## Em aberto
+
+- Materiais: os arquivos enviados ficam no navegador de quem enviou; em outro aparelho aparecem como indisponíveis. No produto, precisa de armazenamento, formatos e tamanhos (não informados pelos produtores).
+- Materiais: nada impede link geral dentro da arte, que venderia sem código; hoje só há a orientação na tela.
+- Materiais: vazamento antes da hora. A peça programada some da tela do comissário, mas o protótipo não tem servidor para garantir isso.
+- Materiais: quem pode publicar, além de quem gerencia a equipe do evento.
 
 - O responsável do Comissário aparece pelo e-mail quando a pessoa vem de um grupo de Membros: o cadastro de Membros não tem nome. Mostrar o nome depende de Membros ganhar esse campo.
 - Organização nova recebe comissários e grupos de exemplo em até 3 eventos, inclusive rascunho vazio (`semear`), o que contraria o "num evento vazio" do ECO-06. Fica até decidirmos se os exemplos saem dos rascunhos.

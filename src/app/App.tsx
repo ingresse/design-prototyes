@@ -42,6 +42,14 @@ import { BackstageOldRotas } from '../produtos/backstage-old/components/backstag
 import { BackstageSportsRotas } from '../produtos/backstage-sports/components/backstage-sports-rotas';
 import { LinkPagamento as LinkPagamentoSports } from '../produtos/backstage-sports/pedidos/pages/link-pagamento';
 import { RelatorioComissarios } from '../produtos/backstage/comissarios/pages/relatorio-comissarios';
+import { BaseDeComissarios } from '../produtos/backstage/comissarios/pages/base-de-comissarios';
+import { PerfilDoComissario } from '../produtos/backstage/comissarios/pages/perfil-do-comissario';
+import { InscricaoDeComissario } from '../produtos/backstage/comissarios/pages/inscricao';
+import { ConviteDoComissario } from '../produtos/backstage/comissarios/pages/convite';
+import { ConviteDeMembro } from '../produtos/backstage/comissarios/pages/convite-de-membro';
+import { CortesiaPorMeta } from '../produtos/backstage/comissarios/pages/cortesia';
+import { SelecionarDaBase } from '../produtos/backstage/equipe-e-comissarios/pages/selecionar-da-base';
+import { MateriaisDeDivulgacao } from '../produtos/backstage/equipe-e-comissarios/pages/materiais';
 import { ChaveDeAcesso } from '../produtos/backstage/chave-de-acesso/pages/ChaveDeAcesso';
 import { VenderIngressos } from '../produtos/backstage/bilheteria/pages/VenderIngressos';
 import { IngressoPdf } from '../produtos/backstage/bilheteria/pages/IngressoPdf';
@@ -317,6 +325,8 @@ export default function App() {
         <Route path="/backstage/membros-v2/*" element={<Navigate to="/backstage/membros" replace />} />
         {/* Equipe e Comissários (ECO): Equipe de operação e Comissários do evento num destino só. */}
         <Route path="/backstage/evento/equipe" element={<EquipeEComissarios />} />
+        <Route path="/backstage/evento/equipe/selecionar" element={<SelecionarDaBase />} />
+        <Route path="/backstage/evento/equipe/materiais" element={<MateriaisDeDivulgacao />} />
         {/* Central de cada grupo do menu do evento (BKS-07, jornada-do-evento/rules.md). */}
         {/* Financeiro saiu do menu do evento (BKS-07): produção não tem financeiro no evento. */}
         <Route path="/backstage/evento/financeiro" element={<Navigate to="/backstage/evento/visao-geral" replace />} />
@@ -535,7 +545,12 @@ export default function App() {
         <Route path="/backstage/produtos" element={<ProdutosDaOrganizacao />} />
         {/* Não há mais cadastro de comissário na organização: o grupo é o comissário (ECO-09); o painel virou relatório (ECO-26). */}
         <Route path="/backstage/relatorios/comissarios" element={<RelatorioComissarios />} />
-        <Route path="/backstage/comissarios/*" element={<Navigate to="/backstage/relatorios/comissarios" replace />} />
+        <Route path="/backstage/comissarios" element={<BaseDeComissarios />} />
+        <Route path="/backstage/comissarios/:comissarioId" element={<PerfilDoComissario />} />
+        <Route path="/comissarios/inscricao/:organizacaoId" element={<InscricaoDeComissario />} />
+        <Route path="/comissarios/convite/:grupoId" element={<ConviteDoComissario />} />
+        <Route path="/comissarios/convite-membro/:comissarioId" element={<ConviteDeMembro />} />
+        <Route path="/comissarios/cortesia/:ingressoId" element={<CortesiaPorMeta />} />
         <Route path="/backstage/evento/comissarios" element={<Navigate to="/backstage/evento/equipe" replace />} />
         <Route path="/backstage/evento/comissarios/:id" element={<RedirecionarComissario />} />
         <Route path="/backstage/suas-vendas" element={<Navigate to="/freepass/eventos" replace />} />

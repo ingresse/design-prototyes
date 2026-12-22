@@ -9,6 +9,7 @@
 
 import type { Condicoes as CondicoesDoComissario, Repasse as RepasseAoComissario, VendaAtribuida } from "./comissarios";
 import type { GrupoEquipe } from "./equipe";
+import type { ComissarioDaBase } from "./base-de-comissarios";
 
 export type EventoStatus = "rascunho" | "privado" | "publicado" | "encerrado";
 
@@ -401,6 +402,8 @@ export interface Organizacao {
     repasses?: Repasse[];
     /** Quem acessa o Backstage da organização (Membros, MEM). Ausente: os de exemplo. */
     membros?: MembroDaOrganizacao[];
+    /** Base de comissários (BAS). Ausente: a de exemplo. */
+    baseDeComissarios?: ComissarioDaBase[];
     /** Grupos de membros: em quais eventos cada um entra (MEM). Ausente: os de exemplo. */
     gruposDeMembros?: GrupoDeMembros[];
     /** Cargos criados pela organização; os padrão ficam no código (MEM-61). */
@@ -797,6 +800,8 @@ export interface Evento {
     comprasEmGrupo?: ComprasEmGrupo;
     /** Equipe e Comissários do evento (ECO). Ausente: nenhum grupo ainda. */
     equipe?: EquipeDoEvento;
+    /** Materiais de divulgação para a rede de comissários (MAT). Ausente: exemplos, se há comissário. */
+    materiais?: MaterialDeDivulgacao[];
     /** Formulário de participação do evento (Público, PUB). Ausente: o evento não tem formulário. */
     formularioDeParticipacao?: { ativo: boolean; limite: "ilimitado" | "limitado"; quantidadeLimite?: number; criadoEm: string };
     /** Pedidos do formulário de participação (PUB-96). Ausente: ainda não gravados; a primeira abertura grava os de exemplo. */
@@ -928,12 +933,46 @@ export interface Pedido {
     bilheteria?: DadosDaBilheteria;
     /** Venda pelo código de um comissário (ECO): o grupo da equipe, o código usado e a pessoa que vendeu. */
     comissario?: { grupoId: string; comissarioId: string; codigo: string; vendedor?: string };
+    /** Cortesia ganha por meta de vendas (BAS-57): quem ganhou e quantas vezes ela ainda pode passar adiante. */
+    cortesiaDeMeta?: { grupoId: string; vendedor: string; transferenciasRestantes: number };
     /** Passkeys (CHA) que liberaram itens deste pedido. `contadas`: o uso já somou em `Evento.passkeys` (um por pedido pago). */
     passkeys?: { codigos: string[]; contadas?: boolean };
     /** Alterações feitas depois da compra pelo Backstage (Pedidos, PED): troca de item, formulário, transferência. */
     alteracoes?: AlteracaoDoPedido[];
     criadoEm: string;
     atualizadoEm: string;
+}
+
+/** Arquivo de uma peça. Enviado: o conteúdo fica no navegador, pelo `id`. Exemplo: vem em `url`. */
+export interface ArquivoDeMaterial {
+    id: string;
+    nome: string;
+    tipo: string;
+    tamanho: number;
+    url?: string;
+}
+
+/** Peça que a produtora publica para a rede (MAT). */
+export interface MaterialDeDivulgacao {
+    id: string;
+    /** Recado só de texto para quem vende, sem peça. A mensagem fica em `texto` e não é para postar. */
+    comunicado?: boolean;
+    titulo: string;
+    /** Texto sugerido para postar. O link de cada vendedor entra depois dele. */
+    texto: string;
+    /** Como e onde divulgar, quem marcar e onde não postar. */
+    orientacao: string;
+    story?: ArquivoDeMaterial;
+    feed?: ArquivoDeMaterial;
+    /** Grupos que recebem. `null`: todos os grupos com comissário. */
+    grupos: string[] | null;
+    /** ISO. No futuro: a rede ainda não vê. */
+    liberarEm: string;
+    /** ISO de quando deixou de valer. */
+    substituidoEm?: string;
+    /** ISO do último aviso que a produtora abriu para mandar. */
+    avisadoEm?: string;
+    criadoEm: string;
 }
 
 /** Alteração pós-compra registrada no pedido (PED): quem fez, quando e o que virou o quê. */

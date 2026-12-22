@@ -348,7 +348,7 @@ function Email({ tipo, s, para, item: it }: { tipo: string; s: Solicitacao; para
                 <br />
                 Assunto: <b className="text-primary">{assunto}</b>
             </p>
-            <div style={{ background: C.fundo, color: C.texto, borderRadius: 12, border: `1px solid ${C.linha}`, maxWidth: 600, width: "100%", margin: "0 auto", padding: "28px 28px 24px", fontFamily: "Inter, Arial, sans-serif" }}>
+            <div style={{ background: C.fundo, color: C.texto, borderRadius: 12, border: `1px solid ${C.linha}`, maxWidth: 600, width: "100%", margin: "0 auto", padding: "28px 28px 24px", fontFamily: "var(--font-body)" }}>
                 <LogoTicketSports />
                 <div style={{ marginTop: 28 }}>{corpo}</div>
                 <div style={{ background: C.caixa, borderRadius: 12, padding: 18, marginTop: 24 }}>
