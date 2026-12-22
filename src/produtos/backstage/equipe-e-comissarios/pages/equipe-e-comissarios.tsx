@@ -111,7 +111,7 @@ export function EquipeEComissarios() {
                                 </Button>
                                 {comComissarios.length > 0 && (
                                     <Button size="md" color="secondary" iconLeading={Image01} onClick={() => navigate(`${BASE}/materiais`)}>
-                                        Materiais de divulgação
+                                        Materiais e comunicados
                                     </Button>
                                 )}
                             </div>

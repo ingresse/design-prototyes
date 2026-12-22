@@ -172,7 +172,7 @@ export function RelatorioComissarios() {
                             escopo={`org:${organizacao?.id ?? ""}`}
                             eventoId={todos ? undefined : eventoAtual.id}
                             rotuloDaSerie="Comissário"
-                            publicacoes={todos ? [] : materiaisDoEvento(documento).filter((m) => situacaoDoMaterial(m) !== "agendado").map((m) => ({ id: m.id, data: m.liberarEm, titulo: m.titulo }))}
+                            publicacoes={todos ? [] : materiaisDoEvento(documento).filter((m) => !m.comunicado && situacaoDoMaterial(m) !== "agendado").map((m) => ({ id: m.id, data: m.liberarEm, titulo: m.titulo }))}
                         />
 
                         <section className="flex flex-col overflow-hidden rounded-2xl bg-primary ring-1 ring-secondary">

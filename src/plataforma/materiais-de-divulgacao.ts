@@ -107,6 +107,16 @@ function materiaisDeExemplo(ev: Evento): MaterialDeDivulgacao[] {
     const curto = ev.nome.split(":")[0].split(" ").slice(0, 2).join(" ");
     return [
         {
+            id: `mat-${ev.id}-portoes`,
+            comunicado: true,
+            titulo: "Portões abrem mais cedo",
+            texto: "Os portões passam a abrir uma hora antes. Se alguém que comprou com você perguntar, já pode avisar.",
+            orientacao: "",
+            grupos: null,
+            liberarEm: emDias(-0.2),
+            criadoEm: emDias(-0.2),
+        },
+        {
             id: `mat-${ev.id}-virada`,
             titulo: "Virada de lote",
             texto: `O primeiro lote de ${ev.nome} está acabando. Garanta o seu antes de virar.`,

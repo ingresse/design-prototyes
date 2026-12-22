@@ -26,12 +26,15 @@ const horaLocal = (d: Date) => `${doisDigitos(d.getHours())}:${doisDigitos(d.get
  */
 export function ModalDeMaterial({
     inicial,
+    comunicado = false,
     substitui,
     grupos,
     onSalvar,
     onFechar,
 }: {
     inicial?: MaterialDeDivulgacao;
+    /** Recado só de texto: título e mensagem, sem peça (MAT-10). */
+    comunicado?: boolean;
     substitui?: MaterialDeDivulgacao;
     grupos: Array<{ id: string; nome: string }>;
     onSalvar: (m: MaterialDeDivulgacao) => Promise<unknown>;
@@ -56,12 +59,13 @@ export function ModalDeMaterial({
 
     const quandoProgramado = new Date(`${data}T${hora || "00:00"}`);
     const erros = {
-        titulo: titulo.trim() ? undefined : "Dê um nome para achar a peça depois.",
-        peca: pecas.story || pecas.feed ? undefined : "Envie ao menos uma peça, story ou feed.",
+        titulo: titulo.trim() ? undefined : comunicado ? "Dê um título ao comunicado." : "Dê um nome para achar a peça depois.",
+        mensagem: !comunicado || texto.trim() ? undefined : "Escreva a mensagem.",
+        peca: comunicado || pecas.story || pecas.feed ? undefined : "Envie ao menos uma peça, story ou feed.",
         grupos: publico === "alguns" && !marcados.length ? "Marque ao menos um grupo." : undefined,
         quando: quando === "programar" && !(quandoProgramado.getTime() > Date.now()) ? "Escolha uma data e hora que ainda não passaram." : undefined,
     };
-    const erro = (k: "titulo" | "quando") => (tentou ? erros[k] : undefined);
+    const erro = (k: "titulo" | "mensagem" | "quando") => (tentou ? erros[k] : undefined);
 
     const escolher = (formato: Formato, f: File | undefined) => {
         if (!f) return;
@@ -80,6 +84,7 @@ export function ModalDeMaterial({
             const guardar = async (x: ArquivoDeMaterial | File | undefined) => (x instanceof File ? await guardarArquivo(x) : x);
             await onSalvar({
                 id: inicial?.id ?? `mat_${crypto.randomUUID()}`,
+                comunicado: comunicado || undefined,
                 titulo: titulo.trim(),
                 texto: texto.trim(),
                 orientacao: orientacao.trim(),
@@ -101,7 +106,7 @@ export function ModalDeMaterial({
     return (
         <CascaDoModalDeMembros
             isOpen
-            titulo={substitui ? "Publicar versão nova" : inicial ? "Editar material" : "Novo material"}
+            titulo={comunicado ? (inicial ? "Editar comunicado" : "Novo comunicado") : substitui ? "Publicar versão nova" : inicial ? "Editar material" : "Novo material"}
             alterado={mexeu}
             onFechar={onFechar}
             largura="sm:max-w-[640px]"
@@ -119,41 +124,47 @@ export function ModalDeMaterial({
             {/* Qualquer digitação conta como mudança, para o fechar perguntar antes. */}
             <div className="flex flex-col gap-5" onInput={() => setMexeu(true)}>
                 {substitui && <p className="text-sm text-tertiary">Ao salvar, “{substitui.titulo}” passa a aparecer como substituída para a rede.</p>}
-                <Input label="Nome do material" isRequired value={titulo} onChange={setTitulo} placeholder="Ex.: Virada para o 2º lote" isInvalid={!!erro("titulo")} hint={erro("titulo")} />
+                <Input label={comunicado ? "Título" : "Nome do material"} isRequired value={titulo} onChange={setTitulo} placeholder={comunicado ? "Ex.: Portões abrem mais cedo" : "Ex.: Virada para o 2º lote"} isInvalid={!!erro("titulo")} hint={erro("titulo")} />
 
-                <fieldset className="flex flex-col gap-2">
-                    <legend className="mb-1.5 text-sm font-medium text-secondary">Peças</legend>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        {FORMATOS.map((f) => {
-                            const peca = pecas[f.id];
-                            return (
-                                <div key={f.id} className="flex flex-col gap-1.5">
-                                    <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl p-3 text-center ring-1 ring-primary ring-inset focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring hover:bg-primary_hover">
-                                        <UploadCloud02 className="size-5 text-fg-quaternary" aria-hidden="true" />
-                                        <span className="text-sm font-semibold text-secondary">{f.rotulo}</span>
-                                        <span className="max-w-full truncate text-xs text-tertiary">{peca ? ("nome" in peca ? peca.nome : peca.name) : "Imagem ou vídeo, até 50 MB"}</span>
-                                        <input type="file" accept="image/*,video/*" className="sr-only" onChange={(e) => escolher(f.id, e.target.files?.[0])} />
-                                    </label>
-                                    {recusa[f.id] && (
-                                        <p role="alert" className="text-sm text-error-primary">
-                                            {recusa[f.id]}
-                                        </p>
-                                    )}
-                                    {peca && (
-                                        <Button size="sm" color="link-gray" className="self-start" onClick={() => (setPecas((p) => ({ ...p, [f.id]: undefined })), setMexeu(true))}>
-                                            Tirar {f.id}
-                                        </Button>
-                                    )}
-                                </div>
-                            );
-                        })}
-                    </div>
-                    {tentou && erros.peca && <p className="text-sm text-error-primary">{erros.peca}</p>}
-                    <p className="text-sm text-tertiary">A arte vai como você enviou. Não coloque link nela: cada vendedor usa o próprio.</p>
-                </fieldset>
+                {comunicado ? (
+                    <TextArea label="Mensagem" isRequired value={texto} onChange={setTexto} rows={4} isInvalid={!!erro("mensagem")} hint={erro("mensagem") ?? "É um recado para quem vende, não um texto para postar."} />
+                ) : (
+                    <>
+                        <fieldset className="flex flex-col gap-2">
+                            <legend className="mb-1.5 text-sm font-medium text-secondary">Peças</legend>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                {FORMATOS.map((f) => {
+                                    const peca = pecas[f.id];
+                                    return (
+                                        <div key={f.id} className="flex flex-col gap-1.5">
+                                            <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl p-3 text-center ring-1 ring-primary ring-inset focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring hover:bg-primary_hover">
+                                                <UploadCloud02 className="size-5 text-fg-quaternary" aria-hidden="true" />
+                                                <span className="text-sm font-semibold text-secondary">{f.rotulo}</span>
+                                                <span className="max-w-full truncate text-xs text-tertiary">{peca ? ("nome" in peca ? peca.nome : peca.name) : "Imagem ou vídeo, até 50 MB"}</span>
+                                                <input type="file" accept="image/*,video/*" className="sr-only" onChange={(e) => escolher(f.id, e.target.files?.[0])} />
+                                            </label>
+                                            {recusa[f.id] && (
+                                                <p role="alert" className="text-sm text-error-primary">
+                                                    {recusa[f.id]}
+                                                </p>
+                                            )}
+                                            {peca && (
+                                                <Button size="sm" color="link-gray" className="self-start" onClick={() => (setPecas((p) => ({ ...p, [f.id]: undefined })), setMexeu(true))}>
+                                                    Tirar {f.id}
+                                                </Button>
+                                            )}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            {tentou && erros.peca && <p className="text-sm text-error-primary">{erros.peca}</p>}
+                            <p className="text-sm text-tertiary">A arte vai como você enviou. Não coloque link nela: cada vendedor usa o próprio.</p>
+                        </fieldset>
 
-                <TextArea label="Texto sugerido (opcional)" value={texto} onChange={setTexto} rows={3} hint="O link de cada vendedor entra depois do texto." />
-                <TextArea label="Orientação (opcional)" value={orientacao} onChange={setOrientacao} rows={3} placeholder="Onde postar, quem marcar e onde não divulgar" />
+                        <TextArea label="Texto sugerido (opcional)" value={texto} onChange={setTexto} rows={3} hint="O link de cada vendedor entra depois do texto." />
+                        <TextArea label="Orientação (opcional)" value={orientacao} onChange={setOrientacao} rows={3} placeholder="Onde postar, quem marcar e onde não divulgar" />
+                    </>
+                )}
 
                 <div className="grid gap-4 sm:grid-cols-2">
                     <Select

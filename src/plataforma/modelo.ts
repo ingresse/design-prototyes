@@ -955,6 +955,8 @@ export interface ArquivoDeMaterial {
 /** Peça que a produtora publica para a rede (MAT). */
 export interface MaterialDeDivulgacao {
     id: string;
+    /** Recado só de texto para quem vende, sem peça. A mensagem fica em `texto` e não é para postar. */
+    comunicado?: boolean;
     titulo: string;
     /** Texto sugerido para postar. O link de cada vendedor entra depois dele. */
     texto: string;

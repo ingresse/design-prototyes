@@ -57,8 +57,9 @@ export function MateriaisDoEvento({ p }: { p: Participacao }) {
 
     if (p.passou || p.pausado) return null;
 
-    const vigentes = materiais.filter((m) => situacaoDoMaterial(m) === "vigente");
-    const antigos = materiais.filter((m) => situacaoDoMaterial(m) === "substituido");
+    const comunicados = materiais.filter((m) => m.comunicado && situacaoDoMaterial(m) === "vigente");
+    const vigentes = materiais.filter((m) => !m.comunicado && situacaoDoMaterial(m) === "vigente");
+    const antigos = materiais.filter((m) => !m.comunicado && situacaoDoMaterial(m) === "substituido");
     const link = p.vinculo.canais.includes("online") ? linkDeVenda(p.evento.slug, p.codigo) : "";
     const textoCom = (m: MaterialDeDivulgacao) => [m.texto, link].filter(Boolean).join("\n\n");
 
@@ -89,6 +90,31 @@ export function MateriaisDoEvento({ p }: { p: Participacao }) {
     };
 
     return (
+        <>
+        {comunicados.length > 0 && (
+            <section aria-label="Comunicados" className="flex flex-col gap-4 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
+                <div className="flex flex-col gap-0.5">
+                    <h2 className="text-lg font-semibold text-primary">Comunicados</h2>
+                    <p className="text-sm text-tertiary">Recados de {p.organizacao} para quem vende.</p>
+                </div>
+                <ul className="flex flex-col divide-y divide-secondary">
+                    {comunicados.map((m) => (
+                        <li key={m.id} className="flex flex-col gap-1.5 py-4 first:pt-0 last:pb-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-md font-semibold text-primary">{m.titulo}</h3>
+                                {!vistos.includes(m.id) && (
+                                    <Badge size="sm" type="pill-color" color="brand">
+                                        Novo
+                                    </Badge>
+                                )}
+                                <span className="text-sm text-tertiary">{dia(m.liberarEm)}</span>
+                            </div>
+                            <p className="max-w-[65ch] text-sm break-words whitespace-pre-line text-secondary">{m.texto}</p>
+                        </li>
+                    ))}
+                </ul>
+            </section>
+        )}
         <section aria-label="Materiais de divulgação" className="flex flex-col gap-4 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
             <div className="flex flex-col gap-0.5">
                 <h2 className="text-lg font-semibold text-primary">Materiais de divulgação</h2>
@@ -158,5 +184,6 @@ export function MateriaisDoEvento({ p }: { p: Participacao }) {
                 </details>
             )}
         </section>
+        </>
     );
 }

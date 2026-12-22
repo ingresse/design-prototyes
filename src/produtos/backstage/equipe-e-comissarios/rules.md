@@ -135,11 +135,11 @@ cima. `data/pedidos.ts` só reexporta o tipo da linha.
 - **ECO-87** Todo número soma exatamente o que é listado: a aba Pedidos (métricas, "Venda por canal" e "Por vendedor") soma as linhas da lista de todos os canais (vendido e ingressos das linhas pagas fora da cortesia, cortesias das linhas pagas de cortesia, comissão das vendas atribuídas, cancelados e estornado); a faixa da lista de grupos soma os grupos-comissário; o relatório de Comissários usa as mesmas linhas por grupo (COM-116). "PDV e bilheteria" com venda mas sem comissão diz "N ingressos, sem comissão". _(@/plataforma/comissarios `totaisDosPedidos`, components/aba-vendas.tsx, pages/equipe-e-comissarios.tsx, data/equipe.ts)_
 - **ECO-88** O uso de cada canal (cartões, cotas, saldo do Freepass) e o "N emitidos" de cada pessoa são somados das linhas pagas do grupo: no canal, só os itens dele (no Comissário com "Todos os ingressos", qualquer ingresso). O `uso` gravado no canal é só a base dos exemplos (ECO-86): a tela nunca o sobrescreve ao salvar o canal. _(@/plataforma/comissarios `comUsoDosPedidos`, `manterBase`)_
 
-### Materiais de divulgação (desde 22/12/2026)
+### Materiais de divulgação e comunicados (desde 22/12/2026)
 
 Recorte do primeiro teste de Comissários (estudo "materiais de divulgação", confiança média; ninguém pediu o recurso como tal). Fora: comprovação de postagem, aprovação de peça do vendedor e métricas por peça.
 
-- **MAT-01** Fica em Equipe e Comissários, botão "Materiais de divulgação" (só com comissário no evento). Rota `/backstage/evento/equipe/materiais`. _(pages/materiais.tsx)_
+- **MAT-01** Fica em Equipe e Comissários, botão "Materiais e comunicados" (só com comissário no evento). Rota `/backstage/evento/equipe/materiais`. _(pages/materiais.tsx)_
 - **MAT-02** Cada material tem nome, peça story e/ou feed (imagem ou vídeo, até 50 MB), texto sugerido e orientação. Arquivo de outro tipo ou maior é recusado; se o envio falhar, o que foi preenchido continua. _(components/modal-de-material.tsx)_
 - **MAT-03** A arte não é alterada: o arquivo chega ao vendedor como foi enviado. _(@/plataforma/materiais-de-divulgacao)_
 - **MAT-04** Recebem todos os comissários ou os grupos marcados. Um grupo nunca vê o que é só de outro. _(idem)_
@@ -148,6 +148,8 @@ Recorte do primeiro teste de Comissários (estudo "materiais de divulgação", c
 - **MAT-07** A plataforma não dispara aviso: "Avisar a rede" deixa a mensagem pronta para a produtora copiar ou abrir no WhatsApp. _(idem)_
 - **MAT-08** Apagar pede confirmação e tira o material de todo mundo. _(idem)_
 - **MAT-09** Evento com comissário e sem material gravado mostra três exemplos fictícios (um vigente, um substituído, um programado). _(@/plataforma/materiais-de-divulgacao)_
+
+- **MAT-10** Comunicado é um recado só de texto para quem vende: título e mensagem, sem peça. Tem os mesmos destinatários, programação e aviso do material; o aviso leva a mensagem inteira. "Tirar do ar" some com ele para o comissário. _(pages/materiais.tsx, components/modal-de-material.tsx)_
 
 ## Depende de / afeta
 

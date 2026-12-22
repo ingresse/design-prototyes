@@ -172,7 +172,7 @@ export function VendasNoEvento() {
                 <QuantoFalta p={p} />
                 <CortesiasDaMeta p={p} />
 
-                {tempo && <LinhaDoTempoDeVendas {...tempo} escopo={`equipe:${p.comissario.id}`} eventoId={p.evento.id} rotuloDaSerie="Vendedor" publicacoes={materiaisDoGrupo(materiaisDoEvento(documento), p.grupo.id).map((m) => ({ id: m.id, data: m.liberarEm, titulo: m.titulo }))} />}
+                {tempo && <LinhaDoTempoDeVendas {...tempo} escopo={`equipe:${p.comissario.id}`} eventoId={p.evento.id} rotuloDaSerie="Vendedor" publicacoes={materiaisDoGrupo(materiaisDoEvento(documento), p.grupo.id).filter((m) => !m.comunicado).map((m) => ({ id: m.id, data: m.liberarEm, titulo: m.titulo }))} />}
 
                 <section className="flex flex-col gap-4 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
                     <div className="flex flex-col gap-0.5">
