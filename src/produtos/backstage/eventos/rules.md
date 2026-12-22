@@ -73,9 +73,16 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       ..."); sem horário nem grupo, até 12 nomes numa lista, mais que isso num parágrafo.
     - **As Regras de entrada saem do texto**: com elas no "Informações gerais" da página (EVT-233), a descrição não faz
       mais o bloco "Regras de entrada"; elas aparecem só como respostas das perguntas frequentes.
+    - **O texto fala do evento, nunca das fontes** (Victor, sobre um texto que saiu com "O festival tem a marca Zurich
+      como parceira no cartaz.": "não posso falar isso assim para quem vai ler"; "posso falar que tem patrocinador,
+      apoiador e afins, não posso falar o 'no cartaz'"). Nada de "no cartaz", "na imagem", "segundo as informações".
+      Patrocínio, apoio e realização entram numa frase só, no fim do texto, com o nome de cada marca ("Com patrocínio
+      do Banco X e da Cerveja Y, e apoio da Rádio Z."). Palco com nome de marca fica com o nome no line-up. Vale também
+      para o aprimorar. ~~Patrocínio fora do texto~~ foi tentado antes, no mesmo dia, e trocado pela frase.
     - Testado no mesmo dia: o cartaz de uma noite com três atrações e uma convidada (lista com horários), um evento com
-      uma atração só (bloco com um item) e um festival de quatro dias com seis nomes por dia (quatro itens, um por data).
-      _(ia-local/descricao-do-evento.ts `REGRAS_DE_GERAR`)_
+      uma atração só (bloco com um item), um festival de quatro dias com seis nomes por dia (quatro itens, um por data)
+      e um festival com dois palcos, patrocínio, apoio e realização (um item por palco e a frase das marcas no fim, sem
+      falar do cartaz). _(ia-local/descricao-do-evento.ts `REGRAS_DE_GERAR`, `promptDaDescricao`)_
 
 ### Prévia da página e descrição em duas ações (21/12/2026, EVT-224 a EVT-226)
 

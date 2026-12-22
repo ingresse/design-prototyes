@@ -40,6 +40,10 @@ const PERGUNTAS = ["o que é o evento", "para quem ele é", "o que vai acontecer
 // a regra era: "Com uma atração só, ela vai na abertura e o bloco não existe."
 // O formato do line-up também mudou no mesmo dia: num festival de quatro dias o texto repetiu "Dia 1:" na frente de
 // cada um dos 70 nomes (Victor: "Só melhore o prompt de lineup"). Agora é um item por dia ou palco, com os nomes juntos.
+// O texto de um festival saiu com "O festival tem a marca Zurich como parceira no cartaz." (Victor: "não posso falar
+// isso assim para quem vai ler"; "posso falar que tem patrocinador, apoiador e afins, não posso falar o 'no cartaz'").
+// Desde então o texto fala do evento e nunca das fontes, e o patrocínio entra numa frase de fato, com o nome das marcas.
+// (Tentado antes, no mesmo dia: patrocínio fora do texto. A regra ficou comentada em `promptDaDescricao`.)
 // As Regras de entrada saíram do texto no mesmo dia: a prévia (a página da main do awa-discovery-web) as mostra em
 // "Informações gerais" (pedido do Victor), e o texto gerado repetia tudo num bloco "Regras de entrada".
 const REGRAS_DE_GERAR = [
@@ -89,6 +93,9 @@ export function promptDaDescricao({ campos, temCartaz, marcacoes, categorias, mo
         "- Negrito no dado que a pessoa está procurando — a hora, o valor, a regra —, nunca na frase inteira e no máximo um por linha ou por item da lista. Negrito em tudo é o mesmo que negrito em nada.",
         '- Dado solto não vira frase. Diga o que ele significa para quem vai: "classificação livre" é dizer que criança entra; "estacionamento" é dizer que dá para ir de carro. Tirar a consequência do que está nos dados é o seu trabalho; acrescentar fato que não está é que não pode.',
         '- Só afirme o que está nos dados abaixo ou no que der para ler do cartaz. Não invente preço, horário, line-up, lotação, duração nem promessa ("a melhor festa do ano", "imperdível").',
+        '- Fale do evento, nunca das suas fontes. Quem lê não viu o cartaz nem o formulário: nada de "no cartaz", "na imagem", "segundo as informações", "o produtor informou", "o evento tem X como parceiro". Escreva o fato como fato.',
+        // '- Patrocínio, apoio, realização, marcas parceiras e logos que só aparecem no cartaz ficam de fora do texto: são do cartaz, não servem a quem vai. A marca entra só quando faz parte de um nome, e aí como nome: o do evento ou o de um palco ("Palco Marca X" no line-up).',
+        '- Patrocínio, apoio e realização podem entrar, ditos como fato e com o nome de cada marca: "Com patrocínio do Banco X e da Cerveja Y, e apoio da Rádio Z." Uma frase só, no fim do texto, antes das perguntas frequentes; nunca "a marca X aparece como parceira" nem "X é parceiro no cartaz". Palco com nome de marca fica com o nome dele no line-up ("Palco X").',
         '- Frases curtas e diretas. Nada de adjetivo publicitário, nada de "venha", "não perca", "prepare-se".',
         '- Não escreva que o ingresso está à venda, nem onde, nem por quem: quem está lendo chegou por um botão de comprar que está na mesma tela. "Com ingresso à venda pela Ingresse" não informa nada. Fale de como participar só quando houver o que a pessoa não adivinha — a hora de abrir os portões, uma regra de entrada, o Instagram do evento.',
         "- A data do evento e a hora em que ele começa já estão no cabeçalho da página: não as escreva, em nenhum formato, nem na abertura. Horário de palco, de portão e de open bar é outra coisa, e esse entra. Dizer a cidade ou a casa uma vez também pode — é o que faz a página ser achada.",
