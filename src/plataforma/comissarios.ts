@@ -924,7 +924,7 @@ export function reiniciarComissarios() {
 /* ------------------------------------------------------------------ */
 
 const EXEMPLOS: Array<Pick<Comissario, "nome" | "email" | "codigo" | "telefone"> & { padrao: Condicoes; ativo?: boolean; vendedores?: string[] }> = [
-    { nome: "Vitor Almeida", email: "vitor.almeida@email.com", codigo: "VITOR", telefone: "(11) 98765-4321", padrao: { tipo: "percentual", comissao: 3, desconto: 10 } },
+    { nome: "Vitor Almeida", email: "vitor.almeida@email.com", codigo: "VITOR", telefone: "(11) 98765-4321", padrao: { tipo: "percentual", comissao: 3, desconto: 10 }, vendedores: ["Marina Alves", "Pedro Lima"] },
     { nome: "Atlética de Engenharia", email: "contato@atleticaeng.com.br", codigo: "ENGENHARIA", padrao: { tipo: "fixo", comissao: 5, desconto: null }, vendedores: ["Caio Prado", "Letícia Ramos", "João Vitor Sá"] },
     { nome: "Bruna Costa", email: "bruna.costa@email.com", codigo: "BRUNA", telefone: "(21) 99876-1234", padrao: { tipo: "percentual", comissao: 4, desconto: 5 } },
     { nome: "Coletivo Noite Sul", email: "producao@noitesul.com", codigo: "NOITESUL", padrao: { tipo: "percentual", comissao: 6, desconto: 10 }, vendedores: ["Duda Freitas"] },
@@ -962,7 +962,7 @@ export function semear(organizacaoId: string, eventos: Evento[]) {
         codigo: e.codigo,
         padrao: e.padrao,
         pessoas: [
-            { nome: e.vendedores ? `Presidência ${e.nome.replace(/^Atlética de /, "")}` : e.nome, email: e.email, papel: "responsavel" },
+            { nome: e.nome.startsWith("Atlética") ? `Presidência ${e.nome.replace(/^Atlética de /, "")}` : e.nome, email: e.email, papel: "responsavel" },
             ...(e.vendedores ?? []).map((n) => ({ nome: n, email: `${normalizarCodigo(n.split(" ")[0]).toLowerCase()}@${e.email.split("@")[1]}`, papel: "vendedor" as const })),
         ],
         ativo: e.ativo ?? true,
@@ -1022,6 +1022,8 @@ export function semear(organizacaoId: string, eventos: Evento[]) {
                 responsavel: c.email,
                 nomes: Object.fromEntries(c.pessoas.map((p) => [p.email, p.nome])),
                 canais,
+                // Meta de cortesia no evento principal: não mexe na comissão e dá o que mostrar em "metas batidas".
+                ...(ei === 0 ? { metas: { minimo: null, cortesia: { aCada: 10, limite: 5 }, contagem: "evento" as const } } : {}),
             };
             Object.assign(grupo, atribuirCodigos(grupo, usados));
             if (c.ativo && !soEmite) grupo.vendasDeExemplo = exemploDoGrupo(grupo, 6 + Math.floor(r() * 28), agora);

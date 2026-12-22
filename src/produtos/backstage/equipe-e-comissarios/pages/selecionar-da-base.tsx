@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
-import { RefreshCcw01, Users01 } from "@untitledui/icons";
+import { Link01, Users01 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Select } from "@/components/base/select/select";
 import { adicionarComissariosNoEvento, comissarioDoGrupo } from "@/plataforma/comissarios";
 import { SEM_META, textoDasMetas, type RegrasDeMeta } from "@/plataforma/base-de-comissarios";
 import { BackstageLayout } from "../../components/Backstage";
+import { SeletorDeRede } from "../components/seletor-de-rede";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
 import { RodapeDePaginacao, usePaginacao } from "../../components/rodape-de-paginacao";
 import { BarraDaLista, CarregandoTabela, CartaoDaTabela, LinhaDaTabela, SemResultados, TituloDaLinha, VazioDaTabela } from "../../components/tabela";
@@ -16,7 +17,7 @@ import { paraBusca } from "../../itens/components/escala";
 import { moeda, plural, textoComissao } from "../../comissarios/components/comuns";
 import { EditorDeCondicoes, validarCondicoes } from "../../comissarios/components/condicoes";
 import { EditorDeMetas, metasValidas } from "../../comissarios/components/metas";
-import { BASE_DE_COMISSARIOS, grupoDoComissario, ROTULO_TIPO, TIPOS_DE_EVENTO, useBaseComHistorico, type ComissarioComHistorico } from "../../comissarios/data/base";
+import { BASE_DE_COMISSARIOS, grupoDoComissario, linkDeInscricao, nomesDasCategorias, OPCOES_DE_CATEGORIA, ROTULO_TIPO, useBaseComHistorico, type ComissarioComHistorico } from "../../comissarios/data/base";
 import type { Condicoes } from "../../comissarios/data/comissarios";
 import { BASE } from "../data/equipe";
 
@@ -33,6 +34,9 @@ export function SelecionarDaBase() {
     const { carregando, organizacao, orgId, lista, estado } = useBaseComHistorico();
     const [passo, setPasso] = useState<1 | 2>(1);
     const [marcados, setMarcados] = useState<string[]>([]);
+    const [rede, setRede] = useState<string[]>([]);
+    /** Comissário trazido pelo seletor de rede → evento de onde veio. */
+    const [daRede, setDaRede] = useState<Record<string, string>>({});
     const [busca, setBusca] = useState("");
     const [tipo, setTipo] = useState("todos");
     const [condicoes, setCondicoes] = useState<Condicoes>(PADRAO);
@@ -46,32 +50,46 @@ export function SelecionarDaBase() {
         [lista, estado.grupos, evento.id],
     );
     const termo = paraBusca(busca.trim());
-    const filtrados = disponiveis.filter((c) => (tipo === "todos" || c.tiposDeEvento.includes(tipo)) && (!termo || paraBusca(`${c.nome} ${c.cidade ?? ""} ${c.responsavel.email}`).includes(termo)));
+    const filtrados = disponiveis.filter((c) => (tipo === "todos" || c.categorias.includes(tipo)) && (!termo || paraBusca(`${c.nome} ${c.cidade ?? ""} ${c.responsavel.email}`).includes(termo)));
     const paginacao = usePaginacao(filtrados, [busca, tipo]);
     const escolhidos = disponiveis.filter((c) => marcados.includes(c.id));
 
-    // Rede do evento anterior: o outro evento com comissários e a data mais próxima antes deste (ou a mais recente).
-    const anterior = useMemo(() => {
-        const eventos = organizacao?.eventos ?? [];
-        const comRede = eventos.filter((e) => e.id !== evento.id && disponiveis.some((c) => c.historico.some((h) => h.eventoId === e.id)));
-        const inicio = (e: (typeof eventos)[number]) => e.sessoes?.[0]?.inicio ?? "";
-        return comRede.sort((a, b) => inicio(b).localeCompare(inicio(a)))[0];
+    // Rede de outros eventos (BAS-36): o mais recente primeiro, só quem ainda pode ser incluído.
+    const eventosDaRede = useMemo(() => {
+        const inicio = (e: { sessoes?: { inicio: string }[] }) => e.sessoes?.[0]?.inicio ?? "";
+        return (organizacao?.eventos ?? [])
+            .filter((e) => e.id !== evento.id)
+            .map((e) => ({ e, comissarios: disponiveis.filter((c) => c.historico.some((h) => h.eventoId === e.id)).length }))
+            .filter((x) => x.comissarios > 0)
+            .sort((a, b) => inicio(b.e).localeCompare(inicio(a.e)))
+            .map(({ e, comissarios }) => ({ id: e.id, nome: e.nome, capa: e.capa, data: dataDoEvento(inicio(e)), comissarios }));
     }, [organizacao, disponiveis, evento.id]);
-    const repetir = () => {
-        if (!anterior) return;
-        const daRede = disponiveis.filter((c) => c.historico.some((h) => h.eventoId === anterior.id));
-        setMarcados((m) => [...new Set([...m, ...daRede.map((c) => c.id)])]);
-        // Quem já tinha condição naquele evento mantém a dele.
+    const escolherRede = (ids: string[]) => {
+        const emOrdem = eventosDaRede.filter((e) => ids.includes(e.id));
+        // De onde vem cada pessoa: o evento escolhido mais recente em que ela vendeu.
+        const origem: Record<string, string> = {};
+        for (const c of disponiveis) {
+            const fonte = emOrdem.find((e) => c.historico.some((h) => h.eventoId === e.id));
+            const marcadaNaMao = marcados.includes(c.id) && !(c.id in daRede);
+            if (fonte && !marcadaNaMao) origem[c.id] = fonte.id;
+        }
+        // Quem foi desmarcado na lista continua de fora; quem foi marcado na mão continua marcado.
+        const dispensados = Object.keys(daRede).filter((id) => !marcados.includes(id));
+        setMarcados([...marcados.filter((id) => !(id in daRede)), ...Object.keys(origem).filter((id) => !dispensados.includes(id))]);
         setProprias((p) => {
             const novo = { ...p };
-            for (const c of daRede) {
-                const g = c.historico.find((h) => h.eventoId === anterior.id)?.grupo;
-                if (g?.condicoes) novo[c.id] = g.condicoes;
+            for (const id of new Set([...Object.keys(daRede), ...Object.keys(origem)])) {
+                if (daRede[id] === origem[id]) continue;
+                const condicoesDeLa = disponiveis.find((c) => c.id === id)?.historico.find((h) => h.eventoId === origem[id])?.grupo.condicoes;
+                if (condicoesDeLa) novo[id] = condicoesDeLa;
+                else delete novo[id];
             }
             return novo;
         });
-        toast.success(`${plural(daRede.length, "comissário", "comissários")} de ${anterior.nome} selecionados, com as condições de lá.`);
+        setRede(emOrdem.map((e) => e.id));
+        setDaRede(origem);
     };
+    const daRedeMarcados = Object.keys(daRede).filter((id) => marcados.includes(id)).length;
 
     const condicoesDe = (c: ComissarioComHistorico) => proprias[c.id] ?? condicoes;
     const valido = Object.keys(validarCondicoes(condicoes)).length === 0 && metasValidas(metas) && escolhidos.every((c) => Object.keys(validarCondicoes(condicoesDe(c))).length === 0);
@@ -128,7 +146,7 @@ export function SelecionarDaBase() {
                     <div className="flex flex-col gap-4">
                         <BarraDaLista busca={{ valor: busca, onChange: setBusca, placeholder: "Nome, cidade ou e-mail", rotulo: "Buscar comissário" }}>
                             <div className="w-full sm:w-44">
-                                <Select size="sm" aria-label="Tipo de evento" selectedKey={tipo} onSelectionChange={(k) => k && setTipo(String(k))} items={[{ id: "todos", label: "Todos os tipos" }, ...TIPOS_DE_EVENTO.map((t) => ({ id: t, label: t }))]}>
+                                <Select size="sm" aria-label="Categoria" selectedKey={tipo} onSelectionChange={(k) => k && setTipo(String(k))} items={[{ id: "todos", label: "Todas as categorias" }, ...OPCOES_DE_CATEGORIA]}>
                                     {(item) => (
                                         <Select.Item id={item.id} selectionIndicator="none">
                                             {item.label}
@@ -136,12 +154,24 @@ export function SelecionarDaBase() {
                                     )}
                                 </Select>
                             </div>
-                            {anterior && (
-                                <Button size="sm" color="secondary" iconLeading={RefreshCcw01} onClick={repetir}>
-                                    Repetir rede de {anterior.nome}
-                                </Button>
-                            )}
+                            {eventosDaRede.length > 0 && <SeletorDeRede eventos={eventosDaRede} escolhidos={rede} onChange={escolherRede} />}
+                            <Button
+                                size="sm"
+                                color="secondary"
+                                iconLeading={Link01}
+                                onClick={() => {
+                                    void navigator.clipboard?.writeText(linkDeInscricao(orgId, evento.id));
+                                    toast.success("Link de inscrição deste evento copiado.", { action: { label: "Abrir", onClick: () => window.open(linkDeInscricao(orgId, evento.id), "_blank") } });
+                                }}
+                            >
+                                Copiar link de inscrição
+                            </Button>
                         </BarraDaLista>
+                        {rede.length > 0 && (
+                            <p role="status" className="text-sm text-tertiary">
+                                {plural(daRedeMarcados, "comissário marcado", "comissários marcados")} de {rede.length === 1 ? eventosDaRede.find((e) => e.id === rede[0])?.nome : `${rede.length} eventos`}, com as condições do evento mais recente de cada um.
+                            </p>
+                        )}
                         <CartaoDaTabela>
                             {filtrados.length === 0 ? (
                                 <SemResultados
@@ -165,7 +195,7 @@ export function SelecionarDaBase() {
                                         {paginacao.visiveis.map((c) => (
                                             <LinhaDaTabela key={c.id} interativa selecionada={marcados.includes(c.id)}>
                                                 <Checkbox aria-label={`Selecionar ${c.nome}`} isSelected={marcados.includes(c.id)} onChange={(v) => alternar(c.id, v)} />
-                                                <TituloDaLinha titulo={c.nome} apoio={[ROTULO_TIPO[c.tipo], c.cidade, c.tiposDeEvento.join(" e ")].filter(Boolean).join(", ")} />
+                                                <TituloDaLinha titulo={c.nome} apoio={[ROTULO_TIPO[c.tipo], c.cidade, nomesDasCategorias(c.categorias).join(" e ")].filter(Boolean).join(", ")} />
                                                 <span className="shrink-0 text-right text-sm tabular-nums">
                                                     {c.vendidos > 0 ? (
                                                         <>
@@ -244,6 +274,13 @@ export function SelecionarDaBase() {
         </BackstageLayout>
     );
 }
+
+/** "21 nov 2026", como na lista de Finanças. */
+const dataDoEvento = (iso: string) => {
+    if (!iso) return "";
+    const d = new Date(iso.length === 10 ? `${iso}T12:00` : iso);
+    return `${String(d.getDate()).padStart(2, "0")} ${d.toLocaleString("pt-BR", { month: "short" }).replace(".", "")} ${d.getFullYear()}`;
+};
 
 const Cartao = ({ titulo, apoio, children }: { titulo: string; apoio?: string; children: React.ReactNode }) => (
     <section className="flex flex-col gap-4 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">

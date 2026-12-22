@@ -1,14 +1,17 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { CheckCircle } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { RadioButton, RadioGroup } from "@/components/base/radio-buttons/radio-buttons";
 import { Select } from "@/components/base/select/select";
 import { useBanco, useColecao } from "@/plataforma";
+import { categoriaDoEvento, tagsDoEvento } from "@/plataforma/categorias";
+import { organizacaoDoEvento } from "@/plataforma/regras";
+import { EscolhaDeInteresses, type OpcaoDeInteresse } from "../components/interesses";
 import { PaginaPublica } from "../components/pagina-publica";
-import { EMAIL, EscolhaDeTipos } from "../components/modais-da-base";
-import { mudarBase, mudarComissario, novoComissario, useBaseDeComissarios } from "../data/base";
+import { EMAIL, EscolhaDeCategorias } from "../components/modais-da-base";
+import { mudarBase, mudarComissario, nomesDasCategorias, nomesDosGeneros, novoComissario, OPCOES_DE_GENERO, temGenero, useBaseDeComissarios, type Interesse } from "../data/base";
 
 /* ------------------------------------------------------------------ */
 /*  Link de inscrição (BAS-20 a BAS-23): público, no celular.          */
@@ -25,10 +28,27 @@ export function InscricaoDeComissario() {
     const grupos = base.filter((c) => c.status === "aprovado" && c.tipo === "organizacao");
 
     const [caminho, setCaminho] = useState<"novo" | "entrar">("novo");
-    const [d, setD] = useState({ nome: "", email: "", telefone: "", cidade: "", grupo: "", equipe: "", canais: "", tipos: [] as string[] });
+    const [d, setD] = useState({ nome: "", email: "", telefone: "", cidade: "", grupo: "", equipe: "", canais: "", categorias: [] as string[], generos: [] as string[] });
+    const [interesses, setInteresses] = useState<Interesse[] | null>(null);
     const campo = (k: keyof typeof d) => (v: unknown) => setD((x) => ({ ...x, [k]: v }));
     const [tentou, setTentou] = useState(false);
     const [enviado, setEnviado] = useState<string | null>(null);
+
+    // Link de um evento (?evento=id) oferece também o evento, a categoria e o gênero dele.
+    const eventoId = useSearchParams()[0].get("evento");
+    const evento = useColecao("eventos").find((e) => e.id === eventoId && organizacaoDoEvento(e) === organizacaoId);
+    const categoriaDoLink = evento ? categoriaDoEvento(evento) : undefined;
+    const generosDoLink = evento ? tagsDoEvento(evento).filter((id) => OPCOES_DE_GENERO.some((o) => o.id === id)) : [];
+    const categorias = evento ? (categoriaDoLink ? [categoriaDoLink] : []) : d.categorias;
+    const generos = evento ? generosDoLink : temGenero(d.categorias) ? d.generos : [];
+    const opcoes: OpcaoDeInteresse[] = [
+        ...(evento ? [{ id: "evento" as const, label: `Este evento: ${evento.nome}` }] : []),
+        ...(categorias.length ? [{ id: "categoria" as const, label: `Eventos de ${nomesDasCategorias(categorias).join(" e ")}` }] : []),
+        ...(generos.length ? [{ id: "genero" as const, label: `Eventos de ${nomesDosGeneros(generos).join(" e ")}` }] : []),
+        { id: "produtora", label: `Todos os eventos da ${org?.nome}` },
+        { id: "ingresse", label: "Eventos de toda a Ingresse", hint: "Você autoriza a Ingresse a usar seus dados para oferecer eventos de outras produtoras." },
+    ];
+    const escolhidos = (interesses ?? (evento ? ["evento" as const] : [])).filter((i) => opcoes.some((o) => o.id === i));
 
     const email = d.email.trim().toLowerCase();
     const grupo = grupos.find((g) => g.id === d.grupo);
@@ -60,7 +80,12 @@ export function InscricaoDeComissario() {
             responsavel: { nome: d.nome.trim(), email, telefone: d.telefone.trim() || undefined },
             cidade: d.cidade.trim() || undefined,
             canais: d.canais.trim() ? [d.canais.trim()] : [],
-            tiposDeEvento: d.tipos,
+            // O interesse na categoria ou no gênero do evento entra no cadastro, para a base filtrar.
+            categorias: [...new Set([...d.categorias, ...(escolhidos.includes("categoria") || escolhidos.includes("genero") ? categorias : [])])],
+            generos: [...new Set([...(temGenero(d.categorias) ? d.generos : []), ...(escolhidos.includes("genero") ? generos : [])])],
+            interesses: escolhidos,
+            eventoDeInteresse: escolhidos.includes("evento") ? evento?.id : undefined,
+            consentiuIngresse: escolhidos.includes("ingresse") || undefined,
             comoChegou: "Link de inscrição",
             criadoEm: new Date().toISOString(),
         });
@@ -81,7 +106,19 @@ export function InscricaoDeComissario() {
         );
 
     return (
-        <PaginaPublica titulo={`Venda para ${org.nome}`} texto="Peça para ser comissário ou para entrar numa equipe que já vende.">
+        <PaginaPublica titulo={evento ? `Venda ingressos para ${evento.nome}` : `Venda ingressos com a ${org.nome}`} texto="Comissário é quem vende ingressos de um evento e ganha por ingresso vendido. Vale para promoter, influenciador, vendedor, agência, atlética ou qualquer pessoa que leve gente para o evento.">
+            <dl className="flex flex-col gap-4 rounded-2xl bg-secondary p-5">
+                {[
+                    [evento ? "Neste evento" : "Em cada evento", "Comissão por ingresso vendido, com link e cupom seus. Cortesia e desconto para quem compra, quando a produtora oferecer."],
+                    [`Com a ${org.nome}`, "Um cadastro só: a produtora pode convidar você para os próximos eventos."],
+                    ["Na Ingresse", "Suas vendas e o que há para receber aparecem no celular, reunindo as produtoras com que você vende."],
+                ].map(([titulo, texto]) => (
+                    <div key={titulo} className="flex flex-col gap-0.5">
+                        <dt className="text-sm font-semibold text-primary">{titulo}</dt>
+                        <dd className="text-sm text-tertiary">{texto}</dd>
+                    </div>
+                ))}
+            </dl>
             <form
                 className="flex flex-col gap-5"
                 noValidate
@@ -99,7 +136,7 @@ export function InscricaoDeComissario() {
                     }}
                     className="gap-3"
                 >
-                    <RadioButton value="novo" label="Ser comissário" hint="Sozinho ou com a sua equipe." />
+                    <RadioButton value="novo" label="Vender como comissário" hint="Por conta própria, com uma equipe ou como agência." />
                     <RadioButton value="entrar" label="Entrar numa equipe" hint="O admin da equipe aprova." isDisabled={grupos.length === 0} />
                 </RadioGroup>
                 {caminho === "entrar" && (
@@ -113,9 +150,10 @@ export function InscricaoDeComissario() {
                     <>
                         <Input label="Telefone" type="tel" autoComplete="tel" value={d.telefone} onChange={campo("telefone")} />
                         <Input label="Cidade" value={d.cidade} onChange={campo("cidade")} />
-                        <Input label="Nome da equipe" hint="Deixe em branco se você vende sozinho." value={d.equipe} onChange={campo("equipe")} />
+                        <Input label="Nome da equipe" hint="Ou da agência. Deixe em branco se você vende sozinho." value={d.equipe} onChange={campo("equipe")} />
                         <Input label="Onde você divulga" placeholder="Ex.: WhatsApp e Instagram" value={d.canais} onChange={campo("canais")} />
-                        <EscolhaDeTipos valor={d.tipos} onChange={campo("tipos")} />
+                        <EscolhaDeCategorias categorias={d.categorias} generos={d.generos} onCategorias={campo("categorias")} onGeneros={campo("generos")} />
+                        <EscolhaDeInteresses opcoes={opcoes} valor={escolhidos} onChange={setInteresses} />
                     </>
                 )}
                 <Button type="submit" size="lg" className="w-full">

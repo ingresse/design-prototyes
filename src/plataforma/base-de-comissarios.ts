@@ -9,6 +9,7 @@
 /*  e, enquanto ninguém mudou nada, é a de exemplo. Só dados fictícios.*/
 /* ------------------------------------------------------------------ */
 
+import { CATEGORIAS, GRUPOS_DE_TAG, TAGS } from "./categorias-catalogo";
 import { useMemo } from "react";
 import { lerDoc, salvar, useColecao } from "./db";
 import { useEstadoComissarios, type VendaAtribuida } from "./comissarios";
@@ -36,7 +37,14 @@ export interface ComissarioDaBase {
     /** O admin do grupo de comissários. */
     responsavel: { nome: string; email: string; telefone?: string };
     cidade?: string;
-    tiposDeEvento: string[];
+    /** Ids das categorias de evento do mapa do Grupo (as mesmas do cadastro de eventos). */
+    categorias: string[];
+    /** Ids das tags de gênero musical; só com categoria de música. */
+    generos: string[];
+    /** O que a pessoa quer vender. */
+    interesses: Interesse[];
+    /** Evento do interesse "evento". */
+    eventoDeInteresse?: string;
     canais: string[];
     comoChegou?: string;
     /** Privada do produtor: o comissário nunca vê. */
@@ -50,9 +58,29 @@ export interface ComissarioDaBase {
     criadoEm: string;
 }
 
+export type Interesse = "evento" | "categoria" | "genero" | "produtora" | "ingresse";
+
+/** O que a pessoa quer vender, em frase curta por item. */
+export function textoDosInteresses(c: Pick<ComissarioDaBase, "interesses">, organizacao: string, evento?: string) {
+    const rotulo: Record<Interesse, string> = {
+        evento: evento ?? "um evento específico",
+        categoria: "eventos das categorias marcadas",
+        genero: "eventos dos gêneros marcados",
+        produtora: `eventos da ${organizacao}`,
+        ingresse: "eventos de toda a Ingresse",
+    };
+    return (Object.keys(rotulo) as Interesse[]).filter((i) => c.interesses.includes(i)).map((i) => rotulo[i]);
+}
+
 export const ROTULO_TIPO: Record<TipoDeComissario, string> = { organizacao: "Organização", individual: "Individual" };
 export const ROTULO_ORIGEM: Record<OrigemNaBase, string> = { cadastro: "Cadastro", planilha: "Planilha", inscricao: "Inscrição", evento: "Venda em evento" };
-export const TIPOS_DE_EVENTO = ["Festa", "Festival", "Universitário", "Esporte", "Show"];
+export const OPCOES_DE_CATEGORIA = [...CATEGORIAS].sort((a, b) => a.ordem - b.ordem).map((c) => ({ id: c.id, label: c.nome }));
+export const OPCOES_DE_GENERO = TAGS.filter((tag) => tag.grupo === "genero").map((tag) => ({ id: tag.id, label: tag.nome }));
+const CATEGORIAS_COM_GENERO = GRUPOS_DE_TAG.find((g) => g.id === "genero")?.categorias ?? [];
+export const temGenero = (categorias: string[]) => categorias.some((c) => CATEGORIAS_COM_GENERO.includes(c));
+const nomes = (opcoes: { id: string; label: string }[], ids: string[]) => opcoes.filter((o) => ids.includes(o.id)).map((o) => o.label);
+export const nomesDasCategorias = (ids: string[]) => nomes(OPCOES_DE_CATEGORIA, ids);
+export const nomesDosGeneros = (ids: string[]) => nomes(OPCOES_DE_GENERO, ids);
 export const CANAIS_DE_DIVULGACAO = ["WhatsApp", "Instagram", "TikTok", "Presencial"];
 
 /* ---------------- metas: mínimo e cortesia ---------------- */
@@ -107,6 +135,28 @@ export function somaPorRecorte(vendas: VendaContavel[], contagem: ContagemDaMeta
 
 export const cortesiasGanhas = (vendidos: number, m: RegrasDeMeta) => (m.cortesia ? Math.min(m.cortesia.limite, Math.floor(vendidos / m.cortesia.aCada)) : 0);
 
+/**
+ * As vendas que bateram meta, na ordem em que aconteceram (linha do tempo). O mínimo soma o grupo
+ * todo; a cortesia, as vendas de cada pessoa. Uma venda pode aparecer mais de uma vez.
+ */
+export function marcosDeMeta<T extends VendaContavel & { data: string; vendedor: string }>(vendas: T[], m: RegrasDeMeta | undefined, diaDoItem: Map<string, string>): T[] {
+    if (!temMeta(m)) return [];
+    const marcos: T[] = [];
+    const doGrupo = new Map<string, number>();
+    const daPessoa = new Map<string, number>();
+    for (const v of vendas.filter(contaNaMeta).sort((a, b) => a.data.localeCompare(b.data))) {
+        const recorte = recorteDaVenda(v, m.contagem, diaDoItem);
+        const antesDoGrupo = doGrupo.get(recorte) ?? 0;
+        doGrupo.set(recorte, antesDoGrupo + v.quantidade);
+        if (m.minimo !== null && antesDoGrupo < m.minimo && antesDoGrupo + v.quantidade >= m.minimo) marcos.push(v);
+        const chave = `${v.vendedor}|${recorte}`;
+        const antes = daPessoa.get(chave) ?? 0;
+        daPessoa.set(chave, antes + v.quantidade);
+        for (let i = cortesiasGanhas(antes, m); i < cortesiasGanhas(antes + v.quantidade, m); i++) marcos.push(v);
+    }
+    return marcos;
+}
+
 export function textoDasMetas(m?: RegrasDeMeta) {
     if (!temMeta(m)) return "Sem metas";
     const partes: string[] = [];
@@ -130,12 +180,13 @@ const EXEMPLOS: Exemplo[] = [
         // A persona do Freepass é admin de uma equipe, com um pedido de entrada à espera.
         tipo: "organizacao",
         membros: [{ email: "lia@exemplo.com", nome: "Lia Exemplo", status: "pediu-entrada", desde: antes(1) }],
-        responsavel: { nome: "Vitor Almeida", email: "vitor.almeida@email.com", telefone: "(11) 90000-0001" }, cidade: "São Paulo", tiposDeEvento: ["Festa", "Show"], canais: ["Instagram", "WhatsApp"], comoChegou: "Indicação" },
+        responsavel: { nome: "Vitor Almeida", email: "vitor.almeida@email.com", telefone: "(11) 90000-0001" }, cidade: "São Paulo", categorias: ["shows", "festas-e-baladas"], generos: ["eletronica", "techno"], canais: ["Instagram", "WhatsApp"], comoChegou: "Indicação" },
     {
         nome: "Atlética Exemplo",
         responsavel: { nome: "Bruna Exemplo", email: "bruna@exemplo.com", telefone: "(19) 90000-0002" },
         cidade: "Campinas",
-        tiposDeEvento: ["Universitário"],
+        categorias: ["universitario"],
+        generos: ["funk", "sertanejo"],
         canais: ["WhatsApp", "Presencial"],
         emiteNotaFiscal: true,
         membros: [
@@ -143,9 +194,9 @@ const EXEMPLOS: Exemplo[] = [
             { email: "duda@exemplo.com", nome: "Duda Exemplo", status: "pediu-entrada", desde: antes(2) },
         ],
     },
-    { nome: "Caio Exemplo", tipo: "individual", responsavel: { nome: "Caio Exemplo", email: "caio@exemplo.com" }, cidade: "Santos", tiposDeEvento: ["Festival"], canais: ["TikTok"] },
-    { nome: "Coletivo Exemplo", status: "pendente", origem: "inscricao", responsavel: { nome: "Nina Exemplo", email: "nina@exemplo.com", telefone: "(11) 90000-0003" }, cidade: "São Paulo", tiposDeEvento: ["Festa", "Festival"], canais: ["Instagram"], comoChegou: "Link de inscrição" },
-    { nome: "Léo Exemplo", tipo: "individual", status: "pendente", origem: "inscricao", responsavel: { nome: "Léo Exemplo", email: "leo@exemplo.com" }, cidade: "Sorocaba", tiposDeEvento: ["Show"], canais: ["WhatsApp"] },
+    { nome: "Caio Exemplo", tipo: "individual", responsavel: { nome: "Caio Exemplo", email: "caio@exemplo.com" }, cidade: "Santos", categorias: ["festivais"], generos: ["rock", "indie"], canais: ["TikTok"] },
+    { nome: "Coletivo Exemplo", status: "pendente", origem: "inscricao", responsavel: { nome: "Nina Exemplo", email: "nina@exemplo.com", telefone: "(11) 90000-0003" }, cidade: "São Paulo", categorias: ["festivais", "festas-e-baladas"], generos: ["house", "techno"], interesses: ["categoria", "produtora"], canais: ["Instagram"], comoChegou: "Link de inscrição" },
+    { nome: "Léo Exemplo", tipo: "individual", status: "pendente", origem: "inscricao", responsavel: { nome: "Léo Exemplo", email: "leo@exemplo.com" }, cidade: "Sorocaba", categorias: ["shows"], generos: ["mpb"], interesses: ["produtora", "ingresse"], consentiuIngresse: true, canais: ["WhatsApp"] },
 ];
 
 export const novoComissario = (organizacaoId: string, dados: Exemplo): ComissarioDaBase => ({
@@ -154,7 +205,9 @@ export const novoComissario = (organizacaoId: string, dados: Exemplo): Comissari
     tipo: "organizacao",
     status: "aprovado",
     origem: "cadastro",
-    tiposDeEvento: [],
+    categorias: [],
+    generos: [],
+    interesses: [],
     canais: [],
     emiteNotaFiscal: false,
     membros: [],
@@ -200,7 +253,8 @@ export function useBaseDeComissarios(organizacaoId: string) {
     const organizacoes = useColecao("organizacoes");
     const estado = useEstadoComissarios();
     const gravada = organizacoes.find((o) => o.id === organizacaoId)?.baseDeComissarios;
-    return useMemo(() => gravada ?? baseDeExemplo(organizacaoId, estado.grupos), [gravada, organizacaoId, estado.grupos]);
+    // Bases gravadas antes de categoria e gênero não têm os campos.
+    return useMemo(() => gravada?.map((c) => ({ ...c, categorias: c.categorias ?? [], generos: c.generos ?? [], interesses: c.interesses ?? [] })) ?? baseDeExemplo(organizacaoId, estado.grupos), [gravada, organizacaoId, estado.grupos]);
 }
 
 /* ---------------- ações ---------------- */

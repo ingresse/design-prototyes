@@ -84,6 +84,7 @@ cortesias, reenvio e resgate), removido em 2026-11-11.
 - **FCO-93** Resumo das vendas por dia da venda ou por setor, até 10 linhas. _(idem)_
 - **FCO-94** O responsável vê a equipe com os ingressos de cada um no evento, aprova ou recusa pedidos de entrada e convida; individual não convida. _(idem)_
 - **FCO-95** Venda abaixo do mínimo aparece como "Abaixo do mínimo"; a cortesia não entra nessa marca e aparece como "Cortesia". _(pages/vendas-no-evento.tsx, @/plataforma/comissarios)_
+- **FCO-97** O responsável vê a linha do tempo de vendas da equipe no evento, com período, critério e anotações próprias da equipe (BAS-50 a BAS-56 em `../comissarios/rules.md`). _(pages/vendas-no-evento.tsx)_
 - **FCO-96** Recebimentos mostra nota fiscal e comprovante registrados pelo organizador. _(pages/recebimentos.tsx)_
 
 ### Permissões

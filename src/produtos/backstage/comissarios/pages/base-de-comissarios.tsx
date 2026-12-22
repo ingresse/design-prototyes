@@ -13,7 +13,7 @@ import { BarraDaLista, CabecalhoDaTabela, CarregandoTabela, CartaoDaTabela, Celu
 import { paraBusca } from "../../itens/components/escala";
 import { moeda, numero, plural } from "../components/comuns";
 import { ModalAdicionarComissario, ModalDecidirInscricao, ModalImportarPlanilha } from "../components/modais-da-base";
-import { BASE_DE_COMISSARIOS, linkDeInscricao, ROTULO_ORIGEM, ROTULO_TIPO, TIPOS_DE_EVENTO, useBaseComHistorico, type ComissarioDaBase } from "../data/base";
+import { BASE_DE_COMISSARIOS, linkDeInscricao, ROTULO_ORIGEM, OPCOES_DE_CATEGORIA, ROTULO_TIPO, textoDosInteresses, useBaseComHistorico, type ComissarioDaBase } from "../data/base";
 
 /* ------------------------------------------------------------------ */
 /*  Base de comissários da organização (BAS-01 a BAS-09)               */
@@ -30,7 +30,7 @@ export function BaseDeComissarios() {
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
     const aba = params.get("aba") === "inscricoes" ? "inscricoes" : "base";
-    const { carregando, orgId, base, lista } = useBaseComHistorico();
+    const { carregando, organizacao, orgId, base, lista } = useBaseComHistorico();
     const [busca, setBusca] = useState("");
     const [tipo, setTipo] = useState("todos");
     const [cidade, setCidade] = useState("todas");
@@ -45,7 +45,7 @@ export function BaseDeComissarios() {
     const filtrados = useMemo(() => {
         const t = paraBusca(busca.trim());
         return aprovados
-            .filter((c) => (tipo === "todos" || c.tiposDeEvento.includes(tipo)) && (cidade === "todas" || c.cidade === cidade))
+            .filter((c) => (tipo === "todos" || c.categorias.includes(tipo)) && (cidade === "todas" || c.cidade === cidade))
             .filter((c) => !t || paraBusca(`${c.nome} ${c.responsavel.nome} ${c.responsavel.email}`).includes(t))
             .sort((a, b) => (ordem === "nome" ? a.nome.localeCompare(b.nome, "pt-BR") : ordem === "menos" ? a.receita - b.receita : b.receita - a.receita));
     }, [aprovados, busca, tipo, cidade, ordem]);
@@ -122,7 +122,12 @@ export function BaseDeComissarios() {
                                     <LinhaDaTabela key={c.id} className="flex-col @min-[44rem]:flex-row">
                                         <TituloDaLinha
                                             titulo={c.nome}
-                                            apoio={[c.responsavel.email, c.cidade, c.canais.join(" e "), ROTULO_TIPO[c.tipo]].filter(Boolean).join(", ")}
+                                            apoio={
+                                                <span className="block whitespace-normal">
+                                                    {[c.responsavel.email, c.cidade, c.canais.join(" e "), ROTULO_TIPO[c.tipo]].filter(Boolean).join(", ")}
+                                                    {c.interesses.length > 0 && <span className="block">Quer vender: {textoDosInteresses(c, organizacao?.nome ?? "", organizacao?.eventos?.find((e) => e.id === c.eventoDeInteresse)?.nome).join(", ")}</span>}
+                                                </span>
+                                            }
                                             className="w-full"
                                         />
                                         <div className="flex gap-3">
@@ -152,7 +157,7 @@ export function BaseDeComissarios() {
                 ) : (
                     <div className="flex flex-col gap-4">
                         <BarraDaLista busca={{ valor: busca, onChange: setBusca, placeholder: "Nome ou e-mail", rotulo: "Buscar comissário" }}>
-                            {seletor("Tipo de evento", tipo, setTipo, [{ id: "todos", label: "Todos os tipos" }, ...TIPOS_DE_EVENTO.map((t) => ({ id: t, label: t }))])}
+                            {seletor("Categoria", tipo, setTipo, [{ id: "todos", label: "Todas as categorias" }, ...OPCOES_DE_CATEGORIA])}
                             {seletor("Cidade", cidade, setCidade, [{ id: "todas", label: "Todas as cidades" }, ...cidades.map((c) => ({ id: c, label: c }))])}
                             {seletor("Ordenar por", ordem, (v) => setOrdem(v as Ordem), ORDENS)}
                         </BarraDaLista>

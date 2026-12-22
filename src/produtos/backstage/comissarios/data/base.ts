@@ -47,7 +47,7 @@ export function useBaseComHistorico() {
     return { carregando, organizacao, orgId, base, lista, estado };
 }
 
-export const linkDeInscricao = (orgId: string) => `${window.location.origin}/comissarios/inscricao/${orgId}`;
+export const linkDeInscricao = (orgId: string, eventoId?: string) => `${window.location.origin}/comissarios/inscricao/${orgId}${eventoId ? `?evento=${eventoId}` : ""}`;
 export const linkDoConvite = (grupoId: string) => `${window.location.origin}/comissarios/convite/${grupoId}`;
 
 export const BASE_DE_COMISSARIOS = "/backstage/comissarios";

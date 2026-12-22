@@ -4,11 +4,14 @@ import { Download01, UploadCloud02 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
+import { Select } from "@/components/base/select/select";
 import { RadioButton, RadioGroup } from "@/components/base/radio-buttons/radio-buttons";
+import { MultiSelect } from "@/components/base/select/multi-select";
 import { TextArea } from "@/components/base/textarea/textarea";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { CascaDoModalDeMembros } from "../../components/CriarMembroModal";
-import { mudarBase, mudarComissario, novoComissario, TIPOS_DE_EVENTO, type ComissarioDaBase, type TipoDeComissario } from "../data/base";
+import { EscolhaDeInteresses, type OpcaoDeInteresse } from "./interesses";
+import { mudarBase, mudarComissario, novoComissario, nomesDosGeneros, OPCOES_DE_CATEGORIA, OPCOES_DE_GENERO, temGenero, type ComissarioDaBase, type Interesse, type TipoDeComissario } from "../data/base";
 
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -31,20 +34,48 @@ export function CamposDeTipoENota({ tipo, onTipo, nota, onNota }: { tipo: TipoDe
     );
 }
 
-export function EscolhaDeTipos({ valor, onChange }: { valor: string[]; onChange: (v: string[]) => void }) {
+interface EscolhaDeCategoriasProps {
+    categorias: string[];
+    generos: string[];
+    onCategorias: (v: string[]) => void;
+    onGeneros: (v: string[]) => void;
+}
+
+/** Categorias de evento e, quando há categoria de música, os gêneros (os mesmos do cadastro de eventos). */
+export function EscolhaDeCategorias({ categorias, generos, onCategorias, onGeneros }: EscolhaDeCategoriasProps) {
     return (
-        <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1.5 text-sm font-medium text-secondary">Tipos de evento</legend>
-            <div className="flex flex-wrap gap-x-5 gap-y-3">
-                {TIPOS_DE_EVENTO.map((t) => (
-                    <Checkbox key={t} label={t} isSelected={valor.includes(t)} onChange={(v) => onChange(v ? [...valor, t] : valor.filter((x) => x !== t))} />
-                ))}
-            </div>
-        </fieldset>
+        <>
+            <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1.5 text-sm font-medium text-secondary">Categorias de evento</legend>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                    {OPCOES_DE_CATEGORIA.map(({ id, label }) => (
+                        <Checkbox key={id} label={label} isSelected={categorias.includes(id)} onChange={(v) => onCategorias(v ? [...categorias, id] : categorias.filter((x) => x !== id))} />
+                    ))}
+                </div>
+            </fieldset>
+            {temGenero(categorias) && (
+                <MultiSelect
+                    label="Gênero musical"
+                    placeholder="Escolha os gêneros"
+                    items={OPCOES_DE_GENERO}
+                    selectedKeys={new Set(generos)}
+                    onSelectionChange={(k) => onGeneros(k === "all" ? OPCOES_DE_GENERO.map((o) => o.id) : [...k].map(String))}
+                    selectedCountFormatter={(n) => (n === 1 ? nomesDosGeneros(generos)[0] : `${n} gêneros`)}
+                    showSearch={false}
+                    showFooter={false}
+                >
+                    {(item) => (
+                        <MultiSelect.Item id={item.id} selectionIndicator="checkbox" selectionIndicatorAlign="left">
+                            {item.label}
+                        </MultiSelect.Item>
+                    )}
+                </MultiSelect>
+            )}
+        </>
     );
 }
 
-const VAZIO = { nome: "", responsavel: "", email: "", telefone: "", cidade: "", anotacao: "", tipos: [] as string[], tipo: "organizacao" as TipoDeComissario, nota: false };
+const VAZIO = { nome: "", responsavel: "", email: "", telefone: "", cidade: "", anotacao: "", categorias: [] as string[], generos: [] as string[], tipo: "organizacao" as TipoDeComissario, nota: false };
 
 export function ModalAdicionarComissario({ aberto, onFechar, orgId, base }: Casca) {
     const [d, setD] = useState(VAZIO);
@@ -69,7 +100,8 @@ export function ModalAdicionarComissario({ aberto, onFechar, orgId, base }: Casc
             tipo: d.tipo,
             responsavel: { nome: d.responsavel.trim(), email, telefone: d.telefone.trim() || undefined },
             cidade: d.cidade.trim() || undefined,
-            tiposDeEvento: d.tipos,
+            categorias: d.categorias,
+            generos: temGenero(d.categorias) ? d.generos : [],
             anotacao: d.anotacao.trim() || undefined,
             emiteNotaFiscal: d.nota,
             criadoEm: new Date().toISOString(),
@@ -106,7 +138,7 @@ export function ModalAdicionarComissario({ aberto, onFechar, orgId, base }: Casc
                 <Input label="Telefone" type="tel" value={d.telefone} onChange={campo("telefone")} />
                 <Input label="Cidade" value={d.cidade} onChange={campo("cidade")} />
             </div>
-            <EscolhaDeTipos valor={d.tipos} onChange={campo("tipos")} />
+            <EscolhaDeCategorias categorias={d.categorias} generos={d.generos} onCategorias={campo("categorias")} onGeneros={campo("generos")} />
             <TextArea label="Anotação" hint="Só a sua organização vê." rows={2} value={d.anotacao} onChange={campo("anotacao")} />
         </CascaDoModalDeMembros>
     );
@@ -262,6 +294,68 @@ export function ModalDecidirInscricao({ pedido, decisao, onFechar, base }: { ped
                 <CamposDeTipoENota tipo={tipo} onTipo={setTipo} nota={nota} onNota={setNota} />
             ) : (
                 <TextArea label="Motivo" isRequired rows={3} value={motivo} onChange={setMotivo} isInvalid={tentou && !motivo.trim()} hint={tentou && !motivo.trim() ? "Escreva o motivo." : "Fica registrado na inscrição."} />
+            )}
+        </CascaDoModalDeMembros>
+    );
+}
+
+/** Editar o que a pessoa vende, inclusive em cadastro importado (BAS-27). O consentimento com a Ingresse é só dela. */
+export function ModalEditarPreferencias({ comissario: c, base, organizacao, eventos, onFechar }: { comissario: ComissarioDaBase; base: ComissarioDaBase[]; organizacao: string; eventos: { id: string; nome: string }[]; onFechar: () => void }) {
+    const [d, setD] = useState({ categorias: c.categorias, generos: c.generos, interesses: c.interesses, evento: c.eventoDeInteresse ?? "" });
+    const [tentou, setTentou] = useState(false);
+    const querEvento = d.interesses.includes("evento");
+    const opcoes: OpcaoDeInteresse[] = [
+        { id: "evento", label: "Um evento específico" },
+        { id: "categoria", label: "Eventos das categorias marcadas" },
+        { id: "genero", label: "Eventos dos gêneros marcados" },
+        { id: "produtora", label: `Todos os eventos da ${organizacao}` },
+        { id: "ingresse", label: "Eventos de toda a Ingresse", hint: "Só a própria pessoa pode marcar, porque autoriza o uso dos dados dela.", travada: true },
+    ];
+    const salvar = () => {
+        if (querEvento && !d.evento) return setTentou(true);
+        mudarComissario(c, base, {
+            categorias: d.categorias,
+            generos: temGenero(d.categorias) ? d.generos : [],
+            interesses: d.interesses as Interesse[],
+            eventoDeInteresse: querEvento ? d.evento : undefined,
+        });
+        toast.success("Preferências salvas.");
+        onFechar();
+    };
+
+    return (
+        <CascaDoModalDeMembros
+            isOpen
+            titulo="O que vende"
+            alterado={JSON.stringify([d.categorias, d.generos, d.interesses, d.evento]) !== JSON.stringify([c.categorias, c.generos, c.interesses, c.eventoDeInteresse ?? ""])}
+            onFechar={onFechar}
+            largura="sm:max-w-[640px]"
+            rodape={(pedirParaFechar) => (
+                <>
+                    <Button size="lg" color="secondary" onClick={pedirParaFechar}>
+                        Cancelar
+                    </Button>
+                    <Button size="lg" onClick={salvar}>
+                        Salvar
+                    </Button>
+                </>
+            )}
+        >
+            <EscolhaDeCategorias categorias={d.categorias} generos={d.generos} onCategorias={(categorias) => setD((x) => ({ ...x, categorias }))} onGeneros={(generos) => setD((x) => ({ ...x, generos }))} />
+            <EscolhaDeInteresses opcoes={opcoes} valor={d.interesses} onChange={(interesses) => setD((x) => ({ ...x, interesses }))} />
+            {querEvento && (
+                <Select
+                    label="Evento"
+                    isRequired
+                    placeholder="Escolha o evento"
+                    selectedKey={d.evento || null}
+                    onSelectionChange={(k) => setD((x) => ({ ...x, evento: String(k) }))}
+                    items={eventos.map((e) => ({ id: e.id, label: e.nome }))}
+                    isInvalid={tentou && !d.evento}
+                    hint={tentou && !d.evento ? "Escolha o evento." : undefined}
+                >
+                    {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+                </Select>
             )}
         </CascaDoModalDeMembros>
     );

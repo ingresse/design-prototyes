@@ -3,9 +3,11 @@ import { ChevronRight } from "@untitledui/icons";
 import { TabList, Tabs } from "@/components/application/tabs/tabs";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
-import { comissaoBruta, comissaoDaVenda, setoresDoEvento, type CanalComissario } from "@/plataforma/comissarios";
+import { marcosDeMeta } from "@/plataforma/base-de-comissarios";
+import { comissaoBruta, comissaoDaVenda, diasDosIngressos, setoresDoEvento, type CanalComissario } from "@/plataforma/comissarios";
 import { BackstageLayout } from "../../components/Backstage";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
+import { LinhaDoTempoDeVendas, type Movimento } from "../../components/linha-do-tempo-de-vendas";
 import { useEventoAtual } from "../../eventos/data/eventos";
 import { CompartilharLink, CopiarLink, Metrica } from "../components/comuns";
 import { AvisosDoEvento, EquipeDoGrupo, QuantoFalta, ResumoDasVendas } from "../components/meu-evento";
@@ -35,6 +37,25 @@ export function VendasNoEvento() {
     const setores = useMemo(() => (p ? setoresDoEvento(p.evento) : []), [p]);
     const ingressos = useMemo(() => setores.flatMap((s) => s.ingressos).filter((i) => !p?.vinculo.ingressos || p.vinculo.ingressos.includes(i.id)), [setores, p]);
     const vendasFiltradas = useMemo(() => (p ? (filtro === "todas" ? p.vendas : p.vendas.filter((v) => v.canal === filtro)) : []), [p, filtro]);
+
+    // Desempenho da equipe (BAS-56): só o responsável vê, com uma série por pessoa.
+    const tempo = useMemo(() => {
+        if (!p || p.papel !== "responsavel") return null;
+        const de = (v: (typeof p.vendas)[number]): Movimento => {
+            const paga = v.status !== "cancelada" && v.canal !== "cortesia";
+            return {
+                serie: v.vendedor,
+                data: v.data,
+                ingressos: paga ? v.quantidade : 0,
+                receita: paga ? v.face * v.quantidade : 0,
+                comissao: comissaoDaVenda(v),
+                cortesias: v.status !== "cancelada" && v.canal === "cortesia" ? v.quantidade : 0,
+                metas: 0,
+            };
+        };
+        const metas = marcosDeMeta(p.vendas, p.grupo.metas, diasDosIngressos(p.evento)).map((v) => ({ ...de(v), ingressos: 0, receita: 0, comissao: 0, cortesias: 0, metas: 1 }));
+        return { movimentos: [...p.vendas.map(de), ...metas], series: [...new Set([...p.comissario.pessoas.map((x) => x.nome), ...p.vendas.map((v) => v.vendedor)])].map((nome) => ({ id: nome, nome })) };
+    }, [p]);
 
     if (carregando || !p)
         return (
@@ -142,6 +163,8 @@ export function VendasNoEvento() {
                 </section>
 
                 <QuantoFalta p={p} />
+
+                {tempo && <LinhaDoTempoDeVendas {...tempo} escopo={`equipe:${p.comissario.id}`} eventoId={p.evento.id} rotuloDaSerie="Vendedor" />}
 
                 <section className="flex flex-col gap-4 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
                     <div className="flex flex-col gap-0.5">

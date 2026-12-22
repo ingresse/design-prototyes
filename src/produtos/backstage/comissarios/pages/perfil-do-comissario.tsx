@@ -9,8 +9,8 @@ import { CabecalhoDaTabela, CarregandoTabela, CartaoDaTabela, Celula, LinhaDaTab
 import { setEventoAtual } from "../../eventos/data/eventos";
 import { moeda, numero, plural } from "../components/comuns";
 import type { VendaAtribuida } from "../data/comissarios";
-import { CamposDeTipoENota } from "../components/modais-da-base";
-import { BASE_DE_COMISSARIOS, contaNaMeta, mudarComissario, ROTULO_ORIGEM, useBaseComHistorico, type ComissarioComHistorico, type ComissarioDaBase } from "../data/base";
+import { CamposDeTipoENota, ModalEditarPreferencias } from "../components/modais-da-base";
+import { BASE_DE_COMISSARIOS, contaNaMeta, mudarComissario, nomesDasCategorias, nomesDosGeneros, ROTULO_ORIGEM, temGenero, textoDosInteresses, useBaseComHistorico, type ComissarioComHistorico, type ComissarioDaBase } from "../data/base";
 
 /* ------------------------------------------------------------------ */
 /*  Perfil do comissário na base (BAS-10 a BAS-14)                     */
@@ -20,7 +20,7 @@ const voltar = { rotulo: "Comissários", href: BASE_DE_COMISSARIOS };
 
 export function PerfilDoComissario() {
     const { comissarioId } = useParams();
-    const { carregando, base, lista, estado } = useBaseComHistorico();
+    const { carregando, organizacao, base, lista, estado } = useBaseComHistorico();
     const c = lista.find((x) => x.id === comissarioId);
     return (
         <BackstageLayout activeProducer="comissarios" showEventContext={false}>
@@ -33,7 +33,7 @@ export function PerfilDoComissario() {
                 ) : !c ? (
                     <CabecalhoDaPagina voltar={voltar} titulo="Comissário não encontrado" subtitulo="Ele pode ser da base de outra organização." />
                 ) : (
-                    <Perfil key={c.id} c={c} base={base} vendas={estado.vendas} />
+                    <Perfil key={c.id} c={c} base={base} vendas={estado.vendas} organizacao={organizacao?.nome ?? ""} eventos={organizacao?.eventos ?? []} />
                 )}
             </div>
         </BackstageLayout>
@@ -47,8 +47,9 @@ const Cartao = ({ titulo, children }: { titulo: string; children: React.ReactNod
     </section>
 );
 
-function Perfil({ c, base, vendas }: { c: ComissarioComHistorico; base: ComissarioDaBase[]; vendas: VendaAtribuida[] }) {
+function Perfil({ c, base, vendas, organizacao, eventos }: { c: ComissarioComHistorico; base: ComissarioDaBase[]; vendas: VendaAtribuida[]; organizacao: string; eventos: { id: string; nome: string }[] }) {
     const navigate = useNavigate();
+    const [editando, setEditando] = useState(false);
     const [anotacao, setAnotacao] = useState(c.anotacao ?? "");
     const salvar = (dados: Partial<ComissarioDaBase>, aviso: string) => {
         // O histórico é calculado: não volta para a base.
@@ -65,7 +66,6 @@ function Perfil({ c, base, vendas }: { c: ComissarioComHistorico; base: Comissar
         ["E-mail", c.responsavel.email],
         ["Telefone", c.responsavel.telefone],
         ["Cidade", c.cidade],
-        ["Tipos de evento", c.tiposDeEvento.join(", ")],
         ["Canais de divulgação", c.canais.join(", ")],
         ["Como chegou", c.comoChegou ?? ROTULO_ORIGEM[c.origem]],
         ["Ingresse pode usar os dados", c.consentiuIngresse === undefined ? "Ainda não respondeu" : c.consentiuIngresse ? "Aceitou" : "Não aceitou"],
@@ -135,6 +135,25 @@ function Perfil({ c, base, vendas }: { c: ComissarioComHistorico; base: Comissar
                     ))}
                 </dl>
             </Cartao>
+
+            <Cartao titulo="O que vende">
+                <dl className="grid gap-4 sm:grid-cols-2">
+                    {[
+                        ["Categorias de evento", nomesDasCategorias(c.categorias).join(", ")],
+                        ...(temGenero(c.categorias) ? [["Gênero musical", nomesDosGeneros(c.generos).join(", ")]] : []),
+                        ["Quer vender", textoDosInteresses(c, organizacao, eventos.find((e) => e.id === c.eventoDeInteresse)?.nome).join(", ")],
+                    ].map(([rotulo, valor]) => (
+                        <div key={rotulo} className="min-w-0">
+                            <dt className="text-sm text-tertiary">{rotulo}</dt>
+                            <dd className="text-sm font-medium break-words text-primary">{valor || "Não informado"}</dd>
+                        </div>
+                    ))}
+                </dl>
+                <Button size="md" color="secondary" className="self-start" onClick={() => setEditando(true)}>
+                    Editar
+                </Button>
+            </Cartao>
+            {editando && <ModalEditarPreferencias comissario={c} base={base} organizacao={organizacao} eventos={eventos} onFechar={() => setEditando(false)} />}
 
             <Cartao titulo="Como vende">
                 <CamposDeTipoENota
