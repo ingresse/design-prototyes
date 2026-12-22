@@ -1,13 +1,146 @@
 import type { ReactNode } from "react";
-import { Edit05 } from "@untitledui/icons";
-import { AnimatePresence, motion } from "motion/react";
+import { ArrowUpRight, Edit05 } from "@untitledui/icons";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Button as AriaButton } from "react-aria-components";
 import { Button } from "@/components/base/buttons/button";
+import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { cx } from "@/utils/cx";
+import { BORDA_METALICA } from "../../components/remix/RemixShell";
 import { BotaoDeAprimorar, SimboloIngresse } from "./botao-de-aprimorar";
+import { CampoDeBrasas } from "./campo-de-brasas";
 import { CURVA, DURACAO, emSegundos } from "./movimento";
 
 /**
+ * As duas ações em cartões por cima do editor vazio (22/12/2026, pedido do Victor: "o botões na descrição quero uma
+ * aparência mais de card bem bonito e com efeito, levando as pessoas a clicarem na geração automática", com três
+ * referências de cartão de IA: o orbe aceso num cartão escuro, cartões de produto com ilustração em cima e o anel
+ * iridescente em vidro).
+ *
+ * O gerar é o cartão maior e o que chama: escuro nos dois temas (o escopo `dark-mode` só nele, para os tokens do DS
+ * darem o escuro também no tema claro), com a borda de metal do Remix girando, o brilho que respira no alto, as brasas
+ * do aviso das etapas subindo devagar e o símbolo da Ingresse num orbe de metal. É a mesma língua da IA no Backstage
+ * (o Remix e o aprimorar), em monocromático, como a marca do Backstage (BKS-70): as referências usam cor, e aqui o
+ * efeito é luz e metal. O escrever é o cartão claro ao lado, quieto. A caixa do editor continua atrás, recuada, e
+ * escolher só tira os cartões. Com movimento reduzido, nada gira nem respira.
+ */
+export function CartoesDaDescricao({
+    visivel,
+    onGerar,
+    onEscrever,
+    gerarDesabilitado = false,
+}: {
+    visivel: boolean;
+    onGerar: () => void;
+    onEscrever: () => void;
+    /** Sem nome e local não há o que gerar; a frase do porquê fica embaixo da caixa. */
+    gerarDesabilitado?: boolean;
+}) {
+    const reduzir = useReducedMotion();
+    return (
+        <AnimatePresence>
+            {visivel && (
+                <motion.div
+                    key="escolha"
+                    role="group"
+                    aria-label="Como fazer a descrição"
+                    className="absolute inset-0 z-10 grid content-center gap-3 p-3 sm:grid-cols-[3fr_2fr] sm:p-4"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: emSegundos(DURACAO.base), ease: CURVA.entrada }}
+                >
+                    <div className="dark-mode min-w-0">
+                        <AriaButton
+                            onPress={onGerar}
+                            isDisabled={gerarDesabilitado}
+                            className={cx(
+                                // A borda de 1 px é o próprio padding, com o metal girando por baixo, como no aprimorar.
+                                "group relative isolate flex h-full w-full cursor-pointer overflow-hidden rounded-xl p-px text-left shadow-lg",
+                                "transition duration-200 ease-out hover:-translate-y-0.5 pressed:translate-y-0 pressed:scale-[0.99]",
+                                "outline-hidden focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2",
+                                "disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0",
+                            )}
+                        >
+                            <span
+                                aria-hidden="true"
+                                className={cx(
+                                    "absolute top-1/2 left-1/2 -z-10 aspect-square w-[160%] -translate-x-1/2 -translate-y-1/2",
+                                    "animate-spin [animation-duration:6s] motion-reduce:animate-none",
+                                    BORDA_METALICA,
+                                )}
+                            />
+                            <span className="relative isolate flex w-full flex-col overflow-hidden rounded-[11px] bg-secondary ring-1 ring-fg-white/10 ring-inset">
+                                {/* As brasas sobem pelo cartão inteiro, mais fortes embaixo do orbe. */}
+                                <CampoDeBrasas
+                                    cor="var(--color-neutral-100)"
+                                    className="pointer-events-none absolute inset-0 -z-10 size-full opacity-60 [mask-image:radial-gradient(ellipse_at_50%_35%,black,transparent_70%)]"
+                                />
+                                {/* O palco: o orbe no meio, com o halo que respira e um feixe de luz caindo de cima. */}
+                                <span className="relative flex h-24 items-center justify-center sm:h-36">
+                                    <span
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute -top-16 right-[18%] -z-10 h-56 w-12 rotate-[28deg] bg-linear-to-b from-fg-white/60 to-transparent opacity-50 blur-xl transition-opacity duration-300 ease-out group-hover:opacity-80"
+                                    />
+                                    <motion.span
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute top-1/2 left-1/2 -z-10 size-48 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg-white blur-3xl"
+                                        initial={{ opacity: 0.18 }}
+                                        animate={reduzir ? { opacity: 0.18 } : { opacity: [0.14, 0.28, 0.14], scale: [0.95, 1.1, 0.95] }}
+                                        transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
+                                    />
+                                    <span
+                                        aria-hidden="true"
+                                        className="pointer-events-none absolute top-1/2 left-1/2 -z-10 size-28 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg-white opacity-0 blur-2xl transition-opacity duration-300 ease-out group-hover:opacity-25 group-disabled:group-hover:opacity-0"
+                                    />
+                                    {/* O orbe: o símbolo da Ingresse num anel de metal que gira. */}
+                                    <span className="relative isolate flex size-12 items-center justify-center overflow-hidden rounded-full p-0.5 shadow-lg transition duration-300 ease-out group-hover:scale-105 sm:size-16">
+                                        <span
+                                            aria-hidden="true"
+                                            className={cx("absolute inset-[-50%] -z-10 animate-spin [animation-duration:4s] motion-reduce:animate-none", BORDA_METALICA)}
+                                        />
+                                        <span className="flex size-full items-center justify-center rounded-full bg-primary text-fg-primary">
+                                            <SimboloIngresse className="h-4 w-[22px] sm:h-5 sm:w-[27px]" />
+                                        </span>
+                                    </span>
+                                    <span className="absolute top-3 right-3 flex size-8 items-center justify-center rounded-full bg-fg-white/10 text-fg-secondary ring-1 ring-fg-white/15 transition duration-200 ease-out ring-inset group-hover:bg-fg-white/20 group-hover:text-fg-primary">
+                                        <ArrowUpRight aria-hidden="true" className="size-4 transition duration-200 ease-out group-hover:translate-x-px group-hover:-translate-y-px" />
+                                    </span>
+                                </span>
+                                <span className="flex flex-col gap-1 px-4 pb-4 sm:px-5 sm:pb-5">
+                                    <span className="text-lg font-semibold text-primary">Gerar com a IA</span>
+                                    <span className="text-sm text-tertiary">
+                                        Com o que você preencheu, no formato que as IAs recomendam e com as dúvidas de quem compra respondidas.
+                                    </span>
+                                </span>
+                            </span>
+                        </AriaButton>
+                    </div>
+                    <AriaButton
+                        onPress={onEscrever}
+                        className={cx(
+                            "group flex h-full min-w-0 cursor-pointer items-center gap-3 rounded-xl bg-primary p-4 text-left shadow-xs ring-1 ring-secondary ring-inset",
+                            // No computador, o ícone em cima e o texto embaixo, na mesma linha do texto do gerar.
+                            "sm:flex-col sm:items-start sm:justify-between sm:gap-4 sm:p-5",
+                            "transition duration-100 ease-linear hover:bg-primary_hover",
+                            "outline-hidden focus-visible:ring-2 focus-visible:ring-focus-ring",
+                        )}
+                    >
+                        <FeaturedIcon icon={Edit05} color="gray" theme="modern" size="lg" />
+                        <span className="flex min-w-0 flex-col gap-1">
+                            <span className="text-md font-semibold text-primary sm:text-lg">Escrever eu mesmo</span>
+                            {/* No celular, só o título: os dois cartões têm de caber na caixa. */}
+                            <span className="hidden text-sm text-tertiary sm:block">Do seu jeito, do zero. Depois, se quiser, a IA aprimora.</span>
+                        </span>
+                    </AriaButton>
+                </motion.div>
+            )}
+        </AnimatePresence>
+    );
+}
+
+/**
+ * Fora de uso desde o mesmo dia (os cartões de `CartoesDaDescricao`, acima). Fica até a decisão fechar.
+ *
  * As duas ações por cima do editor vazio (22/12/2026, pedido do Victor: "coloque o campo de descrição como se fosse o
  * 'Escrever eu mesmo', mas com os dois botões por cima, para não ter mudança visual"). A caixa do editor já está ali,
  * recuada como no gerar, e os botões ficam no meio dela: escolher só tira os botões, sem trocar um bloco pelo outro. O

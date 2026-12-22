@@ -79,7 +79,7 @@ export function RespostaDaPergunta({
         const id = opcoes[0].id;
         return (
             <Checkbox
-                label={p.simOuNao.rotulo}
+                label={typeof p.simOuNao.rotulo === "function" ? p.simOuNao.rotulo(ctx) : p.simOuNao.rotulo}
                 hint={p.simOuNao.hint}
                 isSelected={marcadas.includes(id)}
                 onChange={(marcar) => onChange({ opcoes: marcar ? [id] : [] })}

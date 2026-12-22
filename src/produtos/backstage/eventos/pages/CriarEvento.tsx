@@ -86,7 +86,8 @@ import { PreviaDaPagina } from "../components/previa-da-pagina";
 import { useTagsDoEvento } from "../data/tags-do-evento";
 import { pedirRascunhoAoModelo, type CamposDoRascunho, type RascunhoDoModelo } from "../data/descricao-do-modelo";
 import { montarDescricaoGerada, type DadosDaDescricao } from "../data/descricao-gerada";
-import { BotoesDaDescricao } from "../components/escolha-da-descricao";
+import { CartoesDaDescricao } from "../components/escolha-da-descricao";
+// import { BotoesDaDescricao } from "../components/escolha-da-descricao";  (os dois botões por cima da caixa, de manhã em 22/12/2026)
 // import { EscolhaDaDescricao } from "../components/escolha-da-descricao";  (os dois cartões no lugar da caixa, até 22/12/2026)
 import { CATEGORIAS_DO_FORMULARIO, CATEGORIAS_SAZONAIS, GRUPO_DA_TAG, iconeDaTag, NENHUMA_SUBCATEGORIA, TAGS_SO_DE_ESPORTE } from "../data/icones-do-evento";
 import { CATEGORIAS } from "@/plataforma/categorias-catalogo";
@@ -2172,14 +2173,22 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     ocupado={!!etapaDoRascunho || escolhendoDescricao}
                     sobreACaixa={
                         <>
-                            <BotoesDaDescricao
+                            {/* Cartões desde 22/12/2026 (pedido do Victor: "aparência mais de card bem bonito e com efeito,
+                                levando as pessoas a clicarem na geração automática"). Eram os `BotoesDaDescricao`, com as mesmas props. */}
+                            <CartoesDaDescricao
                                 visivel={escolhendoDescricao}
-                                onGerar={() => void escreverComIa("gerar")}
+                                // Sem nome ou local, o cartão não fica apagado: o toque leva ao campo que falta, e a frase
+                                // embaixo da caixa diz o porquê (22/12/2026). Apagado, o convite para gerar virava um cinza
+                                // sem clique no meio da caixa. Era `gerarDesabilitado={!!motivoSemGerar}`.
+                                onGerar={() =>
+                                    motivoSemGerar
+                                        ? irParaCampo(!f.nome.trim() ? (f.tipo === "futebol" ? "mandante" : "nome") : "local")
+                                        : void escreverComIa("gerar")
+                                }
                                 onEscrever={() => {
                                     setEscolhaDaDescricao("escrever");
                                     requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>("#campo-sobre .ProseMirror")?.focus()));
                                 }}
-                                gerarDesabilitado={!!motivoSemGerar}
                             />
                             <AvisoDoRascunho etapa={etapaDoRascunho} />
                         </>
@@ -3550,33 +3559,50 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         {/* Aqui só o que não tem lugar natural no resto do formulário (`lugar`): os portões foram para o
                                             Quando e os menores para a idade mínima. Era `perguntasQueValem(ctxAntesDeIr).map(…)`. */}
                                         <div className="flex flex-col gap-6">
-                                        {/* A idade mínima e os menores em cima (22/12/2026): é a primeira regra da porta. */}
+                                        {/* A idade mínima e, embaixo dela, os checkboxes: os menores e o documento (22/12/2026, pedido do
+                                            Victor: "aí listamos idade mínima, checkbox da idade e checkbox do documento com foto"). Por alguns
+                                            minutos o documento abriu a seção, antes da idade ("pode ser o primeiro checkbox"). */}
                                         <LinhaDaFicha solta icone={UserCheck01} rotulo="Idade mínima" id="rotulo-idade">
                                             <EscolhaDeIdade valor={f.idadeMinima} onChange={(v) => set("idadeMinima", v)} rotuladoPor="rotulo-idade" />
                                             {/* Os menores logo embaixo da idade, que é de onde a pergunta nasce (21/12/2026, critique do Wander:
                                                 "quando a gente fala de classificação indicativa, a gente tem que trazer perguntas sobre menor de
                                                 idade"). Só de 10 a 16 (Portaria MJSP 502/2021); antes morava no "Antes de ir". */}
-                                            <Surgir visivel={!!menoresDaIdade}>
-                                                {menoresDaIdade && (
-                                                    <div id={`pergunta-${menoresDaIdade.id}`} className="flex flex-col gap-1.5">
-                                                        <span id={`rotulo-${menoresDaIdade.id}`} className="text-sm font-medium text-secondary">
-                                                            {rotuloDaPergunta(menoresDaIdade, ctxAntesDeIr)}
-                                                        </span>
-                                                        <RespostaDaPergunta
-                                                            pergunta={menoresDaIdade}
-                                                            resposta={f.antesDeIr?.[menoresDaIdade.id]}
-                                                            ctx={ctxAntesDeIr}
-                                                            mostrarErro={!!erros.antesDeIr}
-                                                            rotuladoPor={`rotulo-${menoresDaIdade.id}`}
-                                                            onChange={respostaDoAntesDeIr(menoresDaIdade)}
-                                                        />
-                                                    </div>
-                                                )}
-                                            </Surgir>
+                                            <div className="flex flex-col gap-3">
+                                                <Surgir visivel={!!menoresDaIdade} gap={12}>
+                                                    {menoresDaIdade && (
+                                                        <div id={`pergunta-${menoresDaIdade.id}`}>
+                                                            {/* Um checkbox desde 22/12/2026, "Menores de 14 anos entram acompanhados". Antes, as
+                                                                duas pílulas, primeiro com o rótulo "Entrada de menores de 14 anos" em cima. */}
+                                                            <RespostaDaPergunta
+                                                                pergunta={menoresDaIdade}
+                                                                resposta={f.antesDeIr?.[menoresDaIdade.id]}
+                                                                ctx={ctxAntesDeIr}
+                                                                mostrarErro={!!erros.antesDeIr}
+                                                                onChange={respostaDoAntesDeIr(menoresDaIdade)}
+                                                            />
+                                                        </div>
+                                                    )}
+                                                </Surgir>
+                                                {comAntesDeIr(f.tipo) &&
+                                                    perguntasQueValem(ctxAntesDeIr)
+                                                        .filter((p) => p.simOuNao && !p.lugar)
+                                                        .map((p) => (
+                                                            <div key={p.id} id={`pergunta-${p.id}`}>
+                                                                <RespostaDaPergunta
+                                                                    pergunta={p}
+                                                                    resposta={f.antesDeIr?.[p.id]}
+                                                                    ctx={ctxAntesDeIr}
+                                                                    mostrarErro={!!erros.antesDeIr}
+                                                                    onChange={respostaDoAntesDeIr(p)}
+                                                                />
+                                                            </div>
+                                                        ))}
+                                            </div>
                                         </LinhaDaFicha>
                                         {comAntesDeIr(f.tipo) && (
                                         <div id="campo-antes-de-ir" className="grid gap-x-4 gap-y-6 md:grid-cols-2" data-erro={erros.antesDeIr ? "" : undefined}>
-                                            {perguntasQueValem(ctxAntesDeIr).filter((p) => !p.lugar).map((p) => (
+                                            {/* Sem o sim ou não, que foi para o topo da seção (22/12/2026). Era `.filter((p) => !p.lugar)`. */}
+                                            {perguntasQueValem(ctxAntesDeIr).filter((p) => !p.lugar && !p.simOuNao).map((p) => (
                                                 <div key={p.id} id={`pergunta-${p.id}`} className={cx("min-w-0", !p.par && "md:col-span-2")}>
                                                     {/* O sim ou não (o documento, 22/12/2026) é só o checkbox: a frase dele já diz a pergunta. */}
                                                     {p.simOuNao ? (

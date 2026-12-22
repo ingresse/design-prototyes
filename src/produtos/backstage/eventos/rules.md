@@ -122,12 +122,36 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       aplicou, está uma merda, muito ruim"; "adicionou passo a mais, clique a mais". Escolha à vista continua sendo a
       regra desta tela: limpar é tirar tinta, não esconder opção.
 
+### Ajustes da tarde de 22/12/2026 (EVT-229)
+
+- **EVT-229** **As Regras de entrada em checkboxes e o gerar da descrição em cartão** (pedidos do Victor, 22/12/2026).
+    - **A ordem das Regras de entrada**: a idade mínima em cima e, logo embaixo dela, os dois checkboxes, "Menores de 14
+      anos entram acompanhados" e "Pedir documento com foto"; depois os itens proibidos e o contato ("aí listamos idade
+      mínima, checkbox da idade e checkbox do documento com foto"). Por alguns minutos o documento abriu a seção, antes da
+      idade ("pode ser o primeiro checkbox"). _(pages/CriarEvento.tsx)_
+    - **Menores em checkbox**: "Menores de 14 anos entram acompanhados", com "Com pai, mãe ou responsável legal." embaixo,
+      só de 10 a 16, como antes. Marcado grava `responsavel` e a página diz "Menores de 14 anos só entram com pai, mãe ou
+      responsável legal."; desmarcado fica em branco, e a página mostra só a classificação. Some o rótulo "Entrada de
+      menores de 14 anos" ("pode nem ser necessário o label") e a pílula "Não entram": a classificação já diz que quem
+      tem menos não entra. Um "nao" gravado antes continua com a frase dele na página e aparece desmarcado.
+      _(data/antes-de-ir.ts `simOuNao` com rótulo pela idade, components/antes-de-ir.tsx)_
+    - **O gerar da descrição é um cartão** ("o botões na descrição quero uma aparência mais de card bem bonito e com
+      efeito, levando as pessoas a clicarem na geração automática"). Dois cartões por cima da caixa: o **Gerar com a IA**,
+      maior, escuro nos dois temas, com a borda de metal do Remix girando, um orbe com o símbolo da Ingresse, um halo
+      que respira, um feixe de luz e as brasas subindo; e o **Escrever eu mesmo**, claro e quieto, com o lápis. O efeito
+      é luz e metal, em monocromático, como a marca do Backstage (BKS-70), e não a cor das referências. Com o mouse em
+      cima, o cartão sobe 2 px, o halo acende e o orbe cresce; com movimento reduzido, nada gira nem respira. No celular
+      ficam empilhados, e o escrever só com o título. Sem nome ou local o cartão do gerar não fica apagado: o toque leva
+      ao campo que falta (o nome, os times no futebol ou o local), e a frase de sempre fica embaixo da caixa.
+      _(components/escolha-da-descricao.tsx `CartoesDaDescricao`, components/campo-de-brasas.tsx `cor`,
+      pages/CriarEvento.tsx `campoDescricao`)_
+
 ### Ajustes de 22/12/2026 (EVT-228)
 
 - **EVT-228** **Textos, a caixa do gênero de volta, o documento em checkbox e a descrição sem troca de bloco** (pedidos
   do Victor, 22/12/2026).
-    - **Menores**: o rótulo é "Entrada de menores de 16 anos" (era "Menores de 16 anos"). _(data/antes-de-ir.ts
-      `rotuloNoFormulario`)_
+    - ~~**Menores**: o rótulo é "Entrada de menores de 16 anos" (era "Menores de 16 anos").~~ Um checkbox sem rótulo
+      desde a tarde do mesmo dia (EVT-229). _(data/antes-de-ir.ts `rotuloNoFormulario`, que segue só no que vai para a IA gerar a descrição)_
     - **Categoria**: "Shows é a categoria principal e vai na URL do evento." (era "é a principal").
     - **Gênero e o que o público vai viver**: a caixa de busca com as escolhidas dentro voltou ("Volte com os inputs em
       gênero musical e em o que o público vai ouvir"), com os atalhos embaixo. Os atalhos ficaram com a pílula leve de
@@ -154,8 +178,8 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       antes era preciso tocar nele. _(components/antes-de-ir.tsx `focarNoDetalhe`)_
     - **Descrição**: o editor fica sempre na tela, e sem texto as duas ações vêm por cima dele, no meio da caixa, com a
       barra e o modelo recuados como no gerar ("coloque o campo de descrição como se fosse o 'Escrever eu mesmo', mas
-      com os dois botões por cima, para não ter mudança visual"). **Gerar com a IA** é o botão da marca do aprimorar;
-      **Escrever eu mesmo**, o secundário com o lápis. Escolher só tira os botões: o gerar segue para o aviso das etapas
+      com os dois botões por cima, para não ter mudança visual"). ~~**Gerar com a IA** é o botão da marca do aprimorar;
+      **Escrever eu mesmo**, o secundário com o lápis.~~ (Dois cartões desde a tarde, EVT-229.) Escolher só tira os botões: o gerar segue para o aviso das etapas
       no mesmo lugar, e o escrever devolve a caixa nítida com o cursor dentro. "Preencha o nome e o local do evento para
       gerar." fica embaixo da caixa enquanto o gerar não pode. Substitui os dois cartões de EVT-225, que trocavam de
       lugar com a caixa. _(components/escolha-da-descricao.tsx `BotoesDaDescricao`, pages/CriarEvento.tsx

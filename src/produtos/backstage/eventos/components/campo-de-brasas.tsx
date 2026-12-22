@@ -47,24 +47,34 @@ const aleatorio = (semente: number) => () => {
 };
 
 /** A cor sólida da marca, lida do token: o canvas recebe cor em string, e o token mora numa variável CSS. */
-function corDaMarca() {
+function corDaMarca(token = "var(--color-bg-brand-solid)") {
     const sonda = document.createElement("span");
     sonda.style.display = "none";
-    sonda.style.color = "var(--color-bg-brand-solid)";
+    sonda.style.color = token;
     document.body.append(sonda);
     const cor = getComputedStyle(sonda).color;
     sonda.remove();
     return cor.startsWith("rgb") ? cor : "rgba(127,127,127,0.5)";
 }
 
-export function CampoDeBrasas({ className }: { className?: string }) {
+export function CampoDeBrasas({
+    className,
+    cor: corDoToken,
+}: {
+    className?: string;
+    /**
+     * A cor das brasas, como variável CSS de um token (22/12/2026, o cartão da IA da descrição, que é escuro nos dois
+     * temas e pede brasa clara). Sem ela, o sólido da marca, como antes.
+     */
+    cor?: string;
+}) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
 
     useEffect(() => {
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext("2d");
         if (!canvas || !ctx) return;
-        const cor = corDaMarca();
+        const cor = corDaMarca(corDoToken);
         const reduzir = matchMedia("(prefers-reduced-motion: reduce)").matches;
         const sorteio = aleatorio(0x1f123bb5);
         let largura = 0;
@@ -168,7 +178,7 @@ export function CampoDeBrasas({ className }: { className?: string }) {
             observador.disconnect();
             document.removeEventListener("visibilitychange", aoMudarVisibilidade);
         };
-    }, []);
+    }, [corDoToken]);
 
     return <canvas ref={canvasRef} aria-hidden="true" className={cx("pointer-events-none block", className)} />;
 }

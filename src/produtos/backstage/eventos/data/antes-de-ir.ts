@@ -95,7 +95,7 @@ export interface PerguntaAntesDeIr {
      * pedido do Victor: "Documento na entrada, pode ter outra tipo de input/interação para definir se vai pedir ou não
      * documento, porque só tem uma opção"). Era uma pílula sozinha, "Com foto do titular".
      */
-    simOuNao?: { rotulo: string; hint?: string };
+    simOuNao?: { rotulo: string | ((ctx: ContextoAntesDeIr) => string); hint?: string };
     /**
      * Onde a pergunta mora no formulário, fora da seção "Antes de ir" (21/12/2026, critique com o Wander): `quando`, no
      * Quando, atrás do "+ Abertura dos portões"; `idade`, logo embaixo da idade mínima. Na página continua no bloco.
@@ -219,6 +219,11 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
         // entra. Os dois casos vão para a página sem pergunta, na faixa etária.
         aplica: ({ idadeMinima }) => idadeMinima !== "0" && idadeMinima !== "18",
         lugar: "idade",
+        // Um checkbox desde 22/12/2026 (pedido do Victor: "Esse menores de X anos entram acompanhados pode ser um check box,
+        // aí listamos idade mínima, checkbox da idade e checkbox do documento com foto"). Marcado grava `responsavel`;
+        // desmarcado fica em branco, e a página mostra só a classificação. Um "nao" antigo aparece desmarcado. Antes eram as
+        // duas pílulas, "Entram com responsável" e "Não entram", embaixo do rótulo "Entrada de menores de 14 anos".
+        simOuNao: { rotulo: ({ idadeMinima }) => `Menores de ${idadeMinima} anos entram acompanhados`, hint: "Com pai, mãe ou responsável legal." },
         opcoes: () => [
             { id: "responsavel", label: "Entram com responsável" },
             { id: "nao", label: "Não entram" },
