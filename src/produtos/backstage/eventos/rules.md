@@ -250,7 +250,7 @@ Transcrição: "Jana e Victor", 22/12/2026, 10:32 (Google Docs). Os pontos que v
 
 - **EVT-229** **As Regras de entrada em checkboxes e o gerar da descrição em cartão** (pedidos do Victor, 22/12/2026).
     - **A ordem das Regras de entrada**: a idade mínima em cima e, logo embaixo dela, os dois checkboxes, "Menores de 14
-      anos entram acompanhados" e "Pedir documento com foto"; depois os itens proibidos e o contato ("aí listamos idade
+      anos entram acompanhados" e "Pedir documento com foto na entrada"; depois os itens proibidos e o contato ("aí listamos idade
       mínima, checkbox da idade e checkbox do documento com foto"). Por alguns minutos o documento abriu a seção, antes da
       idade ("pode ser o primeiro checkbox"). _(pages/CriarEvento.tsx)_
     - **Menores em checkbox**: ~~"Menores de 14 anos entram acompanhados", com "Com pai, mãe ou responsável legal." embaixo,
@@ -293,8 +293,8 @@ Transcrição: "Jana e Victor", 22/12/2026, 10:32 (Google Docs). Os pontos que v
       idade vale para todos; as outras perguntas só onde há o Antes de ir (fora do esportivo). Sem a idade, o "Sobre o
       evento" fica só no show (categoria, gênero e o que o público vai viver): no futebol e no esportivo ele sumiria vazio.
       _(pages/CriarEvento.tsx)_
-    - **Documento na entrada**: um checkbox, ~~"Pedir documento com foto na entrada"~~ "Pedir documento com foto" (o "na
-      entrada" já está no nome da seção), com "No nome de quem está no
+    - **Documento na entrada**: um checkbox, "Pedir documento com foto na entrada" (~~"Pedir documento com foto", o "na
+      entrada" já está no nome da seção~~; o "na entrada" voltou no mesmo dia, pedido do Victor), com "No nome de quem está no
       ingresso." embaixo, sem o rótulo da pergunta em cima ("pode ter outra tipo de input/interação para definir se vai
       pedir ou não documento, porque só tem uma opção"). O mesmo dado de antes: marcado grava a opção `titular`, e a
       página diz o mesmo. Checkbox, e não toggle, como o "Dividir em sessões" da mesma tela. _(data/antes-de-ir.ts
