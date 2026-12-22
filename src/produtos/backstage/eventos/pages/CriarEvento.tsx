@@ -97,7 +97,7 @@ import { ModeloDaDescricao } from "../components/modelo-da-descricao";
 import { CampoBanner, exportarRecorte, FORMATOS_DE_IMAGEM, MAXIMO_DA_FOTO_MB, MAXIMO_NA_GALERIA, SAIDA_DA_GALERIA, TIPOS_DE_IMAGEM, useBannerNaColuna, type BannerDoEvento, type ImagemDoBanner, type Recorte } from "../components/campo-banner";
 import { CampoDoMapa } from "../components/campo-do-mapa";
 import { faltasDaDescricao } from "../data/descricao-essencial";
-import { incompletas, NAO_INFORMAR, perguntasQueValem, rotuloDaPergunta } from "../data/antes-de-ir";
+import { incompletas, NAO_INFORMAR, perguntasQueValem, respostaOuPadrao, rotuloDaPergunta } from "../data/antes-de-ir";
 import { PreviaAntesDeIr, RespostaDaPergunta, type DerivadosDoBloco } from "../components/antes-de-ir";
 import { EditorDeSetores, EditorDoDia, MapaPorSessao } from "../components/mapa-por-sessao";
 import { SeletorDeMapas } from "../components/seletor-de-mapas";
@@ -658,7 +658,8 @@ function respostasParaDescricao(f: Formulario) {
     if (!comAntesDeIr(f.tipo)) return [];
     const ctx = { idadeMinima: f.idadeMinima, inicio: f.inicio.slice(11, 16) || undefined };
     return perguntasQueValem(ctx).flatMap((p) => {
-        const r = f.antesDeIr?.[p.id];
+        // O padrão do branco também vai para a IA (os menores, 22/12/2026). Era `f.antesDeIr?.[p.id]`.
+        const r = respostaOuPadrao(p, f.antesDeIr?.[p.id]);
         if (!r || r.opcoes.includes(NAO_INFORMAR)) return [];
         const frase = p.frase(r, ctx);
         return frase ? [{ id: p.id, rotulo: rotuloDaPergunta(p, ctx), frase }] : [];
@@ -2185,6 +2186,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         ? irParaCampo(!f.nome.trim() ? (f.tipo === "futebol" ? "mandante" : "nome") : "local")
                                         : void escreverComIa("gerar")
                                 }
+                                // O porquê dentro do cartão, no lugar do texto dele (critique de 22/12/2026).
+                                motivoSemGerar={motivoSemGerar}
                                 onEscrever={() => {
                                     setEscolhaDaDescricao("escrever");
                                     requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>("#campo-sobre .ProseMirror")?.focus()));
@@ -2242,7 +2245,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                               ? "A IA não respondeu agora. O texto saiu só do que você preencheu."
                               : // Também com as duas ações por cima da caixa (22/12/2026): é ela que diz por que o gerar
                                 // está desabilitado. Era só depois de escolher escrever (`&& escolhaDaDescricao === "escrever"`).
-                                motivoSemGerar && !descricaoEmTexto.trim()
+                                // Com os cartões, o porquê mora no cartão da IA (critique de 22/12/2026), e aqui não repete.
+                                motivoSemGerar && !descricaoEmTexto.trim() && !escolhendoDescricao
                                 ? motivoSemGerar
                                 : null}
                     </p>
@@ -3567,38 +3571,41 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             {/* Os menores logo embaixo da idade, que é de onde a pergunta nasce (21/12/2026, critique do Wander:
                                                 "quando a gente fala de classificação indicativa, a gente tem que trazer perguntas sobre menor de
                                                 idade"). Só de 10 a 16 (Portaria MJSP 502/2021); antes morava no "Antes de ir". */}
-                                            <div className="flex flex-col gap-3">
-                                                <Surgir visivel={!!menoresDaIdade} gap={12}>
-                                                    {menoresDaIdade && (
-                                                        <div id={`pergunta-${menoresDaIdade.id}`}>
-                                                            {/* Um checkbox desde 22/12/2026, "Menores de 14 anos entram acompanhados". Antes, as
-                                                                duas pílulas, primeiro com o rótulo "Entrada de menores de 14 anos" em cima. */}
-                                                            <RespostaDaPergunta
-                                                                pergunta={menoresDaIdade}
-                                                                resposta={f.antesDeIr?.[menoresDaIdade.id]}
-                                                                ctx={ctxAntesDeIr}
-                                                                mostrarErro={!!erros.antesDeIr}
-                                                                onChange={respostaDoAntesDeIr(menoresDaIdade)}
-                                                            />
-                                                        </div>
-                                                    )}
-                                                </Surgir>
-                                                {comAntesDeIr(f.tipo) &&
-                                                    perguntasQueValem(ctxAntesDeIr)
-                                                        .filter((p) => p.simOuNao && !p.lugar)
-                                                        .map((p) => (
-                                                            <div key={p.id} id={`pergunta-${p.id}`}>
-                                                                <RespostaDaPergunta
-                                                                    pergunta={p}
-                                                                    resposta={f.antesDeIr?.[p.id]}
-                                                                    ctx={ctxAntesDeIr}
-                                                                    mostrarErro={!!erros.antesDeIr}
-                                                                    onChange={respostaDoAntesDeIr(p)}
-                                                                />
-                                                            </div>
-                                                        ))}
-                                            </div>
+                                            {/* Só os menores moram na linha da idade (critique de 22/12/2026): o documento ficava
+                                                aqui também, a 12 px, e com Livre ou 18 parecia uma opção de idade. Era um
+                                                `<div className="flex flex-col gap-3">` com os menores (`Surgir gap={12}`) e o documento. */}
+                                            <Surgir visivel={!!menoresDaIdade} gap={16}>
+                                                {menoresDaIdade && (
+                                                    <div id={`pergunta-${menoresDaIdade.id}`}>
+                                                        {/* Um checkbox desde 22/12/2026. Desde o critique do mesmo dia marca a exceção, "Menores
+                                                            de 14 anos não entram, nem acompanhados"; era "Menores de 14 anos entram acompanhados".
+                                                            Antes, as duas pílulas, primeiro com o rótulo "Entrada de menores de 14 anos" em cima. */}
+                                                        <RespostaDaPergunta
+                                                            pergunta={menoresDaIdade}
+                                                            resposta={f.antesDeIr?.[menoresDaIdade.id]}
+                                                            ctx={ctxAntesDeIr}
+                                                            mostrarErro={!!erros.antesDeIr}
+                                                            onChange={respostaDoAntesDeIr(menoresDaIdade)}
+                                                        />
+                                                    </div>
+                                                )}
+                                            </Surgir>
                                         </LinhaDaFicha>
+                                        {/* O documento logo depois, na mesma ordem, mas a 24 px da idade: o espaço diz que é outro assunto. */}
+                                        {comAntesDeIr(f.tipo) &&
+                                            perguntasQueValem(ctxAntesDeIr)
+                                                .filter((p) => p.simOuNao && !p.lugar)
+                                                .map((p) => (
+                                                    <div key={p.id} id={`pergunta-${p.id}`}>
+                                                        <RespostaDaPergunta
+                                                            pergunta={p}
+                                                            resposta={f.antesDeIr?.[p.id]}
+                                                            ctx={ctxAntesDeIr}
+                                                            mostrarErro={!!erros.antesDeIr}
+                                                            onChange={respostaDoAntesDeIr(p)}
+                                                        />
+                                                    </div>
+                                                ))}
                                         {comAntesDeIr(f.tipo) && (
                                         <div id="campo-antes-de-ir" className="grid gap-x-4 gap-y-6 md:grid-cols-2" data-erro={erros.antesDeIr ? "" : undefined}>
                                             {/* Sem o sim ou não, que foi para o topo da seção (22/12/2026). Era `.filter((p) => !p.lugar)`. */}

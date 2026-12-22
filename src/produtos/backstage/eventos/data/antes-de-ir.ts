@@ -97,6 +97,11 @@ export interface PerguntaAntesDeIr {
      */
     simOuNao?: { rotulo: string | ((ctx: ContextoAntesDeIr) => string); hint?: string };
     /**
+     * O que o branco quer dizer: a opção que vale sem marcar, e que a página e a IA escrevem por extenso (os menores,
+     * critique de 22/12/2026). Sem ela, em branco fica fora da página.
+     */
+    padrao?: string;
+    /**
      * Onde a pergunta mora no formulário, fora da seção "Antes de ir" (21/12/2026, critique com o Wander): `quando`, no
      * Quando, atrás do "+ Abertura dos portões"; `idade`, logo embaixo da idade mínima. Na página continua no bloco.
      */
@@ -220,14 +225,22 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
         aplica: ({ idadeMinima }) => idadeMinima !== "0" && idadeMinima !== "18",
         lugar: "idade",
         // Um checkbox desde 22/12/2026 (pedido do Victor: "Esse menores de X anos entram acompanhados pode ser um check box,
-        // aí listamos idade mínima, checkbox da idade e checkbox do documento com foto"). Marcado grava `responsavel`;
-        // desmarcado fica em branco, e a página mostra só a classificação. Um "nao" antigo aparece desmarcado. Antes eram as
-        // duas pílulas, "Entram com responsável" e "Não entram", embaixo do rótulo "Entrada de menores de 14 anos".
-        simOuNao: { rotulo: ({ idadeMinima }) => `Menores de ${idadeMinima} anos entram acompanhados`, hint: "Com pai, mãe ou responsável legal." },
+        // aí listamos idade mínima, checkbox da idade e checkbox do documento com foto"). Antes eram as duas pílulas,
+        // "Entram com responsável" e "Não entram", embaixo do rótulo "Entrada de menores de 14 anos".
+        // O checkbox marca a exceção desde o critique do mesmo dia: era "Menores de X anos entram acompanhados", que gravava
+        // `responsavel`, e desmarcado a página dizia só "Não recomendado para menores de X anos", que um pai lê como "pode
+        // entrar comigo". Quem não deixa entrar nem acompanhado não tinha como dizer. Agora marcado grava `nao`, e o branco
+        // é o padrão da lei (`padrao`), escrito por extenso na página. Um `responsavel` antigo aparece desmarcado e dá na mesma.
+        simOuNao: {
+            rotulo: ({ idadeMinima }) => `Menores de ${idadeMinima} anos não entram, nem acompanhados`,
+            hint: "Sem marcar, entram com pai, mãe ou responsável legal.",
+        },
+        // O checkbox marca a primeira opção. Era `[responsavel, nao]`, com o `responsavel` marcado.
         opcoes: () => [
-            { id: "responsavel", label: "Entram com responsável" },
             { id: "nao", label: "Não entram" },
+            { id: "responsavel", label: "Entram com responsável" },
         ],
+        padrao: "responsavel",
         frase: (r, { idadeMinima }) => {
             if (r.opcoes[0] === "responsavel") return `Menores de ${idadeMinima} anos só entram com pai, mãe ou responsável legal.`;
             if (r.opcoes[0] === "nao") return `Menores de ${idadeMinima} anos não entram, nem com pai, mãe ou responsável.`;
@@ -482,10 +495,15 @@ export interface ItemDaPagina {
     destaque?: string;
 }
 
-/** O bloco da página: só o respondido, sem o "Não informar", na ordem das perguntas. */
+/** A resposta, ou o padrão da pergunta quando ficou em branco (os menores). */
+export const respostaOuPadrao = (p: PerguntaAntesDeIr, r: RespostaAntesDeIr | undefined): RespostaAntesDeIr | undefined =>
+    r?.opcoes.length || !p.padrao ? r : { ...r, opcoes: [p.padrao] };
+
+/** O bloco da página: o respondido e o padrão do branco, sem o "Não informar", na ordem das perguntas. */
 export function itensDaPagina(respostas: AntesDeIr | undefined, ctx: ContextoAntesDeIr): ItemDaPagina[] {
     return perguntasQueValem(ctx).flatMap((p) => {
-        const r = respostas?.[p.id];
+        // Era `respostas?.[p.id]`: o branco ficava fora da página.
+        const r = respostaOuPadrao(p, respostas?.[p.id]);
         if (!r || r.opcoes.includes(NAO_INFORMAR) || !respondida(p, r, ctx)) return [];
         const frase = p.frase(r, ctx);
         return frase ? [{ id: p.id, titulo: p.rotulo, frase, tema: p.tema, etiquetas: p.etiquetas?.(r), destaque: p.destaque?.(r) ?? undefined }] : [];

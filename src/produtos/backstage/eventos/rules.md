@@ -122,6 +122,45 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       aplicou, está uma merda, muito ruim"; "adicionou passo a mais, clique a mais". Escolha à vista continua sendo a
       regra desta tela: limpar é tirar tinta, não esconder opção.
 
+### Critique da noite de 22/12/2026 (EVT-230)
+
+- **EVT-230** **Os menores marcam a exceção e o cartão da IA para de competir** (critique `ingresse-design-critique` da
+  entrega EVT-229, 60/100, "revisar"; Victor: "Corrigir tudo").
+    - **Menores: o checkbox marca o "não entram"** (UI-CNF-002, crítico). Era "Menores de 14 anos entram acompanhados":
+      desmarcado, a página dizia só "Não recomendado para menores de 14 anos.", que um pai lê como "pode entrar comigo", e
+      quem não deixa entrar nem acompanhado não tinha como dizer. Agora o checkbox é "Menores de 14 anos não entram, nem
+      acompanhados", com "Sem marcar, entram com pai, mãe ou responsável legal." embaixo. Marcado grava `nao` e a página
+      diz "Menores de 14 anos não entram, nem com pai, mãe ou responsável."; em branco vale o padrão da lei (`padrao:
+      "responsavel"`), e a página e a IA escrevem "Menores de 14 anos só entram com pai, mãe ou responsável legal.". Os
+      dois estados dizem coisas diferentes a quem compra. Um `responsavel` gravado antes aparece desmarcado e dá na mesma
+      frase. Continua só de 10 a 16. _(data/antes-de-ir.ts `padrao`, `respostaOuPadrao`, `itensDaPagina`;
+      pages/CriarEvento.tsx `respostasParaDescricao`)_
+    - **O documento sai da linha da idade** (HEU-08): continua logo depois dos menores, mas a 24 px, com o vão das linhas da
+      seção. A 12 px, dentro da linha "Idade mínima", com Livre ou 18 ele parecia uma opção de idade. _(pages/CriarEvento.tsx)_
+    - **Um movimento só em repouso** (UI-VIS-008, UI-VIS-012): só a borda de metal gira. O anel do orbe e o halo pararam
+      (o halo acende no hover), e as brasas formam o desenho uma vez, por 3,2 s contados com o cartão na tela, e param nele.
+      Eram quatro laços sem fim, e as brasas iguais às do "a IA está escrevendo" (EVT-190) faziam "toque aqui" e "espere"
+      parecerem a mesma coisa. As brasas do aviso das etapas continuam andando, agora só com o canvas na tela.
+      _(components/campo-de-brasas.tsx `duracao`, IntersectionObserver)_
+    - **Títulos em Text sm Semibold** (UI-VIS-018): eram Text lg, o degrau do título "Descrição", e o "Escrever eu mesmo"
+      usava Text md no celular. O cartão já faz a hierarquia.
+    - **O escrever é um botão quieto, sem borda** (UI-VIS-019): o fundo é o da caixa e o hover acende. Era um cartão com
+      contorno, a terceira borda uma dentro da outra (a da seção e a do editor).
+    - **A cor das brasas sai de um token do tema do cartão** (UI-DS-002): `--color-fg-primary`, lido ao lado do canvas. Era
+      o primitivo `--color-neutral-100`, porque a sonda lia a cor no `body`, fora do escuro do cartão.
+    - **Sem a seta no canto** (HEU-04): a diagonal é a convenção de "abre fora", e o cartão gera ali mesmo.
+    - **O nome acessível é o título** (UI-A11Y-002): `aria-labelledby` no título e `aria-describedby` no texto. Antes o
+      leitor de tela lia o cartão inteiro como nome.
+    - **O porquê de ainda não gerar mora no cartão**: sem nome ou local, "Preencha o nome e o local do evento para gerar."
+      entra no lugar do texto do cartão, e não se repete embaixo da caixa enquanto os cartões estão lá. Depois de escolher
+      escrever, volta para baixo da caixa, como antes.
+    - **Texto mais curto** (UI-TXT-011, UI-TXT-009): "Com o que você preencheu e as dúvidas de quem compra já
+      respondidas." Era "Com o que você preencheu, no formato que as IAs recomendam e com as dúvidas de quem compra
+      respondidas.", com uma promessa que a tela não prova. A 360 px, sobram 103 px na caixa (eram 31).
+    - **Sem números soltos** (UI-DS-009): o raio de dentro é `calc(var(--radius-xl) - 1px)`, o símbolo tem só a altura
+      (a largura sai da proporção), a borda girando é `w-3/2` e o feixe é `rotate-12`, `right-1/5`.
+      _(components/escolha-da-descricao.tsx `CartoesDaDescricao`, pages/CriarEvento.tsx `campoDescricao`)_
+
 ### Ajustes da tarde de 22/12/2026 (EVT-229)
 
 - **EVT-229** **As Regras de entrada em checkboxes e o gerar da descrição em cartão** (pedidos do Victor, 22/12/2026).
@@ -129,20 +168,21 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       anos entram acompanhados" e "Pedir documento com foto"; depois os itens proibidos e o contato ("aí listamos idade
       mínima, checkbox da idade e checkbox do documento com foto"). Por alguns minutos o documento abriu a seção, antes da
       idade ("pode ser o primeiro checkbox"). _(pages/CriarEvento.tsx)_
-    - **Menores em checkbox**: "Menores de 14 anos entram acompanhados", com "Com pai, mãe ou responsável legal." embaixo,
+    - **Menores em checkbox**: ~~"Menores de 14 anos entram acompanhados", com "Com pai, mãe ou responsável legal." embaixo,
       só de 10 a 16, como antes. Marcado grava `responsavel` e a página diz "Menores de 14 anos só entram com pai, mãe ou
-      responsável legal."; desmarcado fica em branco, e a página mostra só a classificação. Some o rótulo "Entrada de
-      menores de 14 anos" ("pode nem ser necessário o label") e a pílula "Não entram": a classificação já diz que quem
-      tem menos não entra. Um "nao" gravado antes continua com a frase dele na página e aparece desmarcado.
-      _(data/antes-de-ir.ts `simOuNao` com rótulo pela idade, components/antes-de-ir.tsx)_
+      responsável legal."; desmarcado fica em branco, e a página mostra só a classificação.~~ O checkbox marca o "não
+      entram" desde o critique da noite (EVT-230). Some o rótulo "Entrada de menores de 14 anos" ("pode nem ser necessário
+      o label"). _(data/antes-de-ir.ts `simOuNao` com rótulo pela idade, components/antes-de-ir.tsx)_
     - **O gerar da descrição é um cartão** ("o botões na descrição quero uma aparência mais de card bem bonito e com
       efeito, levando as pessoas a clicarem na geração automática"). Dois cartões por cima da caixa: o **Gerar com a IA**,
-      maior, escuro nos dois temas, com a borda de metal do Remix girando, um orbe com o símbolo da Ingresse, um halo
-      que respira, um feixe de luz e as brasas subindo; e o **Escrever eu mesmo**, claro e quieto, com o lápis. O efeito
+      maior, escuro nos dois temas, com a borda de metal do Remix girando, um orbe com o símbolo da Ingresse, ~~um halo
+      que respira, um feixe de luz e as brasas subindo~~ (parados desde EVT-230, menos a borda) um halo, um feixe de luz e
+      as brasas; e o **Escrever eu mesmo**, ~~claro e quieto~~ (botão sem borda desde EVT-230), com o lápis. O efeito
       é luz e metal, em monocromático, como a marca do Backstage (BKS-70), e não a cor das referências. Com o mouse em
       cima, o cartão sobe 2 px, o halo acende e o orbe cresce; com movimento reduzido, nada gira nem respira. No celular
       ficam empilhados, e o escrever só com o título. Sem nome ou local o cartão do gerar não fica apagado: o toque leva
-      ao campo que falta (o nome, os times no futebol ou o local), e a frase de sempre fica embaixo da caixa.
+      ao campo que falta (o nome, os times no futebol ou o local), e ~~a frase de sempre fica embaixo da caixa~~ a frase
+      mora no cartão desde EVT-230.
       _(components/escolha-da-descricao.tsx `CartoesDaDescricao`, components/campo-de-brasas.tsx `cor`,
       pages/CriarEvento.tsx `campoDescricao`)_
 
@@ -1262,6 +1302,16 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Afeta:** site (só lista publicados, via `apareceNoSite`); link de compra `/e/<slug>` e seleção (`/comprar/:id`) só vendem em privado ou publicado (`vendeNoLink`); checkout e carteiras recebem pedidos só desses eventos. O evento em contexto escolhido aqui alimenta Ingressos, Informações do evento e o cartão do menu do evento.
 
 ## Em aberto
+
+### Do critique de 22/12/2026 (EVT-230)
+
+- **A regra padrão dos menores precisa do Jurídico.** Em branco, a página diz que menores abaixo da classificação entram
+  com pai, mãe ou responsável legal (leitura da Portaria MJSP 502/2021 e do ECA, art. 75, já usada desde EVT-223). Se a
+  leitura não for essa, a frase do branco muda, e talvez o checkbox também.
+- **Medir a escolha da descrição** (UI-PRC-005): o protótipo não registra nada. Instrumentar `descricao_escolha`, com
+  `caminho` (`gerar` ou `escrever`) e `bloqueado` (o gerar tocado sem nome ou local), para saber se o cartão leva mais
+  gente à IA. Junto da taxa de descrições geradas publicadas sem mexida (EVT-225).
+- **Para revisão humana**: o leitor de tela nos cartões e nos checkboxes, e o peso da borda girando num notebook fraco.
 
 ### De 21/12/2026 (EVT-224 a EVT-226)
 

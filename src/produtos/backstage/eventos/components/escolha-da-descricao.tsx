@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
-import { ArrowUpRight, Edit05 } from "@untitledui/icons";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { type ReactNode, useId } from "react";
+import { Edit05 } from "@untitledui/icons";
+import { AnimatePresence, motion } from "motion/react";
 import { Button as AriaButton } from "react-aria-components";
 import { Button } from "@/components/base/buttons/button";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
@@ -10,6 +10,9 @@ import { BotaoDeAprimorar, SimboloIngresse } from "./botao-de-aprimorar";
 import { CampoDeBrasas } from "./campo-de-brasas";
 import { CURVA, DURACAO, emSegundos } from "./movimento";
 
+/** Quanto as brasas do cartão andam antes de parar no desenho (critique de 22/12/2026). */
+const FORMACAO_DAS_BRASAS_MS = 3200;
+
 /**
  * As duas ações em cartões por cima do editor vazio (22/12/2026, pedido do Victor: "o botões na descrição quero uma
  * aparência mais de card bem bonito e com efeito, levando as pessoas a clicarem na geração automática", com três
@@ -17,25 +20,37 @@ import { CURVA, DURACAO, emSegundos } from "./movimento";
  * iridescente em vidro).
  *
  * O gerar é o cartão maior e o que chama: escuro nos dois temas (o escopo `dark-mode` só nele, para os tokens do DS
- * darem o escuro também no tema claro), com a borda de metal do Remix girando, o brilho que respira no alto, as brasas
- * do aviso das etapas subindo devagar e o símbolo da Ingresse num orbe de metal. É a mesma língua da IA no Backstage
- * (o Remix e o aprimorar), em monocromático, como a marca do Backstage (BKS-70): as referências usam cor, e aqui o
- * efeito é luz e metal. O escrever é o cartão claro ao lado, quieto. A caixa do editor continua atrás, recuada, e
- * escolher só tira os cartões. Com movimento reduzido, nada gira nem respira.
+ * darem o escuro também no tema claro), com a borda de metal do Remix girando, o brilho no alto, as brasas do aviso
+ * das etapas e o símbolo da Ingresse num orbe de metal. É a mesma língua da IA no Backstage (o Remix e o aprimorar),
+ * em monocromático, como a marca do Backstage (BKS-70): as referências usam cor, e aqui o efeito é luz e metal. O
+ * escrever é o botão quieto ao lado. A caixa do editor continua atrás, recuada, e escolher só tira os cartões.
+ *
+ * Critique do mesmo dia: em repouso, um movimento só, a borda de metal. Eram quatro ao mesmo tempo, sem parar: a borda
+ * (6 s), o anel do orbe girando (4 s), o halo respirando (4,5 s, opacidade 0,14 a 0,28) e as brasas subindo. As
+ * brasas eram a textura do "a IA está escrevendo" (EVT-190) e, paradas no convite, "toque aqui" e "espere" ficavam
+ * iguais: agora formam o desenho uma vez e param nele. O resto só responde ao hover. E saíram a seta no canto, que é a
+ * convenção de "abre fora", o título em Text lg (o degrau do título da seção) e a borda do escrever, a terceira uma
+ * dentro da outra. Com movimento reduzido, nada gira e as brasas aparecem já formadas.
  */
 export function CartoesDaDescricao({
     visivel,
     onGerar,
     onEscrever,
     gerarDesabilitado = false,
+    motivoSemGerar,
 }: {
     visivel: boolean;
     onGerar: () => void;
     onEscrever: () => void;
-    /** Sem nome e local não há o que gerar; a frase do porquê fica embaixo da caixa. */
+    /** Fora de uso desde 22/12/2026: sem nome e local, o toque leva ao campo que falta (`motivoSemGerar` diz o porquê). */
     gerarDesabilitado?: boolean;
+    /**
+     * Por que ainda não dá para gerar. Aparece no cartão, no lugar do texto dele, e é o que o leitor de tela lê junto com
+     * o nome (critique de 22/12/2026). Antes ficava só embaixo da caixa, longe do cartão.
+     */
+    motivoSemGerar?: string;
 }) {
-    const reduzir = useReducedMotion();
+    const id = useId();
     return (
         <AnimatePresence>
             {visivel && (
@@ -53,6 +68,10 @@ export function CartoesDaDescricao({
                         <AriaButton
                             onPress={onGerar}
                             isDisabled={gerarDesabilitado}
+                            // O nome é o título e a descrição é o texto (ou o porquê de ainda não dar): antes o leitor de
+                            // tela lia o cartão inteiro como nome, com uns 130 caracteres.
+                            aria-labelledby={`${id}-gerar`}
+                            aria-describedby={`${id}-gerar-texto`}
                             className={cx(
                                 // A borda de 1 px é o próprio padding, com o metal girando por baixo, como no aprimorar.
                                 "group relative isolate flex h-full w-full cursor-pointer overflow-hidden rounded-xl p-px text-left shadow-lg",
@@ -61,64 +80,71 @@ export function CartoesDaDescricao({
                                 "disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0",
                             )}
                         >
+                            {/* O único movimento em repouso. Era `w-[160%]`: `w-3/2` ainda cobre a diagonal do cartão girando. */}
                             <span
                                 aria-hidden="true"
                                 className={cx(
-                                    "absolute top-1/2 left-1/2 -z-10 aspect-square w-[160%] -translate-x-1/2 -translate-y-1/2",
+                                    "absolute top-1/2 left-1/2 -z-10 aspect-square w-3/2 -translate-x-1/2 -translate-y-1/2",
                                     "animate-spin [animation-duration:6s] motion-reduce:animate-none",
                                     BORDA_METALICA,
                                 )}
                             />
-                            <span className="relative isolate flex w-full flex-col overflow-hidden rounded-[11px] bg-secondary ring-1 ring-fg-white/10 ring-inset">
-                                {/* As brasas sobem pelo cartão inteiro, mais fortes embaixo do orbe. */}
+                            {/* O raio de dentro é o do cartão menos a borda. Era `rounded-[11px]`. */}
+                            <span className="relative isolate flex w-full flex-col overflow-hidden rounded-[calc(var(--radius-xl)-1px)] bg-secondary ring-1 ring-fg-white/10 ring-inset">
+                                {/* As brasas formam o desenho uma vez e param. A cor sai do token do tema do cartão; era
+                                    `cor="var(--color-neutral-100)"`, um primitivo, porque a sonda lia a cor no `body`. */}
                                 <CampoDeBrasas
-                                    cor="var(--color-neutral-100)"
+                                    cor="var(--color-fg-primary)"
+                                    duracao={FORMACAO_DAS_BRASAS_MS}
                                     className="pointer-events-none absolute inset-0 -z-10 size-full opacity-60 [mask-image:radial-gradient(ellipse_at_50%_35%,black,transparent_70%)]"
                                 />
-                                {/* O palco: o orbe no meio, com o halo que respira e um feixe de luz caindo de cima. */}
+                                {/* O palco: o orbe no meio, com o halo e um feixe de luz caindo de cima. */}
                                 <span className="relative flex h-24 items-center justify-center sm:h-36">
+                                    {/* Era `right-[18%] rotate-[28deg]`. */}
                                     <span
                                         aria-hidden="true"
-                                        className="pointer-events-none absolute -top-16 right-[18%] -z-10 h-56 w-12 rotate-[28deg] bg-linear-to-b from-fg-white/60 to-transparent opacity-50 blur-xl transition-opacity duration-300 ease-out group-hover:opacity-80"
+                                        className="pointer-events-none absolute -top-16 right-1/5 -z-10 h-56 w-12 rotate-12 bg-linear-to-b from-fg-white/60 to-transparent opacity-50 blur-xl transition-opacity duration-300 ease-out group-hover:opacity-80"
                                     />
-                                    <motion.span
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute top-1/2 left-1/2 -z-10 size-48 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg-white blur-3xl"
-                                        initial={{ opacity: 0.18 }}
-                                        animate={reduzir ? { opacity: 0.18 } : { opacity: [0.14, 0.28, 0.14], scale: [0.95, 1.1, 0.95] }}
-                                        transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
-                                    />
+                                    {/* O halo parado, mais aceso no hover. Respirava sem parar (`motion.span`, opacidade de 0,14 a
+                                        0,28 e escala de 0,95 a 1,1 em 4,5 s); o segundo halo, só de hover, juntou-se a ele. */}
                                     <span
                                         aria-hidden="true"
-                                        className="pointer-events-none absolute top-1/2 left-1/2 -z-10 size-28 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg-white opacity-0 blur-2xl transition-opacity duration-300 ease-out group-hover:opacity-25 group-disabled:group-hover:opacity-0"
+                                        className="pointer-events-none absolute top-1/2 left-1/2 -z-10 size-48 -translate-x-1/2 -translate-y-1/2 rounded-full bg-fg-white opacity-20 blur-3xl transition-opacity duration-300 ease-out group-hover:opacity-30 group-disabled:group-hover:opacity-20"
                                     />
-                                    {/* O orbe: o símbolo da Ingresse num anel de metal que gira. */}
+                                    {/* O orbe: o símbolo da Ingresse num anel de metal, parado. O anel girava em 4 s. */}
                                     <span className="relative isolate flex size-12 items-center justify-center overflow-hidden rounded-full p-0.5 shadow-lg transition duration-300 ease-out group-hover:scale-105 sm:size-16">
-                                        <span
-                                            aria-hidden="true"
-                                            className={cx("absolute inset-[-50%] -z-10 animate-spin [animation-duration:4s] motion-reduce:animate-none", BORDA_METALICA)}
-                                        />
+                                        <span aria-hidden="true" className={cx("absolute inset-[-50%] -z-10", BORDA_METALICA)} />
                                         <span className="flex size-full items-center justify-center rounded-full bg-primary text-fg-primary">
-                                            <SimboloIngresse className="h-4 w-[22px] sm:h-5 sm:w-[27px]" />
+                                            {/* A largura sai da proporção do desenho. Era `w-[22px] sm:w-[27px]`. */}
+                                            <SimboloIngresse className="h-4 w-auto sm:h-5" />
                                         </span>
                                     </span>
-                                    <span className="absolute top-3 right-3 flex size-8 items-center justify-center rounded-full bg-fg-white/10 text-fg-secondary ring-1 ring-fg-white/15 transition duration-200 ease-out ring-inset group-hover:bg-fg-white/20 group-hover:text-fg-primary">
-                                        <ArrowUpRight aria-hidden="true" className="size-4 transition duration-200 ease-out group-hover:translate-x-px group-hover:-translate-y-px" />
-                                    </span>
+                                    {/* A seta no canto saiu (critique de 22/12/2026): é a convenção de "abre fora", e o
+                                        cartão gera ali mesmo. Era um `ArrowUpRight` num círculo, no canto de cima à direita. */}
                                 </span>
+                                {/* Text sm Semibold no título (critique de 22/12/2026): o cartão já é a hierarquia, e o
+                                    Text lg empatava com o título da seção. Era `text-lg font-semibold`. */}
                                 <span className="flex flex-col gap-1 px-4 pb-4 sm:px-5 sm:pb-5">
-                                    <span className="text-lg font-semibold text-primary">Gerar com a IA</span>
-                                    <span className="text-sm text-tertiary">
-                                        Com o que você preencheu, no formato que as IAs recomendam e com as dúvidas de quem compra respondidas.
+                                    <span id={`${id}-gerar`} className="text-sm font-semibold text-primary">
+                                        Gerar com a IA
+                                    </span>
+                                    {/* Mais curto e sem a promessa que a tela não prova. Era "Com o que você preencheu, no
+                                        formato que as IAs recomendam e com as dúvidas de quem compra respondidas." */}
+                                    <span id={`${id}-gerar-texto`} className="text-sm text-tertiary">
+                                        {motivoSemGerar ?? "Com o que você preencheu e as dúvidas de quem compra já respondidas."}
                                     </span>
                                 </span>
                             </span>
                         </AriaButton>
                     </div>
+                    {/* Um botão quieto, sem borda: o fundo é o da caixa, e o hover acende. Era um cartão com
+                        `ring-1 ring-secondary shadow-xs`, a terceira borda uma dentro da outra (a da seção e a do editor). */}
                     <AriaButton
                         onPress={onEscrever}
+                        aria-labelledby={`${id}-escrever`}
+                        aria-describedby={`${id}-escrever-texto`}
                         className={cx(
-                            "group flex h-full min-w-0 cursor-pointer items-center gap-3 rounded-xl bg-primary p-4 text-left shadow-xs ring-1 ring-secondary ring-inset",
+                            "group flex h-full min-w-0 cursor-pointer items-center gap-3 rounded-xl bg-primary p-4 text-left",
                             // No computador, o ícone em cima e o texto embaixo, na mesma linha do texto do gerar.
                             "sm:flex-col sm:items-start sm:justify-between sm:gap-4 sm:p-5",
                             "transition duration-100 ease-linear hover:bg-primary_hover",
@@ -127,9 +153,14 @@ export function CartoesDaDescricao({
                     >
                         <FeaturedIcon icon={Edit05} color="gray" theme="modern" size="lg" />
                         <span className="flex min-w-0 flex-col gap-1">
-                            <span className="text-md font-semibold text-primary sm:text-lg">Escrever eu mesmo</span>
+                            {/* Text sm Semibold, como o gerar. Era `text-md sm:text-lg`. */}
+                            <span id={`${id}-escrever`} className="text-sm font-semibold text-primary">
+                                Escrever eu mesmo
+                            </span>
                             {/* No celular, só o título: os dois cartões têm de caber na caixa. */}
-                            <span className="hidden text-sm text-tertiary sm:block">Do seu jeito, do zero. Depois, se quiser, a IA aprimora.</span>
+                            <span id={`${id}-escrever-texto`} className="hidden text-sm text-tertiary sm:block">
+                                Do seu jeito, do zero. Depois, se quiser, a IA aprimora.
+                            </span>
                         </span>
                     </AriaButton>
                 </motion.div>
