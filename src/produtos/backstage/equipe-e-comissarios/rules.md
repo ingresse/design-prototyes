@@ -145,7 +145,7 @@ Recorte do primeiro teste de Comissários (estudo "materiais de divulgação", c
 - **MAT-04** Recebem todos os comissários ou os grupos marcados. Um grupo nunca vê o que é só de outro. _(idem)_
 - **MAT-05** Sai na hora ou em data e hora futuras. Programado, a rede não vê. _(idem)_
 - **MAT-06** Vigente, programado ou substituído. "Publicar versão nova" tira a antiga quando a nova entra; dá para marcar como substituído e voltar a valer. _(pages/materiais.tsx)_
-- **MAT-07** A plataforma não dispara aviso: "Avisar a rede" deixa a mensagem pronta para a produtora copiar ou abrir no WhatsApp. _(idem)_
+- **MAT-07** A plataforma não dispara aviso: "Avisar a rede" deixa a mensagem pronta para a produtora copiar ou abrir no WhatsApp. _(idem)_ A validação de 22/12 pede envio por WhatsApp pela plataforma: ver Em aberto em `../comissarios/rules.md`.
 - **MAT-08** Apagar pede confirmação e tira o material de todo mundo. _(idem)_
 - **MAT-09** Evento com comissário e sem material gravado mostra três exemplos fictícios (um vigente, um substituído, um programado). _(@/plataforma/materiais-de-divulgacao)_
 
@@ -190,6 +190,7 @@ Registrado na revisão de 22/11/2026 (decisões humanas ou fora desta pasta):
 - **"Todos os ingressos" com cota por item:** o que vale para o ingresso criado depois (sem cota e bloqueado, sem limite, herda a do setor?). Hoje grava uma chave por ingresso (`cota.porItem`): o modelo do canal (`@/plataforma/equipe`) não tem cota por setor, e esta pasta não edita a plataforma. Também na plataforma: `limiteDoCanal` soma só `itens`, que fica vazio com "Todos os ingressos", então devolve 0 nesse caso (o cartão calcula a soma por conta própria, ECO-103; quem mais ler o limite, como o Freepass, vê 0).
 - **Catálogo de permissões** (`../membros/data/permissoes-catalogo.ts`, outra área): diz "Operadores", "Emissores dos grupos" e "Ativar/Validar emissores", e não cobre o canal Comissário, as condições, os códigos dos vendedores nem o repasse. Falta trocar para "Pessoas" e incluir essas ações.
 - **Peças à mão que ficaram:** o dropdown de grupos de Membros (`components/seletor-operadores.tsx`) segue com `AriaPopover`/`AriaListBox`: o MultiSelect do DS tem textos fixos em inglês ("Search", "Clear search", "Reset", "Select all") e o DS não se edita aqui. A barra de rolagem dele passou para tokens (`bg-border-primary`).
+- **Repasse (22/12):** passou a ter só o valor total, pela Ingresse ou por fora (BAS-46). As regras ECO-96 e ECO-89 ainda citam a observação na lista, que os novos registros não têm.
 
 ## Fontes
 

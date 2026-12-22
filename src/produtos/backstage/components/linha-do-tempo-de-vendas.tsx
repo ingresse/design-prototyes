@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from "react";
 import { Edit03, Plus, Trash01 } from "@untitledui/icons";
-import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
@@ -51,7 +51,7 @@ const formatar = (c: Criterio, v: number) => (c === "receita" || c === "comissao
 
 const PERIODOS = [
     { id: "7", label: "Últimos 7 dias" },
-    { id: "14", label: "Últimos 14 dias" },
+    { id: "15", label: "Últimos 15 dias" },
     { id: "30", label: "Últimos 30 dias" },
     { id: "tudo", label: "Todo o período" },
     { id: "datas", label: "Escolher datas" },
@@ -88,7 +88,9 @@ export function LinhaDoTempoDeVendas({
     publicacoes?: Publicacao[];
 }) {
     const [criterio, setCriterio] = useState<Criterio>("receita");
-    const [periodo, setPeriodo] = useState("30");
+    // No celular, menos dias por padrão: 30 barras ou linhas não se leem em tela estreita (BAS-50).
+    const [periodo, setPeriodo] = useState(() => (window.matchMedia("(max-width: 767px)").matches ? "7" : "30"));
+    const [formato, setFormato] = useState<"barras" | "linhas">("barras");
     const [de, setDe] = useState(() => somarDias(diaDe(new Date()), -29));
     const [ate, setAte] = useState(() => diaDe(new Date()));
     const [escolha, setEscolha] = useState<string[] | null>(null);
@@ -179,6 +181,11 @@ export function LinhaDoTempoDeVendas({
                         <Input size="sm" type="date" aria-label="Até" value={ate} onChange={(v) => v && v >= de && setAte(v)} />
                     </div>
                 )}
+                <div className="sm:w-36">
+                    <Select size="sm" aria-label="Formato do gráfico" selectedKey={formato} onSelectionChange={(k) => k && setFormato(String(k) as "barras" | "linhas")} items={[{ id: "barras", label: "Barras" }, { id: "linhas", label: "Linhas" }]}>
+                        {(i) => <Select.Item id={i.id}>{i.label}</Select.Item>}
+                    </Select>
+                </div>
                 <div className="sm:w-44">
                     <Select
                         size="sm"
@@ -201,7 +208,7 @@ export function LinhaDoTempoDeVendas({
             ) : (
                 <div className="h-72 w-full" aria-hidden="true">
                     <ResponsiveContainer width="100%" height="100%">
-                        <BarChart
+                        <ComposedChart
                             data={dados}
                             margin={{ top: 20, right: 4, bottom: 0, left: 0 }}
                             onClick={(e) => {
@@ -254,9 +261,13 @@ export function LinhaDoTempoDeVendas({
                                     );
                                 }}
                             />
-                            {[...marcados, ...(temDemais ? ["demais"] : [])].map((id) => (
-                                <Bar key={id} dataKey={id} stackId="v" fill={id === "demais" ? "var(--s0)" : CORES[atribuidas[id]]} stroke="var(--color-bg-primary)" strokeWidth={1} maxBarSize={28} isAnimationActive={false} />
-                            ))}
+                            {[...marcados, ...(temDemais ? ["demais"] : [])].map((id) =>
+                                formato === "barras" ? (
+                                    <Bar key={id} dataKey={id} stackId="v" fill={id === "demais" ? "var(--s0)" : CORES[atribuidas[id]]} stroke="var(--color-bg-primary)" strokeWidth={1} maxBarSize={28} isAnimationActive={false} />
+                                ) : (
+                                    <Line key={id} dataKey={id} type="linear" stroke={id === "demais" ? "var(--s0)" : CORES[atribuidas[id]]} strokeWidth={2} dot={dados.length <= 15} isAnimationActive={false} />
+                                ),
+                            )}
                             {naTela.map((a, i) => (
                                 <ReferenceLine
                                     key={a.id}
@@ -276,7 +287,7 @@ export function LinhaDoTempoDeVendas({
                                     }}
                                 />
                             ))}
-                        </BarChart>
+                        </ComposedChart>
                     </ResponsiveContainer>
                 </div>
             )}

@@ -6,6 +6,9 @@ import { TabList, Tabs } from "@/components/application/tabs/tabs";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { Select } from "@/components/base/select/select";
+import { Toggle } from "@/components/base/toggle/toggle";
+import { lerDoc, salvar, useColecao } from "@/plataforma";
+import { VisaoPorEvento } from "../components/visao-por-evento";
 import { BackstageLayout } from "../../components/Backstage";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
 import { RodapeDePaginacao, usePaginacao } from "../../components/rodape-de-paginacao";
@@ -29,9 +32,11 @@ const ORDENS = [
 export function BaseDeComissarios() {
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
-    const aba = params.get("aba") === "inscricoes" ? "inscricoes" : "base";
-    const { carregando, organizacao, orgId, base, lista } = useBaseComHistorico();
+    const pedida = params.get("aba");
+    const aba = pedida === "inscricoes" || pedida === "eventos" ? pedida : "base";
+    const { carregando, organizacao, orgId, base, lista, estado } = useBaseComHistorico();
     const [busca, setBusca] = useState("");
+    const organizacoes = useColecao("organizacoes");
     const [tipo, setTipo] = useState("todos");
     const [cidade, setCidade] = useState("todas");
     const [ordem, setOrdem] = useState<Ordem>("vendas");
@@ -89,12 +94,13 @@ export function BaseDeComissarios() {
                     }
                 />
 
-                <Tabs selectedKey={aba} onSelectionChange={(k) => setParams(k === "inscricoes" ? { aba: "inscricoes" } : {}, { replace: true })}>
+                <Tabs selectedKey={aba} onSelectionChange={(k) => setParams(k === "base" ? {} : { aba: String(k) }, { replace: true })}>
                     <TabList
                         type="underline"
                         size="sm"
                         aria-label="Base de comissários"
                         items={[
+                            { id: "eventos", label: "Por evento" },
                             { id: "base", label: "Base", badge: aprovados.length || undefined },
                             { id: "inscricoes", label: "Inscrições", badge: pendentes.length || undefined },
                         ]}
@@ -103,6 +109,8 @@ export function BaseDeComissarios() {
 
                 {carregando ? (
                     <CarregandoTabela linhas={5} rotulo="Carregando comissários" />
+                ) : aba === "eventos" ? (
+                    <VisaoPorEvento eventos={organizacao?.eventos ?? []} estado={estado} />
                 ) : aba === "inscricoes" ? (
                     pendentes.length === 0 ? (
                         <VazioDaTabela
@@ -156,6 +164,16 @@ export function BaseDeComissarios() {
                     />
                 ) : (
                     <div className="flex flex-col gap-4">
+                        <Toggle
+                            label="Exigir nota fiscal dos comissários"
+                            hint="Vale para todos. Cada um informa o CPF ou CNPJ antes de vender."
+                            isSelected={!!organizacoes.find((o) => o.id === orgId)?.comissariosExigemNota}
+                            onChange={(v) => {
+                                const doc = lerDoc("organizacoes", orgId);
+                                if (doc) void salvar("organizacoes", { ...doc, comissariosExigemNota: v });
+                                toast.success(v ? "Nota fiscal exigida de todos os comissários." : "Nota fiscal dispensada.");
+                            }}
+                        />
                         <BarraDaLista busca={{ valor: busca, onChange: setBusca, placeholder: "Nome ou e-mail", rotulo: "Buscar comissário" }}>
                             {seletor("Categoria", tipo, setTipo, [{ id: "todos", label: "Todas as categorias" }, ...OPCOES_DE_CATEGORIA])}
                             {seletor("Cidade", cidade, setCidade, [{ id: "todas", label: "Todas as cidades" }, ...cidades.map((c) => ({ id: c, label: c }))])}

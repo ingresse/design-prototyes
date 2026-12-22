@@ -402,6 +402,8 @@ export interface Organizacao {
     repasses?: Repasse[];
     /** Quem acessa o Backstage da organização (Membros, MEM). Ausente: os de exemplo. */
     membros?: MembroDaOrganizacao[];
+    /** Todo comissário precisa informar o documento da nota antes de vender (BAS-64). */
+    comissariosExigemNota?: boolean;
     /** Base de comissários (BAS). Ausente: a de exemplo. */
     baseDeComissarios?: ComissarioDaBase[];
     /** Grupos de membros: em quais eventos cada um entra (MEM). Ausente: os de exemplo. */
@@ -759,6 +761,8 @@ export interface EquipeDoEvento {
 }
 
 export interface Evento {
+    /** Fora da vitrine para novos comissários (BAS-66). Ausente: aparece. */
+    fechadoANovosComissarios?: boolean;
     id: string;
     /** Usado no link de compra: /e/<slug>. */
     slug: string;
@@ -933,8 +937,8 @@ export interface Pedido {
     bilheteria?: DadosDaBilheteria;
     /** Venda pelo código de um comissário (ECO): o grupo da equipe, o código usado e a pessoa que vendeu. */
     comissario?: { grupoId: string; comissarioId: string; codigo: string; vendedor?: string };
-    /** Cortesia ganha por meta de vendas (BAS-57): quem ganhou e quantas vezes ela ainda pode passar adiante. */
-    cortesiaDeMeta?: { grupoId: string; vendedor: string; transferenciasRestantes: number };
+    /** Cortesia ganha por meta de vendas (BAS-57): quem ganhou e quantas vezes ela já passou adiante. */
+    cortesiaDeMeta?: { grupoId: string; vendedor: string; transferenciasFeitas?: number };
     /** Passkeys (CHA) que liberaram itens deste pedido. `contadas`: o uso já somou em `Evento.passkeys` (um por pedido pago). */
     passkeys?: { codigos: string[]; contadas?: boolean };
     /** Alterações feitas depois da compra pelo Backstage (Pedidos, PED): troca de item, formulário, transferência. */

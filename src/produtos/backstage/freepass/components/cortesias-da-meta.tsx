@@ -5,7 +5,7 @@ import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { resgatarCortesiaDeMeta, useColecao } from "@/plataforma";
-import { cortesiasGanhas, somaPorRecorte, textoDoUsoDaCortesia, transferenciasDaCortesia } from "@/plataforma/base-de-comissarios";
+import { cortesiasGanhas, REGRA_DE_TRANSFERENCIA, somaPorRecorte } from "@/plataforma/base-de-comissarios";
 import { diasDosIngressos, ingressosDoEvento } from "@/plataforma/comissarios";
 import { CascaDoModalDeMembros } from "../../components/CriarMembroModal";
 import type { Participacao } from "../data/minhas-vendas";
@@ -37,7 +37,6 @@ export function CortesiasDaMeta({ p }: { p: Participacao }) {
     if (!ganhas && !resgatadas.length) return null;
 
     const disponiveis = Math.max(0, ganhas - resgatadas.length);
-    const vezes = transferenciasDaCortesia(metas);
     const catalogo = ingressosDoEvento(p.evento);
     const ingresso = catalogo.find((i) => i.id === metas.cortesia?.ingressoId) ?? catalogo[0];
     const emailValido = /^\S+@\S+\.\S+$/.test(para.email.trim());
@@ -50,7 +49,6 @@ export function CortesiasDaMeta({ p }: { p: Participacao }) {
             ingressoId: ingresso?.id,
             grupoId: p.grupo.id,
             vendedor: USUARIO.email,
-            transferencias: vezes,
             para: destino,
         });
         setOcupado(false);
@@ -73,7 +71,7 @@ export function CortesiasDaMeta({ p }: { p: Participacao }) {
                 <h2 className="text-lg font-semibold text-primary">Suas cortesias</h2>
                 <p className="text-sm text-tertiary">
                     Ganhas por meta de vendas. {ingresso && `Ingresso ${ingresso.nome}, ${ingresso.setor}; `}
-                    {textoDoUsoDaCortesia(vezes)}. Não pode ser vendida.
+                    não pode ser vendida. Para {REGRA_DE_TRANSFERENCIA}.
                 </p>
             </div>
 
@@ -84,7 +82,6 @@ export function CortesiasDaMeta({ p }: { p: Participacao }) {
                         <Button size="md" isDisabled={ocupado} onClick={() => void resgatar({ nome: p.nome, email: USUARIO.email }, "Cortesia resgatada no seu nome.")}>
                             Resgatar para mim
                         </Button>
-                        {vezes > 0 && (
                             <Button
                                 size="md"
                                 color="secondary"
@@ -97,7 +94,6 @@ export function CortesiasDaMeta({ p }: { p: Participacao }) {
                             >
                                 Enviar para alguém
                             </Button>
-                        )}
                     </div>
                 </div>
             )}
@@ -152,7 +148,7 @@ export function CortesiasDaMeta({ p }: { p: Participacao }) {
                 >
                     <div className="flex flex-col gap-4">
                         <p className="text-sm text-tertiary">
-                            O ingresso sai no nome de quem você indicar. {vezes > 1 ? `A pessoa ainda pode passar adiante ${plural(vezes - 1, "vez", "vezes")}.` : "A pessoa não pode passar adiante."}
+                            O ingresso sai no nome de quem você indicar. Se a pessoa passar de novo, essa transferência é cobrada, como manda a regra do evento.
                         </p>
                         <Input label="Nome" isRequired value={para.nome} onChange={(nome) => setPara({ ...para, nome })} isInvalid={tentou && !para.nome.trim()} hint={tentou && !para.nome.trim() ? "Informe o nome." : undefined} />
                         <Input

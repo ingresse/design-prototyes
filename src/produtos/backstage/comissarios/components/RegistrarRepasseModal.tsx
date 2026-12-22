@@ -1,23 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Paperclip } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { Button } from "@/components/base/buttons/button";
 import { Select } from "@/components/base/select/select";
-import { TextArea } from "@/components/base/textarea/textarea";
-import { CampoPreco } from "../../itens/components/comuns";
-import { Input } from "@/components/base/input/input";
-import { grupoDoComissario, useBaseDeComissarios } from "@/plataforma/base-de-comissarios";
-import { registrarRepasse, useEstadoComissarios } from "../data/comissarios";
+import { RadioButton, RadioGroup } from "@/components/base/radio-buttons/radio-buttons";
+import { registrarRepasse } from "../data/comissarios";
 import { moeda } from "./comuns";
 
 /* ------------------------------------------------------------------ */
-/*  Registrar repasse (COM-40 a COM-44)                                */
-/*                                                                     */
-/*  A organização paga a comissão por fora (Pix, transferência) e      */
-/*  registra aqui para o saldo do comissário bater. O repasse é de um  */
-/*  evento: o saldo é por comissário e por evento, para o mesmo        */
-/*  dinheiro não ser pedido duas vezes.                                */
+/*  Repasse da comissão (COM-40 a COM-45): o produtor aprova o         */
+/*  pagamento pela plataforma ou só marca que já pagou por fora. O     */
+/*  valor é o saldo inteiro do evento, sem dividir, sem data e sem     */
+/*  anexo: a Ingresse não vira a ferramenta financeira do produtor.    */
 /* ------------------------------------------------------------------ */
 
 export interface SaldoPorEvento {
@@ -43,41 +37,24 @@ export function RegistrarRepasseModal({
 }) {
     const comSaldo = useMemo(() => saldos.filter((s) => s.aRepassar > 0), [saldos]);
     const [eventoId, setEventoId] = useState<string | null>(null);
-    const [valor, setValor] = useState(0);
-    const [obs, setObs] = useState("");
-    const [nota, setNota] = useState("");
-    const [comprovante, setComprovante] = useState("");
-    // O comissário do repasse é o grupo; a exigência de nota fiscal vem do cadastro dele na base (BAS-46).
-    const grupo = useEstadoComissarios().grupos.find((g) => g.id === comissarioId);
-    const base = useBaseDeComissarios(grupo?.organizacaoId ?? "");
-    const exigeNota = !!grupo && !!base.find((c) => grupoDoComissario(grupo, c))?.emiteNotaFiscal;
-    const [tentou, setTentou] = useState(false);
+    const [via, setVia] = useState<"plataforma" | "fora">("plataforma");
     const [salvando, setSalvando] = useState(false);
 
     useEffect(() => {
         if (!aberto) return;
         const inicial = comSaldo.find((s) => s.eventoId === eventoInicial) ?? comSaldo[0];
         setEventoId(inicial?.eventoId ?? null);
-        setValor(inicial?.aRepassar ?? 0);
-        setObs("");
-        setNota("");
-        setComprovante("");
-        setTentou(false);
+        setVia("plataforma");
     }, [aberto]);
 
     const saldo = comSaldo.find((s) => s.eventoId === eventoId);
-    const erroValor = !(valor > 0) ? "Informe um valor maior que zero." : saldo && valor > saldo.aRepassar + 0.001 ? `O saldo deste evento é ${moeda(saldo.aRepassar)}.` : undefined;
-
     const confirmar = () => {
-        if (!saldo || erroValor || (exigeNota && !nota.trim())) {
-            setTentou(true);
-            return;
-        }
+        if (!saldo) return;
         setSalvando(true);
         window.setTimeout(() => {
-            registrarRepasse({ comissarioId, eventoId: saldo.eventoId, valor, data: new Date().toISOString(), observacao: obs.trim() || undefined, notaFiscal: nota.trim() || undefined, comprovante: comprovante || undefined });
+            registrarRepasse({ comissarioId, eventoId: saldo.eventoId, valor: saldo.aRepassar, data: new Date().toISOString(), via });
             setSalvando(false);
-            toast.success(`Repasse de ${moeda(valor)} registrado para ${comissarioNome}.`);
+            toast.success(via === "plataforma" ? `Pagamento de ${moeda(saldo.aRepassar)} aprovado. O valor fica reservado do seu saldo.` : `${moeda(saldo.aRepassar)} marcado como pago por fora a ${comissarioNome}.`);
             onFechar();
         }, 500);
     };
@@ -88,23 +65,17 @@ export function RegistrarRepasseModal({
                 <Dialog>
                     <div className="flex w-full flex-col gap-5 rounded-2xl bg-primary p-6 shadow-xl ring-1 ring-border-secondary">
                         <div className="flex flex-col gap-1">
-                            <h2 className="text-lg font-semibold text-primary">Registrar repasse</h2>
-                            <p className="text-sm text-tertiary">
-                                Registre o que já foi pago a {comissarioNome}. O pagamento é feito por fora da Ingresse, por Pix ou transferência.
-                            </p>
+                            <h2 className="text-lg font-semibold text-primary">Pagar comissão</h2>
+                            <p className="text-sm text-tertiary">Comissão de {comissarioNome}, pelo valor total do evento.</p>
                         </div>
                         {comSaldo.length === 0 ? (
-                            <p className="text-sm text-tertiary">Não há comissão a repassar agora.</p>
+                            <p className="text-sm text-tertiary">Não há comissão a pagar agora.</p>
                         ) : (
                             <div className="flex flex-col gap-4">
                                 <Select
                                     label="Evento"
                                     selectedKey={eventoId}
-                                    onSelectionChange={(k) => {
-                                        const s = comSaldo.find((x) => x.eventoId === String(k));
-                                        setEventoId(String(k));
-                                        if (s) setValor(s.aRepassar);
-                                    }}
+                                    onSelectionChange={(k) => setEventoId(String(k))}
                                     items={comSaldo.map((s) => ({ id: s.eventoId, label: s.nome, supportingText: `${moeda(s.aRepassar)} a repassar` }))}
                                 >
                                     {(item) => (
@@ -113,23 +84,14 @@ export function RegistrarRepasseModal({
                                         </Select.Item>
                                     )}
                                 </Select>
-                                <CampoPreco
-                                    label="Valor pago"
-                                    isRequired
-                                    valor={valor}
-                                    onChange={setValor}
-                                    isInvalid={tentou && !!erroValor}
-                                    hint={tentou && erroValor ? erroValor : saldo ? `Saldo do evento: ${moeda(saldo.aRepassar)}` : undefined}
-                                />
-                                {exigeNota && (
-                                    <Input label="Número da nota fiscal" isRequired value={nota} onChange={setNota} isInvalid={tentou && !nota.trim()} hint={tentou && !nota.trim() ? "Informe o número da nota para registrar o repasse." : "Você exige nota fiscal deste comissário."} />
-                                )}
-                                <label className="flex cursor-pointer items-center gap-2 self-start rounded-lg px-3 py-2 text-sm font-semibold break-all text-secondary ring-1 ring-primary ring-inset focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring hover:bg-primary_hover">
-                                    <Paperclip className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
-                                    {comprovante || "Anexar comprovante (opcional)"}
-                                    <input type="file" accept="image/*,.pdf" className="sr-only" onChange={(e) => setComprovante(e.target.files?.[0]?.name ?? "")} />
-                                </label>
-                                <TextArea label="Observação" placeholder="Ex.: Pix enviado em 10/11" value={obs} onChange={setObs} rows={2} />
+                                <div className="rounded-xl bg-secondary p-4">
+                                    <p className="text-sm text-tertiary">Valor total</p>
+                                    <p className="text-display-xs font-semibold text-primary tabular-nums">{moeda(saldo?.aRepassar ?? 0)}</p>
+                                </div>
+                                <RadioGroup aria-label="Como pagar" value={via} onChange={(v) => setVia(v as "plataforma" | "fora")} className="gap-3">
+                                    <RadioButton value="plataforma" label="Pagar pela Ingresse" hint="Você aprova e o valor fica reservado do seu saldo." />
+                                    <RadioButton value="fora" label="Já paguei por fora" hint="Só marca como pago, para o saldo bater." />
+                                </RadioGroup>
                             </div>
                         )}
                         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -138,7 +100,7 @@ export function RegistrarRepasseModal({
                             </Button>
                             {comSaldo.length > 0 && (
                                 <Button color="primary" size="md" onClick={confirmar} isLoading={salvando} showTextWhileLoading>
-                                    Registrar repasse
+                                    {via === "plataforma" ? "Aprovar pagamento" : "Marcar como pago"}
                                 </Button>
                             )}
                         </div>

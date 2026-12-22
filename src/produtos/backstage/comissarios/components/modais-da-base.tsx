@@ -2,17 +2,19 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Download01, UploadCloud02 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
+import { useColecao } from "@/plataforma";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
 import { Tag, TagGroup, TagList } from "@/components/base/tags/tags";
-import { RadioButton, RadioGroup } from "@/components/base/radio-buttons/radio-buttons";
 import { MultiSelect } from "@/components/base/select/multi-select";
 import { TextArea } from "@/components/base/textarea/textarea";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { CascaDoModalDeMembros } from "../../components/CriarMembroModal";
+import { EditorDeCondicoes, validarCondicoes } from "./condicoes";
+import type { Condicoes } from "../data/comissarios";
 import { EscolhaDeInteresses, type OpcaoDeInteresse } from "./interesses";
-import { mudarBase, mudarComissario, novoComissario, nomesDosGeneros, OPCOES_DE_CATEGORIA, OPCOES_DE_GENERO, temGenero, type ComissarioDaBase, type Interesse, type TipoDeComissario } from "../data/base";
+import { mudarBase, mudarComissario, novoComissario, nomesDosGeneros, OPCOES_DE_CATEGORIA, OPCOES_DE_GENERO, temGenero, type ComissarioDaBase, type Interesse, type TipoDeComissario, type FormaDePagamento, ROTULO_PAGAMENTO } from "../data/base";
 
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -23,16 +25,9 @@ interface Casca {
     base: ComissarioDaBase[];
 }
 
-export function CamposDeTipoENota({ tipo, onTipo, nota, onNota }: { tipo: TipoDeComissario; onTipo: (t: TipoDeComissario) => void; nota: boolean; onNota: (v: boolean) => void }) {
-    return (
-        <>
-            <RadioGroup aria-label="Tipo de comissário" value={tipo} onChange={(v) => onTipo(v as TipoDeComissario)} className="gap-3">
-                <RadioButton value="organizacao" label="Organização" hint="Tem equipe: o admin convida membros e aprova quem pede para entrar." />
-                <RadioButton value="individual" label="Individual" hint="Vende sozinho: não convida nem recebe membros." />
-            </RadioGroup>
-            <Toggle className="w-full" label="Exigir nota fiscal" hint="O repasse só é registrado com o número da nota." isSelected={nota} onChange={onNota} />
-        </>
-    );
+/** O comissário é uma pessoa (BAS-10). Ter equipe é uma opção de quem convida membros. */
+export function CampoDeEquipe({ tipo, onTipo }: { tipo: TipoDeComissario; onTipo: (t: TipoDeComissario) => void }) {
+    return <Toggle className="w-full" label="Pode ter equipe" hint="A pessoa convida quem vende junto e aprova quem pede para entrar." isSelected={tipo === "organizacao"} onChange={(v) => onTipo(v ? "organizacao" : "individual")} />;
 }
 
 interface EscolhaDeCategoriasProps {
@@ -90,50 +85,45 @@ export function EscolhaDeCategorias({ categorias, generos, onCategorias, onGener
     );
 }
 
-const VAZIO = { nome: "", responsavel: "", email: "", telefone: "", cidade: "", anotacao: "", categorias: [] as string[], generos: [] as string[], tipo: "organizacao" as TipoDeComissario, nota: false };
+const VAZIO = { email: "", apelido: "", telefone: "" };
 
+/** Cadastro por e-mail primeiro, como na transferência de ingresso (BAS-02): nunca bloqueia. */
 export function ModalAdicionarComissario({ aberto, onFechar, orgId, base }: Casca) {
     const [d, setD] = useState(VAZIO);
     const [tentou, setTentou] = useState(false);
-    const campo = (k: keyof typeof VAZIO) => (v: unknown) => setD((x) => ({ ...x, [k]: v }));
+    const usuarios = useColecao("usuarios");
+    const campo = (k: keyof typeof VAZIO) => (v: string) => setD((x) => ({ ...x, [k]: v }));
     const email = d.email.trim().toLowerCase();
-    const repetido = base.some((c) => c.responsavel.email.toLowerCase() === email);
-    const erros = {
-        nome: d.tipo === "organizacao" && !d.nome.trim() ? "Dê um nome à organização." : undefined,
-        responsavel: !d.responsavel.trim() ? "Informe o nome." : undefined,
-        email: repetido ? "Este e-mail já está na base." : !EMAIL.test(email) ? "Informe um e-mail válido." : undefined,
-    };
+    const valido = EMAIL.test(email);
+    const repetido = base.find((c) => c.responsavel.email.toLowerCase() === email && c.status !== "reprovado");
+    const conta = valido ? usuarios.find((u) => u.email.toLowerCase() === email) : undefined;
+    const erroEmail = repetido ? `${repetido.nome} já está na sua base.` : !valido ? "Informe um e-mail válido." : undefined;
     const fechar = () => {
         setD(VAZIO);
         setTentou(false);
         onFechar();
     };
     const salvar = () => {
-        if (Object.values(erros).some(Boolean)) return setTentou(true);
+        if (erroEmail) return setTentou(true);
+        const nome = d.apelido.trim() || conta?.nome || email.split("@")[0];
         const novo = novoComissario(orgId, {
-            nome: d.tipo === "individual" ? d.responsavel.trim() : d.nome.trim(),
-            tipo: d.tipo,
-            responsavel: { nome: d.responsavel.trim(), email, telefone: d.telefone.trim() || undefined },
-            cidade: d.cidade.trim() || undefined,
-            categorias: d.categorias,
-            generos: temGenero(d.categorias) ? d.generos : [],
-            anotacao: d.anotacao.trim() || undefined,
-            emiteNotaFiscal: d.nota,
+            nome,
+            tipo: "individual",
+            responsavel: { nome: conta?.nome ?? nome, email, telefone: d.telefone.trim() || undefined },
             criadoEm: new Date().toISOString(),
         });
-        mudarBase(orgId, base, (l) => [novo, ...l]);
-        toast.success(`${novo.nome} entrou na base.`);
+        mudarBase(orgId, base, (l) => [novo, ...l.filter((c) => c.id !== novo.id)]);
+        toast.success(conta ? `${nome} entrou na base.` : `${nome} entrou na base. Enviamos o convite para criar a conta.`);
         fechar();
     };
-    const erro = (k: keyof typeof erros) => ({ isInvalid: tentou && !!erros[k], hint: tentou ? erros[k] : undefined });
 
     return (
         <CascaDoModalDeMembros
             isOpen={aberto}
             titulo="Adicionar comissário"
-            alterado={!!(d.nome || d.responsavel || d.email)}
+            alterado={!!(d.email || d.apelido || d.telefone)}
             onFechar={fechar}
-            largura="sm:max-w-[640px]"
+            largura="sm:max-w-[520px]"
             rodape={(pedirParaFechar) => (
                 <>
                     <Button size="lg" color="secondary" onClick={pedirParaFechar}>
@@ -145,16 +135,14 @@ export function ModalAdicionarComissario({ aberto, onFechar, orgId, base }: Casc
                 </>
             )}
         >
-            <CamposDeTipoENota tipo={d.tipo} onTipo={campo("tipo")} nota={d.nota} onNota={campo("nota")} />
-            {d.tipo === "organizacao" && <Input label="Nome da organização" isRequired placeholder="Ex.: Atlética de Engenharia" value={d.nome} onChange={campo("nome")} {...erro("nome")} />}
-            <div className="grid gap-4 sm:grid-cols-2">
-                <Input label={d.tipo === "organizacao" ? "Nome do admin" : "Nome"} isRequired value={d.responsavel} onChange={campo("responsavel")} {...erro("responsavel")} />
-                <Input label="E-mail" type="email" isRequired value={d.email} onChange={campo("email")} isInvalid={(tentou && !!erros.email) || repetido} hint={tentou || repetido ? erros.email : undefined} />
-                <Input label="Telefone" type="tel" value={d.telefone} onChange={campo("telefone")} />
-                <Input label="Cidade" value={d.cidade} onChange={campo("cidade")} />
-            </div>
-            <EscolhaDeCategorias categorias={d.categorias} generos={d.generos} onCategorias={campo("categorias")} onGeneros={campo("generos")} />
-            <TextArea label="Anotação" hint="Só a sua organização vê." rows={2} value={d.anotacao} onChange={campo("anotacao")} />
+            <Input label="E-mail" type="email" inputMode="email" isRequired value={d.email} onChange={campo("email")} isInvalid={(tentou && !!erroEmail) || !!repetido} hint={tentou || repetido ? erroEmail : "Como na transferência de ingresso: comece pelo e-mail."} />
+            {valido && !repetido && (
+                <p role="status" className="rounded-xl bg-secondary p-4 text-sm text-secondary">
+                    {conta ? `${conta.nome} já tem conta na Ingresse. Os dados do cadastro são aproveitados.` : "Vamos enviar um convite para este e-mail. A pessoa completa o próprio cadastro."}
+                </p>
+            )}
+            <Input label="Nome de apresentação (opcional)" hint="Como a pessoa é conhecida. Ex.: Duda da Atlética." value={d.apelido} onChange={campo("apelido")} />
+            <Input label="WhatsApp (opcional)" type="tel" hint="Se não souber, a pessoa informa ao aceitar." value={d.telefone} onChange={campo("telefone")} />
         </CascaDoModalDeMembros>
     );
 }
@@ -163,24 +151,24 @@ interface LinhaImportada {
     linha: number;
     nome: string;
     email: string;
-    cidade: string;
+    telefone: string;
     erro?: string;
 }
 
-const MODELO = "nome;email;cidade\nAtlética Modelo;admin@exemplo.com;Campinas\n";
+const MODELO = "email;nome;whatsapp\nadmin@exemplo.com;Duda Modelo;(11) 90000-0000\n";
 
 function lerPlanilha(texto: string, base: ComissarioDaBase[]): LinhaImportada[] {
     const vistos = new Set(base.map((c) => c.responsavel.email.toLowerCase()));
     return texto
         .split(/\r?\n/)
         .map((l, i) => ({ l: l.trim(), linha: i + 1 }))
-        .filter(({ l, linha }) => l && !(linha === 1 && /^nome\s*[;,\t]/i.test(l)))
+        .filter(({ l, linha }) => l && !(linha === 1 && /^e-?mail\s*[;,\t]?/i.test(l)))
         .map(({ l, linha }) => {
-            const [nome = "", email = "", cidade = ""] = l.split(/[;,\t]/).map((x) => x.trim());
+            const [email = "", nome = "", telefone = ""] = l.split(/[;,\t]/).map((x) => x.trim());
             const chave = email.toLowerCase();
-            const erro = !nome ? "Sem nome" : !EMAIL.test(email) ? "E-mail inválido" : vistos.has(chave) ? "Já está na base ou repetido" : undefined;
+            const erro = !EMAIL.test(email) ? "E-mail inválido" : vistos.has(chave) ? "Já está na base ou repetido" : undefined;
             if (!erro) vistos.add(chave);
-            return { linha, nome, email: chave, cidade, erro };
+            return { linha, nome: nome || chave.split("@")[0], email: chave, telefone, erro };
         });
 }
 
@@ -198,7 +186,7 @@ export function ModalImportarPlanilha({ aberto, onFechar, orgId, base }: Casca) 
     };
     const importar = () => {
         const novos = boas.map((l) =>
-            novoComissario(orgId, { nome: l.nome, responsavel: { nome: l.nome, email: l.email }, cidade: l.cidade || undefined, origem: "planilha", tipo: "individual", criadoEm: new Date().toISOString() }),
+            novoComissario(orgId, { nome: l.nome, responsavel: { nome: l.nome, email: l.email, telefone: l.telefone || undefined }, origem: "planilha", tipo: "individual", criadoEm: new Date().toISOString() }),
         );
         mudarBase(orgId, base, (l) => [...novos, ...l]);
         toast.success(novos.length === 1 ? "1 comissário importado." : `${novos.length} comissários importados.`);
@@ -222,7 +210,7 @@ export function ModalImportarPlanilha({ aberto, onFechar, orgId, base }: Casca) 
                 </>
             )}
         >
-            <p className="-mt-3 text-sm text-tertiary">Arquivo CSV com as colunas nome, e-mail e cidade. Cada linha entra como individual; dá para mudar no perfil.</p>
+            <p className="-mt-3 text-sm text-tertiary">Arquivo CSV com as colunas e-mail, nome e WhatsApp. Só o e-mail é obrigatório; a pessoa completa o resto.</p>
             <div className="flex flex-wrap items-center gap-3">
                 <label className="flex cursor-pointer items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold break-all text-secondary ring-1 ring-primary ring-inset focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring hover:bg-primary_hover">
                     <UploadCloud02 className="size-5 shrink-0 text-fg-quaternary" aria-hidden="true" />
@@ -277,13 +265,12 @@ export function ModalImportarPlanilha({ aberto, onFechar, orgId, base }: Casca) 
 /** Aprovar um pedido de inscrição: o produtor decide o tipo e a nota fiscal. Reprovar pede o motivo. */
 export function ModalDecidirInscricao({ pedido, decisao, onFechar, base }: { pedido: ComissarioDaBase; decisao: "aprovar" | "reprovar"; onFechar: () => void; base: ComissarioDaBase[] }) {
     const [tipo, setTipo] = useState<TipoDeComissario>(pedido.tipo);
-    const [nota, setNota] = useState(pedido.emiteNotaFiscal);
     const [motivo, setMotivo] = useState("");
     const [tentou, setTentou] = useState(false);
     const aprovar = decisao === "aprovar";
     const confirmar = () => {
         if (!aprovar && !motivo.trim()) return setTentou(true);
-        mudarComissario(pedido, base, aprovar ? { status: "aprovado", tipo, emiteNotaFiscal: nota } : { status: "reprovado", motivoDaReprovacao: motivo.trim() });
+        mudarComissario(pedido, base, aprovar ? { status: "aprovado", tipo } : { status: "reprovado", motivoDaReprovacao: motivo.trim() });
         toast.success(aprovar ? `${pedido.nome} aprovado.` : `Inscrição de ${pedido.nome} recusada.`);
         onFechar();
     };
@@ -306,7 +293,7 @@ export function ModalDecidirInscricao({ pedido, decisao, onFechar, base }: { ped
             )}
         >
             {aprovar ? (
-                <CamposDeTipoENota tipo={tipo} onTipo={setTipo} nota={nota} onNota={setNota} />
+                <CampoDeEquipe tipo={tipo} onTipo={setTipo} />
             ) : (
                 <TextArea label="Motivo" isRequired rows={3} value={motivo} onChange={setMotivo} isInvalid={tentou && !motivo.trim()} hint={tentou && !motivo.trim() ? "Escreva o motivo." : "Fica registrado na inscrição."} />
             )}
@@ -372,6 +359,54 @@ export function ModalEditarPreferencias({ comissario: c, base, organizacao, even
                     {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
                 </Select>
             )}
+        </CascaDoModalDeMembros>
+    );
+}
+
+/** Contrato, taxas, comissão e forma de pagamento combinados com a pessoa (BAS-63). Vêm preenchidos no evento. */
+export function ModalDeCondicoes({ comissario: c, base, onFechar }: { comissario: ComissarioDaBase; base: ComissarioDaBase[]; onFechar: () => void }) {
+    const inicial = { condicoes: c.acordo?.condicoes ?? ({ tipo: "percentual", comissao: 10, desconto: null } as Condicoes), pagamento: c.acordo?.pagamento ?? (["plataforma"] as FormaDePagamento[]), contrato: c.acordo?.contrato ?? "", taxas: c.acordo?.taxas ?? "" };
+    const [d, setD] = useState(inicial);
+    const [tentou, setTentou] = useState(false);
+    const erros = validarCondicoes(d.condicoes);
+    const salvar = () => {
+        if (Object.keys(erros).length || d.pagamento.length === 0) return setTentou(true);
+        mudarComissario(c, base, { acordo: { condicoes: d.condicoes, pagamento: d.pagamento, contrato: d.contrato || undefined, taxas: d.taxas.trim() || undefined } });
+        toast.success("Condições salvas. Elas vêm preenchidas no próximo evento.");
+        onFechar();
+    };
+    return (
+        <CascaDoModalDeMembros
+            isOpen
+            titulo="Condições"
+            alterado={JSON.stringify(d) !== JSON.stringify(inicial)}
+            onFechar={onFechar}
+            largura="sm:max-w-[640px]"
+            rodape={(pedirParaFechar) => (
+                <>
+                    <Button size="lg" color="secondary" onClick={pedirParaFechar}>
+                        Cancelar
+                    </Button>
+                    <Button size="lg" onClick={salvar}>
+                        Salvar
+                    </Button>
+                </>
+            )}
+        >
+            <EditorDeCondicoes valor={d.condicoes} onChange={(condicoes) => setD((x) => ({ ...x, condicoes }))} erros={erros} mostrarErros={tentou} />
+            <fieldset className="flex flex-col gap-3">
+                <legend className="mb-1.5 text-sm font-medium text-secondary">Formas de pagamento</legend>
+                {(Object.keys(ROTULO_PAGAMENTO) as FormaDePagamento[]).map((f) => (
+                    <Checkbox key={f} label={ROTULO_PAGAMENTO[f]} isSelected={d.pagamento.includes(f)} onChange={(v) => setD((x) => ({ ...x, pagamento: v ? [...x.pagamento, f] : x.pagamento.filter((p) => p !== f) }))} />
+                ))}
+                {tentou && d.pagamento.length === 0 && <p className="text-sm text-error-primary">Marque ao menos uma forma de pagamento.</p>}
+            </fieldset>
+            <label className="flex cursor-pointer items-center gap-2 self-start rounded-lg px-3 py-2 text-sm font-semibold break-all text-secondary ring-1 ring-primary ring-inset focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring hover:bg-primary_hover">
+                <UploadCloud02 className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                {d.contrato || "Anexar contrato (opcional)"}
+                <input type="file" accept=".pdf,image/*" className="sr-only" onChange={(e) => setD((x) => ({ ...x, contrato: e.target.files?.[0]?.name ?? x.contrato }))} />
+            </label>
+            <TextArea label="Taxas e outras combinações (opcional)" rows={2} value={d.taxas} onChange={(taxas) => setD((x) => ({ ...x, taxas }))} />
         </CascaDoModalDeMembros>
     );
 }

@@ -187,6 +187,8 @@ export interface Repasse {
     notaFiscal?: string;
     /** Nome do arquivo do comprovante (o protótipo não guarda o arquivo). */
     comprovante?: string;
+    /** Como foi pago (COM-45). Ausente: por fora. */
+    via?: "plataforma" | "fora";
 }
 
 /**
@@ -973,7 +975,9 @@ export function semear(organizacaoId: string, eventos: Evento[]) {
     // Até 3 eventos recebem comissários, primeiro os que estão vendendo; o resto fica sem, para mostrar o vazio.
     const vendendo = doBanco.filter((e) => e.status !== "encerrado" && e.status !== "rascunho").sort((a, b) => b.data.localeCompare(a.data));
     const outros = doBanco.filter((e) => !vendendo.includes(e)).sort((a, b) => b.data.localeCompare(a.data));
-    [...vendendo, ...outros].slice(0, 3).forEach((evento, ei) => {
+    const ordem = [...vendendo, ...outros];
+    const principal = doBanco.find((e) => e.id === "ig-110128");
+    (principal ? [principal, ...ordem.filter((e) => e !== principal)] : ordem).slice(0, 3).forEach((evento, ei) => {
         const quantos = ei === 0 ? 6 : 3;
         // Códigos em uso neste evento: os dos grupos primeiro; os dos vendedores entram ao atribuir.
         const usados = new Set(comissarios.slice(0, quantos).map((c) => c.codigo));
@@ -985,8 +989,12 @@ export function semear(organizacaoId: string, eventos: Evento[]) {
             const personalizado = ci === 0 && ei === 0;
             // No Freepass há quem só emite: nos outros eventos, o primeiro exemplo (o Vitor) só tem
             // bilheteria e cortesia, ou só cortesia, sem link de venda e sem comissão.
-            const soEmite = ci === 0 && ei > 0;
-            const antigos: CanalComissario[] = soEmite
+            // No terceiro evento, o Vitor tem um convite à espera de resposta, para a lista de convites não nascer vazia.
+            const convidado = comVitor && ci === 0 && ei === 2;
+            const soEmite = ci === 0 && ei > 0 && !convidado;
+            const antigos: CanalComissario[] = convidado
+                ? ["online"]
+                : soEmite
                 ? ei === 1
                     ? ["bilheteria", "cortesia"]
                     : ["cortesia"]
@@ -1016,6 +1024,7 @@ export function semear(organizacaoId: string, eventos: Evento[]) {
                 gruposInativos: [],
                 emitidosPorOperador: {},
                 comissarioId: id,
+                ...(convidado ? { comissarioBaseId: `base-${organizacaoId}-${c.email.toLowerCase()}` } : {}),
                 // O Vitor tem outra comissão no evento principal.
                 condicoes: personalizado ? { tipo: "percentual", comissao: 5, desconto: c.padrao.desconto } : c.padrao,
                 codigo: c.codigo,
@@ -1026,7 +1035,7 @@ export function semear(organizacaoId: string, eventos: Evento[]) {
                 ...(ei === 0 ? { metas: { minimo: null, cortesia: { aCada: 10, limite: 5 }, contagem: "evento" as const } } : {}),
             };
             Object.assign(grupo, atribuirCodigos(grupo, usados));
-            if (c.ativo && !soEmite) grupo.vendasDeExemplo = exemploDoGrupo(grupo, 6 + Math.floor(r() * 28), agora);
+            if (c.ativo && !soEmite && !convidado) grupo.vendasDeExemplo = exemploDoGrupo(grupo, 6 + Math.floor(r() * 28), agora);
             grupos.push(grupo);
             const comissao = grupo.vendasDeExemplo ? vendasDeExemplo(evento, grupo, grupo.vendasDeExemplo, cat.itens).reduce((s, l) => s + (l.venda ? comissaoDaVenda(l.venda) : 0), 0) : 0;
             if (comissao > 0 && ci % 2 === 0) repasses.push({ id: `${id}-rep`, comissarioId: id, eventoId: evento.id, valor: Math.round(comissao * 0.5 * 100) / 100, data: agora, observacao: "Pix" });

@@ -27,10 +27,9 @@ export interface EventoDaRede {
     capa?: string;
     /** "21 nov 2026"; vazio em evento sem data. */
     data: string;
+    local?: string;
     comissarios: number;
 }
-
-const contagem = (n: number) => `${n} ${n === 1 ? "comissário" : "comissários"}`;
 
 export function SeletorDeRede({ eventos, escolhidos, onChange }: { eventos: EventoDaRede[]; escolhidos: string[]; onChange: (ids: string[]) => void }) {
     const { contains } = useFilter({ sensitivity: "base" });
@@ -79,10 +78,9 @@ export function SeletorDeRede({ eventos, escolhidos, onChange }: { eventos: Even
                                             )}
                                             <span className="min-w-0 flex-1">
                                                 <span className="block truncate text-sm font-medium text-primary">{e.nome}</span>
-                                                <span className="block text-sm text-tertiary">{[e.data, `ID ${e.id}`].filter(Boolean).join(", ")}</span>
-                                                <span className="block text-sm text-tertiary sm:hidden">{contagem(e.comissarios)}</span>
+                                                <span className="block text-sm text-tertiary">{[e.data, e.local, `ID ${e.id}`].filter(Boolean).join(", ")}</span>
                                             </span>
-                                            <span className="hidden shrink-0 text-sm text-tertiary tabular-nums sm:block">{contagem(e.comissarios)}</span>
+                                            <span aria-label={`${e.comissarios} na rede`} className="shrink-0 text-sm font-medium text-secondary tabular-nums">{e.comissarios}</span>
                                         </div>
                                     )}
                                 </AriaListBoxItem>
