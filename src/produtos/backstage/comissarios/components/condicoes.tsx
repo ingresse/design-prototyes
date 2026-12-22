@@ -64,6 +64,7 @@ export function validarCondicoes(c: Condicoes): ErrosDasCondicoes {
     const e: ErrosDasCondicoes = {};
     if (!(c.comissao > 0)) e.comissao = c.tipo === "percentual" ? "Informe uma porcentagem maior que zero." : "Informe um valor maior que zero.";
     else if (c.tipo === "percentual" && c.comissao > 100) e.comissao = "Use até 100%.";
+    else if (c.tipo === "percentual" && Object.values(c.porSetor ?? {}).some((v) => v > 100)) e.comissao = "Use até 100% em cada setor.";
     if (c.desconto !== null && !(c.desconto > 0)) e.desconto = "Informe o desconto ou desligue a opção.";
     else if (c.desconto !== null && c.desconto >= 100) e.desconto = "Use menos de 100%. Para dar o ingresso, use cortesia.";
     return e;
@@ -71,7 +72,7 @@ export function validarCondicoes(c: Condicoes): ErrosDasCondicoes {
 
 export function EditorDeCondicoes({ valor, onChange, erros, mostrarErros }: { valor: Condicoes; onChange: (c: Condicoes) => void; erros: ErrosDasCondicoes; mostrarErros: boolean }) {
     // Com valor a mais, o ingresso já sai mais caro: não há desconto (COM-16).
-    const mudarTipo = (tipo: TipoComissao) => onChange({ ...valor, tipo, comissao: 0, desconto: tipo === "acrescimo" ? null : valor.desconto });
+    const mudarTipo = (tipo: TipoComissao) => onChange({ ...valor, tipo, comissao: 0, porSetor: undefined, desconto: tipo === "acrescimo" ? null : valor.desconto });
     return (
         <div className="flex flex-col gap-5">
             <RadioGroup aria-label="Como a comissão é calculada" value={valor.tipo} onChange={(v) => mudarTipo(v as TipoComissao)} className="gap-3">

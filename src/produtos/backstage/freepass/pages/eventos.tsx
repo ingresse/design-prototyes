@@ -85,6 +85,7 @@ export function EventosFreepass({ funcao }: { funcao?: Funcao }) {
                     </div>
                 ) : (
                     <>
+                        {!funcao && <NovasPropostas lista={vemAi.filter((p) => p.papel === "responsavel" && p.grupo.ativo && !!p.grupo.trocaDeProposta && !p.grupo.trocaDeProposta.recusadaEm)} />}
                         {!funcao && <Convites lista={vemAi.filter((p) => p.papel === "responsavel" && p.grupo.ativo && !p.grupo.conviteAceitoEm && p.grupo.comissarioBaseId)} />}
 
                         {mostrarResumo && <ResumoDeVendas vendem={vendem} responsavel={participacoes.some((p) => p.funcoes.includes("vendas") && p.papel === "responsavel")} />}
@@ -116,6 +117,27 @@ export function EventosFreepass({ funcao }: { funcao?: Funcao }) {
                 )}
             </div>
         </BackstageLayout>
+    );
+}
+
+/** Trocas de proposta à espera do aceite, na mesma lista dos convites (BAS-71). */
+function NovasPropostas({ lista }: { lista: Participacao[] }) {
+    if (lista.length === 0) return null;
+    return (
+        <section className="flex flex-col gap-3" aria-label="Novas propostas">
+            <h2 className="text-lg font-semibold text-primary">Novas propostas ({lista.length})</h2>
+            <ul className="grid gap-3 lg:grid-cols-2">
+                {lista.map((p) => (
+                    <li key={p.grupo.id} className="flex flex-col gap-2 rounded-2xl bg-primary p-4 ring-1 ring-secondary">
+                        <p className="truncate text-md font-semibold text-primary">{p.evento.nome}</p>
+                        <p className="text-sm text-tertiary">{p.grupo.trocaDeProposta?.pausarVendas ? "Suas vendas estão pausadas até o aceite." : "Até o aceite, vale a proposta atual."}</p>
+                        <Button size="sm" className="self-start" href={`/comissarios/convite/${p.grupo.id}`}>
+                            Ver o que muda
+                        </Button>
+                    </li>
+                ))}
+            </ul>
+        </section>
     );
 }
 

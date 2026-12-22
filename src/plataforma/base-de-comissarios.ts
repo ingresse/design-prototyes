@@ -42,17 +42,11 @@ export interface ComissarioDaBase {
     categorias: string[];
     /** Ids das tags de gênero musical; só com categoria de música. */
     generos: string[];
-    /** O que a pessoa quer vender. */
-    interesses: Interesse[];
-    /** Evento do interesse "evento". */
-    eventoDeInteresse?: string;
     canais: string[];
     comoChegou?: string;
     /** Privada do produtor: o comissário nunca vê. */
     anotacao?: string;
     emiteNotaFiscal: boolean;
-    /** Condições combinadas com a organização, que vêm preenchidas em cada evento (BAS-63). */
-    acordo?: AcordoDoComissario;
     /** Documento de quem emite a nota, informado pelo próprio comissário quando a organização exige. */
     documento?: string;
     /** Consentimento separado e opcional para a Ingresse usar os dados. */
@@ -65,29 +59,6 @@ export interface ComissarioDaBase {
 
 export type FormaDePagamento = "plataforma" | "pix" | "transferencia";
 export const ROTULO_PAGAMENTO: Record<FormaDePagamento, string> = { plataforma: "Pela Ingresse", pix: "Pix por fora", transferencia: "Transferência por fora" };
-export interface AcordoDoComissario {
-    condicoes?: Condicoes;
-    pagamento: FormaDePagamento[];
-    /** Nome do arquivo ou referência do contrato. */
-    contrato?: string;
-    /** Taxas e outras combinações, em texto. */
-    taxas?: string;
-}
-
-export type Interesse = "evento" | "categoria" | "genero" | "produtora" | "ingresse";
-
-/** O que a pessoa quer vender, em frase curta por item. */
-export function textoDosInteresses(c: Pick<ComissarioDaBase, "interesses">, organizacao: string, evento?: string) {
-    const rotulo: Record<Interesse, string> = {
-        evento: evento ?? "um evento específico",
-        categoria: "eventos das categorias marcadas",
-        genero: "eventos dos gêneros marcados",
-        produtora: `eventos da ${organizacao}`,
-        ingresse: "eventos de toda a Ingresse",
-    };
-    return (Object.keys(rotulo) as Interesse[]).filter((i) => c.interesses.includes(i)).map((i) => rotulo[i]);
-}
-
 export const ROTULO_TIPO: Record<TipoDeComissario, string> = { organizacao: "Organização", individual: "Individual" };
 export const ROTULO_ORIGEM: Record<OrigemNaBase, string> = { cadastro: "Cadastro", planilha: "Planilha", inscricao: "Inscrição", evento: "Venda em evento" };
 export const OPCOES_DE_CATEGORIA = [...CATEGORIAS].sort((a, b) => a.ordem - b.ordem).map((c) => ({ id: c.id, label: c.nome }));
@@ -190,6 +161,115 @@ export function textoDasMetas(m?: RegrasDeMeta) {
     return texto[0].toUpperCase() + texto.slice(1);
 }
 
+/* ---------------- modelos de proposta (BAS-63) ---------------- */
+
+/** O que se oferece a quem vende: comissão e desconto, pagamento, contrato, taxas e metas. */
+export interface TermosDaProposta {
+    condicoes: Condicoes;
+    pagamento: FormaDePagamento[];
+    /** Nome do arquivo ou referência do contrato. */
+    contrato?: string;
+    /** Taxas e outras combinações, em texto. */
+    taxas?: string;
+    metas: RegrasDeMeta;
+    /** Mudar esta proposta num evento à venda pede o aceite do comissário. Ausente: pede (BAS-71). */
+    aceiteObrigatorio?: boolean;
+}
+
+export interface ModeloDeProposta extends TermosDaProposta {
+    id: string;
+    nome: string;
+}
+
+/** Troca de proposta à espera do aceite, em evento à venda (BAS-71). Até lá vale a anterior. */
+export interface TrocaDeProposta {
+    proposta: PropostaNoGrupo;
+    termos: TermosDaProposta;
+    pedidaEm: string;
+    /** Vendas deste comissário paradas até o aceite; a recusa mantém parado. */
+    pausarVendas: boolean;
+    recusadaEm?: string;
+}
+
+export const vendasPausadas = (g: GrupoEquipe) => !!g.trocaDeProposta?.pausarVendas;
+
+/** Venda paga do comissário no evento: é o que trava a proposta (BAS-70). */
+export const temVendaNoGrupo = (vendas: VendaAtribuida[], g: GrupoEquipe) => vendas.some((v) => v.comissarioId === g.comissarioId && v.eventoId === g.eventoId && contaNaMeta(v));
+
+/** Modelos vinculados a algum grupo que já vendeu: não se editam, só se duplicam. */
+export function useModelosTravados() {
+    const { grupos, vendas } = useEstadoComissarios();
+    return new Set(grupos.filter((g) => g.proposta && temVendaNoGrupo(vendas, g)).map((g) => g.proposta!.modeloId));
+}
+
+/** Os termos viram os do grupo, e a troca pendente some. */
+export const comProposta = (g: GrupoEquipe, t: TermosDaProposta, proposta: PropostaNoGrupo): GrupoEquipe => ({
+    ...g,
+    condicoes: t.condicoes,
+    pagamento: t.pagamento,
+    contrato: t.contrato,
+    taxas: t.taxas,
+    metas: t.metas,
+    aceiteObrigatorio: t.aceiteObrigatorio,
+    proposta,
+    trocaDeProposta: undefined,
+});
+
+/** Cópia do que foi aplicado no evento: mudar o modelo depois não altera o grupo (lacuna 50). */
+export interface PropostaNoGrupo {
+    modeloId: string;
+    modeloNome: string;
+    original: TermosDaProposta;
+}
+
+export const MODELOS_DE_EXEMPLO: ModeloDeProposta[] = [
+    { id: "modelo-padrao", nome: "Padrão", condicoes: { tipo: "percentual", comissao: 10, desconto: null }, pagamento: ["plataforma"], metas: SEM_META },
+    { id: "modelo-equipes", nome: "Equipes com meta", condicoes: { tipo: "percentual", comissao: 12, desconto: 10 }, pagamento: ["plataforma", "pix"], taxas: "A taxa de serviço não entra na comissão.", metas: { minimo: null, cortesia: { aCada: 10, limite: 3 }, contagem: "evento" } },
+];
+
+export function useModelosDeProposta(organizacaoId: string) {
+    const organizacoes = useColecao("organizacoes");
+    return organizacoes.find((o) => o.id === organizacaoId)?.modelosDeProposta ?? MODELOS_DE_EXEMPLO;
+}
+
+export function gravarModelos(organizacaoId: string, mudar: (modelos: ModeloDeProposta[]) => ModeloDeProposta[]) {
+    const doc = lerDoc("organizacoes", organizacaoId);
+    if (doc) void salvar("organizacoes", { ...doc, modelosDeProposta: mudar(doc.modelosDeProposta ?? MODELOS_DE_EXEMPLO) });
+}
+
+export const termosDoModelo = ({ condicoes, pagamento, contrato, taxas, metas, aceiteObrigatorio }: TermosDaProposta): TermosDaProposta => ({ condicoes, pagamento, contrato, taxas, metas, aceiteObrigatorio });
+
+/** Os termos que valem hoje no grupo, venham de qual tela for. */
+export const termosDoGrupo = (g: GrupoEquipe): TermosDaProposta => ({
+    condicoes: g.condicoes ?? g.proposta?.original.condicoes ?? { tipo: "percentual", comissao: 0, desconto: null },
+    pagamento: g.pagamento ?? [],
+    contrato: g.contrato,
+    aceiteObrigatorio: g.aceiteObrigatorio,
+    taxas: g.taxas,
+    metas: g.metas ?? SEM_META,
+});
+
+/** O que difere do modelo aplicado, para marcar a exceção na lista. O ingresso da cortesia é de cada evento. */
+export function diferencasDoModelo(original: TermosDaProposta, atual: TermosDaProposta) {
+    const metas = (m: RegrasDeMeta) => JSON.stringify([m.minimo, m.cortesia?.aCada, m.cortesia?.limite, temMeta(m) ? m.contagem : null]);
+    const c = original.condicoes;
+    const d = atual.condicoes;
+    return (
+        [
+            ["comissão", c.tipo !== d.tipo || c.comissao !== d.comissao],
+            ["comissão por setor", JSON.stringify(Object.entries(c.porSetor ?? {}).sort()) !== JSON.stringify(Object.entries(d.porSetor ?? {}).sort())],
+            ["desconto", c.desconto !== d.desconto],
+            ["pagamento", [...original.pagamento].sort().join() !== [...atual.pagamento].sort().join()],
+            ["contrato", (original.contrato ?? "") !== (atual.contrato ?? "")],
+            ["taxas", (original.taxas ?? "") !== (atual.taxas ?? "")],
+            ["metas", metas(original.metas) !== metas(atual.metas)],
+            ["aceite", (original.aceiteObrigatorio ?? true) !== (atual.aceiteObrigatorio ?? true)],
+        ] as const
+    )
+        .filter(([, difere]) => difere)
+        .map(([nome]) => nome);
+}
+
 /* ---------------- base de exemplo ---------------- */
 
 const DIA = 86_400_000;
@@ -219,8 +299,8 @@ const EXEMPLOS: Exemplo[] = [
         ],
     },
     { nome: "Caio Exemplo", tipo: "individual", responsavel: { nome: "Caio Exemplo", email: "caio@exemplo.com" }, cidade: "Santos", categorias: ["festivais"], generos: ["rock", "indie"], canais: ["TikTok"] },
-    { nome: "Coletivo Exemplo", status: "pendente", origem: "inscricao", responsavel: { nome: "Nina Exemplo", email: "nina@exemplo.com", telefone: "(11) 90000-0003" }, cidade: "São Paulo", categorias: ["festivais", "festas-e-baladas"], generos: ["house", "techno"], interesses: ["categoria", "produtora"], canais: ["Instagram"], comoChegou: "Link de inscrição" },
-    { nome: "Léo Exemplo", tipo: "individual", status: "pendente", origem: "inscricao", responsavel: { nome: "Léo Exemplo", email: "leo@exemplo.com" }, cidade: "Sorocaba", categorias: ["shows"], generos: ["mpb"], interesses: ["produtora", "ingresse"], consentiuIngresse: true, canais: ["WhatsApp"] },
+    { nome: "Coletivo Exemplo", status: "pendente", origem: "inscricao", responsavel: { nome: "Nina Exemplo", email: "nina@exemplo.com", telefone: "(11) 90000-0003" }, cidade: "São Paulo", categorias: ["festivais", "festas-e-baladas"], generos: ["house", "techno"], canais: ["Instagram"], comoChegou: "Link de inscrição" },
+    { nome: "Léo Exemplo", tipo: "individual", status: "pendente", origem: "inscricao", responsavel: { nome: "Léo Exemplo", email: "leo@exemplo.com" }, cidade: "Sorocaba", categorias: ["shows"], generos: ["mpb"], canais: ["WhatsApp"] },
 ];
 
 export const novoComissario = (organizacaoId: string, dados: Exemplo): ComissarioDaBase => ({
@@ -231,7 +311,6 @@ export const novoComissario = (organizacaoId: string, dados: Exemplo): Comissari
     origem: "cadastro",
     categorias: [],
     generos: [],
-    interesses: [],
     canais: [],
     emiteNotaFiscal: false,
     membros: [],
@@ -278,7 +357,7 @@ export function useBaseDeComissarios(organizacaoId: string) {
     const estado = useEstadoComissarios();
     const gravada = organizacoes.find((o) => o.id === organizacaoId)?.baseDeComissarios;
     // Bases gravadas antes de categoria e gênero não têm os campos.
-    return useMemo(() => gravada?.map((c) => ({ ...c, categorias: c.categorias ?? [], generos: c.generos ?? [], interesses: c.interesses ?? [] })) ?? baseDeExemplo(organizacaoId, estado.grupos), [gravada, organizacaoId, estado.grupos]);
+    return useMemo(() => gravada?.map((c) => ({ ...c, categorias: c.categorias ?? [], generos: c.generos ?? [] })) ?? baseDeExemplo(organizacaoId, estado.grupos), [gravada, organizacaoId, estado.grupos]);
 }
 
 /* ---------------- ações ---------------- */

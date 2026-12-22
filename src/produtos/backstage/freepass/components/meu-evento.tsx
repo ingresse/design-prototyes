@@ -34,13 +34,34 @@ const Cartao = ({ titulo, apoio, acao, children }: { titulo: string; apoio?: Rea
 export function AvisosDoEvento({ p }: { p: Participacao }) {
     const orgs = useColecao("organizacoes");
     const base = useBaseDeComissarios(p.grupo.organizacaoId);
-    if (p.papel !== "responsavel") return null;
+    const troca = p.grupo.trocaDeProposta;
+    const avisoDaTroca = troca && (troca.pausarVendas || (p.papel === "responsavel" && !troca.recusadaEm)) && (
+        <section className="flex flex-col gap-3 rounded-2xl bg-secondary p-5 ring-1 ring-primary sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h2 className="text-md font-semibold text-primary">{troca.pausarVendas ? "Suas vendas estão pausadas" : `${p.organizacao} mudou sua proposta`}</h2>
+                <p className="text-sm text-secondary">
+                    {troca.pausarVendas
+                        ? troca.recusadaEm
+                            ? `A nova proposta foi recusada. Fale com ${p.organizacao}.`
+                            : `${p.organizacao} mudou a proposta. As vendas voltam com o aceite.`
+                        : "Até o aceite, vale a proposta atual."}
+                </p>
+            </div>
+            {p.papel === "responsavel" && !troca.recusadaEm && (
+                <Button size="md" href={`/comissarios/convite/${p.grupo.id}`}>
+                    Ver o que muda
+                </Button>
+            )}
+        </section>
+    );
+    if (p.papel !== "responsavel") return <>{avisoDaTroca}</>;
     const convite = !!p.grupo.comissarioBaseId && !p.grupo.conviteAceitoEm;
     const naBase = base.find((c) => grupoDoComissario(p.grupo, c));
     const nota = !!orgs.find((o) => o.id === p.grupo.organizacaoId)?.comissariosExigemNota && !naBase?.documento;
-    if (!convite && !nota) return null;
+    if (!convite && !nota && !troca) return null;
     return (
         <>
+            {avisoDaTroca}
             {convite && (
                 <section className="flex flex-col gap-3 rounded-2xl bg-secondary p-5 ring-1 ring-primary sm:flex-row sm:items-center sm:justify-between">
                     <div>

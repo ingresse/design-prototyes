@@ -7,7 +7,7 @@ import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Select } from "@/components/base/select/select";
 import { adicionarComissariosNoEvento, alterarGrupo, comissarioDoGrupo, ingressosDoEvento } from "@/plataforma/comissarios";
 import { useDoc } from "@/plataforma";
-import { SEM_META, textoDasMetas, type RegrasDeMeta } from "@/plataforma/base-de-comissarios";
+import { SEM_META, termosDoModelo, useModelosDeProposta, type ModeloDeProposta, type RegrasDeMeta, type TermosDaProposta } from "@/plataforma/base-de-comissarios";
 import { BackstageLayout } from "../../components/Backstage";
 import { SeletorDeRede } from "../components/seletor-de-rede";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
@@ -16,18 +16,15 @@ import { BarraDaLista, CarregandoTabela, CartaoDaTabela, LinhaDaTabela, SemResul
 import { useEventoAtual } from "../../eventos/data/eventos";
 import { paraBusca } from "../../itens/components/escala";
 import { moeda, plural, textoComissao } from "../../comissarios/components/comuns";
-import { EditorDeCondicoes, validarCondicoes } from "../../comissarios/components/condicoes";
+import { ModalDeModelo, ModalDeProposta, ResumoDaProposta, SeloDaProposta, termosValidos, type PropostaEscolhida } from "../../comissarios/components/proposta";
 import { EditorDeMetas, metasValidas } from "../../comissarios/components/metas";
 import { BASE_DE_COMISSARIOS, grupoDoComissario, linkDeInscricao, OPCOES_DE_CATEGORIA, useBaseComHistorico, type ComissarioComHistorico } from "../../comissarios/data/base";
-import type { Condicoes } from "../../comissarios/data/comissarios";
 import { BASE } from "../data/equipe";
 
 /* ------------------------------------------------------------------ */
 /*  Selecionar da base para o evento (BAS-35 a BAS-44). Passo 1: quem  */
 /*  vende. Passo 2: condições e metas. Cada comissário vira um grupo.  */
 /* ------------------------------------------------------------------ */
-
-const PADRAO: Condicoes = { tipo: "percentual", comissao: 10, desconto: null };
 
 export function SelecionarDaBase() {
     const navigate = useNavigate();
@@ -40,9 +37,15 @@ export function SelecionarDaBase() {
     const [daRede, setDaRede] = useState<Record<string, string>>({});
     const [busca, setBusca] = useState("");
     const [tipo, setTipo] = useState("todos");
-    const [condicoes, setCondicoes] = useState<Condicoes>(PADRAO);
-    const [proprias, setProprias] = useState<Record<string, Condicoes>>({});
-    const [metas, setMetas] = useState<RegrasDeMeta>(SEM_META);
+    const modelos = useModelosDeProposta(orgId);
+    const [modeloEscolhido, setModeloEscolhido] = useState("");
+    const [proprias, setProprias] = useState<Record<string, PropostaEscolhida>>({});
+    /** Metas mudadas só para este evento; `null`: as do modelo. */
+    const [metasDoEvento, setMetasDoEvento] = useState<RegrasDeMeta | null>(null);
+    const [ajustando, setAjustando] = useState<ComissarioComHistorico | null>(null);
+    const [criandoModelo, setCriandoModelo] = useState(false);
+    /** Quem vai receber outro modelo de uma vez, no passo 2. */
+    const [emLote, setEmLote] = useState<string[]>([]);
     const [tentou, setTentou] = useState(false);
 
     const documento = useDoc("eventos", evento.id);
@@ -83,8 +86,9 @@ export function SelecionarDaBase() {
             const novo = { ...p };
             for (const id of new Set([...Object.keys(daRede), ...Object.keys(origem)])) {
                 if (daRede[id] === origem[id]) continue;
-                const condicoesDeLa = disponiveis.find((c) => c.id === id)?.historico.find((h) => h.eventoId === origem[id])?.grupo.condicoes;
-                if (condicoesDeLa) novo[id] = condicoesDeLa;
+                const deLa = disponiveis.find((c) => c.id === id)?.historico.find((h) => h.eventoId === origem[id])?.grupo;
+                const m = modelos.find((x) => x.id === deLa?.proposta?.modeloId) ?? modelo;
+                if (deLa?.condicoes && m) novo[id] = { modeloId: m.id, modeloNome: m.nome, original: aplicar(m), atual: { ...aplicar(m), condicoes: deLa.condicoes } };
                 else delete novo[id];
             }
             return novo;
@@ -94,15 +98,20 @@ export function SelecionarDaBase() {
     };
     const daRedeMarcados = Object.keys(daRede).filter((id) => marcados.includes(id)).length;
 
-    // O combinado com a pessoa vem preenchido (BAS-63); quem não tem acordo recebe o do evento.
-    const condicoesDe = (c: ComissarioComHistorico) => proprias[c.id] ?? c.acordo?.condicoes ?? condicoes;
+    // Um modelo para todos os selecionados (BAS-63); a exceção de cada um fica por cima.
+    const modelo = modelos.find((m) => m.id === modeloEscolhido) ?? modelos[0];
+    const aplicar = (m: ModeloDeProposta): TermosDaProposta => ({ ...termosDoModelo(m), metas: metasDoEvento ?? m.metas });
+    const propostaDe = (id: string): PropostaEscolhida | undefined => {
+        if (proprias[id]) return proprias[id];
+        return modelo && { modeloId: modelo.id, modeloNome: modelo.nome, original: aplicar(modelo), atual: aplicar(modelo) };
+    };
     // No evento só se marca e desmarca (BAS-65): desmarcar quem já está desativa o grupo e guarda as vendas.
     const incluidos = lista.filter((c) => doEvento.some((g) => g.ativo && grupoDoComissario(g, c)));
     const tirar = (c: ComissarioComHistorico) => {
         for (const g of doEvento.filter((x) => grupoDoComissario(x, c))) alterarGrupo(g.id, (x) => ({ ...x, ativo: false }));
         toast.success(`${c.nome} saiu deste evento. As vendas ficam no histórico.`);
     };
-    const valido = Object.keys(validarCondicoes(condicoes)).length === 0 && metasValidas(metas) && escolhidos.every((c) => Object.keys(validarCondicoes(condicoesDe(c))).length === 0);
+    const valido = !!modelo && metasValidas(metasDoEvento ?? modelo.metas) && escolhidos.every((c) => termosValidos(propostaDe(c.id)!.atual));
     const voltar = () => navigate(BASE);
 
     const incluir = () => {
@@ -114,14 +123,17 @@ export function SelecionarDaBase() {
         adicionarComissariosNoEvento(
             evento.id,
             orgId,
-            escolhidos.map((c) => ({
+            escolhidos.map((c) => {
+                const p = propostaDe(c.id)!;
+                return {
                 comissarioBaseId: c.id,
                 nome: c.nome,
                 responsavel: c.responsavel.email,
                 pessoas: [{ email: c.responsavel.email, nome: c.responsavel.nome }, ...c.membros.filter((m) => m.status === "ativo").map((m) => ({ email: m.email, nome: m.nome }))],
-                condicoes: condicoesDe(c),
-                metas,
-            })),
+                    ...p.atual,
+                    proposta: { modeloId: p.modeloId, modeloNome: p.modeloNome, original: p.original },
+                };
+            }),
         );
         toast.success(`${plural(escolhidos.length, "comissário incluído", "comissários incluídos")} em ${evento.nome}. O link de convite está em cada grupo.`);
         voltar();
@@ -135,8 +147,8 @@ export function SelecionarDaBase() {
             <div className="flex min-w-0 flex-1 flex-col gap-6">
                 <CabecalhoDaPagina
                     voltar={{ rotulo: passo === 1 ? "Equipe e comissários" : "Quem vende", onClick: passo === 1 ? voltar : () => setPasso(1) }}
-                    titulo={passo === 1 ? "Quem vai vender" : "Condições do evento"}
-                    subtitulo={passo === 1 ? `Escolha da sua base quem vende ${evento.nome}. Cada comissário vira um grupo do evento.` : `Passo 2 de 2. Valem para ${plural(escolhidos.length, "comissário", "comissários")} em ${evento.nome}; dá para mudar um a um.`}
+                    titulo={passo === 1 ? "Quem vai vender" : "Proposta do evento"}
+                    subtitulo={passo === 1 ? `Escolha da sua base quem vende ${evento.nome}. Cada comissário vira um grupo do evento.` : `Passo 2 de 2. Vale para ${plural(escolhidos.length, "comissário", "comissários")} em ${evento.nome}; dá para mudar um a um.`}
                 />
 
                 {carregando ? (
@@ -249,59 +261,121 @@ export function SelecionarDaBase() {
                                 {plural(escolhidos.length, "selecionado", "selecionados")}
                             </span>
                             <Button size="md" isDisabled={escolhidos.length === 0} onClick={() => setPasso(2)}>
-                                Definir condições
+                                Definir proposta
                             </Button>
                         </div>
                     </div>
                 ) : (
                     <div className="flex max-w-3xl flex-col gap-6">
-                        <Cartao titulo="Comissão" apoio="Vale para quem ainda não tem condição combinada.">
-                            <EditorDeCondicoes valor={condicoes} onChange={setCondicoes} erros={validarCondicoes(condicoes)} mostrarErros={tentou} />
+                        <Cartao titulo="Modelo de proposta" apoio="Vale para todos os selecionados.">
+                            {modelo ? (
+                                <>
+                                    <Select aria-label="Modelo de proposta" selectedKey={modelo.id} onSelectionChange={(k) => { if (!k) return; setModeloEscolhido(String(k)); setMetasDoEvento(null); }} items={modelos.map((m) => ({ id: m.id, label: m.nome }))}>
+                                        {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+                                    </Select>
+                                    <ResumoDaProposta termos={aplicar(modelo)} />
+                                </>
+                            ) : (
+                                <p className="text-sm text-tertiary">Você ainda não tem um modelo. Crie o primeiro para incluir os comissários.</p>
+                            )}
+                            <Button size="sm" color="link-color" className="self-start" onClick={() => setCriandoModelo(true)}>
+                                Criar modelo
+                            </Button>
                         </Cartao>
-                        <Cartao titulo="Metas" apoio="Opcional.">
-                            <EditorDeMetas ingressos={ingressos} valor={metas} onChange={setMetas} mostrarErros={tentou} />
-                            <p className="text-sm text-tertiary">{textoDasMetas(metas)}.</p>
-                        </Cartao>
-                        <Cartao titulo={`Selecionados (${escolhidos.length})`} apoio="Quem tem condição combinada já vem com ela.">
-                            <ul className="flex flex-col divide-y divide-secondary">
-                                {escolhidos.map((c) => (
-                                    <li key={c.id} className="flex flex-col gap-4 py-3">
-                                        <div className="flex items-center justify-between gap-3">
-                                            <TituloDaLinha titulo={c.nome} apoio={`${textoComissao(condicoesDe(c))}${proprias[c.id] ? ", só neste evento" : c.acordo?.condicoes ? ", combinada com a pessoa" : ""}`} />
-                                            <Button
+                        {modelo && (
+                            <Cartao titulo="Metas neste evento" apoio="Vêm do modelo. Mude o que for só deste evento.">
+                                <EditorDeMetas ingressos={ingressos} valor={metasDoEvento ?? modelo.metas ?? SEM_META} onChange={setMetasDoEvento} mostrarErros={tentou} />
+                            </Cartao>
+                        )}
+                        {modelo && (
+                            <Cartao titulo={`Selecionados (${escolhidos.length})`} apoio="Ajuste quem tiver um combinado diferente.">
+                                {escolhidos.length > 1 && (
+                                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <Checkbox
+                                            label="Marcar todos"
+                                            isSelected={escolhidos.every((c) => emLote.includes(c.id))}
+                                            isIndeterminate={emLote.length > 0 && !escolhidos.every((c) => emLote.includes(c.id))}
+                                            onChange={(v) => setEmLote(v ? escolhidos.map((c) => c.id) : [])}
+                                        />
+                                        <div className="w-full sm:w-72">
+                                            <Select
                                                 size="sm"
-                                                color="link-color"
-                                                onClick={() =>
-                                                    setProprias((p) => {
-                                                        const { [c.id]: atual, ...resto } = p;
-                                                        return atual ? resto : { ...p, [c.id]: { ...condicoesDe(c) } };
-                                                    })
-                                                }
+                                                aria-label="Aplicar modelo aos marcados"
+                                                placeholder="Aplicar modelo aos marcados"
+                                                isDisabled={emLote.length === 0}
+                                                selectedKey={null}
+                                                onSelectionChange={(k) => {
+                                                    const m = modelos.find((x) => x.id === k);
+                                                    if (!m) return;
+                                                    setProprias((p) => ({ ...p, ...Object.fromEntries(emLote.map((id) => [id, { modeloId: m.id, modeloNome: m.nome, original: aplicar(m), atual: aplicar(m) }])) }));
+                                                    toast.success(`Modelo ${m.nome} aplicado a ${plural(emLote.length, "comissário", "comissários")}.`);
+                                                    setEmLote([]);
+                                                }}
+                                                items={modelos.map((m) => ({ id: m.id, label: m.nome }))}
                                             >
-                                                {proprias[c.id] ? "Desfazer" : "Ajustar neste evento"}
-                                            </Button>
+                                                {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
+                                            </Select>
                                         </div>
-                                        {proprias[c.id] && (
-                                            <div className="rounded-xl bg-secondary_subtle p-4">
-                                                <EditorDeCondicoes valor={proprias[c.id]} onChange={(v) => setProprias((p) => ({ ...p, [c.id]: v }))} erros={validarCondicoes(proprias[c.id])} mostrarErros={tentou} />
-                                            </div>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
-                        </Cartao>
+                                    </div>
+                                )}
+                                <ul className="flex flex-col divide-y divide-secondary">
+                                    {escolhidos.map((c) => {
+                                        const p = propostaDe(c.id)!;
+                                        return (
+                                            <li key={c.id} className="flex items-center justify-between gap-3 py-3">
+                                                {escolhidos.length > 1 && <Checkbox aria-label={`Marcar ${c.nome}`} isSelected={emLote.includes(c.id)} onChange={(v) => setEmLote((m) => (v ? [...m, c.id] : m.filter((x) => x !== c.id)))} />}
+                                                <TituloDaLinha
+                                                    titulo={c.nome}
+                                                    apoio={
+                                                        <span className="block whitespace-normal">
+                                                            <span className="block">{textoComissao(p.atual.condicoes)}</span>
+                                                            <SeloDaProposta nome={p.modeloNome} original={p.original} atual={p.atual} />
+                                                        </span>
+                                                    }
+                                                />
+                                                <div className="flex shrink-0 flex-col items-end gap-1">
+                                                    <Button size="sm" color="link-color" aria-label={`Ajustar a proposta de ${c.nome}`} onClick={() => setAjustando(c)}>
+                                                        Ajustar
+                                                    </Button>
+                                                    {proprias[c.id] && (
+                                                        <Button size="sm" color="link-gray" aria-label={`Voltar ${c.nome} ao modelo`} onClick={() => setProprias(({ [c.id]: _, ...resto }) => resto)}>
+                                                            Voltar ao modelo
+                                                        </Button>
+                                                    )}
+                                                </div>
+                                            </li>
+                                        );
+                                    })}
+                                </ul>
+                            </Cartao>
+                        )}
                         <p className="text-sm text-tertiary">Cada grupo vende todos os ingressos pelo link. Para limitar ingressos ou cota, abra o canal Comissário do grupo.</p>
                         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                             <Button size="lg" color="secondary" onClick={() => setPasso(1)}>
                                 Voltar
                             </Button>
-                            <Button size="lg" onClick={incluir} isDisabled={escolhidos.length === 0}>
+                            <Button size="lg" onClick={incluir} isDisabled={escolhidos.length === 0 || !modelo}>
                                 Incluir {plural(escolhidos.length, "comissário", "comissários")}
                             </Button>
                         </div>
                     </div>
                 )}
             </div>
+            {criandoModelo && <ModalDeModelo organizacaoId={orgId} modelo={null} onFechar={() => setCriandoModelo(false)} />}
+            {ajustando && (
+                <ModalDeProposta
+                    nome={ajustando.nome}
+                    inicial={propostaDe(ajustando.id)!}
+                    modelos={modelos}
+                    aplicar={aplicar}
+                    ingressos={ingressos}
+                    onFechar={() => setAjustando(null)}
+                    onSalvar={(p) => {
+                        setProprias((x) => ({ ...x, [ajustando.id]: p }));
+                        setAjustando(null);
+                    }}
+                />
+            )}
         </BackstageLayout>
     );
 }

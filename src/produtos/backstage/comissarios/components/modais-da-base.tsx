@@ -5,16 +5,12 @@ import { Button } from "@/components/base/buttons/button";
 import { useColecao } from "@/plataforma";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
-import { Select } from "@/components/base/select/select";
 import { Tag, TagGroup, TagList } from "@/components/base/tags/tags";
 import { MultiSelect } from "@/components/base/select/multi-select";
 import { TextArea } from "@/components/base/textarea/textarea";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { CascaDoModalDeMembros } from "../../components/CriarMembroModal";
-import { EditorDeCondicoes, validarCondicoes } from "./condicoes";
-import type { Condicoes } from "../data/comissarios";
-import { EscolhaDeInteresses, type OpcaoDeInteresse } from "./interesses";
-import { mudarBase, mudarComissario, novoComissario, nomesDosGeneros, OPCOES_DE_CATEGORIA, OPCOES_DE_GENERO, temGenero, type ComissarioDaBase, type Interesse, type TipoDeComissario, type FormaDePagamento, ROTULO_PAGAMENTO } from "../data/base";
+import { mudarBase, mudarComissario, novoComissario, nomesDosGeneros, OPCOES_DE_CATEGORIA, OPCOES_DE_GENERO, temGenero, type ComissarioDaBase, type TipoDeComissario } from "../data/base";
 
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -301,27 +297,15 @@ export function ModalDecidirInscricao({ pedido, decisao, onFechar, base }: { ped
     );
 }
 
-/** Editar o que a pessoa vende, inclusive em cadastro importado (BAS-27). O consentimento com a Ingresse é só dela. */
-export function ModalEditarPreferencias({ comissario: c, base, organizacao, eventos, onFechar }: { comissario: ComissarioDaBase; base: ComissarioDaBase[]; organizacao: string; eventos: { id: string; nome: string }[]; onFechar: () => void }) {
-    const [d, setD] = useState({ categorias: c.categorias, generos: c.generos, interesses: c.interesses, evento: c.eventoDeInteresse ?? "" });
-    const [tentou, setTentou] = useState(false);
-    const querEvento = d.interesses.includes("evento");
-    const opcoes: OpcaoDeInteresse[] = [
-        { id: "evento", label: "Um evento específico" },
-        { id: "categoria", label: "Eventos das categorias marcadas" },
-        { id: "genero", label: "Eventos dos gêneros marcados" },
-        { id: "produtora", label: `Todos os eventos da ${organizacao}` },
-        { id: "ingresse", label: "Eventos de toda a Ingresse", hint: "Só a própria pessoa pode marcar, porque autoriza o uso dos dados dela.", travada: true },
-    ];
+/** Editar categorias e gêneros, inclusive em cadastro importado (BAS-27). */
+export function ModalEditarPreferencias({ comissario: c, base, onFechar }: { comissario: ComissarioDaBase; base: ComissarioDaBase[]; onFechar: () => void }) {
+    const [d, setD] = useState({ categorias: c.categorias, generos: c.generos });
     const salvar = () => {
-        if (querEvento && !d.evento) return setTentou(true);
         mudarComissario(c, base, {
             categorias: d.categorias,
             generos: temGenero(d.categorias) ? d.generos : [],
-            interesses: d.interesses as Interesse[],
-            eventoDeInteresse: querEvento ? d.evento : undefined,
         });
-        toast.success("Preferências salvas.");
+        toast.success("O que vende salvo.");
         onFechar();
     };
 
@@ -329,7 +313,7 @@ export function ModalEditarPreferencias({ comissario: c, base, organizacao, even
         <CascaDoModalDeMembros
             isOpen
             titulo="O que vende"
-            alterado={JSON.stringify([d.categorias, d.generos, d.interesses, d.evento]) !== JSON.stringify([c.categorias, c.generos, c.interesses, c.eventoDeInteresse ?? ""])}
+            alterado={JSON.stringify([d.categorias, d.generos]) !== JSON.stringify([c.categorias, c.generos])}
             onFechar={onFechar}
             largura="sm:max-w-[640px]"
             rodape={(pedirParaFechar) => (
@@ -344,69 +328,6 @@ export function ModalEditarPreferencias({ comissario: c, base, organizacao, even
             )}
         >
             <EscolhaDeCategorias categorias={d.categorias} generos={d.generos} onCategorias={(categorias) => setD((x) => ({ ...x, categorias }))} onGeneros={(generos) => setD((x) => ({ ...x, generos }))} />
-            <EscolhaDeInteresses opcoes={opcoes} valor={d.interesses} onChange={(interesses) => setD((x) => ({ ...x, interesses }))} />
-            {querEvento && (
-                <Select
-                    label="Evento"
-                    isRequired
-                    placeholder="Escolha o evento"
-                    selectedKey={d.evento || null}
-                    onSelectionChange={(k) => setD((x) => ({ ...x, evento: String(k) }))}
-                    items={eventos.map((e) => ({ id: e.id, label: e.nome }))}
-                    isInvalid={tentou && !d.evento}
-                    hint={tentou && !d.evento ? "Escolha o evento." : undefined}
-                >
-                    {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
-                </Select>
-            )}
-        </CascaDoModalDeMembros>
-    );
-}
-
-/** Contrato, taxas, comissão e forma de pagamento combinados com a pessoa (BAS-63). Vêm preenchidos no evento. */
-export function ModalDeCondicoes({ comissario: c, base, onFechar }: { comissario: ComissarioDaBase; base: ComissarioDaBase[]; onFechar: () => void }) {
-    const inicial = { condicoes: c.acordo?.condicoes ?? ({ tipo: "percentual", comissao: 10, desconto: null } as Condicoes), pagamento: c.acordo?.pagamento ?? (["plataforma"] as FormaDePagamento[]), contrato: c.acordo?.contrato ?? "", taxas: c.acordo?.taxas ?? "" };
-    const [d, setD] = useState(inicial);
-    const [tentou, setTentou] = useState(false);
-    const erros = validarCondicoes(d.condicoes);
-    const salvar = () => {
-        if (Object.keys(erros).length || d.pagamento.length === 0) return setTentou(true);
-        mudarComissario(c, base, { acordo: { condicoes: d.condicoes, pagamento: d.pagamento, contrato: d.contrato || undefined, taxas: d.taxas.trim() || undefined } });
-        toast.success("Condições salvas. Elas vêm preenchidas no próximo evento.");
-        onFechar();
-    };
-    return (
-        <CascaDoModalDeMembros
-            isOpen
-            titulo="Condições"
-            alterado={JSON.stringify(d) !== JSON.stringify(inicial)}
-            onFechar={onFechar}
-            largura="sm:max-w-[640px]"
-            rodape={(pedirParaFechar) => (
-                <>
-                    <Button size="lg" color="secondary" onClick={pedirParaFechar}>
-                        Cancelar
-                    </Button>
-                    <Button size="lg" onClick={salvar}>
-                        Salvar
-                    </Button>
-                </>
-            )}
-        >
-            <EditorDeCondicoes valor={d.condicoes} onChange={(condicoes) => setD((x) => ({ ...x, condicoes }))} erros={erros} mostrarErros={tentou} />
-            <fieldset className="flex flex-col gap-3">
-                <legend className="mb-1.5 text-sm font-medium text-secondary">Formas de pagamento</legend>
-                {(Object.keys(ROTULO_PAGAMENTO) as FormaDePagamento[]).map((f) => (
-                    <Checkbox key={f} label={ROTULO_PAGAMENTO[f]} isSelected={d.pagamento.includes(f)} onChange={(v) => setD((x) => ({ ...x, pagamento: v ? [...x.pagamento, f] : x.pagamento.filter((p) => p !== f) }))} />
-                ))}
-                {tentou && d.pagamento.length === 0 && <p className="text-sm text-error-primary">Marque ao menos uma forma de pagamento.</p>}
-            </fieldset>
-            <label className="flex cursor-pointer items-center gap-2 self-start rounded-lg px-3 py-2 text-sm font-semibold break-all text-secondary ring-1 ring-primary ring-inset focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring hover:bg-primary_hover">
-                <UploadCloud02 className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
-                {d.contrato || "Anexar contrato (opcional)"}
-                <input type="file" accept=".pdf,image/*" className="sr-only" onChange={(e) => setD((x) => ({ ...x, contrato: e.target.files?.[0]?.name ?? x.contrato }))} />
-            </label>
-            <TextArea label="Taxas e outras combinações (opcional)" rows={2} value={d.taxas} onChange={(taxas) => setD((x) => ({ ...x, taxas }))} />
         </CascaDoModalDeMembros>
     );
 }

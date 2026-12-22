@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 
 import { toast } from "sonner";
 import { ChevronDown, ChevronLeft, ChevronRight } from "@untitledui/icons";
@@ -23,6 +23,7 @@ import { cartCount, cartTicketCount, cartTotal, isTicket, type Cart } from "../d
 import { addPedido, createPedido } from "../data/pedidos-store";
 import { buscarCompradores, gravarVenda, linkDePagamento, useCatalogoDoBanco } from "../data/plataforma";
 import { useMembroLogado } from "../../components/membros-store";
+import { useEhComissario } from "../utils/comissario";
 import { gerarIngressosCsv, gerarIngressosPdf } from "../utils/gerar-ingressos";
 import type { Pedido } from "../data/pedidos";
 import { EVENTO, formatBRL, isEmail, isValidEmail, type Buyer } from "../data/catalogo";
@@ -77,6 +78,10 @@ export function VenderIngressos() {
     const eventoId = useEventoAtual().id;
     // Operador (emissor) = o membro logado no Backstage (MEM-67).
     const emissor = useMembroLogado()?.email ?? EMISSOR_PADRAO;
+    // Comissário não vende sem identificar quem compra (BIL-34): no Freepass, quem opera é a pessoa de lá.
+    const noFreepass = useLocation().pathname.startsWith("/freepass");
+    const ehComissario = useEhComissario(noFreepass ? undefined : emissor);
+    const identificacaoExigida = EVENTO.identificacaoObrigatoria || ehComissario;
     const [phase, setPhase] = useState<Phase>("flow");
     const [params, setParams] = useSearchParams();
     const step = Math.max(0, PASSOS_NA_URL.indexOf(params.get("passo") as (typeof PASSOS_NA_URL)[number]));
@@ -97,7 +102,8 @@ export function VenderIngressos() {
     const [rascunho] = useState(() => lerRascunho(eventoId));
     const [term, setTerm] = useState(rascunho?.term ?? "");
     const [search, setSearch] = useState<BuyerSearch>(rascunho?.search ?? { status: "idle" });
-    const [skipped, setSkipped] = useState(rascunho?.skipped ?? false);
+    const [pulou, setSkipped] = useState(rascunho?.skipped ?? false);
+    const skipped = pulou && !ehComissario;
     const [isSkipModalOpen, setIsSkipModalOpen] = useState(false);
     const [confirmandoDescarte, setConfirmandoDescarte] = useState(false);
 
@@ -300,7 +306,7 @@ export function VenderIngressos() {
     const semItensAVenda = step === 1 && sessoes.length === 0;
     const rodapeInicio =
         step === 0 ? (
-            <Button size="md" color="secondary" onClick={() => setIsSkipModalOpen(true)} isDisabled={EVENTO.identificacaoObrigatoria}>
+            <Button size="md" color="secondary" onClick={() => setIsSkipModalOpen(true)} isDisabled={identificacaoExigida}>
                 Pular identificação
             </Button>
         ) : undefined;
@@ -409,6 +415,7 @@ export function VenderIngressos() {
                                 onSelectBuyer={(buyerId) =>
                                     setSearch((current) => (current.status === "multiple" ? { ...current, selectedId: buyerId } : current))
                                 }
+                                exigidaDeComissario={ehComissario}
                                 semAcoes
                             />
                         )}

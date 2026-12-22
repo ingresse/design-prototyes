@@ -6,12 +6,10 @@ import { Input } from "@/components/base/input/input";
 import { RadioButton, RadioGroup } from "@/components/base/radio-buttons/radio-buttons";
 import { Select } from "@/components/base/select/select";
 import { useBanco, useColecao } from "@/plataforma";
-import { categoriaDoEvento, tagsDoEvento } from "@/plataforma/categorias";
 import { organizacaoDoEvento } from "@/plataforma/regras";
-import { EscolhaDeInteresses, type OpcaoDeInteresse } from "../components/interesses";
 import { PaginaPublica } from "../components/pagina-publica";
 import { EMAIL, EscolhaDeCategorias } from "../components/modais-da-base";
-import { mudarBase, mudarComissario, nomesDasCategorias, nomesDosGeneros, novoComissario, OPCOES_DE_GENERO, temGenero, useBaseDeComissarios, type Interesse } from "../data/base";
+import { mudarBase, mudarComissario, novoComissario, temGenero, useBaseDeComissarios } from "../data/base";
 
 /* ------------------------------------------------------------------ */
 /*  Link de inscrição (BAS-20 a BAS-23): público, no celular.          */
@@ -29,26 +27,13 @@ export function InscricaoDeComissario() {
 
     const [caminho, setCaminho] = useState<"novo" | "entrar">("novo");
     const [d, setD] = useState({ nome: "", email: "", telefone: "", cidade: "", grupo: "", equipe: "", canais: "", categorias: [] as string[], generos: [] as string[] });
-    const [interesses, setInteresses] = useState<Interesse[] | null>(null);
     const campo = (k: keyof typeof d) => (v: unknown) => setD((x) => ({ ...x, [k]: v }));
     const [tentou, setTentou] = useState(false);
     const [enviado, setEnviado] = useState<string | null>(null);
 
-    // Link de um evento (?evento=id) oferece também o evento, a categoria e o gênero dele.
+    // Link de um evento (?evento=id): só dá o contexto. Quem decide em que eventos a pessoa vende é a produtora.
     const eventoId = useSearchParams()[0].get("evento");
     const evento = useColecao("eventos").find((e) => e.id === eventoId && organizacaoDoEvento(e) === organizacaoId && !e.fechadoANovosComissarios);
-    const categoriaDoLink = evento ? categoriaDoEvento(evento) : undefined;
-    const generosDoLink = evento ? tagsDoEvento(evento).filter((id) => OPCOES_DE_GENERO.some((o) => o.id === id)) : [];
-    const categorias = evento ? (categoriaDoLink ? [categoriaDoLink] : []) : d.categorias;
-    const generos = evento ? generosDoLink : temGenero(d.categorias) ? d.generos : [];
-    const opcoes: OpcaoDeInteresse[] = [
-        ...(evento ? [{ id: "evento" as const, label: `Este evento: ${evento.nome}` }] : []),
-        ...(categorias.length ? [{ id: "categoria" as const, label: `Eventos de ${nomesDasCategorias(categorias).join(" e ")}` }] : []),
-        ...(generos.length ? [{ id: "genero" as const, label: `Eventos de ${nomesDosGeneros(generos).join(" e ")}` }] : []),
-        { id: "produtora", label: `Todos os eventos da ${org?.nome}` },
-        { id: "ingresse", label: "Eventos de toda a Ingresse", hint: "Você autoriza a Ingresse a usar seus dados para oferecer eventos de outras produtoras." },
-    ];
-    const escolhidos = (interesses ?? (evento ? ["evento" as const] : [])).filter((i) => opcoes.some((o) => o.id === i));
 
     const email = d.email.trim().toLowerCase();
     const grupo = grupos.find((g) => g.id === d.grupo);
@@ -81,12 +66,8 @@ export function InscricaoDeComissario() {
             responsavel: { nome: d.nome.trim(), email, telefone: d.telefone.trim() || undefined },
             cidade: d.cidade.trim() || undefined,
             canais: d.canais.trim() ? [d.canais.trim()] : [],
-            // O interesse na categoria ou no gênero do evento entra no cadastro, para a base filtrar.
-            categorias: [...new Set([...d.categorias, ...(escolhidos.includes("categoria") || escolhidos.includes("genero") ? categorias : [])])],
-            generos: [...new Set([...(temGenero(d.categorias) ? d.generos : []), ...(escolhidos.includes("genero") ? generos : [])])],
-            interesses: escolhidos,
-            eventoDeInteresse: escolhidos.includes("evento") ? evento?.id : undefined,
-            consentiuIngresse: escolhidos.includes("ingresse") || undefined,
+            categorias: d.categorias,
+            generos: temGenero(d.categorias) ? d.generos : [],
             comoChegou: "Link de inscrição",
             criadoEm: new Date().toISOString(),
         });
@@ -111,7 +92,7 @@ export function InscricaoDeComissario() {
             <dl className="flex flex-col gap-4 rounded-2xl bg-secondary p-5">
                 {[
                     [evento ? "Neste evento" : "Em cada evento", "Comissão por ingresso vendido, com link e cupom seus. Cortesia e desconto para quem compra, quando a produtora oferecer."],
-                    [`Com a ${org.nome}`, "Um cadastro só: a produtora pode convidar você para os próximos eventos."],
+                    [`Com a ${org.nome}`, "Um cadastro só: a produtora escolhe em quais eventos você vende."],
                     ["Na Ingresse", "Suas vendas e o que há para receber aparecem no celular, reunindo as produtoras com que você vende."],
                 ].map(([titulo, texto]) => (
                     <div key={titulo} className="flex flex-col gap-0.5">
@@ -154,7 +135,6 @@ export function InscricaoDeComissario() {
                         <Input label="Nome da equipe" hint="Ou da agência. Deixe em branco se você vende sozinho." value={d.equipe} onChange={campo("equipe")} />
                         <Input label="Onde você divulga" placeholder="Ex.: WhatsApp e Instagram" value={d.canais} onChange={campo("canais")} />
                         <EscolhaDeCategorias categorias={d.categorias} generos={d.generos} onCategorias={campo("categorias")} onGeneros={campo("generos")} />
-                        <EscolhaDeInteresses opcoes={opcoes} valor={escolhidos} onChange={setInteresses} />
                     </>
                 )}
                 <Button type="submit" size="lg" className="w-full">

@@ -6,7 +6,9 @@ import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import { useBanco, useColecao } from "@/plataforma";
 import { organizacaoDoEvento } from "@/plataforma/regras";
-import { textoDasMetas, grupoDoComissario, mudarComissario, useBaseDeComissarios } from "@/plataforma/base-de-comissarios";
+import { comProposta, termosDoGrupo, textoDasMetas, grupoDoComissario, mudarComissario, useBaseDeComissarios } from "@/plataforma/base-de-comissarios";
+import { toast } from "sonner";
+import { linhasDaProposta, ListaDeMudancas, mudancasDaProposta } from "../components/proposta";
 import { alterarGrupo, semear, useEstadoComissarios } from "@/plataforma/comissarios";
 import type { GrupoEquipe } from "@/plataforma/equipe";
 import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
@@ -34,7 +36,60 @@ export function ConviteDoComissario() {
     }, [grupo, grupoId, eventos, modo]);
     if (estado.carregando) return <PaginaPublica carregando titulo="Carregando" />;
     if (!grupo?.comissarioId) return <PaginaPublica titulo="Convite não encontrado" texto="Ele pode ter sido cancelado. Fale com quem organiza o evento." />;
-    return <Convite grupo={grupo} />;
+    return grupo.trocaDeProposta && grupo.ativo ? <NovaProposta grupo={grupo} /> : <Convite grupo={grupo} />;
+}
+
+/** A mesma página do convite, quando a produtora troca a proposta de quem já vende (BAS-71). */
+function NovaProposta({ grupo }: { grupo: GrupoEquipe }) {
+    const organizacoes = useColecao("organizacoes");
+    const eventos = useColecao("eventos");
+    const troca = grupo.trocaDeProposta!;
+    const org = organizacoes.find((o) => o.id === grupo.organizacaoId)?.nome ?? "O organizador";
+    const evento = eventos.find((e) => e.id === grupo.eventoId)?.nome ?? "o evento";
+    const [recusando, setRecusando] = useState(false);
+    const situacao = troca.pausarVendas ? "Suas vendas neste evento estão pausadas e voltam quando você aceitar." : "Até você aceitar, vale a proposta atual.";
+
+    if (troca.recusadaEm)
+        return (
+            <PaginaPublica titulo="Você recusou a nova proposta" texto={troca.pausarVendas ? `Suas vendas em ${evento} seguem pausadas. Fale com ${org}.` : `Em ${evento}, continua valendo a proposta anterior.`}>
+                <Button size="lg" href="/freepass/eventos">
+                    Ver meus eventos
+                </Button>
+            </PaginaPublica>
+        );
+    return (
+        <PaginaPublica titulo={`${org} mudou sua proposta`} texto={`Veja o que muda em ${evento}. ${situacao}`}>
+            <div className="rounded-2xl p-4 ring-1 ring-secondary">
+                <ListaDeMudancas mudancas={mudancasDaProposta(termosDoGrupo(grupo), troca.termos)} />
+            </div>
+            <p className="text-sm text-tertiary">As vendas que você já fez mantêm as condições da época.</p>
+            <Button
+                size="lg"
+                className="w-full"
+                onClick={() => {
+                    alterarGrupo(grupo.id, (g) => comProposta(g, troca.termos, troca.proposta));
+                    toast.success("Nova proposta aceita.");
+                }}
+            >
+                Aceitar nova proposta
+            </Button>
+            <Button size="lg" color="tertiary" className="w-full" onClick={() => setRecusando(true)}>
+                Recusar
+            </Button>
+            <ModalDeConfirmacao
+                aberto={recusando}
+                titulo="Recusar a nova proposta?"
+                descricao={troca.pausarVendas ? `Suas vendas em ${evento} seguem pausadas. ${org} vê que você recusou.` : `Continua valendo a proposta atual. ${org} vê que você recusou.`}
+                confirmar="Recusar proposta"
+                destrutiva
+                onConfirmar={() => {
+                    alterarGrupo(grupo.id, (g) => ({ ...g, trocaDeProposta: { ...troca, recusadaEm: new Date().toISOString() } }));
+                    setRecusando(false);
+                }}
+                onFechar={() => setRecusando(false)}
+            />
+        </PaginaPublica>
+    );
 }
 
 function Convite({ grupo }: { grupo: GrupoEquipe }) {
@@ -85,6 +140,9 @@ function Convite({ grupo }: { grupo: GrupoEquipe }) {
         ["Comissão", c ? textoComissao(c) : "A combinar"],
         ["Desconto para quem compra", c ? textoDesconto(c) : "Sem desconto"],
         ["Metas", textoDasMetas(grupo.metas)],
+        // Só as próprias condições, sem o nome do modelo (BAS-63).
+        ...(grupo.proposta ? linhasDaProposta(termosDoGrupo(grupo)).filter(([r]) => ["Comissão por setor", "Formas de pagamento", "Contrato", "Taxas e combinações"].includes(r)) : []),
+        ["Se a proposta mudar", (grupo.aceiteObrigatorio ?? true) ? "Você precisa aceitar a mudança" : "A mudança vale sem o seu aceite"],
         ["Nota fiscal", exigeNota ? "Exigida antes de vender" : "Não é exigida"],
         ["Seu código", grupo.codigo ?? ""],
     ];
