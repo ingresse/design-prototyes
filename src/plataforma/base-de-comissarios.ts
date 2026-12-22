@@ -13,6 +13,7 @@ import { CATEGORIAS, GRUPOS_DE_TAG, TAGS } from "./categorias-catalogo";
 import { useMemo } from "react";
 import { lerDoc, salvar, useColecao } from "./db";
 import { useEstadoComissarios, type VendaAtribuida } from "./comissarios";
+import type { Condicoes } from "./comissarios";
 import type { GrupoEquipe } from "./equipe";
 
 export type TipoDeComissario = "organizacao" | "individual";
@@ -50,12 +51,27 @@ export interface ComissarioDaBase {
     /** Privada do produtor: o comissário nunca vê. */
     anotacao?: string;
     emiteNotaFiscal: boolean;
+    /** Condições combinadas com a organização, que vêm preenchidas em cada evento (BAS-63). */
+    acordo?: AcordoDoComissario;
+    /** Documento de quem emite a nota, informado pelo próprio comissário quando a organização exige. */
+    documento?: string;
     /** Consentimento separado e opcional para a Ingresse usar os dados. */
     consentiuIngresse?: boolean;
     motivoDaReprovacao?: string;
     /** Quem não é o admin. */
     membros: MembroDoComissario[];
     criadoEm: string;
+}
+
+export type FormaDePagamento = "plataforma" | "pix" | "transferencia";
+export const ROTULO_PAGAMENTO: Record<FormaDePagamento, string> = { plataforma: "Pela Ingresse", pix: "Pix por fora", transferencia: "Transferência por fora" };
+export interface AcordoDoComissario {
+    condicoes?: Condicoes;
+    pagamento: FormaDePagamento[];
+    /** Nome do arquivo ou referência do contrato. */
+    contrato?: string;
+    /** Taxas e outras combinações, em texto. */
+    taxas?: string;
 }
 
 export type Interesse = "evento" | "categoria" | "genero" | "produtora" | "ingresse";
@@ -96,20 +112,13 @@ export interface RegrasDeMeta {
         limite: number;
         /** Ingresso que a cortesia dá. Ausente: o primeiro do evento. */
         ingressoId?: string;
-        /** Quantas vezes pode passar adiante. 0: só quem ganhou usa. Ausente: `TRANSFERENCIAS_PADRAO`. */
-        transferencias?: number;
     } | null;
     /** Como a venda é somada para o mínimo e a cortesia. */
     contagem: ContagemDaMeta;
 }
 
-export const TRANSFERENCIAS_PADRAO = 1;
-
-/** Quantas vezes a cortesia por meta pode mudar de mãos. */
-export const transferenciasDaCortesia = (m?: RegrasDeMeta) => m?.cortesia?.transferencias ?? TRANSFERENCIAS_PADRAO;
-
-export const textoDoUsoDaCortesia = (vezes: number) =>
-    vezes <= 0 ? "só quem ganhou usa" : vezes === 1 ? "pode passar adiante 1 vez" : `pode passar adiante ${vezes} vezes`;
+/** Sem limite próprio: a transferência segue a regra do evento (BAS-58). */
+export const REGRA_DE_TRANSFERENCIA = "passar adiante segue a regra do evento: a partir da segunda vez é cobrado";
 
 export const SEM_META: RegrasDeMeta = { minimo: null, cortesia: null, contagem: "evento" };
 
@@ -176,7 +185,7 @@ export function textoDasMetas(m?: RegrasDeMeta) {
     if (!temMeta(m)) return "Sem metas";
     const partes: string[] = [];
     if (m.minimo !== null) partes.push(`comissão a partir de ${m.minimo} ingressos`);
-    if (m.cortesia) partes.push(`1 cortesia a cada ${m.cortesia.aCada} vendidos, até ${m.cortesia.limite} (${textoDoUsoDaCortesia(transferenciasDaCortesia(m))})`);
+    if (m.cortesia) partes.push(`1 cortesia a cada ${m.cortesia.aCada} vendidos, até ${m.cortesia.limite}`);
     const texto = `${partes.join("; ")}, contando ${ROTULO_CONTAGEM[m.contagem].toLowerCase()}`;
     return texto[0].toUpperCase() + texto.slice(1);
 }

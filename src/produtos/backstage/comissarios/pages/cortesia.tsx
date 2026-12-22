@@ -7,7 +7,7 @@ import { PaginaPublica } from "../components/pagina-publica";
 
 /* ------------------------------------------------------------------ */
 /*  Cortesia ganha por meta, na visão de quem está com ela (BAS-60).   */
-/*  Só a transferência, até o limite do produtor. Venda não existe.    */
+/*  Só a transferência, pela regra do evento. Venda não existe.        */
 /* ------------------------------------------------------------------ */
 
 export function CortesiaPorMeta() {
@@ -29,7 +29,7 @@ export function CortesiaPorMeta() {
     if (ingresso.status !== "valido")
         return <PaginaPublica titulo={ingresso.status === "utilizado" ? "Cortesia já usada" : "Cortesia cancelada"} texto="Este ingresso não vale mais para a entrada." />;
 
-    const restantes = meta.transferenciasRestantes;
+    const cobra = (meta.transferenciasFeitas ?? 0) >= 1;
     const emailValido = /^\S+@\S+\.\S+$/.test(para.email.trim());
     const mesmo = para.email.trim().toLowerCase() === ingresso.titular.email;
     const passar = async () => {
@@ -56,10 +56,9 @@ export function CortesiaPorMeta() {
                 ))}
             </dl>
             <p className="text-sm text-tertiary">
-                {restantes > 0 ? `Dá para passar adiante mais ${restantes === 1 ? "1 vez" : `${restantes} vezes`}.` : "Não dá para passar esta cortesia adiante."} Cortesia não pode ser vendida.
+                {cobra ? "Esta cortesia já mudou de mãos: passar de novo é cobrado, como manda a regra do evento." : "Você pode passar adiante. A partir da segunda transferência há cobrança, pela regra do evento."} Cortesia não pode ser vendida.
             </p>
-            {restantes > 0 &&
-                (passando ? (
+            {passando ? (
                     <form
                         noValidate
                         className="flex flex-col gap-4"
@@ -76,7 +75,7 @@ export function CortesiaPorMeta() {
                             value={para.email}
                             onChange={(email) => setPara({ ...para, email })}
                             isInvalid={tentou && (!emailValido || mesmo)}
-                            hint={tentou && !emailValido ? "Informe um e-mail válido." : tentou && mesmo ? "A cortesia já está neste e-mail." : "O código atual deixa de valer."}
+                            hint={tentou && !emailValido ? "Informe um e-mail válido." : tentou && mesmo ? "A cortesia já está neste e-mail." : cobra ? "O código atual deixa de valer. Há cobrança pela regra do evento." : "O código atual deixa de valer."}
                         />
                         <div className="flex flex-col gap-3">
                             <Button type="submit" size="lg">
@@ -91,7 +90,7 @@ export function CortesiaPorMeta() {
                     <Button size="lg" color="secondary" onClick={() => setPassando(true)}>
                         Passar para outra pessoa
                     </Button>
-                ))}
+                )}
         </PaginaPublica>
     );
 }

@@ -3,7 +3,7 @@ import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { Surgir } from "@/components/foundations/transicao";
-import { ROTULO_CONTAGEM, transferenciasDaCortesia, type ContagemDaMeta, type RegrasDeMeta } from "@/plataforma/base-de-comissarios";
+import { REGRA_DE_TRANSFERENCIA, ROTULO_CONTAGEM, type ContagemDaMeta, type RegrasDeMeta } from "@/plataforma/base-de-comissarios";
 import type { IngressoPlano } from "@/plataforma/comissarios";
 
 /* ------------------------------------------------------------------ */
@@ -22,7 +22,6 @@ export function errosDasMetas(m: RegrasDeMeta) {
         minimo: m.minimo !== null && !(m.minimo > 0) ? "Informe quantos ingressos ou desligue o mínimo." : undefined,
         aCada: m.cortesia && !(m.cortesia.aCada > 0) ? "Informe a quantidade." : undefined,
         limite: m.cortesia && !(m.cortesia.limite > 0) ? "Informe o limite." : undefined,
-        transferencias: m.cortesia?.transferencias === 0 || !m.cortesia || transferenciasDaCortesia(m) > 0 ? undefined : "Informe quantas vezes.",
     };
 }
 
@@ -33,7 +32,6 @@ export function EditorDeMetas({ valor, onChange, mostrarErros, ingressos }: { va
     // Guarda o que foi digitado: desligar e ligar de novo não apaga.
     const [minimo] = useState(valor.minimo ?? 10);
     const [cortesia] = useState(valor.cortesia ?? { aCada: 10, limite: 1 });
-    const vezes = transferenciasDaCortesia(valor);
     const mudarCortesia = (patch: Partial<NonNullable<RegrasDeMeta["cortesia"]>>) => onChange({ ...valor, cortesia: { aCada: 10, limite: 1, ...valor.cortesia, ...patch } });
     const erro = (k: keyof typeof erros) => ({ isInvalid: mostrarErros && !!erros[k], hint: mostrarErros ? erros[k] : undefined });
     return (
@@ -71,29 +69,8 @@ export function EditorDeMetas({ valor, onChange, mostrarErros, ingressos }: { va
                     >
                         {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
                     </Select>
-                    <Select
-                        label="Quem pode usar"
-                        selectedKey={vezes === 0 ? "dono" : "adiante"}
-                        onSelectionChange={(k) => k && mudarCortesia({ transferencias: k === "dono" ? 0 : 1 })}
-                        items={[
-                            { id: "dono", label: "Só quem ganhou" },
-                            { id: "adiante", label: "Pode passar adiante" },
-                        ]}
-                    >
-                        {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
-                    </Select>
-                    {vezes !== 0 && (
-                        <CampoQuantidade
-                            label="Quantas vezes pode passar adiante"
-                            valor={Math.max(0, vezes)}
-                            // Campo vazio vira -1: continua "pode passar adiante", com erro até informar.
-                            onChange={(n) => mudarCortesia({ transferencias: n > 0 ? Math.min(n, 10) : -1 })}
-                            isInvalid={mostrarErros && !!erros.transferencias}
-                            hint={mostrarErros && erros.transferencias ? erros.transferencias : "Enviar para alguém já conta como 1. Até 10."}
-                        />
-                    )}
                 </div>
-                <p className="mt-3 text-sm text-tertiary">Cortesia não pode ser vendida.</p>
+                <p className="mt-3 text-sm text-tertiary">Cortesia não pode ser vendida. Para {REGRA_DE_TRANSFERENCIA}.</p>
             </Surgir>
             <Surgir visivel={valor.minimo !== null || !!valor.cortesia}>
                 <div className="grid gap-4 md:grid-cols-2">

@@ -302,7 +302,6 @@ export async function resgatarCortesiaDeMeta(input: {
     ingressoId?: string;
     grupoId: string;
     vendedor: string;
-    transferencias: number;
     para: { nome: string; email: string };
 }): Promise<IngressoEmitido | undefined> {
     const ev = lerDoc("eventos", input.eventoId);
@@ -310,7 +309,7 @@ export async function resgatarCortesiaDeMeta(input: {
     const ref = posicoes.find((x) => x.ingressoId === input.ingressoId) ?? posicoes[0];
     const email = input.para.email.trim().toLowerCase();
     const paraOutro = email !== input.vendedor.toLowerCase();
-    if (!ref || (paraOutro && input.transferencias < 1)) return;
+    if (!ref) return;
     const [pedido] = await emitirCortesias({
         eventoId: input.eventoId,
         envio: { id: novoId("env"), nome: "Cortesia por meta", emissor: "Meta de vendas" },
@@ -321,7 +320,7 @@ export async function resgatarCortesiaDeMeta(input: {
     if (!atual) return;
     await salvar("pedidos", {
         ...atual,
-        cortesiaDeMeta: { grupoId: input.grupoId, vendedor: input.vendedor.toLowerCase(), transferenciasRestantes: input.transferencias - (paraOutro ? 1 : 0) },
+        cortesiaDeMeta: { grupoId: input.grupoId, vendedor: input.vendedor.toLowerCase(), transferenciasFeitas: paraOutro ? 1 : 0 },
         atualizadoEm: agora(),
     });
     const ingresso = lerColecao("ingressos").find((i) => i.pedidoId === atual.id);
@@ -333,11 +332,10 @@ export async function resgatarCortesiaDeMeta(input: {
 export async function transferirIngresso(id: string, para: { nome: string; email: string }) {
     const i = lerDoc("ingressos", id);
     if (!i || i.status !== "valido") return;
-    // Cortesia por meta: respeita o limite definido pelo produtor (BAS-58).
+    // Cortesia por meta não tem limite próprio: vale a regra do evento (BAS-58). Aqui só se conta.
     const pedido = lerDoc("pedidos", i.pedidoId);
     const meta = pedido?.cortesiaDeMeta;
-    if (meta && meta.transferenciasRestantes < 1) return;
-    if (pedido && meta) await salvar("pedidos", { ...pedido, cortesiaDeMeta: { ...meta, transferenciasRestantes: meta.transferenciasRestantes - 1 }, atualizadoEm: agora() });
+    if (pedido && meta) await salvar("pedidos", { ...pedido, cortesiaDeMeta: { ...meta, transferenciasFeitas: (meta.transferenciasFeitas ?? 0) + 1 }, atualizadoEm: agora() });
     const novo: IngressoEmitido = { ...i, id: novoId("ing"), titular: { nome: para.nome, email: para.email.toLowerCase() }, codigo: codigoIngresso(), emitidoEm: agora(), atualizadoEm: agora() };
     await salvarVarios({ ingressos: [{ ...i, status: "transferido" }, novo] });
     return novo;

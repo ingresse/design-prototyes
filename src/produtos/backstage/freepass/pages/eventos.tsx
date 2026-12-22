@@ -1,3 +1,7 @@
+import { alterarGrupo } from "@/plataforma/comissarios";
+import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
+import { loteAberto, momentoDoEvento } from "../../comissarios/data/potencial";
+import { textoComissao } from "../../comissarios/components/comuns";
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { Calendar, ChevronRight, MarkerPin06, Ticket01 } from "@untitledui/icons";
@@ -81,6 +85,8 @@ export function EventosFreepass({ funcao }: { funcao?: Funcao }) {
                     </div>
                 ) : (
                     <>
+                        {!funcao && <Convites lista={vemAi.filter((p) => p.papel === "responsavel" && p.grupo.ativo && !p.grupo.conviteAceitoEm && p.grupo.comissarioBaseId)} />}
+
                         {mostrarResumo && <ResumoDeVendas vendem={vendem} responsavel={participacoes.some((p) => p.funcoes.includes("vendas") && p.papel === "responsavel")} />}
 
                         <Tabs selectedKey={aba} onSelectionChange={(k) => setAba(k as Aba)} className="gap-5">
@@ -110,6 +116,55 @@ export function EventosFreepass({ funcao }: { funcao?: Funcao }) {
                 )}
             </div>
         </BackstageLayout>
+    );
+}
+
+/** Convites à espera de resposta, com aceitar e recusar na própria lista (BAS-34). Aceitar abre o convite, onde ficam as condições. */
+function Convites({ lista }: { lista: Participacao[] }) {
+    const [recusando, setRecusando] = useState<Participacao | null>(null);
+    if (lista.length === 0) return null;
+    return (
+        <section className="flex flex-col gap-3" aria-label="Convites">
+            <h2 className="text-lg font-semibold text-primary">Convites ({lista.length})</h2>
+            <ul className="grid gap-3 lg:grid-cols-2">
+                {lista.map((p) => {
+                    const lote = loteAberto(p.evento);
+                    return (
+                        <li key={p.grupo.id} className="flex gap-4 rounded-2xl bg-primary p-4 ring-1 ring-secondary">
+                            {p.evento.capa ? <img src={p.evento.capa} alt="" className="h-28 w-20 shrink-0 rounded-lg object-cover" /> : <span className="h-28 w-20 shrink-0 rounded-lg bg-tertiary" aria-hidden="true" />}
+                            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                <p className="text-sm font-semibold text-brand-secondary">{momentoDoEvento(p.evento.sessoes?.[0]?.inicio)}</p>
+                                <p className="truncate text-md font-semibold text-primary">{p.evento.nome}</p>
+                                <p className="text-sm text-tertiary">
+                                    {textoComissao(p.cond)}
+                                    {lote && `, ${lote.lote} a ${moeda(lote.preco)}`}
+                                </p>
+                                <div className="mt-auto flex flex-wrap gap-2 pt-2">
+                                    <Button size="sm" href={`/comissarios/convite/${p.grupo.id}`}>
+                                        Aceitar
+                                    </Button>
+                                    <Button size="sm" color="secondary" onClick={() => setRecusando(p)}>
+                                        Recusar
+                                    </Button>
+                                </div>
+                            </div>
+                        </li>
+                    );
+                })}
+            </ul>
+            <ModalDeConfirmacao
+                aberto={!!recusando}
+                titulo="Recusar o convite?"
+                descricao={`Seu link e o cupom de ${recusando?.evento.nome} deixam de valer. ${recusando?.organizacao} vê que você recusou.`}
+                confirmar="Recusar convite"
+                destrutiva
+                onConfirmar={() => {
+                    if (recusando) alterarGrupo(recusando.grupo.id, (g) => ({ ...g, ativo: false }));
+                    setRecusando(null);
+                }}
+                onFechar={() => setRecusando(null)}
+            />
+        </section>
     );
 }
 

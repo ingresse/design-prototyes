@@ -5,7 +5,7 @@ import { Link01, Users01 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Select } from "@/components/base/select/select";
-import { adicionarComissariosNoEvento, comissarioDoGrupo, ingressosDoEvento } from "@/plataforma/comissarios";
+import { adicionarComissariosNoEvento, alterarGrupo, comissarioDoGrupo, ingressosDoEvento } from "@/plataforma/comissarios";
 import { useDoc } from "@/plataforma";
 import { SEM_META, textoDasMetas, type RegrasDeMeta } from "@/plataforma/base-de-comissarios";
 import { BackstageLayout } from "../../components/Backstage";
@@ -18,7 +18,7 @@ import { paraBusca } from "../../itens/components/escala";
 import { moeda, plural, textoComissao } from "../../comissarios/components/comuns";
 import { EditorDeCondicoes, validarCondicoes } from "../../comissarios/components/condicoes";
 import { EditorDeMetas, metasValidas } from "../../comissarios/components/metas";
-import { BASE_DE_COMISSARIOS, grupoDoComissario, linkDeInscricao, nomesDasCategorias, OPCOES_DE_CATEGORIA, ROTULO_TIPO, useBaseComHistorico, type ComissarioComHistorico } from "../../comissarios/data/base";
+import { BASE_DE_COMISSARIOS, grupoDoComissario, linkDeInscricao, OPCOES_DE_CATEGORIA, useBaseComHistorico, type ComissarioComHistorico } from "../../comissarios/data/base";
 import type { Condicoes } from "../../comissarios/data/comissarios";
 import { BASE } from "../data/equipe";
 
@@ -65,7 +65,7 @@ export function SelecionarDaBase() {
             .map((e) => ({ e, comissarios: disponiveis.filter((c) => c.historico.some((h) => h.eventoId === e.id)).length }))
             .filter((x) => x.comissarios > 0)
             .sort((a, b) => inicio(b.e).localeCompare(inicio(a.e)))
-            .map(({ e, comissarios }) => ({ id: e.id, nome: e.nome, capa: e.capa, data: dataDoEvento(inicio(e)), comissarios }));
+            .map(({ e, comissarios }) => ({ id: e.id, nome: e.nome, capa: e.capa, data: dataDoEvento(inicio(e)), local: e.local, comissarios }));
     }, [organizacao, disponiveis, evento.id]);
     const escolherRede = (ids: string[]) => {
         const emOrdem = eventosDaRede.filter((e) => ids.includes(e.id));
@@ -94,7 +94,14 @@ export function SelecionarDaBase() {
     };
     const daRedeMarcados = Object.keys(daRede).filter((id) => marcados.includes(id)).length;
 
-    const condicoesDe = (c: ComissarioComHistorico) => proprias[c.id] ?? condicoes;
+    // O combinado com a pessoa vem preenchido (BAS-63); quem não tem acordo recebe o do evento.
+    const condicoesDe = (c: ComissarioComHistorico) => proprias[c.id] ?? c.acordo?.condicoes ?? condicoes;
+    // No evento só se marca e desmarca (BAS-65): desmarcar quem já está desativa o grupo e guarda as vendas.
+    const incluidos = lista.filter((c) => doEvento.some((g) => g.ativo && grupoDoComissario(g, c)));
+    const tirar = (c: ComissarioComHistorico) => {
+        for (const g of doEvento.filter((x) => grupoDoComissario(x, c))) alterarGrupo(g.id, (x) => ({ ...x, ativo: false }));
+        toast.success(`${c.nome} saiu deste evento. As vendas ficam no histórico.`);
+    };
     const valido = Object.keys(validarCondicoes(condicoes)).length === 0 && metasValidas(metas) && escolhidos.every((c) => Object.keys(validarCondicoes(condicoesDe(c))).length === 0);
     const voltar = () => navigate(BASE);
 
@@ -134,7 +141,7 @@ export function SelecionarDaBase() {
 
                 {carregando ? (
                     <CarregandoTabela linhas={5} rotulo="Carregando sua base" />
-                ) : disponiveis.length === 0 ? (
+                ) : disponiveis.length === 0 && incluidos.length === 0 ? (
                     <VazioDaTabela
                         icone={Users01}
                         titulo={lista.some((c) => c.status === "aprovado") ? "Toda a sua base já está neste evento" : "Sua base está vazia"}
@@ -170,6 +177,19 @@ export function SelecionarDaBase() {
                                 Copiar link de inscrição
                             </Button>
                         </BarraDaLista>
+                        {incluidos.length > 0 && (
+                            <CartaoDaTabela>
+                                <p className="border-b border-secondary bg-secondary_subtle px-5 py-3 text-sm font-semibold text-secondary md:px-6">Já vendem este evento. Desmarque para tirar.</p>
+                                <ul className="flex flex-col divide-y divide-secondary">
+                                    {incluidos.map((c) => (
+                                        <LinhaDaTabela key={c.id}>
+                                            <Checkbox aria-label={`Tirar ${c.nome} deste evento`} isSelected onChange={() => tirar(c)} />
+                                            <TituloDaLinha titulo={c.nome} apoio={c.responsavel.email} />
+                                        </LinhaDaTabela>
+                                    ))}
+                                </ul>
+                            </CartaoDaTabela>
+                        )}
                         {rede.length > 0 && (
                             <p role="status" className="text-sm text-tertiary">
                                 {plural(daRedeMarcados, "comissário marcado", "comissários marcados")} de {rede.length === 1 ? eventosDaRede.find((e) => e.id === rede[0])?.nome : `${rede.length} eventos`}, com as condições do evento mais recente de cada um.
@@ -198,8 +218,16 @@ export function SelecionarDaBase() {
                                         {paginacao.visiveis.map((c) => (
                                             <LinhaDaTabela key={c.id} interativa selecionada={marcados.includes(c.id)}>
                                                 <Checkbox aria-label={`Selecionar ${c.nome}`} isSelected={marcados.includes(c.id)} onChange={(v) => alternar(c.id, v)} />
-                                                <TituloDaLinha titulo={c.nome} apoio={[ROTULO_TIPO[c.tipo], c.cidade, nomesDasCategorias(c.categorias).join(" e ")].filter(Boolean).join(", ")} />
-                                                <span className="shrink-0 text-right text-sm tabular-nums">
+                                                <TituloDaLinha
+                                                    titulo={c.nome}
+                                                    apoio={
+                                                        <span className="block whitespace-normal">
+                                                            <span className="block break-all">{c.responsavel.email}</span>
+                                                            <span className="block">{c.responsavel.telefone ?? "Sem WhatsApp"}</span>
+                                                        </span>
+                                                    }
+                                                />
+                                                <span className="shrink-0 border-l border-secondary pl-4 text-right text-sm tabular-nums">
                                                     {c.vendidos > 0 ? (
                                                         <>
                                                             <span className="block font-medium text-primary">{moeda(c.receita)}</span>
@@ -227,30 +255,30 @@ export function SelecionarDaBase() {
                     </div>
                 ) : (
                     <div className="flex max-w-3xl flex-col gap-6">
-                        <Cartao titulo="Comissão" apoio="Vale para as próximas vendas de cada grupo.">
+                        <Cartao titulo="Comissão" apoio="Vale para quem ainda não tem condição combinada.">
                             <EditorDeCondicoes valor={condicoes} onChange={setCondicoes} erros={validarCondicoes(condicoes)} mostrarErros={tentou} />
                         </Cartao>
                         <Cartao titulo="Metas" apoio="Opcional.">
                             <EditorDeMetas ingressos={ingressos} valor={metas} onChange={setMetas} mostrarErros={tentou} />
                             <p className="text-sm text-tertiary">{textoDasMetas(metas)}.</p>
                         </Cartao>
-                        <Cartao titulo={`Selecionados (${escolhidos.length})`} apoio="Mude a comissão de quem ganha diferente.">
+                        <Cartao titulo={`Selecionados (${escolhidos.length})`} apoio="Quem tem condição combinada já vem com ela.">
                             <ul className="flex flex-col divide-y divide-secondary">
                                 {escolhidos.map((c) => (
                                     <li key={c.id} className="flex flex-col gap-4 py-3">
                                         <div className="flex items-center justify-between gap-3">
-                                            <TituloDaLinha titulo={c.nome} apoio={`${textoComissao(condicoesDe(c))}${proprias[c.id] ? ", só deste grupo" : ""}`} />
+                                            <TituloDaLinha titulo={c.nome} apoio={`${textoComissao(condicoesDe(c))}${proprias[c.id] ? ", só neste evento" : c.acordo?.condicoes ? ", combinada com a pessoa" : ""}`} />
                                             <Button
                                                 size="sm"
                                                 color="link-color"
                                                 onClick={() =>
                                                     setProprias((p) => {
                                                         const { [c.id]: atual, ...resto } = p;
-                                                        return atual ? resto : { ...p, [c.id]: { ...condicoes } };
+                                                        return atual ? resto : { ...p, [c.id]: { ...condicoesDe(c) } };
                                                     })
                                                 }
                                             >
-                                                {proprias[c.id] ? "Usar a do evento todo" : "Mudar só este"}
+                                                {proprias[c.id] ? "Desfazer" : "Ajustar neste evento"}
                                             </Button>
                                         </div>
                                         {proprias[c.id] && (

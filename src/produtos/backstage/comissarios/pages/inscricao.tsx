@@ -36,7 +36,7 @@ export function InscricaoDeComissario() {
 
     // Link de um evento (?evento=id) oferece também o evento, a categoria e o gênero dele.
     const eventoId = useSearchParams()[0].get("evento");
-    const evento = useColecao("eventos").find((e) => e.id === eventoId && organizacaoDoEvento(e) === organizacaoId);
+    const evento = useColecao("eventos").find((e) => e.id === eventoId && organizacaoDoEvento(e) === organizacaoId && !e.fechadoANovosComissarios);
     const categoriaDoLink = evento ? categoriaDoEvento(evento) : undefined;
     const generosDoLink = evento ? tagsDoEvento(evento).filter((id) => OPCOES_DE_GENERO.some((o) => o.id === id)) : [];
     const categorias = evento ? (categoriaDoLink ? [categoriaDoLink] : []) : d.categorias;
@@ -63,6 +63,7 @@ export function InscricaoDeComissario() {
               : caminho === "entrar" && jaNoGrupo
                 ? "Você já está nesta equipe ou já pediu para entrar."
                 : undefined,
+        telefone: caminho === "novo" && d.telefone.replace(/\D/g, "").length < 10 ? "Informe o WhatsApp com DDD." : undefined,
         grupo: caminho === "entrar" && !grupo ? "Escolha uma equipe." : undefined,
     };
 
@@ -148,7 +149,7 @@ export function InscricaoDeComissario() {
                 <Input label="E-mail" type="email" inputMode="email" autoComplete="email" isRequired value={d.email} onChange={campo("email")} {...erro("email")} />
                 {caminho === "novo" && (
                     <>
-                        <Input label="Telefone" type="tel" autoComplete="tel" value={d.telefone} onChange={campo("telefone")} />
+                        <Input label="WhatsApp" type="tel" autoComplete="tel" isRequired value={d.telefone} onChange={campo("telefone")} isInvalid={tentou && !!erros.telefone} hint={tentou && erros.telefone ? erros.telefone : "É por ele que chegam o convite, o link de venda e os comunicados."} />
                         <Input label="Cidade" value={d.cidade} onChange={campo("cidade")} />
                         <Input label="Nome da equipe" hint="Ou da agência. Deixe em branco se você vende sozinho." value={d.equipe} onChange={campo("equipe")} />
                         <Input label="Onde você divulga" placeholder="Ex.: WhatsApp e Instagram" value={d.canais} onChange={campo("canais")} />

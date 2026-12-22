@@ -9,8 +9,9 @@ import { CabecalhoDaTabela, CarregandoTabela, CartaoDaTabela, Celula, LinhaDaTab
 import { setEventoAtual } from "../../eventos/data/eventos";
 import { moeda, numero, plural } from "../components/comuns";
 import type { VendaAtribuida } from "../data/comissarios";
-import { CamposDeTipoENota, ModalEditarPreferencias } from "../components/modais-da-base";
-import { BASE_DE_COMISSARIOS, contaNaMeta, mudarComissario, nomesDasCategorias, nomesDosGeneros, ROTULO_ORIGEM, temGenero, textoDosInteresses, useBaseComHistorico, type ComissarioComHistorico, type ComissarioDaBase } from "../data/base";
+import { textoComissao } from "../components/comuns";
+import { CampoDeEquipe, ModalDeCondicoes, ModalEditarPreferencias } from "../components/modais-da-base";
+import { BASE_DE_COMISSARIOS, contaNaMeta, mudarComissario, nomesDasCategorias, ROTULO_PAGAMENTO, nomesDosGeneros, ROTULO_ORIGEM, temGenero, textoDosInteresses, useBaseComHistorico, type ComissarioComHistorico, type ComissarioDaBase } from "../data/base";
 
 /* ------------------------------------------------------------------ */
 /*  Perfil do comissário na base (BAS-10 a BAS-14)                     */
@@ -50,6 +51,7 @@ const Cartao = ({ titulo, children }: { titulo: string; children: React.ReactNod
 function Perfil({ c, base, vendas, organizacao, eventos }: { c: ComissarioComHistorico; base: ComissarioDaBase[]; vendas: VendaAtribuida[]; organizacao: string; eventos: { id: string; nome: string }[] }) {
     const navigate = useNavigate();
     const [editando, setEditando] = useState(false);
+    const [combinando, setCombinando] = useState(false);
     const [anotacao, setAnotacao] = useState(c.anotacao ?? "");
     const salvar = (dados: Partial<ComissarioDaBase>, aviso: string) => {
         // O histórico é calculado: não volta para a base.
@@ -62,9 +64,11 @@ function Perfil({ c, base, vendas, organizacao, eventos }: { c: ComissarioComHis
     // Ingressos de cada pessoa somando os eventos; quem não vendeu aparece também (BAS-13).
     const vendidosPor = (nome: string) => doComissario.filter((v) => v.vendedor === nome).reduce((s, v) => s + v.quantidade, 0);
     const dados: Array<[string, string | undefined]> = [
-        [c.tipo === "organizacao" ? "Admin" : "Nome", c.responsavel.nome],
+        ["Nome", c.responsavel.nome],
+        ["Nome de apresentação", c.nome],
         ["E-mail", c.responsavel.email],
-        ["Telefone", c.responsavel.telefone],
+        ["WhatsApp", c.responsavel.telefone],
+        ["Documento para nota fiscal", c.documento],
         ["Cidade", c.cidade],
         ["Canais de divulgação", c.canais.join(", ")],
         ["Como chegou", c.comoChegou ?? ROTULO_ORIGEM[c.origem]],
@@ -155,17 +159,33 @@ function Perfil({ c, base, vendas, organizacao, eventos }: { c: ComissarioComHis
             </Cartao>
             {editando && <ModalEditarPreferencias comissario={c} base={base} organizacao={organizacao} eventos={eventos} onFechar={() => setEditando(false)} />}
 
-            <Cartao titulo="Como vende">
-                <CamposDeTipoENota
+            <Cartao titulo="Condições">
+                <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {[
+                        ["Comissão", c.acordo?.condicoes ? textoComissao(c.acordo.condicoes) : undefined],
+                        ["Formas de pagamento", c.acordo?.pagamento.map((f) => ROTULO_PAGAMENTO[f]).join(", ")],
+                        ["Contrato", c.acordo?.contrato],
+                        ["Taxas e combinações", c.acordo?.taxas],
+                    ].map(([rotulo, valor]) => (
+                        <div key={rotulo} className="min-w-0">
+                            <dt className="text-sm text-tertiary">{rotulo}</dt>
+                            <dd className="text-sm font-medium break-words text-primary">{valor || "A combinar"}</dd>
+                        </div>
+                    ))}
+                </dl>
+                <p className="text-sm text-tertiary">Vêm preenchidas quando você inclui a pessoa num evento, e dá para ajustar lá. Metas são definidas por evento.</p>
+                <Button size="md" color="secondary" className="self-start" onClick={() => setCombinando(true)}>
+                    Editar condições
+                </Button>
+                <CampoDeEquipe
                     tipo={c.tipo}
                     onTipo={(tipo) => {
-                        if (tipo === "individual" && equipe.length > 0) return void toast.error(`Peça ao admin para tirar a equipe antes de mudar o tipo. ${c.nome} tem ${plural(equipe.length, "membro", "membros")}.`);
-                        salvar({ tipo }, "Tipo atualizado.");
+                        if (tipo === "individual" && equipe.length > 0) return void toast.error(`Peça para ${c.nome} tirar a equipe antes. São ${plural(equipe.length, "membro", "membros")}.`);
+                        salvar({ tipo }, tipo === "organizacao" ? "Equipe liberada." : "Equipe desligada.");
                     }}
-                    nota={c.emiteNotaFiscal}
-                    onNota={(v) => salvar({ emiteNotaFiscal: v }, v ? "Nota fiscal exigida." : "Nota fiscal dispensada.")}
                 />
             </Cartao>
+            {combinando && <ModalDeCondicoes comissario={c} base={base} onFechar={() => setCombinando(false)} />}
 
             {c.tipo === "organizacao" && (
                 <Cartao titulo={`Equipe (${numero(equipe.length + 1)})`}>

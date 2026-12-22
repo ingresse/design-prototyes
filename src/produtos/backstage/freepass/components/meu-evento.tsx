@@ -1,3 +1,4 @@
+import { useColecao } from "@/plataforma";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { Link01, Mail01 } from "@untitledui/icons";
@@ -31,10 +32,12 @@ const Cartao = ({ titulo, apoio, acao, children }: { titulo: string; apoio?: Rea
 
 /** Convite ainda sem resposta e nota fiscal exigida: o que o comissário precisa resolver. */
 export function AvisosDoEvento({ p }: { p: Participacao }) {
+    const orgs = useColecao("organizacoes");
     const base = useBaseDeComissarios(p.grupo.organizacaoId);
     if (p.papel !== "responsavel") return null;
     const convite = !!p.grupo.comissarioBaseId && !p.grupo.conviteAceitoEm;
-    const nota = !!base.find((c) => grupoDoComissario(p.grupo, c))?.emiteNotaFiscal;
+    const naBase = base.find((c) => grupoDoComissario(p.grupo, c));
+    const nota = !!orgs.find((o) => o.id === p.grupo.organizacaoId)?.comissariosExigemNota && !naBase?.documento;
     if (!convite && !nota) return null;
     return (
         <>
@@ -51,7 +54,7 @@ export function AvisosDoEvento({ p }: { p: Participacao }) {
             )}
             {nota && (
                 <p className="rounded-xl bg-secondary px-4 py-3 text-sm text-secondary">
-                    {p.organizacao} exige nota fiscal para pagar a sua comissão. Envie a nota para o organizador depois do evento.
+                    {p.organizacao} exige nota fiscal. Informe o documento de quem emite antes de vender.
                 </p>
             )}
         </>
