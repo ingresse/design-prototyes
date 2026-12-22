@@ -102,9 +102,14 @@ export function EquipeEComissarios() {
                     subtitulo="Quem opera o evento, em quais canais, com quais itens e qual cota. Com comissário, o grupo também vende pelo link e ganha comissão."
                     acoes={
                         grupos.length > 0 && (
-                            <Button size="md" color="primary" onClick={() => setCriando(true)}>
-                                Criar grupo
-                            </Button>
+                            <div className="flex flex-wrap gap-3">
+                                <Button size="md" color="primary" onClick={() => navigate(`${BASE}/selecionar`)}>
+                                    Selecionar da base
+                                </Button>
+                                <Button size="md" color="secondary" onClick={() => setCriando(true)}>
+                                    Criar grupo
+                                </Button>
+                            </div>
                         )
                     }
                 />
@@ -127,8 +132,11 @@ export function EquipeEComissarios() {
                                         Criar ingressos
                                     </Button>
                                 )}
-                                <Button color="primary" size="md" iconLeading={Plus} onClick={() => setCriando(true)}>
+                                <Button color="secondary" size="md" iconLeading={Plus} onClick={() => setCriando(true)}>
                                     Criar grupo
+                                </Button>
+                                <Button color="primary" size="md" onClick={() => navigate(`${BASE}/selecionar`)}>
+                                    Selecionar da base
                                 </Button>
                             </>
                         }

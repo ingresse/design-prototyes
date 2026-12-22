@@ -1,3 +1,4 @@
+import type { RegrasDeMeta } from "./base-de-comissarios";
 import type { CanalComissario, Comissario, ComissarioNoEvento, Condicoes, PessoaDoComissario } from "./comissarios";
 
 /* ------------------------------------------------------------------ */
@@ -138,6 +139,12 @@ export interface GrupoEquipe {
     codigosVendedores?: Record<string, string>;
     /** Canal ausente: ainda não configurado. */
     canais: Partial<Record<CanalGrupo, CanalDoGrupo>>;
+    /** Comissário da base da organização de onde o grupo nasceu (BAS). */
+    comissarioBaseId?: string;
+    /** Mínimo de vendas e cortesia por meta, definidos pelo produtor para este evento. */
+    metas?: RegrasDeMeta;
+    /** Quando o admin aceitou o convite deste evento. Ausente: convite pendente. */
+    conviteAceitoEm?: string;
     /** Só nos grupos-comissário semeados: de onde saem as vendas de exemplo (ECO-86). */
     vendasDeExemplo?: VendasDeExemplo;
 }

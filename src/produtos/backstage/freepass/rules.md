@@ -77,6 +77,15 @@ cortesias, reenvio e resgate), removido em 2026-11-11.
 - **FCO-32** Pagamentos recebidos: evento, organizador, data e observação que o organizador registrou. _(pages/recebimentos.tsx)_
 - **FCO-33** A tela diz que o pagamento é combinado com o organizador, fora da Ingresse, e que divergência se resolve com ele. _(pages/recebimentos.tsx)_
 
+### Comissário da base (desde 21/12/2026)
+- **FCO-90** Minhas vendas mostra o aviso fixo "Você vê só o que é das suas vendas." _(pages/vendas-no-evento.tsx)_
+- **FCO-91** Para o responsável: convite sem resposta, com o atalho para vê-lo, e o aviso de nota fiscal exigida. _(components/meu-evento.tsx)_
+- **FCO-92** "Quanto falta": mínimo (vendas do grupo, só para o responsável; o vendedor lê só a regra) e próxima cortesia (vendas da própria pessoa). Sem metas, a seção não aparece. _(idem)_
+- **FCO-93** Resumo das vendas por dia da venda ou por setor, até 10 linhas. _(idem)_
+- **FCO-94** O responsável vê a equipe com os ingressos de cada um no evento, aprova ou recusa pedidos de entrada e convida; individual não convida. _(idem)_
+- **FCO-95** Venda abaixo do mínimo aparece como "Abaixo do mínimo". _(pages/vendas-no-evento.tsx)_
+- **FCO-96** Recebimentos mostra nota fiscal e comprovante registrados pelo organizador. _(pages/recebimentos.tsx)_
+
 ### Permissões
 - **FCO-60** Responsável vê tudo do comissário, o a receber e os recebimentos. Vendedor vê só as vendas que fez e a comissão delas; Recebimentos diz que o pagamento vai para o responsável. _(data/minhas-vendas.ts, pages/*.tsx)_
 - **FCO-61** O comissário nunca vê o nome completo nem o contato de quem comprou. _(data/minhas-vendas.ts)_
@@ -102,7 +111,7 @@ cortesias, reenvio e resgate), removido em 2026-11-11.
 - Quem só emite (cortesia, bilheteria) é cadastrado na produtora como comissário sem link de venda. Falta decidir se vira um cadastro próprio ("emissor").
 - Qual das duas visualizações segue: por evento ou por funcionalidade.
 - O Freepass antigo tinha resgatar cortesias para si e reenviar com histórico; no fluxo do Backstage não existem.
-- Quem é responsável e quem é vendedor no mesmo grupo vê a mesma tela, com dados diferentes; não há tela para o responsável gerenciar os vendedores.
+- Quem é responsável e quem é vendedor no mesmo grupo vê a mesma tela, com dados diferentes; não há tela para o responsável gerenciar os vendedores. (Em 21/12/2026, a equipe entrou em Minhas vendas, FCO-94; desligar um membro ainda não existe.)
 - Mostrar o nome curto de quem comprou é proposta (dado pessoal do comprador): validar com jurídico.
 - Exportar as vendas (planilha) não existe.
 - A lista "Suas vendas" não segue BKS-110 a BKS-118: filtro por canal em abas (não botões segmentados), "Mostrar mais 15" no lugar da paginação do DS (FCO-15) e "Nenhuma venda…" em texto solto, não o vazio do DS. _(pages/vendas-no-evento.tsx)_

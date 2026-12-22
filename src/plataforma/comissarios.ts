@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { assinarBanco, lerBanco, lerColecao, lerDoc, salvar } from "./db";
 import type { EquipeDoEvento, Evento, Organizacao, Pedido, ProdutoDaOrganizacao } from "./modelo";
 import { organizacaoDoEvento } from "./regras";
-import {
+import { codigosEmUso, codigoSugerido,
     atribuirCodigos,
     canaisLigados,
     canalNovo,
@@ -18,6 +18,7 @@ import {
     type GrupoEquipe,
     type VendasDeExemplo,
 } from "./equipe";
+import { recorteDaVenda, somaPorRecorte, type RegrasDeMeta } from "./base-de-comissarios";
 
 /* ------------------------------------------------------------------ */
 /*  Comissários (COM) e Equipe e Comissários (ECO): store único,       */
@@ -170,6 +171,8 @@ export interface VendaAtribuida {
     status: "confirmada" | "cancelada";
     data: string;
     origem?: OrigemDoPedido;
+    /** O grupo ainda não chegou ao mínimo de vendas deste recorte: não gera comissão. */
+    abaixoDoMinimo?: boolean;
 }
 
 /** Pagamento da comissão feito pela organização. */
@@ -180,6 +183,10 @@ export interface Repasse {
     valor: number;
     data: string;
     observacao?: string;
+    /** Número da nota fiscal do comissário, quando o produtor exige. */
+    notaFiscal?: string;
+    /** Nome do arquivo do comprovante (o protótipo não guarda o arquivo). */
+    comprovante?: string;
 }
 
 /**
@@ -650,6 +657,25 @@ interface Cache {
 }
 let cache: Cache | null = null;
 
+/** Dia da sessão de cada ingresso (a primeira em que ele aparece), para as metas por dia. */
+export function diasDosIngressos(ev: Evento) {
+    const dias = new Map<string, string>();
+    for (const s of ev.sessoes ?? []) for (const g of s.grupos ?? []) for (const i of g.ingressos ?? []) if (!dias.has(i.id)) dias.set(i.id, s.inicio);
+    return dias;
+}
+
+/** Marca as vendas de um recorte que não chegou ao mínimo do grupo: a comissão delas não conta. */
+function marcarAbaixoDoMinimo(ev: Evento, grupos: GrupoEquipe[], linhas: PedidoDoGrupo[]) {
+    const dias = diasDosIngressos(ev);
+    for (const g of grupos) {
+        const m = g.metas;
+        if (!m || m.minimo === null) continue;
+        const doGrupo = linhas.filter((l) => l.grupoId === g.id && l.venda);
+        const soma = somaPorRecorte(doGrupo.map((l) => l.venda!), m.contagem, dias);
+        for (const l of doGrupo) if ((soma.get(recorteDaVenda(l.venda!, m.contagem, dias)) ?? 0) < m.minimo) l.venda = { ...l.venda!, abaixoDoMinimo: true };
+    }
+}
+
 function derivar(): Cache {
     const { modo, tabelas } = lerBanco();
     if (cache && cache.eventos === tabelas.eventos && cache.pedidos === tabelas.pedidos && cache.organizacoes === tabelas.organizacoes && cache.modo === modo && cache.biblioteca === versaoBiblioteca)
@@ -695,6 +721,7 @@ function derivar(): Cache {
             if (g.vendasDeExemplo) linhas.push(...vendasDeExemplo(ev, g, g.vendasDeExemplo, cat.itens));
             linhas.push(...pedidosDoUsoDeBase(ev, g, cat.itens));
         }
+        marcarAbaixoDoMinimo(ev, eq.grupos, linhas);
         pedidos.push(...linhas);
         for (const g of eq.grupos) grupos.push(comUsoDosPedidos(g, linhas.filter((l) => l.grupoId === g.id)));
     }
@@ -1021,7 +1048,7 @@ export const comissaoBruta = (v: VendaAtribuida) => {
 };
 
 /** Comissão que conta: só pedido confirmado. Cancelado estorna (MKT-262). */
-export const comissaoDaVenda = (v: VendaAtribuida) => (v.status === "cancelada" ? 0 : comissaoBruta(v));
+export const comissaoDaVenda = (v: VendaAtribuida) => (v.status === "cancelada" || v.abaixoDoMinimo ? 0 : comissaoBruta(v));
 
 export interface Totais {
     vendidos: number;
@@ -1221,4 +1248,56 @@ export function tornarComissario(id: string, dados: { codigo: string; responsave
 /** Troca o código de um vendedor do grupo-comissário (quem chama valida: 3 a 20, único no evento). */
 export function definirCodigoVendedor(grupoId: string, email: string, codigo: string) {
     alterarGrupo(grupoId, (g) => ({ ...g, codigosVendedores: { ...(g.codigosVendedores ?? {}), [email]: codigo } }));
+}
+
+/** Um comissário da base escolhido para o evento: vira um grupo com o canal Comissário já ligado. */
+export interface ComissarioNovoNoEvento {
+    comissarioBaseId: string;
+    nome: string;
+    responsavel: string;
+    pessoas: Array<{ email: string; nome: string }>;
+    condicoes: Condicoes;
+    metas: RegrasDeMeta;
+}
+
+/** Cria os grupos da seleção numa gravação só. O código vem do nome, sem repetir no evento. */
+export function adicionarComissariosNoEvento(eventoId: string, organizacaoId: string, lista: ComissarioNovoNoEvento[]) {
+    gravarEquipe(eventoId, (eq) => {
+        const codigos = codigosEmUso(eq.grupos, eventoId);
+        const nomes = new Set(eq.grupos.map((g) => g.nome.toLowerCase()));
+        const novos = lista.map((x, i): GrupoEquipe => {
+            const raiz = codigoSugerido(x.nome).padEnd(3, "X");
+            let codigo = raiz;
+            for (let n = 2; codigos.has(codigo); n++) codigo = `${raiz.slice(0, 20 - String(n).length)}${n}`;
+            codigos.add(codigo);
+            let nome = x.nome;
+            for (let n = 2; nomes.has(nome.toLowerCase()); n++) nome = `${x.nome} ${n}`;
+            nomes.add(nome.toLowerCase());
+            const id = `grp-${Date.now().toString(36)}-${i}`;
+            const emails = x.pessoas.map((p) => p.email);
+            return {
+                id,
+                eventoId,
+                organizacaoId,
+                nome,
+                ativo: true,
+                criadoEm: new Date().toISOString(),
+                gruposMembrosIds: [],
+                emailsAvulsos: emails,
+                operadores: emails,
+                operadoresInativos: [],
+                gruposInativos: [],
+                emitidosPorOperador: {},
+                comissarioId: id,
+                comissarioBaseId: x.comissarioBaseId,
+                condicoes: x.condicoes,
+                metas: x.metas,
+                codigo,
+                responsavel: x.responsavel,
+                nomes: Object.fromEntries(x.pessoas.map((p) => [p.email, p.nome])),
+                canais: { link: canalNovo("link") },
+            };
+        });
+        return { ...eq, grupos: [...novos, ...eq.grupos] };
+    });
 }

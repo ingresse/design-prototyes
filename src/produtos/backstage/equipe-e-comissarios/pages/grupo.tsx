@@ -19,6 +19,7 @@ import { AbaVendas } from "../components/aba-vendas";
 import { ListaDePedidos } from "../components/lista-de-pedidos";
 import { CartaoCanal } from "../components/cartao-canal";
 import { CodigoVendedor } from "../components/codigo-vendedor";
+import { ConviteEMetas } from "../components/convite-e-metas";
 import { CAMINHO_CRIAR_INGRESSOS, eventoSemItens } from "../components/formulario-canal";
 import { ModalDesativar } from "../components/modal-desativar";
 import { ModalEditarOperadores } from "../components/modal-editar-operadores";
@@ -207,6 +208,8 @@ function AbaConfiguracao({ dados, criado }: { dados: DadosDoGrupo; criado: boole
                     </Button>
                 </div>
             )}
+
+            {comissario && <ConviteEMetas grupo={grupo} />}
 
             <div className="flex flex-col gap-3">
                 <div className="flex flex-col gap-0.5">
@@ -468,7 +471,7 @@ function AbaRepasses({ dados, aRepassar, repassado }: { dados: DadosDoGrupo; aRe
                     <ul className="flex flex-col divide-y divide-secondary">
                         {paginacao.visiveis.map((r) => (
                             <LinhaDaTabela key={r.id} className="flex-col gap-1 @min-[44rem]:flex-row @min-[44rem]:gap-4">
-                                <TituloDaLinha titulo={<span className="tabular-nums">{dataCurta(r.data)}</span>} apoio={r.observacao || "Sem observação"} />
+                                <TituloDaLinha titulo={<span className="tabular-nums">{dataCurta(r.data)}</span>} apoio={[r.observacao || "Sem observação", r.notaFiscal && `Nota fiscal ${r.notaFiscal}`, r.comprovante].filter(Boolean).join(" · ")} />
                                 <Celula rotulo="Valor" numero className="font-medium @min-[44rem]:w-32">
                                     {moeda(r.valor)}
                                 </Celula>

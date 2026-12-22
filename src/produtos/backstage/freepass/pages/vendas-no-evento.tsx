@@ -8,6 +8,7 @@ import { BackstageLayout } from "../../components/Backstage";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
 import { useEventoAtual } from "../../eventos/data/eventos";
 import { CompartilharLink, CopiarLink, Metrica } from "../components/comuns";
+import { AvisosDoEvento, EquipeDoGrupo, QuantoFalta, ResumoDasVendas } from "../components/meu-evento";
 import { nomeCurto, useAcessoNoEvento, useMinhasVendas } from "../data/minhas-vendas";
 import { CANAL_CURTO, dataHora, ganhoPorIngresso, precoComCodigo, linkDeVenda, moeda, numero, plural, textoComissao } from "../utils/formato";
 
@@ -67,6 +68,9 @@ export function VendasNoEvento() {
                     titulo="Minhas vendas"
                     subtitulo={`${p.organizacao}${p.comissario.pessoas.length > 1 ? `, por ${p.comissario.nome}, seu código ${p.codigo}` : `, código ${p.codigo}`}`}
                 />
+                {/* Aviso fixo do comissário (FCO-90). */}
+                <p className="-mt-3 text-sm text-tertiary">Você vê só o que é das suas vendas.</p>
+                <AvisosDoEvento p={p} />
 
                 {/* O que ele mais faz: divulgar. */}
                 {p.pausado ? (
@@ -137,6 +141,8 @@ export function VendasNoEvento() {
                     </Metrica>
                 </section>
 
+                <QuantoFalta p={p} />
+
                 <section className="flex flex-col gap-4 rounded-2xl bg-primary p-5 ring-1 ring-secondary md:p-6">
                     <div className="flex flex-col gap-0.5">
                         <h2 className="text-lg font-semibold text-primary">Quanto você ganha</h2>
@@ -166,6 +172,9 @@ export function VendasNoEvento() {
                         </ul>
                     )}
                 </section>
+
+                <ResumoDasVendas p={p} />
+                {p.comissario.pessoas.length > 1 || p.grupo.comissarioBaseId ? <EquipeDoGrupo p={p} /> : null}
 
                 <section className="flex flex-col overflow-hidden rounded-2xl bg-primary ring-1 ring-secondary">
                     <div className="flex flex-col gap-3 border-b border-secondary px-4 py-4 sm:flex-row sm:items-center sm:justify-between md:px-6">
@@ -205,6 +214,11 @@ export function VendasNoEvento() {
                                                     Cancelado
                                                 </Badge>
                                                 <span className="text-tertiary">{moeda(comissaoBruta(v))} estornados</span>
+                                            </>
+                                        ) : v.abaixoDoMinimo ? (
+                                            <>
+                                                <span className="text-tertiary">Abaixo do mínimo</span>
+                                                <span className="text-tertiary">de {moeda(v.face * v.quantidade)}</span>
                                             </>
                                         ) : v.canal === "cortesia" ? (
                                             <span className="text-tertiary">Cortesia</span>

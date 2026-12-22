@@ -9,6 +9,7 @@
 
 import type { Condicoes as CondicoesDoComissario, Repasse as RepasseAoComissario, VendaAtribuida } from "./comissarios";
 import type { GrupoEquipe } from "./equipe";
+import type { ComissarioDaBase } from "./base-de-comissarios";
 
 export type EventoStatus = "rascunho" | "privado" | "publicado" | "encerrado";
 
@@ -401,6 +402,8 @@ export interface Organizacao {
     repasses?: Repasse[];
     /** Quem acessa o Backstage da organização (Membros, MEM). Ausente: os de exemplo. */
     membros?: MembroDaOrganizacao[];
+    /** Base de comissários (BAS). Ausente: a de exemplo. */
+    baseDeComissarios?: ComissarioDaBase[];
     /** Grupos de membros: em quais eventos cada um entra (MEM). Ausente: os de exemplo. */
     gruposDeMembros?: GrupoDeMembros[];
     /** Cargos criados pela organização; os padrão ficam no código (MEM-61). */

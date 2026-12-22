@@ -39,6 +39,31 @@ tem poucos pedidos assim.
 
 ## Regras
 
+### Base de comissários (desde 21/12/2026)
+
+Do briefing de 21/12/2026: a base é da organização, o grupo é do evento e nasce da seleção na base. Substitui a decisão de 12/11/2026 ("não existe mais cadastro").
+
+- **BAS-01** "Comissários" no menu da organização abre a base (`/backstage/comissarios`). O relatório segue em Relatórios. _(pages/base-de-comissarios.tsx)_
+- **BAS-02** Cada comissário da base é uma organização (tem equipe) ou individual (sem convite a novos membros). O produtor decide o tipo ao cadastrar ou aprovar e pode mudar no perfil; para virar individual, a equipe precisa estar vazia. _(components/modais-da-base.tsx, pages/perfil-do-comissario.tsx)_
+- **BAS-03** O produtor decide, por comissário, se a nota fiscal é exigida. _(idem)_
+- **BAS-04** Entra na base por cadastro, importação de planilha (CSV com nome, e-mail e cidade; linha com problema é listada e não entra) ou link público de inscrição com aprovação. O e-mail do admin não se repete. _(components/modais-da-base.tsx, pages/inscricao.tsx)_
+- **BAS-05** A lista busca por nome ou e-mail, filtra por tipo de evento e cidade e ordena por mais vendas, menos vendas ou nome. Mostra quem nunca vendeu. _(pages/base-de-comissarios.tsx)_
+- **BAS-06** Reprovar uma inscrição pede o motivo. _(components/modais-da-base.tsx)_
+- **BAS-10** Perfil: eventos com vendido, comissão e a repassar; dados; consentimento com a Ingresse; anotação privada. _(pages/perfil-do-comissario.tsx)_
+- **BAS-13** A equipe mostra os ingressos de cada pessoa somando os eventos, inclusive quem não vendeu. _(pages/perfil-do-comissario.tsx)_
+- **BAS-20** O link de inscrição oferece dois caminhos: ser comissário (o produtor aprova) ou entrar num grupo do tipo organização (o admin do grupo aprova). _(pages/inscricao.tsx)_
+- **BAS-24** O admin convida por nome e e-mail; a pessoa abre o link, confirma o e-mail e passa a vender nos grupos ativos do comissário. _(pages/convite-de-membro.tsx)_
+- **BAS-30** O convite do evento mostra comissão, desconto, metas, nota fiscal e código antes do aceite. _(pages/convite.tsx)_
+- **BAS-31** O consentimento para a Ingresse usar os dados é separado, opcional e não trava o aceite. Recusar o convite desativa o grupo. _(pages/convite.tsx)_
+- **BAS-35** Em Equipe e comissários, "Selecionar da base" tem dois passos: quem vende e condições. Quem já está no evento não aparece. _(../equipe-e-comissarios/pages/selecionar-da-base.tsx)_
+- **BAS-36** "Repetir rede" marca quem vendeu no outro evento mais recente e traz as condições de lá. _(idem)_
+- **BAS-37** A condição vale para todos os escolhidos, e cada um pode ter a sua. _(idem)_
+- **BAS-38** Cada escolhido vira um grupo com o canal Comissário ligado em todos os ingressos, inclusive individual, para a comissão poder variar. _(@/plataforma/comissarios `adicionarComissariosNoEvento`)_
+- **BAS-40** Metas, opcionais e definidas pelo produtor: mínimo de vendas para a comissão valer e 1 cortesia a cada N vendidos até um máximo. A contagem é no evento todo, por setor, por dia ou por dia e setor. Cortesia e cancelado não contam. _(components/metas.tsx, @/plataforma/base-de-comissarios)_
+- **BAS-41** O mínimo soma as vendas do grupo. Venda de um recorte abaixo do mínimo não gera comissão. _(@/plataforma/comissarios `marcarAbaixoDoMinimo`)_
+- **BAS-45** A Configuração do grupo com comissário mostra o convite (link e resposta) e as metas, editáveis. _(../equipe-e-comissarios/components/convite-e-metas.tsx)_
+- **BAS-46** Com nota fiscal exigida, o repasse só é registrado com o número da nota. O comprovante é opcional. _(components/RegistrarRepasseModal.tsx)_
+
 ### Relatório de Comissários
 - **COM-110** O antigo painel de Comissários da organização é um relatório em Relatórios › Comissários (selo "Novo"), dentro do layout dos Relatórios, sem "Cadastrar comissário". _(pages/relatorio-comissarios.tsx, ../components/navegacao-de-secao.tsx)_
 - **COM-111** Soma os grupos-comissário do escopo dos Relatórios: "Todos os eventos" soma a organização (com a coluna Evento); um evento escolhido mostra só os dele. _(pages/relatorio-comissarios.tsx)_
@@ -137,6 +162,20 @@ tem poucos pedidos assim.
 - **Afeta:** o pedido já tem `comissario` (grupo, comissário, código, vendedor) e a atribuição é lida dele (COM-116, ECO-83). Ainda não feito: gravar tipo e valor da comissão no próprio pedido (MKT-262; hoje a condição fica congelada no evento, COM-118); Pedidos, Bilheteria, Cortesia e Relatórios mostrarem de qual comissário veio a venda; checkout e página do evento lerem o `?ref=` e o cupom (MKT-333).
 
 ## Em aberto
+
+Da base de comissários (21/12/2026):
+- **Decisão de 12/11/2026 substituída:** o texto de "O que é" e o `ECO-25` diziam que não há cadastro. Levar a mudança a `ECO-25` e `COM-110` na base de conhecimento.
+- **Cortesia por meta não é emitida:** a tela mostra quantas a pessoa ganhou; falta decidir se sai sozinha, se o produtor libera e o que acontece em cancelamento depois de ganha.
+- **Contagem do mínimo e da cortesia:** no discovery, o mínimo é "por setor", sem dizer o recorte de soma, e a cortesia do companheiro sai no dobro. O protótipo deixa o produtor escolher a contagem e não separa cortesia de companheiro. "Por dia" usa o dia da sessão do ingresso.
+- **Quem ganha a cortesia:** assumido que é quem vendeu (pelo próprio código), e o mínimo é do grupo.
+- **Comissão diferente por setor** (pedida por um produtor) não existe: a comissão é do grupo no evento.
+- **Venda por lote:** a venda atribuída não guarda o lote, então o comissário vê por dia e por setor, não por lote.
+- **Nota fiscal:** só a exigência e o número no repasse. Envio do arquivo pelo comissário e conferência não existem.
+- **Comprovante:** o protótipo guarda só o nome do arquivo.
+- **Convite de grupo criado antes da base** não existe; o grupo vende sem aceite.
+- **Convite pendente não trava a venda:** o código funciona antes do aceite. Confirmar.
+- **Jurídico:** consentimento, dados do cadastro e importação de planilha (quem importa informa dados de terceiros) sem parecer.
+- **Persona de exemplo:** a base de exemplo dá ao usuário do Freepass uma equipe com um pedido pendente.
 
 - **Organização x evento:** este protótipo segue a proposta da Viviane (cadastro na organização, condição própria no evento). A "Proposta 2 - Estrutura de Venda por Grupos" (Confluence, Renata) faz tudo dentro do evento, com "salvar como modelo". Decidir na reunião com a Jana.
 - **Comissão por lote:** o MKT-262 pede configuração por evento, lote e comissário. Aqui é por evento e comissário; a comissão por lote ou por ingresso (ex.: VIP visível sem comissão) ficou de fora.

@@ -48,6 +48,9 @@ export interface Participacao {
     pausado: boolean;
     /** O que a pessoa faz neste evento (FCO-80). */
     funcoes: Funcao[];
+    /** Nome da pessoa logada neste grupo, como sai nas vendas. */
+    nome: string;
+    grupo: GrupoEquipe;
 }
 
 /** Segue o status do Backstage: as datas da seed estão no passado, mas os eventos continuam vendendo no protótipo. */
@@ -84,13 +87,16 @@ export function useMinhasVendas() {
         for (const { c, pessoa } of minhasPessoas(estado.comissarios))
             for (const v of estado.vinculos.filter((x) => x.comissarioId === c.id)) {
                 const evento = eventos.find((e) => e.id === v.eventoId);
-                if (!evento) continue;
+                const grupo = grupos.find((g) => g.id === v.grupoId);
+                if (!evento || !grupo) continue;
                 const responsavel = pessoa.papel === "responsavel";
                 const vendas = estado.vendas.filter((x) => x.comissarioId === c.id && x.eventoId === v.eventoId && (responsavel || x.vendedor === pessoa.nome));
                 const dosGrupos = outrosGrupos(grupos, v.grupoId, evento.id).flatMap(emissoesDoGrupo);
                 const repasses = responsavel ? estado.repasses.filter((r) => r.comissarioId === c.id && r.eventoId === v.eventoId) : [];
                 lista.push({
                     comissario: c,
+                    nome: pessoa.nome,
+                    grupo,
                     papel: pessoa.papel,
                     codigo: pessoa.codigo ?? c.codigo,
                     organizacao: organizacoes.find((o) => o.id === organizacaoDoEvento(evento))?.nome ?? evento.produtora,

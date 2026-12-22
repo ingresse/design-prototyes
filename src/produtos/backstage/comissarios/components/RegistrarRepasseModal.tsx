@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { Paperclip } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { Button } from "@/components/base/buttons/button";
 import { Select } from "@/components/base/select/select";
 import { TextArea } from "@/components/base/textarea/textarea";
 import { CampoPreco } from "../../itens/components/comuns";
-import { registrarRepasse } from "../data/comissarios";
+import { Input } from "@/components/base/input/input";
+import { grupoDoComissario, useBaseDeComissarios } from "@/plataforma/base-de-comissarios";
+import { registrarRepasse, useEstadoComissarios } from "../data/comissarios";
 import { moeda } from "./comuns";
 
 /* ------------------------------------------------------------------ */
@@ -42,6 +45,12 @@ export function RegistrarRepasseModal({
     const [eventoId, setEventoId] = useState<string | null>(null);
     const [valor, setValor] = useState(0);
     const [obs, setObs] = useState("");
+    const [nota, setNota] = useState("");
+    const [comprovante, setComprovante] = useState("");
+    // O comissário do repasse é o grupo; a exigência de nota fiscal vem do cadastro dele na base (BAS-46).
+    const grupo = useEstadoComissarios().grupos.find((g) => g.id === comissarioId);
+    const base = useBaseDeComissarios(grupo?.organizacaoId ?? "");
+    const exigeNota = !!grupo && !!base.find((c) => grupoDoComissario(grupo, c))?.emiteNotaFiscal;
     const [tentou, setTentou] = useState(false);
     const [salvando, setSalvando] = useState(false);
 
@@ -51,6 +60,8 @@ export function RegistrarRepasseModal({
         setEventoId(inicial?.eventoId ?? null);
         setValor(inicial?.aRepassar ?? 0);
         setObs("");
+        setNota("");
+        setComprovante("");
         setTentou(false);
     }, [aberto]);
 
@@ -58,13 +69,13 @@ export function RegistrarRepasseModal({
     const erroValor = !(valor > 0) ? "Informe um valor maior que zero." : saldo && valor > saldo.aRepassar + 0.001 ? `O saldo deste evento é ${moeda(saldo.aRepassar)}.` : undefined;
 
     const confirmar = () => {
-        if (!saldo || erroValor) {
+        if (!saldo || erroValor || (exigeNota && !nota.trim())) {
             setTentou(true);
             return;
         }
         setSalvando(true);
         window.setTimeout(() => {
-            registrarRepasse({ comissarioId, eventoId: saldo.eventoId, valor, data: new Date().toISOString(), observacao: obs.trim() || undefined });
+            registrarRepasse({ comissarioId, eventoId: saldo.eventoId, valor, data: new Date().toISOString(), observacao: obs.trim() || undefined, notaFiscal: nota.trim() || undefined, comprovante: comprovante || undefined });
             setSalvando(false);
             toast.success(`Repasse de ${moeda(valor)} registrado para ${comissarioNome}.`);
             onFechar();
@@ -110,6 +121,14 @@ export function RegistrarRepasseModal({
                                     isInvalid={tentou && !!erroValor}
                                     hint={tentou && erroValor ? erroValor : saldo ? `Saldo do evento: ${moeda(saldo.aRepassar)}` : undefined}
                                 />
+                                {exigeNota && (
+                                    <Input label="Número da nota fiscal" isRequired value={nota} onChange={setNota} isInvalid={tentou && !nota.trim()} hint={tentou && !nota.trim() ? "Sem a nota, o repasse não é registrado." : "Você exige nota fiscal deste comissário."} />
+                                )}
+                                <label className="flex cursor-pointer items-center gap-2 self-start rounded-lg px-3 py-2 text-sm font-semibold break-all text-secondary ring-1 ring-primary ring-inset focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring hover:bg-primary_hover">
+                                    <Paperclip className="size-4 shrink-0 text-fg-quaternary" aria-hidden="true" />
+                                    {comprovante || "Anexar comprovante (opcional)"}
+                                    <input type="file" accept="image/*,.pdf" className="sr-only" onChange={(e) => setComprovante(e.target.files?.[0]?.name ?? "")} />
+                                </label>
                                 <TextArea label="Observação" placeholder="Ex.: Pix enviado em 10/11" value={obs} onChange={setObs} rows={2} />
                             </div>
                         )}
