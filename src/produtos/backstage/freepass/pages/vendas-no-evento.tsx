@@ -10,6 +10,7 @@ import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
 import { LinhaDoTempoDeVendas, type Movimento } from "../../components/linha-do-tempo-de-vendas";
 import { useEventoAtual } from "../../eventos/data/eventos";
 import { CompartilharLink, CopiarLink, Metrica } from "../components/comuns";
+import { CortesiasDaMeta } from "../components/cortesias-da-meta";
 import { AvisosDoEvento, EquipeDoGrupo, QuantoFalta, ResumoDasVendas } from "../components/meu-evento";
 import { nomeCurto, useAcessoNoEvento, useMinhasVendas } from "../data/minhas-vendas";
 import { CANAL_CURTO, dataHora, ganhoPorIngresso, precoComCodigo, linkDeVenda, moeda, numero, plural, textoComissao } from "../utils/formato";
@@ -163,6 +164,7 @@ export function VendasNoEvento() {
                 </section>
 
                 <QuantoFalta p={p} />
+                <CortesiasDaMeta p={p} />
 
                 {tempo && <LinhaDoTempoDeVendas {...tempo} escopo={`equipe:${p.comissario.id}`} eventoId={p.evento.id} rotuloDaSerie="Vendedor" />}
 

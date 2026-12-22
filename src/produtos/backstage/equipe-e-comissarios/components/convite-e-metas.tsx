@@ -3,8 +3,9 @@ import { toast } from "sonner";
 import { Link01 } from "@untitledui/icons";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
+import { useDoc } from "@/plataforma";
 import { SEM_META, textoDasMetas, type RegrasDeMeta } from "@/plataforma/base-de-comissarios";
-import { alterarGrupo } from "@/plataforma/comissarios";
+import { alterarGrupo, ingressosDoEvento } from "@/plataforma/comissarios";
 import type { GrupoEquipe } from "@/plataforma/equipe";
 import { CascaDoModalDeMembros } from "../../components/CriarMembroModal";
 import { EditorDeMetas, metasValidas } from "../../comissarios/components/metas";
@@ -19,6 +20,8 @@ export function ConviteEMetas({ grupo }: { grupo: GrupoEquipe }) {
         navigator.clipboard?.writeText(link).catch(() => {});
         toast.success("Link do convite copiado.", { action: { label: "Abrir", onClick: () => window.open(link, "_blank") } });
     };
+    const evento = useDoc("eventos", grupo.eventoId);
+    const ingressos = evento ? ingressosDoEvento(evento) : [];
     const salvar = () => {
         if (!editando || !metasValidas(editando)) return setTentou(true);
         alterarGrupo(grupo.id, (g) => ({ ...g, metas: editando }));
@@ -78,7 +81,7 @@ export function ConviteEMetas({ grupo }: { grupo: GrupoEquipe }) {
                         </>
                     )}
                 >
-                    <EditorDeMetas valor={editando} onChange={setEditando} mostrarErros={tentou} />
+                    <EditorDeMetas ingressos={ingressos} valor={editando} onChange={setEditando} mostrarErros={tentou} />
                 </CascaDoModalDeMembros>
             )}
         </section>

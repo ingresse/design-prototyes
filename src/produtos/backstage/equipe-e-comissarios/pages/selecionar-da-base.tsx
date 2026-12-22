@@ -5,7 +5,8 @@ import { Link01, Users01 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Select } from "@/components/base/select/select";
-import { adicionarComissariosNoEvento, comissarioDoGrupo } from "@/plataforma/comissarios";
+import { adicionarComissariosNoEvento, comissarioDoGrupo, ingressosDoEvento } from "@/plataforma/comissarios";
+import { useDoc } from "@/plataforma";
 import { SEM_META, textoDasMetas, type RegrasDeMeta } from "@/plataforma/base-de-comissarios";
 import { BackstageLayout } from "../../components/Backstage";
 import { SeletorDeRede } from "../components/seletor-de-rede";
@@ -44,6 +45,8 @@ export function SelecionarDaBase() {
     const [metas, setMetas] = useState<RegrasDeMeta>(SEM_META);
     const [tentou, setTentou] = useState(false);
 
+    const documento = useDoc("eventos", evento.id);
+    const ingressos = documento ? ingressosDoEvento(documento) : [];
     const doEvento = estado.grupos.filter((g) => g.eventoId === evento.id);
     const disponiveis = useMemo(
         () => lista.filter((c) => c.status === "aprovado" && !doEvento.some((g) => grupoDoComissario(g, c))).sort((a, b) => b.receita - a.receita),
@@ -228,7 +231,7 @@ export function SelecionarDaBase() {
                             <EditorDeCondicoes valor={condicoes} onChange={setCondicoes} erros={validarCondicoes(condicoes)} mostrarErros={tentou} />
                         </Cartao>
                         <Cartao titulo="Metas" apoio="Opcional.">
-                            <EditorDeMetas valor={metas} onChange={setMetas} mostrarErros={tentou} />
+                            <EditorDeMetas ingressos={ingressos} valor={metas} onChange={setMetas} mostrarErros={tentou} />
                             <p className="text-sm text-tertiary">{textoDasMetas(metas)}.</p>
                         </Cartao>
                         <Cartao titulo={`Selecionados (${escolhidos.length})`} apoio="Mude a comissão de quem ganha diferente.">

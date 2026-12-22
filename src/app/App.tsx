@@ -47,6 +47,7 @@ import { PerfilDoComissario } from '../produtos/backstage/comissarios/pages/perf
 import { InscricaoDeComissario } from '../produtos/backstage/comissarios/pages/inscricao';
 import { ConviteDoComissario } from '../produtos/backstage/comissarios/pages/convite';
 import { ConviteDeMembro } from '../produtos/backstage/comissarios/pages/convite-de-membro';
+import { CortesiaPorMeta } from '../produtos/backstage/comissarios/pages/cortesia';
 import { SelecionarDaBase } from '../produtos/backstage/equipe-e-comissarios/pages/selecionar-da-base';
 import { ChaveDeAcesso } from '../produtos/backstage/chave-de-acesso/pages/ChaveDeAcesso';
 import { VenderIngressos } from '../produtos/backstage/bilheteria/pages/VenderIngressos';
@@ -547,6 +548,7 @@ export default function App() {
         <Route path="/comissarios/inscricao/:organizacaoId" element={<InscricaoDeComissario />} />
         <Route path="/comissarios/convite/:grupoId" element={<ConviteDoComissario />} />
         <Route path="/comissarios/convite-membro/:comissarioId" element={<ConviteDeMembro />} />
+        <Route path="/comissarios/cortesia/:ingressoId" element={<CortesiaPorMeta />} />
         <Route path="/backstage/evento/comissarios" element={<Navigate to="/backstage/evento/equipe" replace />} />
         <Route path="/backstage/evento/comissarios/:id" element={<RedirecionarComissario />} />
         <Route path="/backstage/suas-vendas" element={<Navigate to="/freepass/eventos" replace />} />

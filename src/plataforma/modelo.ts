@@ -931,6 +931,8 @@ export interface Pedido {
     bilheteria?: DadosDaBilheteria;
     /** Venda pelo código de um comissário (ECO): o grupo da equipe, o código usado e a pessoa que vendeu. */
     comissario?: { grupoId: string; comissarioId: string; codigo: string; vendedor?: string };
+    /** Cortesia ganha por meta de vendas (BAS-57): quem ganhou e quantas vezes ela ainda pode passar adiante. */
+    cortesiaDeMeta?: { grupoId: string; vendedor: string; transferenciasRestantes: number };
     /** Passkeys (CHA) que liberaram itens deste pedido. `contadas`: o uso já somou em `Evento.passkeys` (um por pedido pago). */
     passkeys?: { codigos: string[]; contadas?: boolean };
     /** Alterações feitas depois da compra pelo Backstage (Pedidos, PED): troca de item, formulário, transferência. */

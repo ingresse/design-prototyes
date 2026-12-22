@@ -169,6 +169,14 @@ Do briefing de 21/12/2026: a base é da organização, o grupo é do evento e na
 - **BAS-26** A inscrição explica o que é um comissário (também chamado de promoter, influenciador, vendedor ou agência), mostra o que há para quem vende no evento, com a produtora e na Ingresse, e pergunta o que a pessoa quer vender: este evento, a categoria dele, o gênero dele, todos da produtora e toda a Ingresse. Evento, categoria e gênero do evento só aparecem no link do evento (`?evento=id`, copiado em Equipe e comissários > escolher da base); no link geral, categoria e gênero são os que a pessoa marcar. "Toda a Ingresse" vem desmarcada e vale como o consentimento de uso dos dados. _(pages/inscricao.tsx)_
 - **BAS-27** No perfil, a produtora edita categorias, gêneros e o que a pessoa vende, inclusive em cadastro importado. "Toda a Ingresse" fica travada: só a própria pessoa marca. A fila de inscrições mostra o que a pessoa quer vender. _(components/modais-da-base.tsx)_
 
+### Cortesia ganha por meta (desde 22/12/2026)
+
+- **BAS-57** Quem bate a meta resgata a cortesia em Minhas vendas: para si ou enviando para alguém por nome e e-mail. Cada resgate emite um ingresso sem cobrança, do tipo escolhido pelo produtor (sem escolha, o primeiro do evento), e não consome a cota de envio de cortesias. _(../freepass/components/cortesias-da-meta.tsx, @/plataforma `resgatarCortesiaDeMeta`)_
+- **BAS-58** O produtor define se a cortesia é só de quem ganhou ou pode passar adiante, e quantas vezes (1 a 10; sem definição, 1). Enviar para outra pessoa já conta como uma. O limite vale também para a transferência feita por qualquer outra tela. _(components/metas.tsx, @/plataforma `transferirIngresso`)_
+- **BAS-59** Cortesia não pode ser vendida. Não há ação de venda em nenhuma tela da cortesia. _(idem)_
+- **BAS-60** Quem está com a cortesia abre o link dela, vê o ingresso e, se ainda houver transferência, passa adiante. O código anterior deixa de valer. _(pages/cortesia.tsx, rota `/comissarios/cortesia/:ingressoId`)_
+- **BAS-61** Depois do evento não há novo resgate. _(../freepass/components/cortesias-da-meta.tsx)_
+
 ## Depende de / afeta
 
 - **Depende de:** organização e eventos em `@/plataforma`; catálogo de ingressos do evento.
@@ -176,6 +184,9 @@ Do briefing de 21/12/2026: a base é da organização, o grupo é do evento e na
 
 ## Em aberto
 
+- Cortesia por meta (BAS-57 a 61): venda cancelada depois do resgate não cancela a cortesia já emitida. Falta decidir se deve cancelar.
+- Cortesia por meta: o link abre sem identificar a pessoa; quem tem o link pode passar adiante. No produto, exigir o login de quem é o titular.
+- Cortesia por meta: ninguém é avisado por e-mail (o link é copiado), e a carteira web tem o botão "Revender" com dados próprios, sem saber o que é cortesia. No produto, a revenda precisa recusar cortesia (BAS-59).
 - Linha do tempo (BAS-55): as anotações ficam só no navegador de quem escreveu. No produto, falta decidir quem vê, quem pode editar e apagar, e se a virada de lote deve entrar sozinha.
 - Linha do tempo: as vendas de exemplo são sorteadas em 30 dias, sem picos reais. Os grupos de exemplo com meta de cortesia e os vendedores do Vitor só aparecem em navegador sem dados antigos do protótipo.
 
@@ -184,7 +195,6 @@ Da base de comissários (21/12/2026):
 - **Benefícios da inscrição:** os textos saíram do que o protótipo faz; a oferta oficial para quem vende ainda precisa ser definida.
 - **Resposta da inscrição não chega:** quem se inscreveu não recebe e-mail nem vê a decisão ou o motivo da recusa. As telas não prometem aviso; falta decidir o canal.
 - **Decisão de 12/11/2026 substituída:** o texto de "O que é" e o `ECO-25` diziam que não há cadastro. Levar a mudança a `ECO-25` e `COM-110` na base de conhecimento.
-- **Cortesia por meta não é emitida:** a tela mostra quantas a pessoa ganhou; falta decidir se sai sozinha, se o produtor libera e o que acontece em cancelamento depois de ganha.
 - **Contagem do mínimo e da cortesia:** no discovery, o mínimo é "por setor", sem dizer o recorte de soma, e a cortesia do companheiro sai no dobro. O protótipo deixa o produtor escolher a contagem e não separa cortesia de companheiro. "Por dia" usa o dia da sessão do ingresso.
 - **Quem ganha a cortesia:** assumido que é quem vendeu (pelo próprio código), e o mínimo é do grupo.
 - **Comissão diferente por setor** (pedida por um produtor) não existe: a comissão é do grupo no evento.

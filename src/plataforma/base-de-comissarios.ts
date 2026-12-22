@@ -91,10 +91,25 @@ export interface RegrasDeMeta {
     /** Ingressos vendidos a partir dos quais a comissão vale. `null`: sem mínimo. */
     minimo: number | null;
     /** A cada `aCada` ingressos, o vendedor ganha 1 cortesia, até `limite`. `null`: sem cortesia por meta. */
-    cortesia: { aCada: number; limite: number } | null;
+    cortesia: {
+        aCada: number;
+        limite: number;
+        /** Ingresso que a cortesia dá. Ausente: o primeiro do evento. */
+        ingressoId?: string;
+        /** Quantas vezes pode passar adiante. 0: só quem ganhou usa. Ausente: `TRANSFERENCIAS_PADRAO`. */
+        transferencias?: number;
+    } | null;
     /** Como a venda é somada para o mínimo e a cortesia. */
     contagem: ContagemDaMeta;
 }
+
+export const TRANSFERENCIAS_PADRAO = 1;
+
+/** Quantas vezes a cortesia por meta pode mudar de mãos. */
+export const transferenciasDaCortesia = (m?: RegrasDeMeta) => m?.cortesia?.transferencias ?? TRANSFERENCIAS_PADRAO;
+
+export const textoDoUsoDaCortesia = (vezes: number) =>
+    vezes <= 0 ? "só quem ganhou usa" : vezes === 1 ? "pode passar adiante 1 vez" : `pode passar adiante ${vezes} vezes`;
 
 export const SEM_META: RegrasDeMeta = { minimo: null, cortesia: null, contagem: "evento" };
 
@@ -161,7 +176,7 @@ export function textoDasMetas(m?: RegrasDeMeta) {
     if (!temMeta(m)) return "Sem metas";
     const partes: string[] = [];
     if (m.minimo !== null) partes.push(`comissão a partir de ${m.minimo} ingressos`);
-    if (m.cortesia) partes.push(`1 cortesia a cada ${m.cortesia.aCada} vendidos, até ${m.cortesia.limite}`);
+    if (m.cortesia) partes.push(`1 cortesia a cada ${m.cortesia.aCada} vendidos, até ${m.cortesia.limite} (${textoDoUsoDaCortesia(transferenciasDaCortesia(m))})`);
     const texto = `${partes.join("; ")}, contando ${ROTULO_CONTAGEM[m.contagem].toLowerCase()}`;
     return texto[0].toUpperCase() + texto.slice(1);
 }
