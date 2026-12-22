@@ -3352,31 +3352,13 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     em vez de lista (NN/g), campo na largura da resposta (Baymard) e o opcional atrás de um "+". O
                                     desenho de antes continua no outro lado deste ternário, com FICHA_CONTINUA desligada. */}
                                 {/* No container da ficha desde 20/12/2026, com o título dentro. Era `cartao={false}` só. */}
+                                {/* Só no show desde 22/12/2026: sem a idade, a categoria e as tags são as únicas linhas, e futebol e
+                                    esportivo ficariam com a seção vazia. */}
+                                {(comCategoria(f.tipo) || f.tipo === "show") && (
                                 <Secao titulo="Sobre o evento" cartao={false} container>
                                     <div className="flex flex-col gap-8">
-                                        <LinhaDaFicha solta icone={UserCheck01} rotulo="Idade mínima" id="rotulo-idade">
-                                            <EscolhaDeIdade valor={f.idadeMinima} onChange={(v) => set("idadeMinima", v)} rotuladoPor="rotulo-idade" />
-                                            {/* Os menores logo embaixo da idade, que é de onde a pergunta nasce (21/12/2026, critique do Wander:
-                                                "quando a gente fala de classificação indicativa, a gente tem que trazer perguntas sobre menor de
-                                                idade"). Só de 10 a 16 (Portaria MJSP 502/2021); antes morava no "Antes de ir". */}
-                                            <Surgir visivel={!!menoresDaIdade}>
-                                                {menoresDaIdade && (
-                                                    <div id={`pergunta-${menoresDaIdade.id}`} className="flex flex-col gap-1.5">
-                                                        <span id={`rotulo-${menoresDaIdade.id}`} className="text-sm font-medium text-secondary">
-                                                            {rotuloDaPergunta(menoresDaIdade, ctxAntesDeIr)}
-                                                        </span>
-                                                        <RespostaDaPergunta
-                                                            pergunta={menoresDaIdade}
-                                                            resposta={f.antesDeIr?.[menoresDaIdade.id]}
-                                                            ctx={ctxAntesDeIr}
-                                                            mostrarErro={!!erros.antesDeIr}
-                                                            rotuladoPor={`rotulo-${menoresDaIdade.id}`}
-                                                            onChange={respostaDoAntesDeIr(menoresDaIdade)}
-                                                        />
-                                                    </div>
-                                                )}
-                                            </Surgir>
-                                        </LinhaDaFicha>
+                                        {/* A idade e os menores foram para as Regras de entrada (22/12/2026, Victor: "Isso me faz pensar
+                                            que a idade deveria ir para a regra de entrada e não sobre o evento"). Eram a primeira linha daqui. */}
 
                                         {comCategoria(f.tipo) && (
                                             // Até duas nas mesmas pílulas desde 20/12/2026 (pedido do Victor). Era rotulo="Categoria", com
@@ -3539,6 +3521,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         )} */}
                                     </div>
                                 </Secao>
+                                )}
 
                                 {/* O "Antes de ir" (EVT-223, 21/12/2026, pedido do Victor a partir da proposta do Fran): o núcleo do
                                     documento "Descrição eventos" em perguntas de resposta pronta, todas obrigatórias na criação, com
@@ -3546,7 +3529,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     o "Ver na página" mostra. Mais curto no mesmo dia ("parece muito longo de preencher"): cinco ou seis
                                     perguntas em vez de nove, e as horas em par, como início e fim. Antes, uma por linha, com 32 px
                                     entre elas ("flex flex-col gap-8"). */}
-                                {comAntesDeIr(f.tipo) && (
+                                {/* Em todo tipo desde 22/12/2026: a idade vale para todos. As perguntas do Antes de ir continuam só
+                                    onde ele existe (`comAntesDeIr`). Era `{comAntesDeIr(f.tipo) && (`. */}
+                                {(
                                     <Secao
                                         // "Regras de entrada" desde 22/12/2026 (Victor: "Esse nome 'Antes de ir' também não faz muito
                                         // sentido"). Sobraram o documento, os itens proibidos e o contato: o que vale na porta e a
@@ -3564,6 +3549,32 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     >
                                         {/* Aqui só o que não tem lugar natural no resto do formulário (`lugar`): os portões foram para o
                                             Quando e os menores para a idade mínima. Era `perguntasQueValem(ctxAntesDeIr).map(…)`. */}
+                                        <div className="flex flex-col gap-6">
+                                        {/* A idade mínima e os menores em cima (22/12/2026): é a primeira regra da porta. */}
+                                        <LinhaDaFicha solta icone={UserCheck01} rotulo="Idade mínima" id="rotulo-idade">
+                                            <EscolhaDeIdade valor={f.idadeMinima} onChange={(v) => set("idadeMinima", v)} rotuladoPor="rotulo-idade" />
+                                            {/* Os menores logo embaixo da idade, que é de onde a pergunta nasce (21/12/2026, critique do Wander:
+                                                "quando a gente fala de classificação indicativa, a gente tem que trazer perguntas sobre menor de
+                                                idade"). Só de 10 a 16 (Portaria MJSP 502/2021); antes morava no "Antes de ir". */}
+                                            <Surgir visivel={!!menoresDaIdade}>
+                                                {menoresDaIdade && (
+                                                    <div id={`pergunta-${menoresDaIdade.id}`} className="flex flex-col gap-1.5">
+                                                        <span id={`rotulo-${menoresDaIdade.id}`} className="text-sm font-medium text-secondary">
+                                                            {rotuloDaPergunta(menoresDaIdade, ctxAntesDeIr)}
+                                                        </span>
+                                                        <RespostaDaPergunta
+                                                            pergunta={menoresDaIdade}
+                                                            resposta={f.antesDeIr?.[menoresDaIdade.id]}
+                                                            ctx={ctxAntesDeIr}
+                                                            mostrarErro={!!erros.antesDeIr}
+                                                            rotuladoPor={`rotulo-${menoresDaIdade.id}`}
+                                                            onChange={respostaDoAntesDeIr(menoresDaIdade)}
+                                                        />
+                                                    </div>
+                                                )}
+                                            </Surgir>
+                                        </LinhaDaFicha>
+                                        {comAntesDeIr(f.tipo) && (
                                         <div id="campo-antes-de-ir" className="grid gap-x-4 gap-y-6 md:grid-cols-2" data-erro={erros.antesDeIr ? "" : undefined}>
                                             {perguntasQueValem(ctxAntesDeIr).filter((p) => !p.lugar).map((p) => (
                                                 <div key={p.id} id={`pergunta-${p.id}`} className={cx("min-w-0", !p.par && "md:col-span-2")}>
@@ -3590,6 +3601,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                     )}
                                                 </div>
                                             ))}
+                                        </div>
+                                        )}
                                         </div>
                                     </Secao>
                                 )}

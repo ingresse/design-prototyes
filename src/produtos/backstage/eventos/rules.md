@@ -139,6 +139,11 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       portões no Quando e os menores na idade, sobraram o documento, os itens proibidos e o contato: o que vale na porta
       e a quem perguntar. No código e nos dados o nome continua `antesDeIr` (EVT-223). Na página do evento o bloco segue
       "Informações gerais". _(pages/CriarEvento.tsx)_
+    - **A idade mínima abre as Regras de entrada** (Victor: "Isso me faz pensar que a idade deveria ir para a regra de
+      entrada e não sobre o evento"), com os menores embaixo dela, como antes. A seção aparece em todo tipo, porque a
+      idade vale para todos; as outras perguntas só onde há o Antes de ir (fora do esportivo). Sem a idade, o "Sobre o
+      evento" fica só no show (categoria, gênero e o que o público vai viver): no futebol e no esportivo ele sumiria vazio.
+      _(pages/CriarEvento.tsx)_
     - **Documento na entrada**: um checkbox, ~~"Pedir documento com foto na entrada"~~ "Pedir documento com foto" (o "na
       entrada" já está no nome da seção), com "No nome de quem está no
       ingresso." embaixo, sem o rótulo da pergunta em cima ("pode ter outra tipo de input/interação para definir se vai
