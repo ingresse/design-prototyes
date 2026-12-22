@@ -81,8 +81,10 @@ import { ResumoDaAbertura, textoDoQuando } from "../components/resumo-da-abertur
 import { CampoTipoDeEvento, type TipoDeEvento } from "../components/tipo-de-evento";
 import { fimEfetivo, horaFimSugerida, type LinhaDosPortoes, PeriodoDoEvento } from "../components/periodo-do-evento";
 import { IDADES_COM_CLASSIFICACAO } from "../components/classificacao-indicativa";
-import { criarEvento, gravarPreviaDoEvento, useEventoAtual } from "../data/eventos";
+// `gravarPreviaDoEvento` saiu do uso em 22/12/2026: a prévia desenha a página aqui (components/pagina-do-evento.tsx).
+import { criarEvento, /* gravarPreviaDoEvento, */ useEventoAtual } from "../data/eventos";
 import { PreviaDaPagina } from "../components/previa-da-pagina";
+import type { DadosDaPagina, SessaoDaPagina } from "../components/pagina-do-evento";
 import { useTagsDoEvento } from "../data/tags-do-evento";
 import { pedirRascunhoAoModelo, type CamposDoRascunho, type RascunhoDoModelo } from "../data/descricao-do-modelo";
 import { montarDescricaoGerada, type DadosDaDescricao } from "../data/descricao-gerada";
@@ -97,7 +99,7 @@ import { ModeloDaDescricao } from "../components/modelo-da-descricao";
 import { CampoBanner, exportarRecorte, FORMATOS_DE_IMAGEM, MAXIMO_DA_FOTO_MB, MAXIMO_NA_GALERIA, SAIDA_DA_GALERIA, TIPOS_DE_IMAGEM, useBannerNaColuna, type BannerDoEvento, type ImagemDoBanner, type Recorte } from "../components/campo-banner";
 import { CampoDoMapa } from "../components/campo-do-mapa";
 import { faltasDaDescricao } from "../data/descricao-essencial";
-import { incompletas, NAO_INFORMAR, perguntasQueValem, respostaOuPadrao, rotuloDaPergunta } from "../data/antes-de-ir";
+import { incompletas, itensDaPagina, NAO_INFORMAR, perguntasQueValem, respostaOuPadrao, rotuloDaPergunta } from "../data/antes-de-ir";
 import { PreviaAntesDeIr, RespostaDaPergunta, type DerivadosDoBloco } from "../components/antes-de-ir";
 import { EditorDeSetores, EditorDoDia, MapaPorSessao } from "../components/mapa-por-sessao";
 import { SeletorDeMapas } from "../components/seletor-de-mapas";
@@ -124,7 +126,7 @@ import {
     semanaIntocada,
     type RegraNoFormulario,
 } from "../../evento-recorrente/components/campo-recorrencia";
-import { contarSessoes, novaTarefa, pontasDaAgenda, textoDaDuracao, textoDaSemana } from "../../evento-recorrente/data/recorrencia";
+import { contarSessoes, novaTarefa, pontasDaAgenda, textoDaDuracao, textoDaSemana, todasAsSessoes } from "../../evento-recorrente/data/recorrencia";
 import { PainelDeHorarios, ResumoDosHorarios } from "../../evento-recorrente/components/painel-de-horarios";
 import { formatarDiaLongo } from "../../evento-recorrente/data/textos";
 
@@ -1897,7 +1899,55 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // metade, porque a prévia serve justamente enquanto ele é preenchido.
     const [previaAberta, setPreviaAberta] = useState(false);
     const [versaoDaPrevia, setVersaoDaPrevia] = useState(0);
+    const [dadosDaPrevia, setDadosDaPrevia] = useState<DadosDaPagina | null>(null);
+    // Desde 22/12/2026 a prévia é a página da main do awa-discovery-web, desenhada aqui com o formulário
+    // (components/pagina-do-evento.tsx): a capa recortada, as sessões, a descrição e as Regras de entrada vão direto,
+    // sem passar pelo navegador. O caminho de antes, pela ponte do novo site, fica comentado logo abaixo.
     const abrirPrevia = async () => {
+        const x = fRef.current;
+        let sessoesDaPagina: SessaoDaPagina[] = [];
+        let fimDaPagina: string | undefined;
+        try {
+            if (ehRecorrente(x)) {
+                sessoesDaPagina = todasAsSessoes("previa", regraDoFormulario(x)).map((s) => ({ inicio: s.inicio, fim: s.fim }));
+                fimDaPagina = sessoesDaPagina.at(-1)?.fim;
+            } else if (emSessoes(x) && x.sessoesExtras.length) {
+                sessoesDaPagina = [...x.sessoesExtras].sort((a, b) => a.valor.localeCompare(b.valor)).map((s) => ({ inicio: s.valor }));
+                fimDaPagina = x.fim || undefined;
+            } else if (x.inicio) {
+                fimDaPagina = x.fim ? fimEfetivo(x.inicio, x.fim) : undefined;
+                sessoesDaPagina = [{ inicio: x.inicio, fim: fimDaPagina }];
+            }
+        } catch {
+            // Datas pela metade: a página mostra o que der.
+        }
+        const capaDaPagina = x.banner && x.recorteBanner ? await exportarRecorte(x.banner, x.recorteBanner).catch(() => undefined) : undefined;
+        const comQtd = comQuantidade(x.tipo);
+        setDadosDaPrevia({
+            nome: x.nome.trim() || "Nome do evento",
+            capa: capaDaPagina,
+            altDaCapa: x.altBanner,
+            local: x.local ? x.local.apelido?.trim() || x.local.nome : "",
+            cidade: x.local?.cidade,
+            sessoes: sessoesDaPagina,
+            fim: fimDaPagina,
+            descricaoHtml: x.descricao || undefined,
+            idadeMinima: x.idadeMinima,
+            regras: comAntesDeIr(x.tipo) ? itensDaPagina(x.antesDeIr, { idadeMinima: x.idadeMinima || "0", inicio: x.inicio.slice(11, 16) || undefined }) : [],
+            meiaEntrada: comQtd && Number(x.quantidadeMeias) > 0,
+            ingressos: !comQtd ? null : x.quantidadeTotal.trim() ? { total: Number(x.quantidadeTotal) || 0, meias: Number(x.quantidadeMeias) || 0 } : "nao-informado",
+            categorias:
+                x.tipo === "futebol"
+                    ? ["Futebol"]
+                    : x.tipo === "show"
+                      ? [x.categoriaId, x.subcategoriaId].map((id) => (id ? rotuloDaCategoria(id) : undefined)).filter((c): c is string => !!c)
+                      : ["Esportes"],
+        });
+        setVersaoDaPrevia(Date.now());
+        setPreviaAberta(true);
+    };
+    // A prévia pela ponte do novo site (21/12/2026 a 22/12/2026):
+    /* const abrirPreviaNoNovoSite = async () => {
         const x = fRef.current;
         let inicio = x.inicio;
         let sessoes: string[] | undefined;
@@ -1944,7 +1994,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         }
         setVersaoDaPrevia(Date.now());
         setPreviaAberta(true);
-    };
+    }; */
     // Endereço da página (CEV-07): ingresse.com/<categoria>/<apelido>, assim que há nome e categoria. No futebol a
     // categoria é "futebol"; no show ou festa, a categoria principal. O esportivo ainda não tem (segue como estava).
     const categoriaDoEndereco = f.tipo === "futebol" ? "futebol" : f.tipo === "show" ? opcoesDeCategoria.find((c) => c.id === f.categoriaId)?.label : undefined;
@@ -4158,7 +4208,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 )}
             </div>
 
-            <PreviaDaPagina aberta={previaAberta} versao={versaoDaPrevia} onFechar={() => setPreviaAberta(false)} />
+            <PreviaDaPagina aberta={previaAberta} versao={versaoDaPrevia} dados={dadosDaPrevia} onFechar={() => setPreviaAberta(false)} />
             <ModalOverlay isOpen={confirmarSaida} onOpenChange={setConfirmarSaida} isDismissable>
                 <Modal className="sm:max-w-[400px]">
                     <Dialog>

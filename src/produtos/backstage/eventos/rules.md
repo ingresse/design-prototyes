@@ -32,6 +32,49 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### A prévia com a página da main e o line-up sempre (22/12/2026, EVT-233)
+
+- **EVT-233** **A prévia mostra a página de evento da main do site, com a capa e as Regras de entrada** (pedidos do
+  Victor: "melhorar o preview, tira a engrenagem e usar o layout da main do https://github.com/ingresse/awa-discovery-web,
+  herdando o banner/capa que foi subida para o evento"; "até as informações novas de entrada e afins devem aparecer na
+  página de detalhes do evento, no bloco de informações gerais").
+    - **O que abre**: o mesmo modal "Prévia da página" (EVT-224), agora com a página de evento da main do
+      awa-discovery-web (main em 9e3da19, `src/features/event/event-page`) portada para o protótipo, no lugar do quadro
+      do novo site (`/novo-site/Evento.dc.html`, que tinha a engrenagem de ajustes). Mesma ordem e mesmo desenho:
+      cabeçalho do site, faixa escura com título, Quando e Onde, cartão de compra fixo à direita com a capa 3:4,
+      "Escolher ingressos" e "Chamar a galera", "Datas e horários" (com duas sessões ou mais, sete dias por vez),
+      "Sobre o evento", "Ingressos" (contagem do Decreto 13.108), "Local · como chegar" com o mapa, "O que rola" e o
+      rodapé. A faixa preta com o nome desce ao rolar, e abaixo de 1024 px a barra de compra fica presa embaixo.
+    - **A capa é a do cadastro**: o recorte 3:4 do banner (`exportarRecorte`) vai para o herói e para o cartão de compra.
+      Sem banner, o lugar dela fica cinza.
+    - **Regras de entrada em "Informações gerais"**: depois de Horários, Classificação (com a caixa da ClassInd e a frase
+      dos menores) e Meia-entrada, uma linha para cada resposta do "Antes de ir": portões, limite, documento, itens
+      proibidos e contato (`itensDaPagina`). Frase longa ocupa a linha inteira.
+    - **Computador e Celular**: o Computador é desenhado a 1280 px e reduzido para caber no quadro (num notebook o quadro
+      tem uns 900 px, e o desenho de computador do site só começa em 1024); o Celular tem 390 px. O desenho muda pela
+      largura do quadro (container queries), não pela da janela. As cores da página são as do site e não mudam com o
+      tema do Backstage.
+    - **Sem rascunho gravado**: a prévia é desenhada direto do formulário, sem passar pelo `localStorage`
+      (`gravarPreviaDoEvento` fica comentado). Cada abertura é um retrato novo. Botões e links da página não levam a
+      lugar nenhum, menos o "Ver próximas datas". _(components/pagina-do-evento.tsx, components/previa-da-pagina.tsx,
+      pages/CriarEvento.tsx `abrirPrevia`, public/backstage/site/)_
+- **EVT-234** **A descrição gerada sempre traz o line-up, no formato do cartaz** (pedidos do Victor: "Para gerar a
+  descrição, se possível, inclua sempre a lineup"; "Só melhore o prompt de lineup", sobre um festival de quatro dias em
+  que o texto repetiu "Dia 1:" na frente de cada um dos 70 nomes).
+    - **Sempre que der para saber quem se apresenta**: atrações do cartaz, dos dados ou do nome do evento ("Show do
+      Fulano", "Turnê X de Fulano"). Com uma atração só, o bloco existe do mesmo jeito. Sem nenhuma, não há bloco, e
+      nunca se inventa uma.
+    - **Todos os nomes, na ordem do cartaz**: é por eles que as pessoas buscam o evento.
+    - **O formato segue o cartaz**: uma noite com horários vira uma lista com a hora em negrito ("**20:00**: Banda
+      Coral do Mangue"); um festival dividido por dia ou palco vira um item por dia, com a data no lugar do "Dia 1"
+      quando os dados a têm, e os nomes juntos, separados por vírgula ("**05/06**: Banda Coral do Mangue, DJ Lua Nova,
+      ..."); sem horário nem grupo, até 12 nomes numa lista, mais que isso num parágrafo.
+    - **As Regras de entrada saem do texto**: com elas no "Informações gerais" da página (EVT-233), a descrição não faz
+      mais o bloco "Regras de entrada"; elas aparecem só como respostas das perguntas frequentes.
+    - Testado no mesmo dia: o cartaz de uma noite com três atrações e uma convidada (lista com horários), um evento com
+      uma atração só (bloco com um item) e um festival de quatro dias com seis nomes por dia (quatro itens, um por data).
+      _(ia-local/descricao-do-evento.ts `REGRAS_DE_GERAR`)_
+
 ### Prévia da página e descrição em duas ações (21/12/2026, EVT-224 a EVT-226)
 
 - **EVT-224** **Prévia da página do evento** (pedido do Victor: "o cadastro tem que ter um botão de preview, um olho ao
@@ -39,13 +82,13 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
     - **Onde**: o olho ("Ver a página do evento", `ButtonUtility` com `Eye`) mora na barra do link, em cima do banner,
       antes do Copiar. A barra aparece quando há nome e categoria (CEV-07), e o olho vai junto: é a página que aquele
       link vai mostrar. O esportivo, que ainda não tem link, fica sem prévia (ver Em aberto).
-    - **O que abre**: um modal quase da tela inteira, "Prévia da página" ("Assim o evento aparece no site, com o que
-      você preencheu até agora."), com a **página de verdade do novo site** (`/novo-site/Evento.dc.html?ev=previa`)
+    - **O que abre** (o quadro do novo site saiu em 22/12/2026, ver EVT-233): um modal quase da tela inteira, "Prévia da página" ("Assim o evento aparece no site, com o que
+      você preencheu até agora."), com ~~a **página de verdade do novo site** (`/novo-site/Evento.dc.html?ev=previa`)~~
       num quadro, e não um desenho dela: o que a pessoa vê é o que o comprador vai ver. **Computador** e **Celular**
       (grupo de botões do DS) trocam a largura do quadro (inteira ou 390 px, deslizando); no celular do produtor o
       quadro já tem a largura do celular, e a troca não aparece. Enquanto carrega, o indicador do DS ("Montando a
       página…"). Fecha no X, no Esc ou fora.
-    - **Como**: o formulário vira um evento em rascunho, como o criar faria (`montarEvento`), mas não é gravado no
+    - ~~**Como**~~ (até 22/12/2026; desde EVT-233 a página é desenhada direto do formulário): o formulário vira um evento em rascunho, como o criar faria (`montarEvento`), mas não é gravado no
       banco: vai para `localStorage['plataforma:previa:v1']` com o id `previa` (`gravarPreviaDoEvento`, sem espaço tenta
       de novo sem a capa). A ponte do site (`public/novo-site/ponte-backstage.js`, `comPrevia`) o põe no banco dela por
       cima do que houver; em rascunho, ele não entra no catálogo. Sem ingressos, a página diz **Venda ainda não
@@ -162,7 +205,8 @@ Transcrição: "Jana e Victor", 22/12/2026, 10:32 (Google Docs). Os pontos que v
     - **A descrição gerada traz o line-up e lê tudo** (Victor: "ele só não colocou lineup aqui"; "ler tudo, colocar
       lineup"). No modo gerar, o prompt pede para ler cada campo e o cartaz inteiro, até o rodapé, e, com atrações no
       cartaz ou nos dados, um bloco "Line-up" com uma atração por item, na ordem do cartaz, com horário ou palco
-      ("**20:00**: Banda Coral do Mangue"); com uma atração só, ela vai na abertura. Sem travessão nem símbolo
+      ("**20:00**: Banda Coral do Mangue"); ~~com uma atração só, ela vai na abertura~~ (desde EVT-234 o bloco existe
+      com uma só, e o festival tem um item por dia). Sem travessão nem símbolo
       separador. Vão também para o modelo os horários de cada sessão (ou da semana, no recorrente), a segunda categoria,
       o limite por pessoa e o lugar marcado. Testado com um cartaz de três atrações e uma convidada: o bloco saiu com as
       quatro, e a pergunta do limite entrou nas frequentes. _(ia-local/descricao-do-evento.ts `REGRAS_DE_GERAR`,
@@ -1390,6 +1434,24 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ## Em aberto
 
+### Da prévia com a página da main (22/12/2026, EVT-233 e EVT-234)
+
+- **A página da main usa "·" para separar informação** ("Sáb 9 jan 2027 · 20h", "Local · como chegar", "Início às 20h ·
+  fim previsto às 03h"), contra a regra do Backstage de não usar símbolo separador. A prévia copia o site como ele é;
+  levar ao time do site.
+- **A main não tem as linhas das Regras de entrada**: portões, limite, documento, itens proibidos e contato aparecem na
+  prévia (pedido do Victor), mas o site de verdade ainda não as mostra. Até o site ter, a prévia promete mais do que a
+  página publicada entrega.
+- **Menores acompanhados em 18 anos**: a main tira a frase dos menores quando a classificação é 18 ("an 18 rating keeps
+  minors out", `page-content.ts` `ageValue`), e o cadastro deixa marcar "Menores de 18 anos entram acompanhados"
+  (EVT-231). A prévia mostra o que o produtor marcou. Decidir junto da regra dos menores com o Jurídico (EVT-230).
+- **Os títulos da descrição não têm estilo na main**: "Line-up" e "Perguntas frequentes" aparecem como texto comum, quase
+  do tamanho dos parágrafos. A prévia copia; levar ao time do site.
+- **O mapa é uma busca pelo nome do local**: o Local do cadastro não tem coordenadas nem endereço, então o mapa procura
+  "local, cidade" no Google Maps; a main usa o ponto do local.
+- **A data no lugar do "Dia 1"** só pode sair quando a sessão de cada dia está nos dados (testado assim). Com o festival
+  cadastrado como uma data só, de início a fim, o line-up deve ficar com "Dia 1", "Dia 2" (não testado).
+
 ### Da conversa com a Jana (22/12/2026, EVT-232)
 
 - **O cronograma de até 8 dias segue com os botões sem borda** (o + e o mapa de cada dia): a borda entrou só na semana do
@@ -1417,7 +1479,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **O gerar reabre a reunião de 16/12** (EVT-225 contra EVT-204): a Viviane saiu dela com "a ferramenta não escreve
   descrição do nada" e o modelo como dica, para muito evento não subir com texto genérico. O Victor pediu as duas ações.
   Levar a ela o desenho e, depois, a taxa de descrições geradas que são publicadas sem mexida.
-- **Perguntas frequentes repetem o "Informações gerais" do site** (EVT-225 com EVT-224): classificação e documento
+- **Perguntas frequentes repetem o "Informações gerais" do site** (EVT-225 com EVT-224; o bloco "Regras de entrada" do
+  texto saiu em EVT-234, as perguntas ficam): classificação e documento
   aparecem nos dois lugares da mesma página. Para a IA que lê a página, a repetição não pesa; para quem lê, sim. Quando
   o site mostrar todo o "Antes de ir", as perguntas podem ficar só com o que não tem lugar próprio.
 - **O que o site tem e o cadastro não preenche** (visto na prévia, EVT-224): Atração e "Quem vai" (line-up), "Mesma

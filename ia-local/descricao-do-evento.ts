@@ -35,13 +35,24 @@ const PERGUNTAS = ["o que é o evento", "para quem ele é", "o que vai acontecer
  * pé sozinha, com o nome do evento e a cidade, e as perguntas precisam ser as que as pessoas fazem de fato.
  */
 // O line-up e o "ler tudo" desde 22/12/2026 (Victor, na conversa com a Jana: "ele só não colocou lineup aqui"; "ler
-// tudo, colocar lineup"): o cartaz tinha as atrações, e o texto saiu sem elas.
+// tudo, colocar lineup"): o cartaz tinha as atrações, e o texto saiu sem elas. Desde o mesmo dia o bloco sai sempre que
+// houver uma atração, mesmo uma só e mesmo só no nome do evento (Victor: "se possível, inclua sempre a lineup"). Antes,
+// a regra era: "Com uma atração só, ela vai na abertura e o bloco não existe."
+// O formato do line-up também mudou no mesmo dia: num festival de quatro dias o texto repetiu "Dia 1:" na frente de
+// cada um dos 70 nomes (Victor: "Só melhore o prompt de lineup"). Agora é um item por dia ou palco, com os nomes juntos.
+// As Regras de entrada saíram do texto no mesmo dia: a prévia (a página da main do awa-discovery-web) as mostra em
+// "Informações gerais" (pedido do Victor), e o texto gerado repetia tudo num bloco "Regras de entrada".
 const REGRAS_DE_GERAR = [
     "Não há texto do produtor: a descrição sai inteira dos dados abaixo e do cartaz.",
     "",
     "Leia tudo antes de escrever: cada campo dos dados e o cartaz inteiro, do título às letras pequenas do rodapé. O que estiver nos dados entra no texto ou nas perguntas frequentes, menos a data e a hora de início, que já estão no cabeçalho.",
     "",
-    "Line-up: se o cartaz ou os dados trouxerem atrações (artistas, bandas, DJs, convidados, elenco), faça um bloco <h2>Line-up</h2> com uma <ul>, uma atração por item, na ordem do cartaz, com o horário ou o palco quando estiverem escritos (\"<strong>20:00</strong>: Banda Coral do Mangue\"). Com uma atração só, ela vai na abertura e o bloco não existe. Sem atração nos dados nem no cartaz, não há bloco nem pergunta sobre line-up.",
+    "Line-up: sempre que der para saber quem se apresenta, faça um bloco <h2>Line-up</h2> logo depois da abertura. Procure as atrações (artistas, bandas, DJs, convidados, elenco) no cartaz, nos dados e no nome do evento (\"Show do Fulano\", \"Fulano em Salvador\", \"Turnê X de Fulano\"). Com uma atração só, o bloco existe do mesmo jeito, e ela também pode estar na abertura. Só fica sem bloco quando nenhuma atração aparece em lugar nenhum; nunca invente uma. Todos os nomes do cartaz entram, na ordem dele (quem está maior ou primeiro vem primeiro): é por eles que as pessoas buscam o evento. O formato depende do cartaz:",
+    "- Atrações com horário (uma noite): uma <ul>, uma atração por item, com a hora em negrito na frente (\"<li><strong>20:00</strong>: Banda Coral do Mangue</li>\").",
+    "- Atrações divididas por dia ou por palco (festival): uma <ul> com um item por dia ou palco, o grupo em negrito e todos os nomes dele juntos, separados por vírgula (\"<li><strong>Sexta, 5 de junho</strong>: Faith No More, Placebo, Idles</li>\"). Nunca repita o nome do grupo em cada atração. Quando o cartaz diz \"Dia 1\" e os dados têm as datas, escreva a data no lugar do número.",
+    "- Atrações sem horário nem grupo: até 12, uma <ul> com uma por item; mais que isso, um <p> só, com os nomes separados por vírgula.",
+    "",
+    "Regras de entrada (classificação e menores, portões, documento, itens proibidos, contato) já aparecem na página, num quadro de \"Informações gerais\" acima do texto: não faça bloco sobre elas no texto. Elas entram só como respostas das perguntas frequentes.",
     "",
     "Sem travessão, meia-risca nem símbolo separando informação (—, –, •, ·, |, →): use dois-pontos, vírgula ou uma frase.",
     "",
