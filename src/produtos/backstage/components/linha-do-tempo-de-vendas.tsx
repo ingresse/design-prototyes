@@ -218,7 +218,8 @@ export function LinhaDoTempoDeVendas({
                 </div>
             </div>
 
-            {total === 0 ? (
+            {/* Sem vendas no período o gráfico ainda aparece se houve publicação, para o dia dela ficar marcado (BAS-75). */}
+            {total === 0 && publicadas.length === 0 ? (
                 <p className="rounded-xl bg-secondary px-4 py-10 text-center text-sm text-tertiary">Nada em {CRITERIOS.find((c) => c.id === criterio)!.label.toLowerCase()} neste período. {criterio === "metas" ? "As metas são definidas em cada grupo, em Equipe e Comissários." : "Mude o período ou o critério."}</p>
             ) : (
                 <div className="h-72 w-full" aria-hidden="true">
@@ -240,6 +241,8 @@ export function LinhaDoTempoDeVendas({
                             <YAxis
                                 width={criterio === "receita" || criterio === "comissao" ? 56 : 32}
                                 allowDecimals={false}
+                                // Com tudo zerado o eixo precisa de altura, senão as marcas não são desenhadas.
+                                domain={total === 0 ? [0, 1] : undefined}
                                 tickLine={false}
                                 axisLine={false}
                                 tick={{ fill: "var(--color-text-tertiary)", fontSize: 12 }}
@@ -289,6 +292,7 @@ export function LinhaDoTempoDeVendas({
                                     <Line key={id} dataKey={id} type="linear" stroke={id === "demais" ? "var(--s0)" : CORES[atribuidas[id]]} strokeWidth={2} dot={dados.length <= 15} isAnimationActive={false} />
                                 ),
                             )}
+                            {marcados.length === 0 && !temDemais && <Bar dataKey="total" fill="transparent" isAnimationActive={false} />}
                             {naTela.map((a, i) => (
                                 <ReferenceLine
                                     key={a.id}
@@ -312,7 +316,7 @@ export function LinhaDoTempoDeVendas({
                                 <ReferenceLine
                                     key={`pub-${chave}`}
                                     x={chave}
-                                    stroke="var(--color-bg-brand-solid)"
+                                    stroke="var(--color-fg-primary)"
                                     strokeDasharray="3 3"
                                     label={({ viewBox }: { viewBox?: unknown }) => {
                                         const { x = 0, y = 0 } = (viewBox ?? {}) as { x?: number; y?: number };
@@ -328,8 +332,8 @@ export function LinhaDoTempoDeVendas({
                                                     itens[0].abrir();
                                                 }}
                                             >
-                                                <rect x={cx - 10} y={y - 19} width={20} height={18} rx={4} fill="var(--color-bg-brand-solid)" />
-                                                <text x={cx} y={y - 6} textAnchor="middle" fontSize={11} fontWeight={600} fill="#fff">
+                                                <rect x={cx - 10} y={y - 19} width={20} height={18} rx={4} fill="var(--color-fg-primary)" />
+                                                <text x={cx} y={y - 6} textAnchor="middle" fontSize={11} fontWeight={600} fill="var(--color-bg-primary)">
                                                     {itens.length > 1 ? `${itens[0].letra}+` : itens[0].letra}
                                                 </text>
                                             </g>
@@ -362,7 +366,7 @@ export function LinhaDoTempoDeVendas({
                 <ol aria-label="Publicado para a rede no período" className="flex max-h-72 flex-col overflow-y-auto divide-y divide-secondary rounded-xl ring-1 ring-secondary">
                     {publicadas.map((p) => (
                         <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded bg-brand-solid text-xs font-semibold text-white">{p.letra}</span>
+                            <span className="flex size-5 shrink-0 items-center justify-center rounded bg-primary-solid text-xs font-semibold text-white">{p.letra}</span>
                             <div className="min-w-0 flex-1">
                                 <p className="text-sm font-medium text-primary">
                                     {curta(p.dia)}, {tipoDaPublicacao(p).toLowerCase()} publicado
