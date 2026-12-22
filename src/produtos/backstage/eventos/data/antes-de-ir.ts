@@ -91,6 +91,12 @@ export interface PerguntaAntesDeIr {
     /** Marca várias (os itens proibidos). */
     varias?: boolean;
     /**
+     * Uma opção só, que é sim ou não: um checkbox com esta frase, sem o rótulo da pergunta em cima (o documento, 22/12/2026,
+     * pedido do Victor: "Documento na entrada, pode ter outra tipo de input/interação para definir se vai pedir ou não
+     * documento, porque só tem uma opção"). Era uma pílula sozinha, "Com foto do titular".
+     */
+    simOuNao?: { rotulo: string; hint?: string };
+    /**
      * Onde a pergunta mora no formulário, fora da seção "Antes de ir" (21/12/2026, critique com o Wander): `quando`, no
      * Quando, atrás do "+ Abertura dos portões"; `idade`, logo embaixo da idade mínima. Na página continua no bloco.
      */
@@ -197,12 +203,15 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
         // `{ id: "nao", label: "Não precisa" }`, com as frases "Documento oficial com foto." e "Não precisa de documento.".
         varias: true,
         opcoes: () => [{ id: "titular", label: "Com foto do titular" }],
+        simOuNao: { rotulo: "Pedir documento com foto na entrada", hint: "No nome de quem está no ingresso." },
         frase: (r) => (r.opcoes.includes("titular") ? "Documento oficial com foto, no nome de quem está no ingresso." : null),
     },
     {
         id: "menores",
         rotulo: "Menores de idade",
-        rotuloNoFormulario: ({ idadeMinima }) => `Menores de ${idadeMinima} anos`,
+        // "Entrada de" desde 22/12/2026 (pedido do Victor: "troque o texto 'Menores de X anos' por 'Entrada de menores de
+        // X anos'"). Era `Menores de ${idadeMinima} anos`.
+        rotuloNoFormulario: ({ idadeMinima }) => `Entrada de menores de ${idadeMinima} anos`,
         tema: "publico",
         // Só entre 10 e 16: abaixo da classificação, a criança pode entrar com os pais (Portaria MJSP 502/2021), e é o
         // produtor quem diz se deixa. Em Livre, menor de 10 só entra acompanhado (ECA, art. 75); em 18, ninguém abaixo

@@ -31,7 +31,7 @@ import {
     MarkerPin02,
     MusicNote01,
     Plus,
-    Eye,
+    // Eye, (era do "Ver na página" do Antes de ir, que saiu em 22/12/2026)
     SearchLg,
     SwitchHorizontal01,
     ShoppingCart01,
@@ -86,7 +86,8 @@ import { PreviaDaPagina } from "../components/previa-da-pagina";
 import { useTagsDoEvento } from "../data/tags-do-evento";
 import { pedirRascunhoAoModelo, type CamposDoRascunho, type RascunhoDoModelo } from "../data/descricao-do-modelo";
 import { montarDescricaoGerada, type DadosDaDescricao } from "../data/descricao-gerada";
-import { EscolhaDaDescricao } from "../components/escolha-da-descricao";
+import { BotoesDaDescricao } from "../components/escolha-da-descricao";
+// import { EscolhaDaDescricao } from "../components/escolha-da-descricao";  (os dois cartões no lugar da caixa, até 22/12/2026)
 import { CATEGORIAS_DO_FORMULARIO, CATEGORIAS_SAZONAIS, GRUPO_DA_TAG, iconeDaTag, NENHUMA_SUBCATEGORIA, TAGS_SO_DE_ESPORTE } from "../data/icones-do-evento";
 import { CATEGORIAS } from "@/plataforma/categorias-catalogo";
 import { CampoSugerindo } from "../components/campo-sugerindo";
@@ -2136,23 +2137,20 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // A descrição com o aprimorar embaixo, no cartão (EVT-204) ou na linha da ficha (EVT-222), onde o rótulo é o da linha.
     const campoDescricao = (naFicha: boolean) => (
             <div id="campo-sobre" className="flex flex-col gap-1.5" data-erro={erros.descricao ? "" : undefined}>
-                {/* Sem texto e sem escolha feita, as duas ações no lugar da caixa (21/12/2026). Escolhida a escrita, ou
-                    com texto, vale o editor; o gerar entra direto no editor, com as etapas por cima dele. */}
+                {/* O editor fica sempre na tela, e sem texto e sem escolha feita as duas ações vêm por cima dele, com a caixa
+                    recuada como no gerar (22/12/2026, pedido do Victor: "para não ter mudança visual"). De 21/12/2026 até
+                    aqui, as duas ações moravam no lugar da caixa e trocavam com ela:
                 <Surgir visivel={escolhendoDescricao} troca>
                     {escolhendoDescricao && (
                     <EscolhaDaDescricao
                         onGerar={() => void escreverComIa("gerar")}
-                        onEscrever={() => {
-                            setEscolhaDaDescricao("escrever");
-                            requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>("#campo-sobre .ProseMirror")?.focus()));
-                        }}
+                        onEscrever={() => { setEscolhaDaDescricao("escrever"); (o foco no editor) }}
                         motivoSemGerar={motivoSemGerar}
                         erro={erros.descricao}
                     />
                     )}
                 </Surgir>
-                <Surgir visivel={!escolhendoDescricao} troca>
-                    {!escolhendoDescricao && (
+                    e o editor vinha dentro de `<Surgir visivel={!escolhendoDescricao} troca>{!escolhendoDescricao && (…)}`. */}
                 <DescricaoRica
                     key={versaoDoRascunho}
                     // Na ficha, o nome do editor é o rótulo da linha, "Descrição" (critique de 20/12/2026, WCAG 2.5.3):
@@ -2170,8 +2168,22 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     }}
                     modelo={<ModeloDaDescricao tipo={f.tipo} />}
                     erro={erros.descricao}
-                    ocupado={!!etapaDoRascunho}
-                    sobreACaixa={<AvisoDoRascunho etapa={etapaDoRascunho} />}
+                    // Recuada também enquanto as duas ações estão por cima (22/12/2026): o modelo cinza não disputa com elas.
+                    ocupado={!!etapaDoRascunho || escolhendoDescricao}
+                    sobreACaixa={
+                        <>
+                            <BotoesDaDescricao
+                                visivel={escolhendoDescricao}
+                                onGerar={() => void escreverComIa("gerar")}
+                                onEscrever={() => {
+                                    setEscolhaDaDescricao("escrever");
+                                    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLElement>("#campo-sobre .ProseMirror")?.focus()));
+                                }}
+                                gerarDesabilitado={!!motivoSemGerar}
+                            />
+                            <AvisoDoRascunho etapa={etapaDoRascunho} />
+                        </>
+                    }
                     revelar={versaoDoRascunho > 0}
                     // O aprimorar mora dentro da caixa, no canto de baixo à direita (20/12/2026, pedido do Victor: "coloque o botão de aprimorar descrição dentro do campo de descrição no canto inferior direito"), numa faixa
                     // própria embaixo do texto (ver o `rodape` da DescricaoRica). O "Voltar ao que escrevi" vai junto: é o
@@ -2200,8 +2212,6 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         </>
                     }
                 />
-                    )}
-                </Surgir>
                 {/* Embaixo da caixa, só o que aconteceu com o texto. Até 20/12/2026 os botões moravam aqui também, à
                     direita, porque no canto de dentro cobririam a última linha e a alça de redimensionar; a faixa
                     própria dentro da caixa resolveu isso. Era `flex items-start justify-between gap-3`. */}
@@ -2221,7 +2231,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                             : // O gerar sem a IA avisa de onde o texto saiu (21/12/2026): mais seco, só com os campos.
                               textoGerado && textoMontado
                               ? "A IA não respondeu agora. O texto saiu só do que você preencheu."
-                              : motivoSemGerar && !descricaoEmTexto.trim() && escolhaDaDescricao === "escrever"
+                              : // Também com as duas ações por cima da caixa (22/12/2026): é ela que diz por que o gerar
+                                // está desabilitado. Era só depois de escolher escrever (`&& escolhaDaDescricao === "escrever"`).
+                                motivoSemGerar && !descricaoEmTexto.trim()
                                 ? motivoSemGerar
                                 : null}
                     </p>
@@ -3400,7 +3412,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                                 <p className="text-sm text-tertiary">
                                                                     {/* "URL" e não "endereço", que se confunde com o endereço do local (21/12/2026, critique do
                                                                         Wander: "troca endereço por URL que fica mais fácil"). */}
-                                                                    <span className="font-medium text-secondary">{rotuloDaCategoria(f.categoriaId)}</span> é a principal e vai na URL do evento.
+                                                                    <span className="font-medium text-secondary">{rotuloDaCategoria(f.categoriaId)}</span> é a categoria principal e vai na URL do evento.
+                                                                    {/* "é a categoria principal" desde 22/12/2026 (pedido do Victor). Era "é a principal". */}
                                                                 </p>
                                                                 <Button
                                                                     size="sm"
@@ -3536,22 +3549,31 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 {comAntesDeIr(f.tipo) && (
                                     <Secao
                                         titulo="Antes de ir"
-                                        descricao="Opcional. Vai para a página do evento; o que ficar em branco fica de fora."
-                                        cartao={false}
-                                        container
+                                        // Sem a frase e sem o "Ver na página" desde 22/12/2026 (pedido do Victor: "em 'Antes de
+                                        // ir', remova 'Ver na página' e 'Opcional. Vai para a página do evento; o que ficar em
+                                        // branco fica de fora.'"). A página inteira continua no olho da faixa do link. Eram:
+                                        // descricao="Opcional. Vai para a página do evento; o que ficar em branco fica de fora."
+                                        // acao={<Button size="sm" color="link-gray" iconLeading={Eye} onClick={() => setVerAntesDeIr(true)}>Ver na página</Button>}
                                         // Sem o "Faltam N" desde o critique de 21/12/2026: as perguntas são opcionais. Era um
                                         // `<span aria-live="polite">` com "Faltam N" ou "Tudo respondido" antes do "Ver na página".
-                                        acao={
-                                            <Button size="sm" color="link-gray" iconLeading={Eye} onClick={() => setVerAntesDeIr(true)}>
-                                                Ver na página
-                                            </Button>
-                                        }
+                                        cartao={false}
+                                        container
                                     >
                                         {/* Aqui só o que não tem lugar natural no resto do formulário (`lugar`): os portões foram para o
                                             Quando e os menores para a idade mínima. Era `perguntasQueValem(ctxAntesDeIr).map(…)`. */}
                                         <div id="campo-antes-de-ir" className="grid gap-x-4 gap-y-6 md:grid-cols-2" data-erro={erros.antesDeIr ? "" : undefined}>
                                             {perguntasQueValem(ctxAntesDeIr).filter((p) => !p.lugar).map((p) => (
                                                 <div key={p.id} id={`pergunta-${p.id}`} className={cx("min-w-0", !p.par && "md:col-span-2")}>
+                                                    {/* O sim ou não (o documento, 22/12/2026) é só o checkbox: a frase dele já diz a pergunta. */}
+                                                    {p.simOuNao ? (
+                                                        <RespostaDaPergunta
+                                                            pergunta={p}
+                                                            resposta={f.antesDeIr?.[p.id]}
+                                                            ctx={ctxAntesDeIr}
+                                                            mostrarErro={!!erros.antesDeIr}
+                                                            onChange={respostaDoAntesDeIr(p)}
+                                                        />
+                                                    ) : (
                                                     <LinhaDaFicha solta rotulo={rotuloDaPergunta(p, ctxAntesDeIr)} id={`rotulo-${p.id}`}>
                                                         <RespostaDaPergunta
                                                             pergunta={p}
@@ -3562,6 +3584,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                                             onChange={respostaDoAntesDeIr(p)}
                                                         />
                                                     </LinhaDaFicha>
+                                                    )}
                                                 </div>
                                             ))}
                                         </div>
@@ -4234,6 +4257,14 @@ function AvisoDoRascunho({ etapa }: { etapa: string | null }) {
     );
 }
 
+/**
+ * A busca do gênero e do "O que o público vai viver" atrás do link "Buscar", com a fileira de pílulas que acendem no
+ * lugar (21/12/2026, as pílulas mais leves). Desligada no dia seguinte (pedido do Victor: "Volte com os inputs em gênero
+ * musical e em o que o público vai ouvir"): a caixa com as escolhidas voltou, e os atalhos embaixo dela ficam com a
+ * pílula leve, sem o "+" e sem o contorno.
+ */
+const BUSCA_ATRAS_DO_LINK = false;
+
 function CampoDeTags({
     rotulo,
     grupos,
@@ -4291,17 +4322,18 @@ function CampoDeTags({
                 grupos.includes(t.grupo) &&
                 // Sem data, nenhuma sazonal: Réveillon e Carnaval como atalho de um evento ainda sem dia é ruído.
                 (t.grupo !== "sazonal" || !!datas.inicio) &&
-                // As escolhidas continuam na fileira desde 21/12/2026 (as pílulas mais leves): marcar acende a pílula no
-                // lugar, em vez de ela sumir da fileira e reaparecer na caixa. Era `!escolhidas.includes(t.id) &&`.
+                // Com a busca atrás do link (21/12/2026), as escolhidas continuavam na fileira, acesas no lugar. Com a caixa,
+                // a escolhida sai da fileira e vira ficha dentro dela.
+                (BUSCA_ATRAS_DO_LINK || !escolhidas.includes(t.id)) &&
                 !TAGS_SO_DE_ESPORTE.has(t.id) &&
                 (!t.categorias || !categoria || t.categorias.includes(categoria)) &&
                 tagsValidas([{ id: t.id }], datas).length > 0,
         );
         const porGrupo = Math.ceil(5 / grupos.length);
         return grupos.flatMap((g) => cabem.filter((t) => t.grupo === g).slice(0, porGrupo)).slice(0, 5);
-    }, [comAtalhos, categoria, datas.inicio, datas.fim]);
+    }, [comAtalhos, escolhidas.join(), categoria, datas.inicio, datas.fim]);
     // Com atalhos, a fileira é a resposta: as sugestões e, no fim, o que veio da busca ou da leitura automática.
-    const fileira = comAtalhos
+    const fileira = comAtalhos && BUSCA_ATRAS_DO_LINK
         ? [...atalhos, ...escolhidas.filter((id) => !atalhos.some((t) => t.id === id)).map((id) => TAG_POR_ID.get(id)).filter((t): t is (typeof TAGS)[number] => !!t)]
         : [];
     // A busca mora atrás do link "Buscar" quando há atalhos (21/12/2026); fecha ao sair dela sem nada escrito.
@@ -4339,7 +4371,7 @@ function CampoDeTags({
                     {/* O contexto zerado não é detalhe: sem ele o X de cada ficha herda o papel de abrir a lista. */}
                     <AriaButtonContext.Provider value={{}}>
                         {/* Com atalhos, as escolhidas são as pílulas acesas da fileira, e não fichas na caixa. */}
-                        {!comAtalhos && fichas.map((t) => (
+                        {!(comAtalhos && BUSCA_ATRAS_DO_LINK) && fichas.map((t) => (
                             <span key={t.id} className="flex min-w-0 items-center gap-1 rounded-md bg-primary py-0.5 pr-1 pl-1.5 ring-1 ring-primary ring-inset">
                                 <t.Icone aria-hidden="true" className="size-4 shrink-0 text-fg-quaternary" />
                                 <span className="truncate text-sm font-medium whitespace-nowrap text-secondary select-none">{t.nome}</span>
@@ -4352,10 +4384,10 @@ function CampoDeTags({
                         // Com fichas na caixa, o convite já foi atendido: repeti-lo ao lado delas só enche a linha.
                         placeholder={fichas.length ? "" : placeholder}
                         onKeyDown={(e) => {
-                            if (e.key === "Backspace" && !texto && escolhidas.length && !comAtalhos) mudar(escolhidas.slice(0, -1));
+                            if (e.key === "Backspace" && !texto && escolhidas.length && !(comAtalhos && BUSCA_ATRAS_DO_LINK)) mudar(escolhidas.slice(0, -1));
                         }}
                         onBlur={() => {
-                            if (!comAtalhos) return;
+                            if (!(comAtalhos && BUSCA_ATRAS_DO_LINK)) return;
                             // Escolher na lista não tira o foco do campo; sair dele sem nada escrito fecha a busca.
                             setTimeout(() => {
                                 if (!caixaRef.current?.contains(document.activeElement) && !inputRef.current?.value) setBuscando(false);
@@ -4386,7 +4418,7 @@ function CampoDeTags({
      * link "Buscar" no fim da fileira, que abre o campo embaixo. O desenho de antes (a caixa com as fichas e os atalhos
      * "+ Nome" embaixo) segue no `return` de baixo, para quem não tem atalhos.
      */
-    if (comAtalhos) {
+    if (comAtalhos && BUSCA_ATRAS_DO_LINK) {
         return (
             <div className="flex flex-col">
                 <div
@@ -4441,7 +4473,10 @@ function CampoDeTags({
                     role="group"
                     aria-label={`Sugestões para ${rotulo.replace(" (Opcional)", "")}`}
                     aria-disabled={isDisabled || undefined}
-                    className={cx("flex flex-wrap gap-2 transition-opacity duration-100 ease-linear", isDisabled && "opacity-50")}
+                    // A pílula leve desde 22/12/2026, quando a caixa voltou: sem o "+" e sem o contorno, como as outras
+                    // pílulas da ficha. Era `flex flex-wrap gap-2` e, em cada atalho, `rounded-md py-1 pr-2 pl-1.5 text-sm
+                    // font-medium text-secondary ring-1 ring-primary hover:bg-primary_hover`, com o `Plus` na frente.
+                    className={cx(GRUPO_DE_PILULAS, "transition-opacity duration-100 ease-linear", isDisabled && "opacity-50")}
                 >
                     {atalhos.map((t) => (
                         <AriaButton
@@ -4449,9 +4484,8 @@ function CampoDeTags({
                             aria-label={`Adicionar ${t.nome}`}
                             isDisabled={isDisabled}
                             onPress={() => mudar([...escolhidas, t.id])}
-                            className="flex cursor-pointer items-center gap-1 rounded-md py-1 pr-2 pl-1.5 text-sm font-medium text-secondary ring-1 ring-primary outline-focus-ring ring-inset transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                            className={({ isHovered, isFocusVisible }) => classeDaPilula({ isSelected: false, isHovered: isHovered && !isDisabled, isFocusVisible })}
                         >
-                            <Plus aria-hidden="true" className="size-4 shrink-0 text-fg-quaternary" />
                             {t.nome}
                         </AriaButton>
                     ))}

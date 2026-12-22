@@ -64,7 +64,7 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
   dúvidas dos clientes e outro para o proprio usuário escrever"). **Reabre EVT-204** ("a ferramenta não escreve
   descrição do nada", reunião de 16/12 com a Viviane) e fecha o Em aberto entre a direção de 14/12 e a reunião: as duas
   ficam, e quem escolhe é o produtor.
-    - **Sem texto, a escolha no lugar da caixa**: dois cartões lado a lado, do mesmo tamanho (empilhados no celular),
+    - ~~**Sem texto, a escolha no lugar da caixa**~~ (por cima da caixa desde 22/12/2026, ver EVT-228): dois cartões lado a lado, do mesmo tamanho (empilhados no celular),
       **Gerar com a IA** ("Com o que você preencheu, no formato que as IAs recomendam e com as dúvidas de quem compra
       respondidas.", com o símbolo da Ingresse no sólido da marca, como o aprimorar) e **Escrever eu mesmo** ("Do seu
       jeito, do zero. Depois, se quiser, a IA aprimora o seu texto.", com o lápis). Escolhido um, a caixa do editor
@@ -112,14 +112,44 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       todas, negrito e o ícone de toda opção. Vale para a categoria, os menores, o documento e os itens proibidos.
       _(components/escolhas-da-ficha.tsx `classeDaPilula`)_
     - **A idade**: as caixas de fora perderam o contorno, e o espaço entre elas é de 6 px.
-    - **Gênero e o que o público vai viver**: a caixa de busca, que ocupava a linha inteira acima dos atalhos, virou o
+    - ~~**Gênero e o que o público vai viver**: a caixa de busca, que ocupava a linha inteira acima dos atalhos, virou o
       link **Buscar** no fim da fileira, que abre o campo embaixo e fecha ao sair dele sem nada escrito. A fileira é a
       resposta: um toque acende a pílula no lugar e outro apaga; o que vem da busca ou da leitura automática entra aceso
-      no fim. Os "+" dos atalhos saíram. _(pages/CriarEvento.tsx `CampoDeTags`)_
+      no fim. Os "+" dos atalhos saíram.~~ A caixa voltou no dia seguinte (EVT-228). _(pages/CriarEvento.tsx
+      `CampoDeTags`, `BUSCA_ATRAS_DO_LINK`)_
     - **Tentado e descartado no mesmo dia**: um painel de linhas no jeito dos painéis de propriedades da Apple, com o
       rótulo à esquerda, a resposta à direita e as opções num popover. Victor: "Porra, pegou as piores referências e
       aplicou, está uma merda, muito ruim"; "adicionou passo a mais, clique a mais". Escolha à vista continua sendo a
       regra desta tela: limpar é tirar tinta, não esconder opção.
+
+### Ajustes de 22/12/2026 (EVT-228)
+
+- **EVT-228** **Textos, a caixa do gênero de volta, o documento em checkbox e a descrição sem troca de bloco** (pedidos
+  do Victor, 22/12/2026).
+    - **Menores**: o rótulo é "Entrada de menores de 16 anos" (era "Menores de 16 anos"). _(data/antes-de-ir.ts
+      `rotuloNoFormulario`)_
+    - **Categoria**: "Shows é a categoria principal e vai na URL do evento." (era "é a principal").
+    - **Gênero e o que o público vai viver**: a caixa de busca com as escolhidas dentro voltou ("Volte com os inputs em
+      gênero musical e em o que o público vai ouvir"), com os atalhos embaixo. Os atalhos ficaram com a pílula leve de
+      EVT-227, sem o "+" e sem o contorno; tocar num deles o leva para dentro da caixa, e o próximo do catálogo entra no
+      lugar. O link "Buscar" de EVT-227 está desligado. _(pages/CriarEvento.tsx `CampoDeTags`, `BUSCA_ATRAS_DO_LINK`)_
+    - **Antes de ir**: sem a frase "Opcional. Vai para a página do evento; o que ficar em branco fica de fora." e sem o
+      "Ver na página". A página inteira continua no olho da faixa do link (EVT-224).
+    - **Documento na entrada**: um checkbox, "Pedir documento com foto na entrada", com "No nome de quem está no
+      ingresso." embaixo, sem o rótulo da pergunta em cima ("pode ter outra tipo de input/interação para definir se vai
+      pedir ou não documento, porque só tem uma opção"). O mesmo dado de antes: marcado grava a opção `titular`, e a
+      página diz o mesmo. Checkbox, e não toggle, como o "Dividir em sessões" da mesma tela. _(data/antes-de-ir.ts
+      `simOuNao`, components/antes-de-ir.tsx)_
+    - **Outros nos itens proibidos**: marcar leva o cursor direto ao campo "Outros itens proibidos", que aparece embaixo;
+      antes era preciso tocar nele. _(components/antes-de-ir.tsx `focarNoDetalhe`)_
+    - **Descrição**: o editor fica sempre na tela, e sem texto as duas ações vêm por cima dele, no meio da caixa, com a
+      barra e o modelo recuados como no gerar ("coloque o campo de descrição como se fosse o 'Escrever eu mesmo', mas
+      com os dois botões por cima, para não ter mudança visual"). **Gerar com a IA** é o botão da marca do aprimorar;
+      **Escrever eu mesmo**, o secundário com o lápis. Escolher só tira os botões: o gerar segue para o aviso das etapas
+      no mesmo lugar, e o escrever devolve a caixa nítida com o cursor dentro. "Preencha o nome e o local do evento para
+      gerar." fica embaixo da caixa enquanto o gerar não pode. Substitui os dois cartões de EVT-225, que trocavam de
+      lugar com a caixa. _(components/escolha-da-descricao.tsx `BotoesDaDescricao`, pages/CriarEvento.tsx
+      `campoDescricao`)_
 
 ### De 21/12/2026 (branch cadastro-sessoes-e-recorrencia)
 
@@ -244,7 +274,7 @@ que você precisa saber", com destaques no topo e itens por tema).
   pendência do rodapé diz "Faltam N respostas no Antes de ir", levando à primeira delas. "Não informar" conta como
   resposta. Na edição, não trava o salvar: evento criado antes não tem as respostas.~~ Opcional desde o critique do
   mesmo dia (ver "Critique com o Wander").
-- **Contagem e prévia.** Ao lado do título, ~~"Faltam N" (ou "Tudo respondido") e~~ "Ver na página", que abre num
+- **Contagem e prévia.** Ao lado do título, ~~"Faltam N" (ou "Tudo respondido") e "Ver na página"~~ (saiu em 22/12/2026, EVT-228), que abre num
   slideout o bloco como a página mostraria: os destaques (portões, entrada até, término, classificação, acesso) e os
   itens por tema (Horários, Acesso e entrada, Público e meia-entrada, Regras do local, Políticas e contato), os itens
   proibidos em etiquetas. Os destaques ficam no cinza do DS, não escuros como no esboço.
@@ -275,7 +305,7 @@ Apresentação do Victor para Wander, Juliana e David. Transcrição: "Design We
   e o ponto sumia). Victor: "eu não tenho aviso que eu editei aqui". _(components/cronograma-de-sessoes.tsx,
   ../evento-recorrente/components/campo-recorrencia.tsx `AcoesDoDia`)_
 - **Qual é a categoria principal, e trocar sem desmarcar.** Com duas categorias, uma linha embaixo das pílulas diz
-  "Shows é a principal e vai ~~no endereço~~ na URL do evento." com **Trocar a principal** (link com o ícone de troca), que inverte
+  "Shows é a ~~principal~~ categoria principal (22/12/2026) e vai ~~no endereço~~ na URL do evento." com **Trocar a principal** (link com o ícone de troca), que inverte
   a ordem sem desmarcar nada. Wander: "a gente já perde a referência de qual é a primeira"; trocar pedia desmarcar e
   marcar de novo. A linha entra e sai deslizando. Com uma só, nada: ela é a principal. _(pages/CriarEvento.tsx)_
 - **Datas do ano como categoria.** Carnaval, Réveillon e Festa junina entram no fim das pílulas, com cor própria
@@ -333,7 +363,7 @@ Critique do Victor com o Wander Vieira sobre a ficha contínua. Transcrição: "
   começada e inválida (o contato que não se reconhece, o "Outros" dos proibidos sem texto), com "Corrija a resposta
   marcada em vermelho.". Escolha única desmarca com outro toque. _(data/antes-de-ir.ts `incompletas`,
   components/antes-de-ir.tsx `RespostaDaPergunta`, components/escolhas-da-ficha.tsx `PilulasDeUma`)_
-  - **Documento** é uma opção só, "Com foto do titular", que entra na página como "Documento oficial com foto, no nome
+  - **Documento** é uma opção só, ~~"Com foto do titular"~~ (um checkbox desde 22/12/2026, EVT-228), que entra na página como "Documento oficial com foto, no nome
     de quem está no ingresso.". As outras saíram (Wander: o documento é sempre o do titular).
   - **Portões e entrada até vão para o Quando**, atrás de ~~"+ Adicionar abertura dos portões"~~ "+ Adicionar horário
     dos portões", como o "+ Adicionar mapa do lugar" no Onde. ~~Abertos, os dois campos de hora lado a lado, com o
@@ -354,7 +384,8 @@ Critique do Victor com o Wander Vieira sobre a ficha contínua. Transcrição: "
     "Adicionar horário de abertura" ou "Adicionar horário de fechamento" com uma só. _(components/periodo-do-evento.tsx
     `LinhaDoPeriodo` `rotuloLargo`, `abertura`, `fechamento`; pages/CriarEvento.tsx `linhaDoPortao`, `tirarPortao`,
     `abrirPortoes`)_
-  - **Menores vai para baixo da Idade mínima**, com o rótulo da idade ("Menores de 14 anos"), só de 10 a 16.
+  - **Menores vai para baixo da Idade mínima**, com o rótulo da idade (~~"Menores de 14 anos"~~ "Entrada de menores de 14
+    anos" desde 22/12/2026), só de 10 a 16.
 - **Dividir em sessões herda o horário de cima.** Marcado, o cronograma já vem com uma sessão por dia do período na hora
   de início (até 8 dias); com fim de madrugada (22:00 às 04:00), o último dia é só a virada e fica sem sessão. Com mais
   de 8 dias, a semana vem com o início e o fim de cima em todos os dias, se ainda estava no padrão de 10:00 às 18:00.

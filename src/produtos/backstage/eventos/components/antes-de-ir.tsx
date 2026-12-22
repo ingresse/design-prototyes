@@ -1,7 +1,9 @@
 import type { AntesDeIr, RespostaAntesDeIr } from "@/plataforma";
 import { Dialog, Modal, ModalOverlay, SlideoutMenu } from "@/components/application/slideout-menus/slideout-menu";
+import { useRef } from "react";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
+import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import { SeletorDeHora } from "../../components/campos-de-data-e-hora";
 import {
@@ -66,6 +68,24 @@ export function RespostaDaPergunta({
     const ok = respondida(p, resposta, ctx);
     // Em branco não é erro; escolhida a opção, o que pode faltar é o detalhe dela.
     const detalheErrado = mostrarErro && !ok && marcadas.length > 0 && !!comDetalhe?.detalhe;
+    // Marcar uma opção que pede texto (os "Outros") leva o cursor direto ao campo dele (22/12/2026): o campo aparece
+    // porque a pessoa vai escrever, e tocar nele de novo era um clique a mais.
+    const detalheRef = useRef<HTMLDivElement>(null);
+    const focarNoDetalhe = () =>
+        requestAnimationFrame(() => requestAnimationFrame(() => detalheRef.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true })));
+
+    // Sim ou não (o documento, 22/12/2026): o checkbox com a frase, no lugar da pílula sozinha.
+    if (p.simOuNao && opcoes[0]) {
+        const id = opcoes[0].id;
+        return (
+            <Checkbox
+                label={p.simOuNao.rotulo}
+                hint={p.simOuNao.hint}
+                isSelected={marcadas.includes(id)}
+                onChange={(marcar) => onChange({ opcoes: marcar ? [id] : [] })}
+            />
+        );
+    }
 
     // A resposta é o campo; as opções (o "O fim" do limite) ficam ao lado. Escrever responde, tocar numa pílula limpa o
     // campo, e outro toque nela volta ao branco.
@@ -124,6 +144,7 @@ export function RespostaDaPergunta({
                     onChange={(ids) => {
                         const detalheFica = ids.some((id) => opcoes.find((o) => o.id === id)?.detalhe);
                         onChange({ opcoes: ids, detalhe: detalheFica ? resposta?.detalhe : undefined });
+                        if (ids.some((id) => !marcadas.includes(id) && opcoes.find((o) => o.id === id)?.detalhe === "texto")) focarNoDetalhe();
                     }}
                 />
             ) : (
@@ -149,7 +170,7 @@ export function RespostaDaPergunta({
                         className="w-40"
                     />
                 ) : comDetalhe ? (
-                    <div className="max-w-md">
+                    <div ref={detalheRef} className="max-w-md">
                         <Input
                             label={comDetalhe.rotuloDoDetalhe ?? comDetalhe.label}
                             placeholder={comDetalhe.placeholder}
