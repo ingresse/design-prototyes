@@ -2168,10 +2168,20 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                         // Texto novo é outro assunto: o aviso de que o aprimorar falhou não fica pendurado nele.
                         if (aprimorarFalhou) setAprimorarFalhou(false);
                     }}
-                    modelo={<ModeloDaDescricao tipo={f.tipo} />}
+                    // O modelo cinza fica escondido enquanto os cartões estão na caixa (22/12/2026): nítido atrás deles, só
+                    // pedaços dele apareciam nas frestas. Volta quando a pessoa escolhe escrever. Era `<ModeloDaDescricao tipo={f.tipo} />`.
+                    modelo={
+                        <div className={cx("transition-opacity duration-300 ease-out", escolhendoDescricao && "opacity-0")}>
+                            <ModeloDaDescricao tipo={f.tipo} />
+                        </div>
+                    }
                     erro={erros.descricao}
                     // Recuada também enquanto as duas ações estão por cima (22/12/2026): o modelo cinza não disputa com elas.
                     ocupado={!!etapaDoRascunho || escolhendoDescricao}
+                    // Com os cartões, a caixa atrás fica nítida, sem desfoque nem esmaecimento (22/12/2026, pedido do
+                    // Victor: "quando tiver os cards, tire o blur e esmaecimento"); só o gerar escrevendo recua. Era
+                    // recuada também com os cartões (o `ocupado` sozinho).
+                    recuar={!!etapaDoRascunho}
                     sobreACaixa={
                         <>
                             {/* Cartões desde 22/12/2026 (pedido do Victor: "aparência mais de card bem bonito e com efeito,
@@ -2401,9 +2411,25 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     const blocoDoMapa = (
         <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
-                <Label id="rotulo-mapa" elementType="span">
-                    Mapa do lugar (Opcional)
-                </Label>
+                {/* O X no canto de cima à direita fecha o bloco e desfaz o que foi escolhido (22/12/2026, pedido do Victor:
+                    "Quando abro o mapa do lugar, tenho que conseguir fechar a adição de mapa de lugar, pode colocar no canto
+                    superior direito"). Com imagem enviada, pergunta antes, como o lixo do quadro. É o mesmo X de tirar o
+                    horário dos portões. Era só o rótulo, e o bloco não fechava depois de aberto. */}
+                {/* `pt-1`: a folga de cima do contorno de foco do X. */}
+                <div className="flex items-center justify-between gap-3 pt-1">
+                    <Label id="rotulo-mapa" elementType="span">
+                        Mapa do lugar (Opcional)
+                    </Label>
+                    {/* Sem margem negativa: o bloco desliza com o conteúdo cortado nas bordas, e o X perdia o topo.
+                        Era dentro de um `<span className="-my-1 flex">`, que tirava a altura dele da linha. */}
+                    <ButtonUtility
+                        size="xs"
+                        color="tertiary"
+                        icon={XClose}
+                        tooltip="Fechar o mapa do lugar"
+                        onClick={() => (f.mapaImagem ? setRemovendoMapa(true) : fecharMapa())}
+                    />
+                </div>
                 <div id="campo-mapa" role="group" aria-labelledby="rotulo-mapa" data-erro={erros.mapa ? "" : undefined}>
                     <CampoDoMapa
                         tipo={f.mapaTipo}
@@ -3095,7 +3121,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             <Surgir visivel={!mapaAberto} gap={16} troca>
                                                 <div className="flex">{botaoDoMapa}</div>
                                             </Surgir>
-                                            <Surgir visivel={mapaAberto} gap={16} troca>
+                                            {/* 4 px a mais de cada lado, devolvidos pela margem: o Surgir corta o que passa da
+                                                borda, e o contorno de foco do X do canto ficava cortado (22/12/2026). */}
+                                            <Surgir visivel={mapaAberto} gap={16} troca className="-mx-1 px-1">
                                                 {blocoDoMapa}
                                             </Surgir>
                                         </>
@@ -3570,7 +3598,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                             <EscolhaDeIdade valor={f.idadeMinima} onChange={(v) => set("idadeMinima", v)} rotuladoPor="rotulo-idade" />
                                             {/* Os menores logo embaixo da idade, que é de onde a pergunta nasce (21/12/2026, critique do Wander:
                                                 "quando a gente fala de classificação indicativa, a gente tem que trazer perguntas sobre menor de
-                                                idade"). Só de 10 a 16 (Portaria MJSP 502/2021); antes morava no "Antes de ir". */}
+                                                idade"). De 10 a 18 (era só de 10 a 16 até 22/12/2026; Portaria MJSP 502/2021); antes morava no "Antes de ir". */}
                                             {/* Só os menores moram na linha da idade (critique de 22/12/2026): o documento ficava
                                                 aqui também, a 12 px, e com Livre ou 18 parecia uma opção de idade. Era um
                                                 `<div className="flex flex-col gap-3">` com os menores (`Surgir gap={12}`) e o documento. */}

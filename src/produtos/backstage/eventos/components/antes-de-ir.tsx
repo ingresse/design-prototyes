@@ -410,12 +410,13 @@ export function BlocoAntesDeIr({ respostas, ctx, derivados }: { respostas: Antes
                     // Até 21/12/2026: "Proibido para menores de X anos." em toda idade, que contradizia quem deixa entrar
                     // com responsável. Abaixo de 18 a classificação recomenda; em 18 proíbe (Portaria MJSP 502/2021).
                     // Em Livre, o ECA (art. 75): menor de 10 só entra acompanhado.
+                    // Em 18 também "Não recomendado" desde 22/12/2026: os menores ganharam o checkbox em 18, e a regra de
+                    // entrada vem logo depois, no item deles. Era `ctx.idadeMinima === "18" ? "Proibido para menores de 18 anos."`,
+                    // que contradiria quem marca que entram acompanhados.
                     frase:
                         ctx.idadeMinima === "0"
                             ? "Livre para todas as idades. Menores de 10 anos só entram com pai, mãe ou responsável legal."
-                            : ctx.idadeMinima === "18"
-                              ? "Proibido para menores de 18 anos."
-                              : `Não recomendado para menores de ${ctx.idadeMinima} anos.`,
+                            : `Não recomendado para menores de ${ctx.idadeMinima} anos.`,
                     tema: "publico",
                 },
             ],

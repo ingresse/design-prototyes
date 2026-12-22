@@ -122,6 +122,25 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       aplicou, está uma merda, muito ruim"; "adicionou passo a mais, clique a mais". Escolha à vista continua sendo a
       regra desta tela: limpar é tirar tinta, não esconder opção.
 
+### Ajustes da noite de 22/12/2026 (EVT-231)
+
+- **EVT-231** **A descrição com o "ou" do mapa e o mapa do lugar que fecha** (pedidos do Victor, 22/12/2026).
+    - **A escolha da descrição é partida ao meio por um "ou"**, como o quadro do mapa do lugar ("queria essa divisão com
+      barra vertical e 'ou', tire o fundo do card de ia e borda, e faça a borda ao redor da logo se movimentar"). Os dois
+      lados moram direto na caixa do editor, embaixo da barra, sem fundo nem contorno, centrados: o ícone, o título e o
+      texto. O da IA se chama "Gerar descrição automática com as melhores práticas" (pedido do Victor; era "Gerar com a
+      IA") e leva o símbolo da Ingresse num anel de metal que gira, o único movimento em repouso; o escrever, o
+      lápis na caixinha do mapa. A linha fica em pé lado a lado e deitada no celular, onde o escrever mostra só o título.
+      Saíram o fundo escuro, a borda de metal em volta do cartão, o halo, o feixe de luz e as brasas (EVT-229 e EVT-230):
+      o cartão fica no código como `CartoesDaDescricaoComFundo`, fora de uso. _(components/escolha-da-descricao.tsx
+      `CartoesDaDescricao`)_
+    - **O mapa do lugar fecha pelo X** no canto de cima à direita, na linha do rótulo ("tenho que conseguir fechar a
+      adição de mapa de lugar, pode colocar no canto superior direito"). Fecha o bloco e desfaz o que foi escolhido; com
+      imagem enviada, pergunta antes ("Remover mapa?"), como o lixo do quadro. O foco volta ao "Adicionar mapa do lugar".
+      Antes, depois de aberto, o bloco só saía removendo a imagem. O bloco desliza dentro de um `Surgir`, que corta o que
+      passa da borda: o X tem 4 px de folga em cima e à direita para não perder o topo nem o contorno de foco ("O fechar
+      mapa dá uma cortada"). _(pages/CriarEvento.tsx `blocoDoMapa`)_
+
 ### Critique da noite de 22/12/2026 (EVT-230)
 
 - **EVT-230** **Os menores marcam a exceção e o cartão da IA para de competir** (critique `ingresse-design-critique` da
@@ -139,7 +158,11 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       diz "Menores de 14 anos não entram, nem com pai, mãe ou responsável."; em branco vale o padrão da lei (`padrao:
       "responsavel"`), e a página e a IA escrevem "Menores de 14 anos só entram com pai, mãe ou responsável legal.". Os
       dois estados dizem coisas diferentes a quem compra. Um `responsavel` gravado antes aparece desmarcado e dá na mesma
-      frase.~~ Continua só de 10 a 16. _(data/antes-de-ir.ts `padrao`, `respostaOuPadrao`, `itensDaPagina`;
+      frase.~~ ~~Continua só de 10 a 16.~~ De 10 a 18 desde a mesma noite (pedido do Victor: "Coloque o checkbox para 18
+      anos também"): em 18, em branco, a página diz que não entram, nem acompanhados, o mesmo que o "Proibido para menores
+      de 18 anos." de antes; marcado, que entram com responsável. A faixa etária em 18 passa a "Não recomendado para menores
+      de 18 anos.", como nas outras idades, para não contradizer quem marca. Só Livre fica sem o checkbox.
+      _(data/antes-de-ir.ts `padrao`, `respostaOuPadrao`, `itensDaPagina`, `aplica`; components/antes-de-ir.tsx a faixa;
       pages/CriarEvento.tsx `respostasParaDescricao`)_
     - **O documento sai da linha da idade** (HEU-08): continua logo depois dos menores, mas a 24 px, com o vão das linhas da
       seção. A 12 px, dentro da linha "Idade mínima", com Livre ou 18 ele parecia uma opção de idade. _(pages/CriarEvento.tsx)_
@@ -163,6 +186,11 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
     - **Texto mais curto** (UI-TXT-011, UI-TXT-009): "Com o que você preencheu e as dúvidas de quem compra já
       respondidas." Era "Com o que você preencheu, no formato que as IAs recomendam e com as dúvidas de quem compra
       respondidas.", com uma promessa que a tela não prova. A 360 px, sobram 103 px na caixa (eram 31).
+    - **A caixa atrás dos cartões fica nítida** (pedido do Victor na mesma noite: "quando tiver os cards, tire o blur e
+      esmaecimento"): a barra do editor não desfoca nem esmaece enquanto os cartões estão lá, e continua sem receber
+      clique. O modelo cinza some nesse tempo, porque nítido atrás dos cartões só pedaços dele apareciam nas frestas, e
+      volta ao escolher escrever. O gerar escrevendo continua recuando a caixa como antes. _(components/descricao-rica.tsx
+      `recuar`, no Backstage, com padrão de recuar como sempre; pages/CriarEvento.tsx)_
     - **Sem números soltos** (UI-DS-009): o raio de dentro é `calc(var(--radius-xl) - 1px)`, o símbolo tem só a altura
       (a largura sai da proporção), a borda girando é `w-3/2` e o feixe é `rotate-12`, `right-1/5`.
       _(components/escolha-da-descricao.tsx `CartoesDaDescricao`, pages/CriarEvento.tsx `campoDescricao`)_
@@ -1314,6 +1342,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **A regra dos menores precisa do Jurídico.** Em branco, a página diz que menores abaixo da classificação não entram,
   nem acompanhados; marcado, que entram com pai, mãe ou responsável legal (leitura da Portaria MJSP 502/2021 e do ECA,
   art. 75, já usada desde EVT-223). Confirmar que o produtor pode barrar quem vem acompanhado e qual deve ser o padrão.
+  E em 18: se menores de 18 podem entrar acompanhados num evento classificado para 18 (até 22/12/2026 a página dizia
+  "Proibido para menores de 18 anos." sem pergunta).
 - **Medir a escolha da descrição** (UI-PRC-005): o protótipo não registra nada. Instrumentar `descricao_escolha`, com
   `caminho` (`gerar` ou `escrever`) e `bloqueado` (o gerar tocado sem nome ou local), para saber se o cartão leva mais
   gente à IA. Junto da taxa de descrições geradas publicadas sem mexida (EVT-225).

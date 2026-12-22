@@ -222,7 +222,10 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
         // Só entre 10 e 16: abaixo da classificação, a criança pode entrar com os pais (Portaria MJSP 502/2021), e é o
         // produtor quem diz se deixa. Em Livre, menor de 10 só entra acompanhado (ECA, art. 75); em 18, ninguém abaixo
         // entra. Os dois casos vão para a página sem pergunta, na faixa etária.
-        aplica: ({ idadeMinima }) => idadeMinima !== "0" && idadeMinima !== "18",
+        // Em 18 também desde 22/12/2026 (pedido do Victor: "Coloque o checkbox para 18 anos também"): em branco, a página
+        // diz que não entram, nem acompanhados, o mesmo que o "Proibido" de antes; marcado, que entram com responsável.
+        // Era `idadeMinima !== "0" && idadeMinima !== "18"`. Só Livre fica sem a pergunta.
+        aplica: ({ idadeMinima }) => idadeMinima !== "0",
         lugar: "idade",
         // Um checkbox desde 22/12/2026 (pedido do Victor: "Esse menores de X anos entram acompanhados pode ser um check box,
         // aí listamos idade mínima, checkbox da idade e checkbox do documento com foto"). Antes eram as duas pílulas,
@@ -487,7 +490,7 @@ export function incompletas(respostas: AntesDeIr | undefined, ctx: ContextoAntes
 /** O rótulo da pergunta no formulário. */
 export const rotuloDaPergunta = (p: PerguntaAntesDeIr, ctx: ContextoAntesDeIr) => p.rotuloNoFormulario?.(ctx) ?? p.rotulo;
 
-/** As perguntas deste evento: os menores só de 10 a 16. */
+/** As perguntas deste evento: os menores de 10 a 18 (até 22/12/2026, só de 10 a 16). */
 export const perguntasQueValem = (ctx: ContextoAntesDeIr) => PERGUNTAS_ANTES_DE_IR.filter((p) => !p.aplica || p.aplica(ctx));
 
 /** Um item do bloco da página: o título e a frase (ou as etiquetas). */

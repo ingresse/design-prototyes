@@ -14,6 +14,124 @@ import { CURVA, DURACAO, emSegundos } from "./movimento";
 const FORMACAO_DAS_BRASAS_MS = 3200;
 
 /**
+ * As duas ações por cima do editor vazio, partidas ao meio por um "ou", como o quadro do mapa do lugar (22/12/2026,
+ * pedido do Victor: "No card da descrição, queria essa divisão com barra vertical e 'ou', tire o fundo do card de ia e
+ * borda, e faça a borda ao redor da logo se movimentar").
+ *
+ * Sem caixa nem contorno em cada lado: os dois moram direto na caixa do editor, e o "ou" no meio diz que são dois
+ * (UI-VIS-019). Cada lado tem o ícone, o que fazer e o que isso dá, centrados, como no mapa. O que chama para a IA é o
+ * anel de metal do Remix girando em volta do símbolo da Ingresse, o único movimento em repouso. Lado a lado a partir do
+ * `sm`, com a linha em pé; no celular, um embaixo do outro, com a linha deitada. Com movimento reduzido, o anel não gira.
+ *
+ * Até a mesma noite eram dois cartões (`CartoesDaDescricaoComFundo`, embaixo): o da IA escuro, com borda de metal,
+ * halo, feixe de luz e brasas, e o escrever ao lado, quieto.
+ */
+export function CartoesDaDescricao({
+    visivel,
+    onGerar,
+    onEscrever,
+    gerarDesabilitado = false,
+    motivoSemGerar,
+}: {
+    visivel: boolean;
+    onGerar: () => void;
+    onEscrever: () => void;
+    /** Fora de uso desde 22/12/2026: sem nome e local, o toque leva ao campo que falta (`motivoSemGerar` diz o porquê). */
+    gerarDesabilitado?: boolean;
+    /** Por que ainda não dá para gerar: aparece no lugar do texto do gerar, e o leitor de tela lê junto com o nome. */
+    motivoSemGerar?: string;
+}) {
+    const id = useId();
+    const lado = cx(
+        // 12 px em cima e embaixo no celular (no mapa são 16): com o título longo do gerar, os dois lados empilhados
+        // ficavam a 5 px de passar da caixa.
+        "group flex size-full cursor-pointer flex-col items-center justify-center gap-3 rounded-lg px-4 py-3 text-center sm:py-6",
+        "outline-hidden transition-colors duration-100 ease-linear",
+        "hover:bg-primary_hover focus-visible:ring-2 focus-visible:ring-focus-ring",
+        "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent",
+    );
+    return (
+        <AnimatePresence>
+            {visivel && (
+                <motion.div
+                    key="escolha"
+                    role="group"
+                    aria-label="Como fazer a descrição"
+                    // Embaixo da barra do editor, que fica nítida e à vista: a escolha ocupa a área do texto.
+                    className="absolute inset-x-0 top-11 bottom-0 z-10 flex flex-col items-center justify-center p-2"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: emSegundos(DURACAO.base), ease: CURVA.entrada }}
+                >
+                    <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-stretch sm:gap-0">
+                        <div className="flex min-w-0 flex-1">
+                            <AriaButton
+                                onPress={onGerar}
+                                isDisabled={gerarDesabilitado}
+                                aria-labelledby={`${id}-gerar`}
+                                aria-describedby={`${id}-gerar-texto`}
+                                className={lado}
+                            >
+                                {/* O anel de metal girando em volta do símbolo: o único movimento em repouso. */}
+                                <span className="relative isolate flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full p-0.5 shadow-xs transition duration-200 ease-out group-hover:scale-105">
+                                    <span
+                                        aria-hidden="true"
+                                        className={cx("absolute inset-[-50%] -z-10 animate-spin [animation-duration:4s] motion-reduce:animate-none", BORDA_METALICA)}
+                                    />
+                                    <span className="flex size-full items-center justify-center rounded-full bg-primary text-fg-primary">
+                                        <SimboloIngresse className="h-3.5 w-auto" />
+                                    </span>
+                                </span>
+                                <span className="flex flex-col gap-1 sm:min-h-16">
+                                    {/* "Gerar descrição automática com as melhores práticas" desde 22/12/2026 (pedido do Victor).
+                                        Era "Gerar com a IA". */}
+                                    <span id={`${id}-gerar`} className="text-sm font-semibold text-balance text-primary">
+                                        Gerar descrição automática com as melhores práticas
+                                    </span>
+                                    <span id={`${id}-gerar-texto`} className="text-sm text-balance text-tertiary">
+                                        {motivoSemGerar ?? "Com o que você preencheu e as dúvidas de quem compra já respondidas."}
+                                    </span>
+                                </span>
+                            </AriaButton>
+                        </div>
+                        {/* Deitado enquanto os dois estão empilhados; em pé quando ficam lado a lado, como no mapa. */}
+                        <div aria-hidden="true" className="flex shrink-0 items-center justify-center gap-3 sm:flex-col sm:px-2">
+                            <span className="h-px flex-1 bg-border-secondary sm:h-auto sm:w-px" />
+                            <span className="text-sm text-tertiary">ou</span>
+                            <span className="h-px flex-1 bg-border-secondary sm:h-auto sm:w-px" />
+                        </div>
+                        <div className="flex min-w-0 flex-1">
+                            <AriaButton
+                                onPress={onEscrever}
+                                aria-labelledby={`${id}-escrever`}
+                                aria-describedby={`${id}-escrever-texto`}
+                                className={lado}
+                            >
+                                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary shadow-xs ring-1 ring-secondary ring-inset">
+                                    <Edit05 className="size-5 text-fg-secondary" aria-hidden="true" />
+                                </span>
+                                <span className="flex flex-col gap-1 sm:min-h-16">
+                                    <span id={`${id}-escrever`} className="text-sm font-semibold text-balance text-primary">
+                                        Escrever eu mesmo
+                                    </span>
+                                    {/* No celular, só o título: os dois lados empilhados têm de caber embaixo da barra. */}
+                                    <span id={`${id}-escrever-texto`} className="hidden text-sm text-balance text-tertiary sm:block">
+                                        Do seu jeito, do zero. Depois, se quiser, a IA aprimora.
+                                    </span>
+                                </span>
+                            </AriaButton>
+                        </div>
+                    </div>
+                </motion.div>
+            )}
+        </AnimatePresence>
+    );
+}
+
+/**
+ * Fora de uso desde a mesma noite (o "ou" de `CartoesDaDescricao`, acima). Fica até a decisão fechar.
+ *
  * As duas ações em cartões por cima do editor vazio (22/12/2026, pedido do Victor: "o botões na descrição quero uma
  * aparência mais de card bem bonito e com efeito, levando as pessoas a clicarem na geração automática", com três
  * referências de cartão de IA: o orbe aceso num cartão escuro, cartões de produto com ilustração em cima e o anel
@@ -32,7 +150,7 @@ const FORMACAO_DAS_BRASAS_MS = 3200;
  * convenção de "abre fora", o título em Text lg (o degrau do título da seção) e a borda do escrever, a terceira uma
  * dentro da outra. Com movimento reduzido, nada gira e as brasas aparecem já formadas.
  */
-export function CartoesDaDescricao({
+export function CartoesDaDescricaoComFundo({
     visivel,
     onGerar,
     onEscrever,

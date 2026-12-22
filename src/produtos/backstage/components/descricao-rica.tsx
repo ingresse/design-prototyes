@@ -143,6 +143,12 @@ interface DescricaoRicaProps {
      * O texto de antes continua ali, só deixa de disputar a leitura com o aviso que vai por cima.
      */
     ocupado?: boolean;
+    /**
+     * Ocupada, se a barra e o texto recuam, apagados e fora de foco. Sem recuar, ficam nítidos e só deixam de receber
+     * clique (os cartões da descrição do Criar evento, 22/12/2026, pedido do Victor: "quando tiver os cards, tire o blur
+     * e esmaecimento"). Padrão: recuam, como sempre.
+     */
+    recuar?: boolean;
     /** O que fica por cima da caixa, dentro dela: o aviso do rascunho e o botão de refazer. */
     sobreACaixa?: ReactNode;
     /**
@@ -174,6 +180,7 @@ export function DescricaoRica({
     hint,
     className,
     ocupado = false,
+    recuar = true,
     sobreACaixa,
     modelo,
     revelar = false,
@@ -259,12 +266,12 @@ export function DescricaoRica({
                                 erro && "ring-error_subtle focus-within:ring-error",
                             )}
                         >
-                            <div className={cx("border-b border-secondary px-2 py-1.5", RECUO, ocupado && RECUADO)}>
+                            <div className={cx("border-b border-secondary px-2 py-1.5", RECUO, ocupado && recuar && RECUADO)}>
                                 <Barra descreverImagem={descreverImagem} />
                             </div>
                             {/* O modelo é desenhado por baixo do texto, com o mesmo respiro da primeira linha:
                                 dica, e não conteúdo. Sem clique e fora do leitor de tela, como qualquer dica. */}
-                            <div className={cx("relative", RECUO, ocupado && RECUADO)}>
+                            <div className={cx("relative", RECUO, ocupado && recuar && RECUADO)}>
                                 {modelo && (!valor.trim() || valor.trim() === "<p></p>") && (
                                     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 px-3.5 pt-2 pb-3">
                                         {modelo}
