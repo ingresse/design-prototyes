@@ -3548,7 +3548,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                     entre elas ("flex flex-col gap-8"). */}
                                 {comAntesDeIr(f.tipo) && (
                                     <Secao
-                                        titulo="Antes de ir"
+                                        // "Regras de entrada" desde 22/12/2026 (Victor: "Esse nome 'Antes de ir' também não faz muito
+                                        // sentido"). Sobraram o documento, os itens proibidos e o contato: o que vale na porta e a
+                                        // quem perguntar. Era titulo="Antes de ir".
+                                        titulo="Regras de entrada"
                                         // Sem a frase e sem o "Ver na página" desde 22/12/2026 (pedido do Victor: "em 'Antes de
                                         // ir', remova 'Ver na página' e 'Opcional. Vai para a página do evento; o que ficar em
                                         // branco fica de fora.'"). A página inteira continua no olho da faixa do link. Eram:

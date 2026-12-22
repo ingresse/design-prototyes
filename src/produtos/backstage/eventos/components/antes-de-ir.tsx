@@ -439,7 +439,8 @@ export function BlocoAntesDeIr({ respostas, ctx, derivados }: { respostas: Antes
     return (
         <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-1">
-                <p className="text-sm font-semibold text-brand-secondary">Antes de ir</p>
+                {/* O nome da seção no formulário desde 22/12/2026. Era "Antes de ir". */}
+                <p className="text-sm font-semibold text-brand-secondary">Regras de entrada</p>
                 <h3 className="text-display-xs font-semibold text-primary">Tudo o que você precisa saber</h3>
             </div>
             {destaques.length > 0 && (

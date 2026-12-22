@@ -203,7 +203,8 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
         // `{ id: "nao", label: "Não precisa" }`, com as frases "Documento oficial com foto." e "Não precisa de documento.".
         varias: true,
         opcoes: () => [{ id: "titular", label: "Com foto do titular" }],
-        simOuNao: { rotulo: "Pedir documento com foto na entrada", hint: "No nome de quem está no ingresso." },
+        // Sem o "na entrada" desde que a seção virou "Regras de entrada" (22/12/2026). Era "Pedir documento com foto na entrada".
+        simOuNao: { rotulo: "Pedir documento com foto", hint: "No nome de quem está no ingresso." },
         frase: (r) => (r.opcoes.includes("titular") ? "Documento oficial com foto, no nome de quem está no ingresso." : null),
     },
     {

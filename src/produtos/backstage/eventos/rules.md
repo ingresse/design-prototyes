@@ -135,7 +135,12 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       lugar. O link "Buscar" de EVT-227 está desligado. _(pages/CriarEvento.tsx `CampoDeTags`, `BUSCA_ATRAS_DO_LINK`)_
     - **Antes de ir**: sem a frase "Opcional. Vai para a página do evento; o que ficar em branco fica de fora." e sem o
       "Ver na página". A página inteira continua no olho da faixa do link (EVT-224).
-    - **Documento na entrada**: um checkbox, "Pedir documento com foto na entrada", com "No nome de quem está no
+    - **A seção se chama "Regras de entrada"** (Victor: "Esse nome 'Antes de ir' também não faz muito sentido"). Com os
+      portões no Quando e os menores na idade, sobraram o documento, os itens proibidos e o contato: o que vale na porta
+      e a quem perguntar. No código e nos dados o nome continua `antesDeIr` (EVT-223). Na página do evento o bloco segue
+      "Informações gerais". _(pages/CriarEvento.tsx)_
+    - **Documento na entrada**: um checkbox, ~~"Pedir documento com foto na entrada"~~ "Pedir documento com foto" (o "na
+      entrada" já está no nome da seção), com "No nome de quem está no
       ingresso." embaixo, sem o rótulo da pergunta em cima ("pode ter outra tipo de input/interação para definir se vai
       pedir ou não documento, porque só tem uma opção"). O mesmo dado de antes: marcado grava a opção `titular`, e a
       página diz o mesmo. Checkbox, e não toggle, como o "Dividir em sessões" da mesma tela. _(data/antes-de-ir.ts
