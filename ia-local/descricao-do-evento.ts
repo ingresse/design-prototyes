@@ -34,8 +34,16 @@ const PERGUNTAS = ["o que é o evento", "para quem ele é", "o que vai acontecer
  * página de evento. Ela tira frases soltas da página para responder uma pergunta; então cada resposta precisa ficar de
  * pé sozinha, com o nome do evento e a cidade, e as perguntas precisam ser as que as pessoas fazem de fato.
  */
+// O line-up e o "ler tudo" desde 22/12/2026 (Victor, na conversa com a Jana: "ele só não colocou lineup aqui"; "ler
+// tudo, colocar lineup"): o cartaz tinha as atrações, e o texto saiu sem elas.
 const REGRAS_DE_GERAR = [
     "Não há texto do produtor: a descrição sai inteira dos dados abaixo e do cartaz.",
+    "",
+    "Leia tudo antes de escrever: cada campo dos dados e o cartaz inteiro, do título às letras pequenas do rodapé. O que estiver nos dados entra no texto ou nas perguntas frequentes, menos a data e a hora de início, que já estão no cabeçalho.",
+    "",
+    "Line-up: se o cartaz ou os dados trouxerem atrações (artistas, bandas, DJs, convidados, elenco), faça um bloco <h2>Line-up</h2> com uma <ul>, uma atração por item, na ordem do cartaz, com o horário ou o palco quando estiverem escritos (\"<strong>20:00</strong>: Banda Coral do Mangue\"). Com uma atração só, ela vai na abertura e o bloco não existe. Sem atração nos dados nem no cartaz, não há bloco nem pergunta sobre line-up.",
+    "",
+    "Sem travessão, meia-risca nem símbolo separando informação (—, –, •, ·, |, →): use dois-pontos, vírgula ou uma frase.",
     "",
     "Esta descrição também é lida por IAs (ChatGPT, Gemini, a busca do Google) que recomendam eventos e respondem perguntas sobre eles. Para ela ser recomendada e citada:",
     "- A abertura diz, numa frase que se entende sozinha, o que é o evento, quem se apresenta (se os dados disserem), a casa e a cidade. É a frase que uma IA copia quando alguém pergunta \"o que tem para fazer em <cidade>\".",

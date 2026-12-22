@@ -119,6 +119,14 @@ export interface PerguntaAntesDeIr {
 // const menoresDe = (idade: string) => (idade === "18" ? "menores de 18 anos" : `menores de ${idade} anos`);
 const listaEmTexto = (itens: string[]) => (itens.length < 2 ? (itens[0] ?? "") : `${itens.slice(0, -1).join(", ")} e ${itens[itens.length - 1]}`);
 
+/**
+ * Os itens que a pessoa cria nos proibidos (22/12/2026, conversa do Victor com a Jana: "esse botão de outros, eu faria
+ * como se fosse um botão adicionar ou criar outros itens; conforme a pessoa iria digitando, iria criando balõezinhos").
+ * Gravados como antes, na opção "outros" com o texto separado por vírgula, então um evento antigo abre com os dele.
+ */
+export const itensProprios = (r: RespostaAntesDeIr | undefined) =>
+    r?.opcoes.includes("outros") ? (r.detalhe ?? "").split(",").map((x) => x.trim()).filter(Boolean) : [];
+
 /** As opções fixas de quem marca várias, para a frase saber o nome de cada uma. */
 const PROIBIDOS: OpcaoAntesDeIr[] = [
     { id: "vidro", label: "Garrafas de vidro" },
@@ -127,7 +135,9 @@ const PROIBIDOS: OpcaoAntesDeIr[] = [
     { id: "camera", label: "Câmera profissional" },
     { id: "cortantes", label: "Objetos cortantes" },
     { id: "bebidas", label: "Bebidas e alimentos" },
-    { id: "outros", label: "Outros", detalhe: "texto", rotuloDoDetalhe: "Outros itens proibidos", placeholder: "Ex.: bastão de selfie, caixa de som" },
+    // Um item por vez desde 22/12/2026 (o "Adicionar item", `itensProprios`). Era `rotuloDoDetalhe: "Outros itens
+    // proibidos"` e `placeholder: "Ex.: bastão de selfie, caixa de som"`, num campo só para todos.
+    { id: "outros", label: "Outros", detalhe: "texto", rotuloDoDetalhe: "Outro item proibido", placeholder: "Ex.: bastão de selfie" },
 ];
 
 /** Uma hora antes do início, para a lista dos portões abrir perto do provável. */
@@ -262,15 +272,13 @@ export const PERGUNTAS_ANTES_DE_IR: PerguntaAntesDeIr[] = [
         varias: true,
         opcoes: () => PROIBIDOS,
         // Na ordem da lista, não na do toque.
+        // Cada item criado entra na lista como os fixos (22/12/2026). Era o texto inteiro dos "Outros" como um item só:
+        // `if (r.opcoes.includes("outros") && r.detalhe?.trim()) nomes.push(r.detalhe.trim());`.
         frase: (r) => {
-            const nomes = PROIBIDOS.filter((o) => o.id !== "outros" && r.opcoes.includes(o.id)).map((o) => o.label);
-            if (r.opcoes.includes("outros") && r.detalhe?.trim()) nomes.push(r.detalhe.trim());
+            const nomes = [...PROIBIDOS.filter((o) => o.id !== "outros" && r.opcoes.includes(o.id)).map((o) => o.label), ...itensProprios(r)];
             return nomes.length ? `${listaEmTexto(nomes)}.` : null;
         },
-        etiquetas: (r) => [
-            ...PROIBIDOS.filter((o) => o.id !== "outros" && r.opcoes.includes(o.id)).map((o) => o.label),
-            ...(r.opcoes.includes("outros") && r.detalhe?.trim() ? r.detalhe.split(",").map((x) => x.trim()) : []),
-        ].filter(Boolean),
+        etiquetas: (r) => [...PROIBIDOS.filter((o) => o.id !== "outros" && r.opcoes.includes(o.id)).map((o) => o.label), ...itensProprios(r)],
     },
     {
         id: "contato",

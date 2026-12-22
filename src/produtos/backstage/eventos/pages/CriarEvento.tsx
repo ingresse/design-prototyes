@@ -124,7 +124,7 @@ import {
     semanaIntocada,
     type RegraNoFormulario,
 } from "../../evento-recorrente/components/campo-recorrencia";
-import { contarSessoes, novaTarefa, pontasDaAgenda } from "../../evento-recorrente/data/recorrencia";
+import { contarSessoes, novaTarefa, pontasDaAgenda, textoDaDuracao, textoDaSemana } from "../../evento-recorrente/data/recorrencia";
 import { PainelDeHorarios, ResumoDosHorarios } from "../../evento-recorrente/components/painel-de-horarios";
 import { formatarDiaLongo } from "../../evento-recorrente/data/textos";
 
@@ -538,16 +538,23 @@ const ETAPAS_DO_RASCUNHO: { texto: string; ms: number; comBanner?: boolean }[] =
 /**
  * As etapas do "Gerar com a IA" (21/12/2026): as mesmas do aprimorar, mas lendo o formulário em vez do texto dela, e com
  * a etapa das perguntas frequentes, que é o que o gerar faz a mais.
+ *
+ * Mais curtas desde 22/12/2026 (Victor, na conversa com a Jana: "queria que fosse mais rapidinho"). O modelo leva de 7 a
+ * 10 s (medido no mesmo dia; o Haiku e o esforço baixo não foram mais rápidos), e as etapas somavam 10,5 s antes do
+ * "Tudo pronto!": o texto pronto esperava a fila acabar. Agora somam 6,6 s (7,6 s com banner), e a frase do objetivo
+ * continua com 2 s (critique do Wander). Eram 1,1 s, 1,2 s, 1,8 s, 1,3 s, 1,1 s, 1,6 s e 2,4 s.
  */
 const ETAPAS_DE_GERAR: { texto: string; ms: number; comBanner?: boolean }[] = [
-    { texto: "Lendo o que você preencheu…", ms: 1100 },
-    { texto: "Extraindo texto da imagem do evento…", ms: 1200, comBanner: true },
-    { texto: "Lendo o local e a data do evento…", ms: 1800 },
-    { texto: "Destacando diferenciais do evento…", ms: 1300 },
-    { texto: "Escrevendo a descrição…", ms: 1100 },
-    { texto: "Respondendo as dúvidas de quem compra…", ms: 1600 },
-    { texto: "Otimizando para IA e buscadores…", ms: 2400 },
+    { texto: "Lendo o que você preencheu…", ms: 900 },
+    { texto: "Extraindo texto da imagem do evento…", ms: 1000, comBanner: true },
+    { texto: "Lendo o local e a data do evento…", ms: 900 },
+    { texto: "Destacando diferenciais do evento…", ms: 900 },
+    { texto: "Escrevendo a descrição…", ms: 900 },
+    { texto: "Respondendo as dúvidas de quem compra…", ms: 1000 },
+    { texto: "Otimizando para IA e buscadores…", ms: 2000 },
 ];
+/** O "Tudo pronto!" do gerar, mais curto pelo mesmo motivo (22/12/2026). O do aprimorar segue com 0,9 s. */
+const PRONTO_DO_GERAR_MS = 600;
 const VOLTA_DO_RASCUNHO = "Destacando diferenciais do evento…";
 const RASCUNHO_PRONTO = "Tudo pronto!";
 const esperar = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
@@ -561,6 +568,12 @@ const BUSCA_DE_TIME = { minimo: 2, maximo: 10 };
  * para a aba reaparecer no show ou festa.
  */
 const MOSTRAR_RECORRENTE = false;
+
+/**
+ * O "Compartilhar reservas de assentos entre sessões" fica fora por ora (22/12/2026, conversa do Victor com a Jana). A
+ * opção continua no código: basta voltar isto para true.
+ */
+const COMPARTILHAR_RESERVAS = false;
 
 /**
  * Evento recorrente pelas sessões (21/12/2026, pedido do Victor: "quando eu tiver um evento que dura mais de 8 dias,
@@ -628,7 +641,19 @@ const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso
  * O que o Claude lê do formulário para escrever o rascunho (EVT-194), com os nomes do Backstage: só o que está
  * preenchido chega ao prompt. A data vai como está; o prompt manda não escrevê-la, ela já está no cabeçalho.
  */
-function camposDoRascunho(f: Formulario, categoria: string | undefined, escrito: string): CamposDoRascunho {
+/** Os horários das sessões por dia, para a descrição: "07/01 às 17:00 e 20:00; 08/01 às 17:00". */
+function horariosDasSessoes(f: Formulario): string | undefined {
+    const porDia = new Map<string, string[]>();
+    for (const s of [...f.sessoesExtras].sort((a, b) => a.valor.localeCompare(b.valor))) {
+        if (!/T\d{2}:\d{2}/.test(s.valor)) continue;
+        const dia = s.valor.slice(0, 10);
+        porDia.set(dia, [...(porDia.get(dia) ?? []), s.valor.slice(11, 16)]);
+    }
+    const lista = (h: string[]) => (h.length < 2 ? h[0] : `${h.slice(0, -1).join(", ")} e ${h.at(-1)}`);
+    return [...porDia].map(([dia, horas]) => `${dia.slice(8, 10)}/${dia.slice(5, 7)} às ${lista(horas)}`).join("; ") || undefined;
+}
+
+function camposDoRascunho(f: Formulario, categoria: string | undefined, escrito: string, subcategoria?: string): CamposDoRascunho {
     const recorrente = ehRecorrente(f);
     const d1 = recorrente ? f.periodoInicio : f.inicio.slice(0, 10);
     const d2 = recorrente ? f.periodoFim : f.fim.slice(0, 10);
@@ -641,7 +666,13 @@ function camposDoRascunho(f: Formulario, categoria: string | undefined, escrito:
         começa_às: (f.formato === "sessoes" ? primeiraSessao?.valor.slice(11, 16) : recorrente ? undefined : f.inicio.slice(11, 16)) || undefined,
         termina_às: (f.formato === "continuo" || f.formato === "dia" ? f.fim.slice(11, 16) : undefined) || undefined,
         sessões: f.formato === "sessoes" && f.sessoesExtras.length ? f.sessoesExtras.length : undefined,
+        // "Ler tudo" (22/12/2026, Victor, na conversa com a Jana): o que o formulário tem e não ia para o modelo. Os horários
+        // de cada sessão (ou da semana, no recorrente), a segunda categoria, o limite por pessoa e o lugar marcado.
+        horários_das_sessões: f.formato === "sessoes" ? horariosDasSessoes(f) : recorrente ? [...textoDaSemana(regraDoFormulario(f)), textoDaDuracao(f.duracao, f.intervalo)].join(" ") : undefined,
         categoria,
+        segunda_categoria: subcategoria,
+        limite_por_pessoa: Number(f.limitePorUsuario) > 0 ? `até ${f.limitePorUsuario} ingressos por pessoa` : undefined,
+        lugar: f.mapaTipo === "assentos" && f.mapaId ? "assentos marcados: cada ingresso tem o seu lugar no mapa" : undefined,
         classificação: IDADES.find((i) => i.id === f.idadeMinima)?.label,
         gêneros: tags.filter((t) => t.grupo === "genero").map((t) => t.nome),
         o_evento_tem: tags.filter((t) => t.grupo !== "genero").map((t) => t.nome),
@@ -1691,7 +1722,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         let resposta: RascunhoDoModelo | null | undefined;
         void (async () => {
             const cartaz = x.banner && x.recorteBanner ? await exportarRecorte(x.banner, x.recorteBanner).catch(() => undefined) : undefined;
-            const campos = camposDoRascunho(x, rotuloDaCategoria(x.categoriaId), texto);
+            const campos = camposDoRascunho(x, rotuloDaCategoria(x.categoriaId), texto, x.subcategoriaId ? rotuloDaCategoria(x.subcategoriaId) : undefined);
             return pedirRascunhoAoModelo({ campos, cartaz, marcacoes: marcacoesDoEvento, categorias: opcoesDeCategoria.map((c) => c.id), modo }, pedido.signal);
         })().then(
             (r) => (resposta = r),
@@ -1720,7 +1751,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             return;
         }
         setEtapaDoRascunho(RASCUNHO_PRONTO);
-        await esperar(900);
+        await esperar(modo === "gerar" ? PRONTO_DO_GERAR_MS : 900);
         if (!valendo()) return;
         setEtapaDoRascunho(null);
         // Escreveu enquanto o modelo lia? Então o texto na tela é dela, e um texto que chega atrasado por cima
@@ -2497,7 +2528,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // ou dos horários da semana (Design Weekly do mesmo dia). Só com mapa de assentos: sem ele não há reserva a compartilhar.
     // Na grade do "Dividir em sessões", sem recuo, desde 21/12/2026 (pedido do Victor). Era o `Checkbox` do DS, com
     // `size="sm"`, `label`, `hint`, `isSelected={compartilharReservas}` e `onChange={setCompartilharReservas}`.
-    const reservasEntreSessoes = f.mapaTipo === "assentos" && !!f.mapaId && (
+    // Fora por ora (22/12/2026, conversa do Victor com a Jana: "eu não vejo motivo para isso"; "vamos tirar por hora"): o
+    // padrão já é um mapa por sessão, e o caso de uma reserva valer em todas volta quando alguém pedir. Era sem
+    // `COMPARTILHAR_RESERVAS &&`.
+    const reservasEntreSessoes = COMPARTILHAR_RESERVAS && f.mapaTipo === "assentos" && !!f.mapaId && (
         <OpcaoDasSessoes
             rotulo="Compartilhar reservas de assentos entre sessões"
             apoio="O assento vendido numa sessão fica indisponível nas outras."
@@ -2549,6 +2583,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 periodo={false}
                 comTotal={false}
                 semDatasEspeciais
+                // Em que horas as sessões de cada dia começam (22/12/2026, conversa com a Jana: o fim do horário é o fim da
+                // última sessão, e só o calendário mostrava quantas cabiam).
+                sessoesEmCadaDia
                 onMapaDoDia={f.mapaTipo === "assentos" && f.mapaId ? (d) => setMapaDoDia(d) : undefined}
                 bloqueiosDoDia={Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, (bloqueiosDoMapa[`dia-${d}`] ?? []).length]))}
             />
@@ -2573,8 +2610,11 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 }}
                 onFechar={() => setMapaDoDia(null)}
             />
+            {/* Sem moldura, na coluna dos dias, como o "Adicionar mapa do lugar" (22/12/2026, Jana: "tá meio tortinho";
+                "quando passa o mouse você vê que o botão tá alinhado, mas sem hover ele parece tortinho"). Era o terciário,
+                com o recuo do fundo que só aparece no hover. */}
             <div className="flex">
-                <Button size="sm" color="tertiary" iconLeading={Calendar} onClick={() => setHorariosAbertos({})}>
+                <Button size="sm" color="link-gray" iconLeading={Calendar} onClick={() => setHorariosAbertos({})}>
                     Ver no calendário
                 </Button>
             </div>

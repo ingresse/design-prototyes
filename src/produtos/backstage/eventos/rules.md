@@ -122,6 +122,57 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       aplicou, está uma merda, muito ruim"; "adicionou passo a mais, clique a mais". Escolha à vista continua sendo a
       regra desta tela: limpar é tirar tinta, não esconder opção.
 
+### Conversa do Victor com a Jana (22/12/2026, EVT-232)
+
+Transcrição: "Jana e Victor", 22/12/2026, 10:32 (Google Docs). Os pontos que viraram ajuste:
+
+- **EVT-232** **Menos opção que ninguém pediu, os itens proibidos em pílulas e a semana que diz as sessões.**
+    - **Sem o "Compartilhar reservas de assentos entre sessões"** (Jana: "esse checkbox ficou meio estranho e apagadinho,
+      parecendo uma legenda"; "eu não vejo motivo para isso"; Victor: "eu poderia até tirar esse checkbox e se alguém
+      pedir nós voltamos com ele"). O padrão já é um mapa por sessão, e o mapa de cada dia continua no cronograma e na
+      semana. A opção fica no código atrás de `COMPARTILHAR_RESERVAS = false`. _(pages/CriarEvento.tsx
+      `reservasEntreSessoes`)_
+    - **Itens proibidos: "Adicionar item" no lugar do "Outros"** (Jana: "esse botão de outros, eu faria como se fosse um
+      botão adicionar ou criar outros itens; conforme a pessoa iria digitando, iria criando balõezinhos"). No fim da fila
+      das pílulas, "+ Adicionar item" vira um campo em pílula com o ✓ e o X ao lado, os dois sem borda (pedidos do Victor
+      no mesmo dia: "falta um botão para cancelar adição e outro para confirmar, sem isso não fica intuitivo"; "o check
+      tem borda e X não, tire a borda do check"). O ✓ cria e fecha; o X e o Esc fecham sem criar; Enter e vírgula criam
+      e deixam o campo aberto para o próximo; sair do campo cria o que ficou escrito. Cada item vira uma pílula marcada
+      com o X que tira, com a primeira letra maiúscula; o que já é uma opção da lista ("latas") marca a opção, e o
+      repetido não entra de novo. Grava como antes, na opção `outros` com os itens separados por vírgula, e a página
+      e a IA leem cada um como item da lista ("Latas, Caixa de som e Fogos."). Era a pílula "Outros", que abria o campo
+      "Outros itens proibidos" embaixo (EVT-228). _(components/antes-de-ir.tsx `ItensCriados`, data/antes-de-ir.ts
+      `itensProprios`, components/escolhas-da-ficha.tsx `PilulasDeVarias depois`)_
+    - **Os botões de cada dia da semana com borda e colados nos campos** (evento de mais de 8 dias; Jana: "não tem como
+      colocar ele naquele estilo do que tem a bordinha"; "vê esse espaçamento entre eles e os campos, um buraquinho").
+      Fechar, adicionar, copiar e mapa são o utilitário secundário do DS, da altura dos campos (36 px), 8 px entre eles e
+      12 px depois do último campo. O tirar do segundo horário em diante fica embaixo do primeiro botão, na coluna das
+      ações; antes cada linha guardava o lugar dele ao lado dos campos (52 px de vão). No celular, como antes. O dia com
+      bloqueio no mapa segue com o ponto no canto. _(evento-recorrente/components/campo-recorrencia.tsx `AcoesDoDia`,
+      `HorariosDoDia tirarNaColunaDasAcoes`; ver REC-10)_
+    - **Cada dia diz em que horas as sessões começam**, quando a duração corta os horários (Victor: "ele não criou uma
+      coisa que eu esperava, eu teria que colocar o fim de tudo isso às 23 horas"; "como comunicar aqui que eu tenho que
+      falar o horário final, para as sessões caberem nesse intervalo"). Das 17:00 às 20:00 em sessões de 3 h, a linha diz
+      "Uma sessão, às 17:00."; das 17:00 às 23:00, "Sessões às 17:00 e 20:00."; com mais de três, "8 sessões, a última às
+      17:00.". No horário inteiro não aparece: cada horário já é uma sessão. Só no Criar evento, onde a prévia do mês não
+      fica ao lado. _(campo-recorrencia.tsx `sessoesNoDia`, `sessoesEmCadaDia`)_
+    - **"Ver no calendário" sem moldura** (Jana: "tá meio tortinho"; "quando passa o mouse você vê que o botão tá
+      alinhado, mas sem hover ele parece tortinho"). O ícone fica na coluna dos ícones das seções, como o "Adicionar
+      mapa do lugar". Era o botão terciário, cujo fundo só aparece no hover. _(pages/CriarEvento.tsx `repeticaoDaAgenda`)_
+    - **A descrição gerada traz o line-up e lê tudo** (Victor: "ele só não colocou lineup aqui"; "ler tudo, colocar
+      lineup"). No modo gerar, o prompt pede para ler cada campo e o cartaz inteiro, até o rodapé, e, com atrações no
+      cartaz ou nos dados, um bloco "Line-up" com uma atração por item, na ordem do cartaz, com horário ou palco
+      ("**20:00**: Banda Coral do Mangue"); com uma atração só, ela vai na abertura. Sem travessão nem símbolo
+      separador. Vão também para o modelo os horários de cada sessão (ou da semana, no recorrente), a segunda categoria,
+      o limite por pessoa e o lugar marcado. Testado com um cartaz de três atrações e uma convidada: o bloco saiu com as
+      quatro, e a pergunta do limite entrou nas frequentes. _(ia-local/descricao-do-evento.ts `REGRAS_DE_GERAR`,
+      pages/CriarEvento.tsx `camposDoRascunho`)_
+    - **O gerar mais rápido** ("queria que fosse mais rapidinho"). O modelo leva de 7 a 10 s sem cartaz e uns 14 s com
+      ele (medido no mesmo dia; o Haiku e o esforço baixo não foram mais rápidos). As etapas somavam 10,5 s e o texto
+      pronto esperava a fila acabar; agora somam 6,6 s (7,6 s com banner), com a frase do objetivo nos 2 s do critique,
+      e o "Tudo pronto!" do gerar dura 0,6 s. Sem cartaz, o texto entra 1 a 2 s antes. O aprimorar segue com as etapas
+      do Backstage (EVT-190). _(pages/CriarEvento.tsx `ETAPAS_DE_GERAR`, `PRONTO_DO_GERAR_MS`)_
+
 ### Ajustes da noite de 22/12/2026 (EVT-231)
 
 - **EVT-231** **A descrição com o "ou" do mapa e o mapa do lugar que fecha** (pedidos do Victor, 22/12/2026).
@@ -248,8 +299,8 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       pedir ou não documento, porque só tem uma opção"). O mesmo dado de antes: marcado grava a opção `titular`, e a
       página diz o mesmo. Checkbox, e não toggle, como o "Dividir em sessões" da mesma tela. _(data/antes-de-ir.ts
       `simOuNao`, components/antes-de-ir.tsx)_
-    - **Outros nos itens proibidos**: marcar leva o cursor direto ao campo "Outros itens proibidos", que aparece embaixo;
-      antes era preciso tocar nele. _(components/antes-de-ir.tsx `focarNoDetalhe`)_
+    - ~~**Outros nos itens proibidos**: marcar leva o cursor direto ao campo "Outros itens proibidos", que aparece embaixo;
+      antes era preciso tocar nele.~~ Desde EVT-232 o "Outros" virou o "Adicionar item". _(components/antes-de-ir.tsx `focarNoDetalhe`)_
     - **Descrição**: o editor fica sempre na tela, e sem texto as duas ações vêm por cima dele, no meio da caixa, com a
       barra e o modelo recuados como no gerar ("coloque o campo de descrição como se fosse o 'Escrever eu mesmo', mas
       com os dois botões por cima, para não ter mudança visual"). ~~**Gerar com a IA** é o botão da marca do aprimorar;
@@ -283,7 +334,8 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
   pedido do Victor). Com mapa de
   lugar marcado, cada dia aberto troca o copiar pelo ícone de mapa: abre o mesmo slideout de setores, e o que se
   bloqueia vale em todas as sessões daquele dia da semana. O dia com setor bloqueado fica com o botão marcado.
-- **Compartilhar reservas de assentos entre sessões** (21/12/2026, pedido do Victor). O "Remover mapa do lugar" deu
+- **Compartilhar reservas de assentos entre sessões** (21/12/2026, pedido do Victor; **fora desde EVT-232**, atrás de
+  `COMPARTILHAR_RESERVAS`). O "Remover mapa do lugar" deu
   lugar a esta caixa, que só aparece com mapa de lugar marcado e o evento em sessões: o assento vendido numa sessão
   fica indisponível nas outras. Ainda não vai gravada no evento. Sem o botão, o mapa sai pelo lixo do quadro.
   _Desde a Design Weekly do mesmo dia, ~~embaixo do mapa~~ ~~no fim das sessões~~ logo abaixo do "Dividir em sessões"
@@ -468,7 +520,8 @@ Critique do Victor com o Wander Vieira sobre a ficha contínua. Transcrição: "
 - **Antes de ir opcional.** Em branco é o mesmo que não informar (Victor: "deixar em branco e não informar é a mesma
   coisa"; Wander: "o pessoal marca que é opcional"). Saem a pílula "Não informar" e o "Faltam N"; o subtítulo diz
   "Opcional. Vai para a página do evento; o que ficar em branco fica de fora.". Criar e salvar só param por uma resposta
-  começada e inválida (o contato que não se reconhece, o "Outros" dos proibidos sem texto), com "Corrija a resposta
+  começada e inválida (o contato que não se reconhece; ~~o "Outros" dos proibidos sem texto~~, que desde EVT-232 não
+  existe mais: o item só nasce com texto), com "Corrija a resposta
   marcada em vermelho.". Escolha única desmarca com outro toque. _(data/antes-de-ir.ts `incompletas`,
   components/antes-de-ir.tsx `RespostaDaPergunta`, components/escolhas-da-ficha.tsx `PilulasDeUma`)_
   - **Documento** é uma opção só, ~~"Com foto do titular"~~ (um checkbox desde 22/12/2026, EVT-228), que entra na página como "Documento oficial com foto, no nome
@@ -1337,6 +1390,16 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ## Em aberto
 
+### Da conversa com a Jana (22/12/2026, EVT-232)
+
+- **O cronograma de até 8 dias segue com os botões sem borda** (o + e o mapa de cada dia): a borda entrou só na semana do
+  recorrente, onde a Jana apontou. Os dois jeitos do mesmo "Dividir em sessões" estão diferentes; decidir se o
+  cronograma acompanha.
+- **O gerar continua levando o tempo do modelo** (7 a 14 s). Para parecer mais rápido de verdade, o próximo passo é o texto
+  entrar enquanto é escrito (a resposta em partes do `claude -p`), no lugar das etapas.
+- **Teste com produtores** (Victor e Jana, 22/12/2026): um evento simples e um mais complexo (lugar marcado, várias
+  sessões), em grupos, com as tarefas validadas pela Jana.
+
 ### Do critique de 22/12/2026 (EVT-230)
 
 - **A regra dos menores precisa do Jurídico.** Em branco, a página diz que menores abaixo da classificação não entram,
@@ -1430,7 +1493,7 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
   (só no toque). O site novo e a página Categorias ainda não as mostram.
 - **Usar em todas as sessões.** Vale para as sessões que existem ao salvar; sessão criada depois nasce sem bloqueio. No
   recorrente, o bloqueio vai também para os dias fechados.
-- **Compartilhar reservas** segue sem ir gravado no evento.
+- **Compartilhar reservas** segue sem ir gravado no evento. Fora da tela desde EVT-232; volta se um produtor pedir.
 - **Feedbacks da Design Weekly fora deste ajuste:** fechar um dia direto no calendário do recorrente (evento privado,
   feriado), com o X no dia (Juliana e Wander); terminar a recorrência depois de N sessões ou nunca (Wander);
   classificação diferente com acompanhante e o termo de autorização para menores em PDF (Juliana e Wander); mínimo de

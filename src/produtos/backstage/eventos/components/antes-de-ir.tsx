@@ -1,10 +1,14 @@
 import type { AntesDeIr, RespostaAntesDeIr } from "@/plataforma";
 import { Dialog, Modal, ModalOverlay, SlideoutMenu } from "@/components/application/slideout-menus/slideout-menu";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { Check, Plus, XClose } from "@untitledui/icons";
+import { ButtonUtility } from "@/components/base/buttons/button-utility";
+import { Button as AriaButton } from "react-aria-components";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
+import { cx } from "@/utils/cx";
 import { SeletorDeHora } from "../../components/campos-de-data-e-hora";
 import {
     type ContextoAntesDeIr,
@@ -18,11 +22,12 @@ import {
     contatoReconhecido,
     detalheValido,
     itensDaPagina,
+    itensProprios,
     opcaoComDetalhe,
     respondida,
     rotuloDaPergunta,
 } from "../data/antes-de-ir";
-import { PilulasDeUma, PilulasDeVarias } from "./escolhas-da-ficha";
+import { classeDaPilula, PilulasDeUma, PilulasDeVarias } from "./escolhas-da-ficha";
 import { Surgir } from "./movimento";
 
 /*
@@ -130,6 +135,47 @@ export function RespostaDaPergunta({
                 </div>
                 {campoErrado ? <p className="text-sm text-error-primary">{ERRO_DO_DETALHE[tipo]}</p> : reconhecido ? <p className="text-sm text-tertiary">{reconhecido}</p> : null}
             </div>
+        );
+    }
+
+    // Os itens proibidos com o "Adicionar item" no lugar do "Outros" (22/12/2026, conversa do Victor com a Jana): o que a
+    // pessoa escreve vira uma pílula marcada, com o X que tira, no fim da fila. Era a pílula "Outros", que abria o campo
+    // "Outros itens proibidos" embaixo (ver o `Surgir` abaixo, que segue servindo às outras perguntas).
+    const deTexto = p.varias ? opcoes.find((o) => o.detalhe === "texto") : undefined;
+    if (p.varias && deTexto) {
+        const fixas = opcoes.filter((o) => o.id !== deTexto.id);
+        const fixasMarcadas = marcadas.filter((id) => id !== deTexto.id);
+        const itens = itensProprios(resposta);
+        const responder = (ids: string[], lista: string[]) => onChange(lista.length ? { opcoes: [...ids, deTexto.id], detalhe: lista.join(", ") } : { opcoes: ids });
+        return (
+            <PilulasDeVarias
+                rotulo={rotulo}
+                opcoes={fixas}
+                valor={fixasMarcadas}
+                maximo={fixas.length}
+                onChange={(ids) => responder(ids, itens)}
+                depois={
+                    <ItensCriados
+                        itens={itens}
+                        rotulo={deTexto.rotuloDoDetalhe ?? "Outro item"}
+                        placeholder={deTexto.placeholder}
+                        onAdicionar={(novos) => {
+                            // O que já é uma opção da lista marca a opção; o repetido não entra de novo.
+                            const igual = (a: string, b: string) => a.localeCompare(b, "pt-BR", { sensitivity: "base" }) === 0;
+                            const ids = [...fixasMarcadas];
+                            const lista = [...itens];
+                            for (const novo of novos) {
+                                const fixa = fixas.find((o) => igual(o.label, novo));
+                                if (fixa) {
+                                    if (!ids.includes(fixa.id)) ids.push(fixa.id);
+                                } else if (!lista.some((x) => igual(x, novo))) lista.push(novo);
+                            }
+                            responder(ids, lista);
+                        }}
+                        onTirar={(item) => responder(fixasMarcadas, itens.filter((x) => x !== item))}
+                    />
+                }
+            />
         );
     }
 
@@ -522,5 +568,153 @@ export function PreviaAntesDeIr({
                 </Dialog>
             </Modal>
         </ModalOverlay>
+    );
+}
+
+/**
+ * Os itens que a pessoa cria numa pergunta de marcar várias (os proibidos, 22/12/2026, conversa do Victor com a Jana):
+ * cada um é uma pílula marcada com o X que tira ("ele já vem branco com xizinho, porque se tirar só remove mesmo"), e o
+ * "Adicionar item" no fim da fila vira o campo. Enter ou vírgula criam a pílula e deixam o campo aberto para o próximo;
+ * sair do campo cria o que ficou escrito; Esc fecha sem criar. Composto do DS: a pílula da ficha (`classeDaPilula`), o
+ * botão do React Aria e o campo nativo com os tokens dos campos.
+ *
+ * Com o confirmar e o cancelar ao lado do campo (22/12/2026, pedido do Victor: "falta um botão para cancelar adição e
+ * outro para confirmar, sem isso não fica intuitivo"): o ✓ cria e fecha, o X fecha sem criar, os dois sem borda. Antes
+ * só o teclado e o sair do campo diziam o que fazer.
+ */
+function ItensCriados({
+    itens,
+    rotulo,
+    placeholder,
+    onAdicionar,
+    onTirar,
+}: {
+    itens: string[];
+    /** O nome do campo para o leitor de tela. */
+    rotulo: string;
+    placeholder?: string;
+    onAdicionar: (novos: string[]) => void;
+    onTirar: (item: string) => void;
+}) {
+    const [escrevendo, setEscrevendo] = useState(false);
+    const [texto, setTexto] = useState("");
+    const botaoRef = useRef<HTMLButtonElement>(null);
+    const campoRef = useRef<HTMLInputElement>(null);
+    const focarDepois = (alvo: () => HTMLElement | null) => requestAnimationFrame(() => alvo()?.focus({ preventScroll: true }));
+    // Com a primeira letra maiúscula, como as opções da lista ("Caixa de som" ao lado de "Latas").
+    const limpar = (partes: string[]) => partes.map((x) => x.trim()).filter(Boolean).map((x) => x[0].toLocaleUpperCase("pt-BR") + x.slice(1));
+    const criar = () => {
+        const novos = limpar(texto.split(","));
+        if (novos.length) onAdicionar(novos);
+        setTexto("");
+    };
+    // Fechar pelo ✓, pelo X ou pelo Esc tira o campo da tela, e o navegador pode avisar o "saiu do campo" com o texto
+    // antigo: o aviso é ignorado, para o cancelar não criar o item.
+    const fechando = useRef(false);
+    const fechar = () => {
+        fechando.current = true;
+        setEscrevendo(false);
+        focarDepois(() => botaoRef.current);
+    };
+    return (
+        <>
+            {itens.map((item) => (
+                <span key={item} className={cx(classeDaPilula({ isSelected: true }), "cursor-default gap-1 pr-1")}>
+                    {item}
+                    <AriaButton
+                        aria-label={`Tirar ${item}`}
+                        onPress={() => {
+                            onTirar(item);
+                            focarDepois(() => campoRef.current ?? botaoRef.current);
+                        }}
+                        className="flex size-6 cursor-pointer items-center justify-center rounded-full outline-focus-ring transition duration-100 ease-linear hover:bg-current/15 focus-visible:outline-2 focus-visible:outline-offset-1"
+                    >
+                        <XClose aria-hidden="true" className="size-3.5" />
+                    </AriaButton>
+                </span>
+            ))}
+            {escrevendo ? (
+                <span
+                    className="flex items-center gap-1"
+                    // Sair do campo para os botões dele não conta como sair: o clique decide. Para fora, cria o que ficou escrito.
+                    onBlur={(e) => {
+                        if (fechando.current || e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                        criar();
+                        setEscrevendo(false);
+                    }}
+                >
+                <input
+                    ref={campoRef}
+                    autoFocus
+                    aria-label={rotulo}
+                    placeholder={placeholder}
+                    value={texto}
+                    enterKeyHint="done"
+                    onChange={(e) => {
+                        // Vírgula colada ou digitada cria o que veio antes dela.
+                        const v = e.target.value;
+                        if (!v.includes(",")) return setTexto(v);
+                        const partes = v.split(",");
+                        const resto = partes.pop() ?? "";
+                        const novos = limpar(partes);
+                        if (novos.length) onAdicionar(novos);
+                        setTexto(resto.trimStart());
+                    }}
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (texto.trim()) criar();
+                            else fechar();
+                        } else if (e.key === "Escape") {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setTexto("");
+                            fechar();
+                        }
+                    }}
+                    className="h-8 w-56 max-w-full rounded-full bg-primary px-3 text-sm text-primary shadow-xs ring-1 ring-primary outline-none ring-inset placeholder:text-placeholder focus:ring-2 focus:ring-brand"
+                />
+                {/* O clique não tira o foco do campo (o `preventDefault` no mousedown): sem isso, o sair do campo criaria o
+                    item antes do cancelar chegar. */}
+                <span className="flex items-center gap-1" onMouseDown={(e) => e.preventDefault()}>
+                    {/* Sem borda, como o X (pedido do Victor no mesmo dia: "o check tem borda e X não, tire a borda do
+                        check"). Era `color="secondary"`, como o confirmar do cronograma de sessões. */}
+                    <ButtonUtility
+                        icon={Check}
+                        size="sm"
+                        color="tertiary"
+                        tooltip="Adicionar"
+                        isDisabled={!texto.trim()}
+                        onClick={() => {
+                            criar();
+                            fechar();
+                        }}
+                    />
+                    <ButtonUtility
+                        icon={XClose}
+                        size="sm"
+                        color="tertiary"
+                        tooltip="Cancelar"
+                        onClick={() => {
+                            setTexto("");
+                            fechar();
+                        }}
+                    />
+                </span>
+                </span>
+            ) : (
+                <AriaButton
+                    ref={botaoRef}
+                    onPress={() => {
+                        fechando.current = false;
+                        setEscrevendo(true);
+                    }}
+                    className={({ isHovered, isFocusVisible }) => classeDaPilula({ isSelected: false, isHovered, isFocusVisible })}
+                >
+                    <Plus aria-hidden="true" className="size-4 shrink-0" />
+                    Adicionar item
+                </AriaButton>
+            )}
+        </>
     );
 }

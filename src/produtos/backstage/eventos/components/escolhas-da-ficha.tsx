@@ -233,7 +233,10 @@ export function PilulasDeVarias({
     comPrincipal = false,
     isDisabled = false,
     isInvalid = false,
+    depois,
 }: {
+    /** O que vem no fim da fila, depois das opções, no mesmo fluxo (os itens que a pessoa cria nos proibidos, 22/12/2026). */
+    depois?: ReactNode;
     rotulo: string;
     /** `sazonal`: a data do ano, com cor própria enquanto não está marcada (21/12/2026, Design Weekly). Na cor da
      *  marca desde o critique do mesmo dia (Wander: "podia ser a cor da marca nesses especiais"); era fúcsia. A marca
@@ -289,6 +292,7 @@ export function PilulasDeVarias({
                     )}
                 </AriaCheckbox>
             ))}
+            {depois}
         </AriaCheckboxGroup>
     );
 }

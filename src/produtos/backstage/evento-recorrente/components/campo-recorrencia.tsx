@@ -22,6 +22,7 @@ import {
     horarioCompleto,
     LIMITES,
     semanaDaRegra,
+    sessoesDoHorario,
     textoDaDuracao,
     textoDasDatas,
     textoDaSemana,
@@ -176,6 +177,29 @@ const focar = (seletor: string) => requestAnimationFrame(() => document.querySel
 /** Só a virada da madrugada: quanto cada dia gera aparece na prévia do mês, não embaixo de cada dia. */
 const apoioDoDia = (horarios: HorarioDaRecorrencia[]) => (horarios.filter(horarioCompleto).some((h) => h.fim < h.inicio) ? "Termina no dia seguinte." : "");
 
+const horaDosMinutos = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const listaDeHoras = (h: string[]) => (h.length < 2 ? (h[0] ?? "") : `${h.slice(0, -1).join(", ")} e ${h.at(-1)}`);
+
+/**
+ * Em que horas as sessões do dia começam, quando a duração corta os horários (22/12/2026, conversa do Victor com a Jana:
+ * das 17:00 às 20:00 em sessões de 3 h dá uma sessão só, e só o calendário mostrava isso; "como comunicar aqui que eu
+ * tenho que falar o horário final"). Até três, as horas; mais que isso, quantas e a hora da última. Vazio no horário
+ * inteiro: cada horário já é uma sessão, e os campos dizem isso.
+ */
+export function sessoesNoDia(horarios: HorarioDaRecorrencia[], duracao: number, intervalo = 0): string {
+    if (!duracao) return "";
+    const inicios = horarios
+        .filter(horarioCompleto)
+        .flatMap((h) => sessoesDoHorario(h, duracao, intervalo))
+        .map((s) => s.inicio)
+        .sort((a, b) => a - b)
+        .map(horaDosMinutos);
+    if (!inicios.length) return "";
+    if (inicios.length === 1) return `Uma sessão, às ${inicios[0]}.`;
+    if (inicios.length <= 3) return `Sessões às ${listaDeHoras(inicios)}.`;
+    return `${inicios.length} sessões, a última às ${inicios.at(-1)}.`;
+}
+
 /**
  * Outros dias para a regra: as datas especiais que ficam fora deles saem (como as sessões no evento em
  * sessões). Os horários da semana e a duração continuam.
@@ -218,17 +242,24 @@ function HorariosDoDia({
     nome,
     invalido,
     onChange,
+    tirarNaColunaDasAcoes = false,
 }: {
     horarios: HorarioDaRecorrencia[];
     /** "segunda" ou "25 de dez.": entra no nome acessível dos campos. */
     nome: string;
     invalido: boolean;
     onChange: (horarios: HorarioDaRecorrencia[]) => void;
+    /**
+     * Na semana (22/12/2026, Jana: "vê esse espaçamento entre eles e os campos, um buraquinho"): do `sm` em diante, o
+     * tirar do segundo horário em diante fica na coluna das ações do dia, embaixo do primeiro botão, e a primeira linha
+     * não guarda mais o lugar dele ao lado dos campos. No celular, como antes.
+     */
+    tirarNaColunaDasAcoes?: boolean;
 }) {
     const transicao = useTransicao();
     const set = (id: string, mudanca: Partial<HorarioDaRecorrencia>) => onChange(horarios.map((h) => (h.id === id ? { ...h, ...mudanca } : h)));
     // Era `<span className="flex h-9 items-center text-sm text-tertiary">Fechado</span>` (até o critique de 21/12/2026).
-    if (!horarios.length) return <DiaFechado />;
+    if (!horarios.length) return <DiaFechado semVaoNoFim={tirarNaColunaDasAcoes} />;
     return (
         <ul className="flex flex-col gap-2">
             <AnimatePresence initial={false}>
@@ -240,16 +271,29 @@ function HorariosDoDia({
                         animate={{ opacity: 1, height: "auto" }}
                         exit={{ opacity: 0, height: 0 }}
                         transition={transicao}
-                        className="flex items-center gap-2"
+                        className={cx("flex items-center gap-2", tirarNaColunaDasAcoes && "relative")}
                     >
                         <Hora rotulo={`${maiuscula(nome)}, começa às`} valor={h.inicio} onChange={(v) => set(h.id, { inicio: v })} invalido={invalido} />
                         <span className="shrink-0 text-sm text-tertiary">às</span>
                         <Hora rotulo={`${maiuscula(nome)}, termina às`} valor={h.fim} onChange={(v) => set(h.id, { fim: v })} invalido={invalido} />
                         {i > 0 ? (
-                            <ButtonUtility size="sm" color="tertiary" icon={XClose} tooltip={`Tirar o horário das ${h.inicio || "--:--"}`} onClick={() => onChange(horarios.filter((x) => x.id !== h.id))} />
+                            tirarNaColunaDasAcoes ? (
+                                // Com borda, como as ações do dia (22/12/2026, Jana). `left-full ml-3`: o vão da grade do dia.
+                                <ButtonUtility
+                                    size="sm"
+                                    color="secondary"
+                                    icon={XClose}
+                                    tooltip={`Tirar o horário das ${h.inicio || "--:--"}`}
+                                    onClick={() => onChange(horarios.filter((x) => x.id !== h.id))}
+                                    className="shrink-0 p-2 sm:absolute sm:left-full sm:ml-3"
+                                />
+                            ) : (
+                                <ButtonUtility size="sm" color="tertiary" icon={XClose} tooltip={`Tirar o horário das ${h.inicio || "--:--"}`} onClick={() => onChange(horarios.filter((x) => x.id !== h.id))} />
+                            )
                         ) : (
-                            // Guarda o lugar do botão de remover: os horários de todas as linhas ficam alinhados.
-                            <span aria-hidden className="size-8 shrink-0" />
+                            // Guarda o lugar do botão de remover: os horários de todas as linhas ficam alinhados. Na semana, só no
+                            // celular, onde o tirar fica ao lado dos campos (o botão com borda tem 36 px).
+                            <span aria-hidden className={cx("shrink-0", tirarNaColunaDasAcoes ? "size-9 sm:hidden" : "size-8")} />
                         )}
                     </motion.li>
                 ))}
@@ -264,7 +308,7 @@ function HorariosDoDia({
  * caixinha igual ao outro, só que desabilitado, escrito fechado"). O vão do fim guarda o lugar do remover, como nas
  * linhas abertas, para a caixa terminar onde termina o segundo campo.
  */
-function DiaFechado() {
+function DiaFechado({ semVaoNoFim = false }: { semVaoNoFim?: boolean }) {
     return (
         <div className="flex items-center gap-2">
             {/* A medida vem de uma cópia invisível da linha de horário (hora, "às", hora): a caixa cobre exatamente os dois
@@ -280,7 +324,8 @@ function DiaFechado() {
                     Fechado
                 </span>
             </span>
-            <span aria-hidden className="size-8 shrink-0" />
+            {/* Na semana, o vão só no celular, como nas linhas abertas (22/12/2026). */}
+            <span aria-hidden className={cx("shrink-0", semVaoNoFim ? "size-9 sm:hidden" : "size-8")} />
         </div>
     );
 }
@@ -307,10 +352,14 @@ function AcoesDoDia({
     setoresBloqueados?: number;
     className?: string;
 }) {
+    // Com borda e da altura dos campos (22/12/2026, Jana: "não tem como colocar ele naquele estilo do que tem a bordinha,
+    // que é da tabelinha"; sem moldura, os ícones soltos ao lado dos campos pareciam estranhos). Eram `color="tertiary"`
+    // (o mapa, `secondary` só com bloqueio) e 4 px entre eles; o ponto no canto continua dizendo o bloqueio.
+    const botao = "p-2";
     return (
-        <div className={cx("flex shrink-0 items-center gap-1", className)}>
-            {aberto && <ButtonUtility size="sm" color="tertiary" icon={SlashCircle01} tooltip={`Fechar ${nome}`} onClick={onFechar} />}
-            <ButtonUtility size="sm" color="tertiary" icon={Plus} tooltip={aberto ? `Adicionar outro horário ${nome}` : `Abrir ${nome}`} onClick={onAdicionar} />
+        <div className={cx("flex shrink-0 items-center gap-2", className)}>
+            {aberto && <ButtonUtility size="sm" color="secondary" icon={SlashCircle01} tooltip={`Fechar ${nome}`} onClick={onFechar} className={botao} />}
+            <ButtonUtility size="sm" color="secondary" icon={Plus} tooltip={aberto ? `Adicionar outro horário ${nome}` : `Abrir ${nome}`} onClick={onAdicionar} className={botao} />
             {/* Com mapa de lugar marcado, o mapa do dia toma o lugar de copiar (21/12/2026, pedido do Victor: "no lugar do
                 ícone de copiar para os dias em aberto, coloque o ícone de mapa para editar setores disponíveis no dia").
                 O dia com setor bloqueado fica com o botão marcado. */}
@@ -318,20 +367,21 @@ function AcoesDoDia({
                 editei aqui"). Antes, só o botão secundário marcava o dia. */}
             {/* O copiar volta para o lado do mapa (21/12/2026, critique do Wander: "é legal que tá o copiar aí já. Aí faltou o
                 mapa"): os dois servem a coisas diferentes, os horários e os setores. Era um ternário, mapa ou copiar. */}
-            {aberto && onCopiar && <ButtonUtility size="sm" color="tertiary" icon={Copy01} tooltip="Copiar para os outros dias abertos" onClick={onCopiar} />}
+            {aberto && onCopiar && <ButtonUtility size="sm" color="secondary" icon={Copy01} tooltip="Copiar para os outros dias abertos" onClick={onCopiar} className={botao} />}
             {aberto && onMapa && (
                 <span className="relative inline-flex">
                     <ButtonUtility
                         size="sm"
-                        color={setoresBloqueados > 0 ? "secondary" : "tertiary"}
+                        color="secondary"
                         icon={Map01}
                         tooltip={setoresBloqueados > 0 ? `Setores e assentos ${nome}, com bloqueio` : `Setores e assentos ${nome}`}
                         onClick={onMapa}
+                        className={botao}
                     />
                     {setoresBloqueados > 0 && <span aria-hidden="true" className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-fg-primary ring-[1.5px] ring-bg-primary" />}
                 </span>
             )}
-            {onRemover && <ButtonUtility size="sm" color="tertiary" icon={Trash01} tooltip="Tirar esta data" onClick={onRemover} />}
+            {onRemover && <ButtonUtility size="sm" color="secondary" icon={Trash01} tooltip="Tirar esta data" onClick={onRemover} className={botao} />}
         </div>
     );
 }
@@ -502,6 +552,7 @@ export function CampoRecorrencia({
     onMapaDoDia,
     bloqueiosDoDia,
     semDatasEspeciais = false,
+    sessoesEmCadaDia = false,
 }: {
     valor: RegraNoFormulario;
     onChange: (v: RegraNoFormulario) => void;
@@ -523,6 +574,11 @@ export function CampoRecorrencia({
     bloqueiosDoDia?: Partial<Record<DiaDaSemana, number>>;
     /** Sem a seção Datas especiais (21/12/2026, pedido do Victor: "nesse primeiro momento, remova o datas especiais"). */
     semDatasEspeciais?: boolean;
+    /**
+     * Embaixo de cada dia, em que horas as sessões começam (`sessoesNoDia`), onde a prévia do mês não está ao lado: no
+     * Criar evento, fora do painel (22/12/2026).
+     */
+    sessoesEmCadaDia?: boolean;
 }) {
     const transicao = useTransicao();
     const regra = regraDoFormulario(valor);
@@ -644,14 +700,24 @@ export function CampoRecorrencia({
                                 <span aria-label={maiuscula(d.longo)} className={cx("flex h-9 items-center text-sm font-semibold", aberto ? "text-primary" : "text-quaternary")}>
                                     {d.curto}
                                 </span>
-                                <div className="col-span-3 row-start-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:w-71">
+                                {/* Sem largura fixa desde 22/12/2026: a coluna tem a largura dos campos, e as ações vêm logo depois (Jana:
+                                    "um buraquinho"). Os textos embaixo não alargam a coluna (`contain-inline-size`). Era `sm:w-71`, com o
+                                    lugar do tirar guardado em toda linha. */}
+                                <div className="col-span-3 row-start-2 flex min-w-0 flex-col gap-1.5 sm:col-span-1 sm:col-start-2 sm:row-start-1">
                                     {aberto ? (
-                                        <HorariosDoDia horarios={horarios} nome={d.longo} invalido={invalido} onChange={(h) => setDia(d.id, h)} />
+                                        <HorariosDoDia horarios={horarios} nome={d.longo} invalido={invalido} onChange={(h) => setDia(d.id, h)} tirarNaColunaDasAcoes />
                                     ) : (
                                         // Era `<span className="flex h-9 items-center text-sm text-tertiary">Fechado</span>`.
-                                        <DiaFechado />
+                                        <DiaFechado semVaoNoFim />
                                     )}
-                                    {invalido ? <p className="text-sm text-error-primary contain-inline-size">{erro?.texto}</p> : apoioDoDia(horarios) && <p className="text-sm text-tertiary">{apoioDoDia(horarios)}</p>}
+                                    {invalido ? (
+                                        <p className="text-sm text-error-primary contain-inline-size">{erro?.texto}</p>
+                                    ) : (
+                                        (() => {
+                                            const apoio = [aberto && sessoesEmCadaDia ? sessoesNoDia(horarios, valor.duracao, valor.intervalo ?? 0) : "", apoioDoDia(horarios)].filter(Boolean).join(" ");
+                                            return apoio && <p className="text-sm text-tertiary contain-inline-size">{apoio}</p>;
+                                        })()
+                                    )}
                                 </div>
                                 <AcoesDoDia
                                     aberto={aberto}
