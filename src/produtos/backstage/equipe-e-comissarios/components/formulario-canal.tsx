@@ -212,11 +212,12 @@ export function FormularioCanal({
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>*]:min-w-0">
                             <Input
                                 label="Código do link e do cupom"
+                                isDisabled={grupo.codigoTravado}
                                 isRequired
                                 value={codigo}
                                 onChange={(v) => setCodigo(normalizarCodigo(v))}
                                 isInvalid={(tentou && !!erros.codigo) || codigoRepetido}
-                                hint={(tentou || codigoRepetido) && erros.codigo ? erros.codigo : "Só letras e números. Vira o link e o cupom no checkout."}
+                                hint={grupo.codigoTravado ? "Escolhido pelo comissário ao aceitar o convite. Não muda." : (tentou || codigoRepetido) && erros.codigo ? erros.codigo : "Só letras e números. Vira o link e o cupom no checkout."}
                             />
                             {/* Com busca por nome ou e-mail: o grupo pode ter centenas de pessoas (ECO-94). */}
                             <CampoDePessoa

@@ -91,7 +91,7 @@ function Perfil({ c, base, vendas, organizacao, eventos }: { c: ComissarioComHis
                             <span className="min-w-0 flex-1">Evento</span>
                             <span className="w-28 text-right">Vendido</span>
                             <span className="w-28 text-right">Comissão</span>
-                            <span className="w-28 text-right">A repassar</span>
+                            <span className="w-28 text-right">A pagar</span>
                         </CabecalhoDaTabela>
                         <ul className="flex flex-col divide-y divide-secondary">
                             {c.historico.map((h) => (
@@ -118,7 +118,7 @@ function Perfil({ c, base, vendas, organizacao, eventos }: { c: ComissarioComHis
                                     <Celula rotulo="Comissão" numero className="@min-[44rem]:w-28">
                                         {moeda(h.t.comissao)}
                                     </Celula>
-                                    <Celula rotulo="A repassar" numero className="@min-[44rem]:w-28">
+                                    <Celula rotulo="Comissão a pagar" numero className="@min-[44rem]:w-28">
                                         {moeda(h.t.aRepassar)}
                                     </Celula>
                                 </LinhaDaTabela>

@@ -8,6 +8,9 @@ import { BadgeWithIcon, Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Select } from "@/components/base/select/select";
+import { TabList, Tabs } from "@/components/application/tabs/tabs";
+import { useSearchParams } from "react-router";
+import { SeloDeVisao } from "../../components/selo-de-visao";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { BackstageLayout } from "../../components/Backstage";
 import { AvisoDeEscala } from "../../itens/components/escala";
@@ -54,6 +57,10 @@ const STATUS: Array<{ id: FiltroStatus; label: string }> = [
 export function EquipeEComissarios() {
     const navigate = useNavigate();
     const { carregando, evento, organizacao, grupos } = useEquipeDoEvento();
+    // Comissários e equipe interna em abas separadas; a aba vai no endereço para o Voltar do grupo (BAS-82).
+    const [params, setParams] = useSearchParams();
+    const aba = params.get("aba") === "equipe" ? "equipe" : "comissarios";
+    const daAba = useMemo(() => grupos.filter((x) => !!x.comissario === (aba === "comissarios")), [grupos, aba]);
     const [busca, setBusca] = useState("");
     const [canal, setCanal] = useState<FiltroCanal>("todos");
     const [status, setStatus] = useState<FiltroStatus>("todos");
@@ -64,8 +71,8 @@ export function EquipeEComissarios() {
 
     const filtrados = useMemo(() => {
         const q = busca.trim().toLowerCase();
-        const lista = grupos.filter(({ grupo: g, comissario }) => {
-            if (canal !== "todos" && !g.canais[canal]?.ligado) return false;
+        const lista = daAba.filter(({ grupo: g, comissario }) => {
+            if (aba === "equipe" && canal !== "todos" && !g.canais[canal]?.ligado) return false;
             if (status === "ativos" && !g.ativo) return false;
             if (status === "inativos" && g.ativo) return false;
             if (!q) return true;
@@ -78,14 +85,14 @@ export function EquipeEComissarios() {
         });
         // Ativos primeiro, inativos no fim (ECO-04).
         return [...lista.filter((x) => x.grupo.ativo), ...lista.filter((x) => !x.grupo.ativo)];
-    }, [grupos, busca, canal, status]);
+    }, [daAba, aba, busca, canal, status]);
 
     // Soma exata dos grupos-comissário: os mesmos pedidos e repasses que cada grupo lista (ECO-87).
     const comComissarios = useMemo(() => grupos.filter((x) => x.comissario), [grupos]);
     const geral = useMemo(() => totaisDosPedidos(comComissarios.flatMap((x) => x.pedidos), comComissarios.flatMap((x) => x.repasses)), [comComissarios]);
 
     // Busca, filtro ou tamanho novo voltam à página 1 (BKS-114, ECO-03).
-    const paginacao = usePaginacao(filtrados, [busca, canal, status]);
+    const paginacao = usePaginacao(filtrados, [aba, busca, canal, status]);
     const limparFiltros = () => {
         setBusca("");
         setCanal("todos");
@@ -103,22 +110,26 @@ export function EquipeEComissarios() {
             <TemaCotas className="gap-6">
                 <CabecalhoDaPagina
                     titulo="Equipe e comissários"
-                    subtitulo="Quem opera o evento, em quais canais, com quais itens e qual cota. Com comissário, o grupo também vende pelo link e ganha comissão."
+                    selo={<SeloDeVisao de="produtor" />}
+                    subtitulo="Comissários vendem pelo próprio link e ganham comissão. A equipe interna opera PDV, bilheteria e cortesias."
                     acoes={
                         grupos.length > 0 && (
                             <div className="flex flex-wrap gap-3">
-                                <Button size="md" color="primary" onClick={() => navigate(`${BASE}/selecionar`)}>
-                                    Selecionar da base
-                                </Button>
-                                <Button size="md" color="secondary" onClick={() => setCriando(true)}>
-                                    Criar grupo
-                                </Button>
-                                {comComissarios.length > 1 && (
+                                {aba === "comissarios" ? (
+                                    <Button size="md" color="primary" onClick={() => navigate(`${BASE}/selecionar`)}>
+                                        Meus comissários
+                                    </Button>
+                                ) : (
+                                    <Button size="md" color="primary" onClick={() => setCriando(true)}>
+                                        Criar grupo
+                                    </Button>
+                                )}
+                                {aba === "comissarios" && comComissarios.length > 1 && (
                                     <Button size="md" color="secondary" onClick={() => setTrocandoVarios(true)}>
                                         Trocar proposta de vários
                                     </Button>
                                 )}
-                                {comComissarios.length > 0 && (
+                                {aba === "comissarios" && comComissarios.length > 0 && (
                                     <Button size="md" color="secondary" iconLeading={Image01} onClick={() => navigate(`${BASE}/materiais`)}>
                                         Materiais e comunicados
                                     </Button>
@@ -151,23 +162,33 @@ export function EquipeEComissarios() {
                                     Criar grupo
                                 </Button>
                                 <Button color="primary" size="md" onClick={() => navigate(`${BASE}/selecionar`)}>
-                                    Selecionar da base
+                                    Meus comissários
                                 </Button>
                             </>
                         }
                     />
                 ) : (
                     <main className="flex flex-1 flex-col gap-6">
-                        {comComissarios.length > 0 && (
+                        <Tabs selectedKey={aba} onSelectionChange={(k) => setParams(k === "equipe" ? { aba: "equipe" } : {}, { replace: true })}>
+                            <TabList
+                                type="underline"
+                                size="sm"
+                                aria-label="Quem trabalha no evento"
+                                items={[
+                                    { id: "comissarios", label: "Comissários", badge: String(comComissarios.length) },
+                                    { id: "equipe", label: "Equipe interna", badge: String(grupos.length - comComissarios.length) },
+                                ]}
+                            />
+                        </Tabs>
+                        {aba === "comissarios" && comComissarios.length > 0 && (
                             <FaixaDeMetricas>
                                 <Metrica
                                     rotulo="Vendido por comissários"
                                     valor={moeda(geral.receita)}
                                     apoio={`${plural(geral.porCanal.online.quantidade, "ingresso", "ingressos")} no link, ${numero(geral.porCanal.bilheteria.quantidade)} no PDV e na bilheteria`}
                                 />
-                                <Metrica rotulo="Cortesias enviadas" valor={numero(geral.cortesias)} apoio="Pelos grupos com comissário" />
                                 <Metrica rotulo="Comissão gerada" valor={moeda(geral.comissao)} apoio={geral.estornado > 0 ? `${moeda(geral.estornado)} estornados em cancelamentos` : undefined} />
-                                <Metrica rotulo="A repassar" valor={moeda(geral.aRepassar)} apoio={`${moeda(geral.repassado)} já repassados`} />
+                                <Metrica rotulo="Comissão a pagar" valor={moeda(geral.aRepassar)} apoio={`Sobre vendas já feitas. ${moeda(geral.repassado)} já pagos`} />
                             </FaixaDeMetricas>
                         )}
 
@@ -195,26 +216,41 @@ export function EquipeEComissarios() {
                                     </ButtonGroup>
                                 }
                             >
-                                <div className="w-full sm:w-48">
-                                    <Select size="sm" aria-label="Canal" selectedKey={canal} onSelectionChange={(k) => k && setCanal(String(k) as FiltroCanal)} items={CANAIS}>
-                                        {(item) => (
-                                            <Select.Item id={item.id} selectionIndicator="none">
-                                                {item.label}
-                                            </Select.Item>
-                                        )}
-                                    </Select>
-                                </div>
+                                {aba === "equipe" && (
+                                    <div className="w-full sm:w-48">
+                                        <Select size="sm" aria-label="Canal" selectedKey={canal} onSelectionChange={(k) => k && setCanal(String(k) as FiltroCanal)} items={CANAIS}>
+                                            {(item) => (
+                                                <Select.Item id={item.id} selectionIndicator="none">
+                                                    {item.label}
+                                                </Select.Item>
+                                            )}
+                                        </Select>
+                                    </div>
+                                )}
                             </BarraDaLista>
 
                             <CartaoDaTabela>
                                 <CabecalhoDaTabela>
                                     <span className="w-9 shrink-0">Ativo</span>
-                                    <span className="min-w-0 flex-1">Grupo</span>
-                                    <span className="w-56">Canais</span>
-                                    <span className="w-20 text-right">Pessoas</span>
+                                    <span className="min-w-0 flex-1">{aba === "comissarios" ? "Comissário" : "Grupo"}</span>
+                                    {aba === "comissarios" ? (
+                                        <>
+                                            <span className="w-28 text-right">Ingressos</span>
+                                            <span className="w-36 text-right">Vendido</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span className="w-56">Canais</span>
+                                            <span className="w-20 text-right">Pessoas</span>
+                                        </>
+                                    )}
                                     <span className="w-4" />
                                 </CabecalhoDaTabela>
-                                {filtrados.length === 0 ? (
+                                {daAba.length === 0 ? (
+                                    <p className="px-5 py-10 text-center text-sm text-tertiary">
+                                        {aba === "comissarios" ? "Nenhum comissário neste evento. Use Meus comissários para incluir quem vende." : "Ninguém da equipe interna neste evento. Crie um grupo para PDV, bilheteria ou cortesias."}
+                                    </p>
+                                ) : filtrados.length === 0 ? (
                                     <SemResultados texto="Nenhum grupo encontrado para essa busca ou esses filtros." onLimpar={limparFiltros} />
                                 ) : (
                                     <ul className="flex flex-col divide-y divide-secondary">
@@ -257,7 +293,9 @@ export function EquipeEComissarios() {
 
 function LinhaGrupo({ dados, onToggle, onAbrir }: { dados: DadosDoGrupo; onToggle: () => void; onAbrir: () => void }) {
     // Sem cota, uso e valores na lista: ficam no detalhe do grupo (ECO-14).
-    const { grupo, comissario } = dados;
+    const { grupo, comissario, pedidos, repasses } = dados;
+    // Comissário mostra quanto vendeu neste evento (BAS-83); equipe interna, canais e pessoas.
+    const t = comissario ? totaisDosPedidos(pedidos, repasses) : null;
     // Inativo mostra os canais que voltam ao reativar.
     const ligados = canaisLigados({ ...grupo, ativo: true });
     const canais = ligados.length ? ligados.map((c) => ROTULO_CANAL[c]).join(", ") : "Nenhum canal ligado";
@@ -313,12 +351,25 @@ function LinhaGrupo({ dados, onToggle, onAbrir }: { dados: DadosDoGrupo; onToggl
                         ) : undefined
                     }
                 />
-                <Celula rotulo="Canais" className="@min-[44rem]:w-56">
-                    <span className="@min-[44rem]:block @min-[44rem]:truncate">{canais}</span>
-                </Celula>
-                <Celula rotulo="Pessoas" numero className="@min-[44rem]:w-20">
-                    {numero(grupo.operadores.length)}
-                </Celula>
+                {t ? (
+                    <>
+                        <Celula rotulo="Ingressos" numero className="@min-[44rem]:w-28">
+                            {numero(t.vendidos)}
+                        </Celula>
+                        <Celula rotulo="Vendido" numero className="@min-[44rem]:w-36">
+                            {moeda(t.receita)}
+                        </Celula>
+                    </>
+                ) : (
+                    <>
+                        <Celula rotulo="Canais" className="@min-[44rem]:w-56">
+                            <span className="@min-[44rem]:block @min-[44rem]:truncate">{canais}</span>
+                        </Celula>
+                        <Celula rotulo="Pessoas" numero className="@min-[44rem]:w-20">
+                            {numero(grupo.operadores.length)}
+                        </Celula>
+                    </>
+                )}
             </div>
             <ChevronRight className="mt-0.5 size-4 shrink-0 text-fg-quaternary transition duration-100 ease-linear group-hover:translate-x-0.5 @min-[44rem]:mt-0" aria-hidden="true" />
         </motion.li>

@@ -10,13 +10,14 @@ import { Toggle } from "@/components/base/toggle/toggle";
 import { lerDoc, salvar, useColecao } from "@/plataforma";
 import { VisaoPorEvento } from "../components/visao-por-evento";
 import { BackstageLayout } from "../../components/Backstage";
+import { SeloDeVisao } from "../../components/selo-de-visao";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
 import { RodapeDePaginacao, usePaginacao } from "../../components/rodape-de-paginacao";
 import { BarraDaLista, CabecalhoDaTabela, CarregandoTabela, CartaoDaTabela, Celula, LinhaDaTabela, SemResultados, TituloDaLinha, VazioDaTabela } from "../../components/tabela";
 import { paraBusca } from "../../itens/components/escala";
 import { moeda, numero, plural, textoComissao, textoDesconto } from "../components/comuns";
 import { ModalDeModelo } from "../components/proposta";
-import { ROTULO_PAGAMENTO, textoDasMetas, useModelosDeProposta, useModelosTravados, type ModeloDeProposta } from "@/plataforma/base-de-comissarios";
+import { modeloPadrao, ROTULO_PAGAMENTO, textoDasMetas, useModelosDeProposta, useModelosTravados, type ModeloDeProposta } from "@/plataforma/base-de-comissarios";
 import { ModalAdicionarComissario, ModalDecidirInscricao, ModalImportarPlanilha } from "../components/modais-da-base";
 import { BASE_DE_COMISSARIOS, linkDeInscricao, ROTULO_ORIGEM, OPCOES_DE_CATEGORIA, ROTULO_TIPO, useBaseComHistorico, type ComissarioDaBase } from "../data/base";
 
@@ -84,6 +85,7 @@ export function BaseDeComissarios() {
             <div className="flex min-w-0 flex-1 flex-col gap-6">
                 <CabecalhoDaPagina
                     titulo="Comissários"
+                    selo={<SeloDeVisao de="produtor" />}
                     subtitulo="Quem pode vender os seus eventos. Em cada evento, escolha quem vende em Equipe e comissários."
                     acoes={
                         <div className="flex flex-wrap gap-3">
@@ -133,7 +135,7 @@ export function BaseDeComissarios() {
                                         <LinhaDaTabela key={m.id} interativa className="p-0 md:px-0">
                                             <button type="button" onClick={() => setModeloAberto(m)} className="flex w-full cursor-pointer items-center gap-4 px-5 py-3 text-left outline-focus-ring focus-visible:outline-2 focus-visible:-outline-offset-2 md:px-6">
                                                 <TituloDaLinha
-                                                    titulo={m.nome}
+                                                    titulo={modelos.length > 1 && modeloPadrao(modelos)?.id === m.id ? `${m.nome} (modelo padrão)` : m.nome}
                                                     apoio={
                                                         <span className="block whitespace-normal">
                                                             <span className="block">{[textoComissao(m.condicoes), textoDesconto(m.condicoes).toLowerCase(), m.pagamento.map((f) => ROTULO_PAGAMENTO[f]).join(" ou ")].join(", ")}</span>

@@ -9,6 +9,7 @@ import { Toggle } from "@/components/base/toggle/toggle";
 import { Surgir } from "@/components/foundations/transicao";
 import { useDoc } from "@/plataforma";
 import { BackstageLayout } from "../../components/Backstage";
+import { SeloDeVisao } from "../../components/selo-de-visao";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
 import { RodapeDePaginacao, usePaginacao } from "../../components/rodape-de-paginacao";
 import { BarraDaLista, CabecalhoDaTabela, CarregandoTabela, CartaoDaTabela, Celula, LinhaDaTabela, SemResultados, TituloDaLinha, VazioDaTabela } from "../../components/tabela";
@@ -103,7 +104,8 @@ export function GrupoDaEquipe() {
         <BackstageLayout activeSection="equipe-e-comissarios" activeItem="equipe-e-comissarios">
             <TemaCotas className="gap-6">
                 <CabecalhoDaPagina
-                    voltar={{ rotulo: "Equipe e comissários", onClick: voltar }}
+                    voltar={{ rotulo: "Equipe e comissários", onClick: comissario ? voltar : () => navigate(`${BASE}?aba=equipe`) }}
+                    selo={<SeloDeVisao de="produtor" />}
                     titulo={grupo.nome}
                     subtitulo={
                         <span className="flex flex-wrap items-center gap-2">
@@ -121,7 +123,7 @@ export function GrupoDaEquipe() {
                             <>
                                 {ligados.includes("link") && <CopiarLink link={link} rotulo="Copiar link de venda" size="md" />}
                                 <Button color="secondary" size="md" iconLeading={Plus} onClick={() => setRepasse(true)} isDisabled={t.aRepassar <= 0}>
-                                    Registrar repasse
+                                    Pagar comissão
                                 </Button>
                             </>
                         )
@@ -140,7 +142,7 @@ export function GrupoDaEquipe() {
                         </Tab>
                         {comissario && (
                             <Tab id="repasses" badge={String(repasses.length)}>
-                                Repasses
+                                Comissão paga
                             </Tab>
                         )}
                     </TabList>
@@ -219,7 +221,7 @@ function AbaConfiguracao({ dados, criado }: { dados: DadosDoGrupo; criado: boole
                     </p>
                 </div>
                 {/* O comissário é um canal como os outros (ECO-12): sem ele, o cartão diz o que faz e "Configurar". */}
-                {CANAIS_GRUPO.map((c) => (
+                {CANAIS_GRUPO.filter((c) => !(c === "cortesia" && comissario && grupo.canais.link?.ligado)).map((c) => (
                     <CartaoCanal key={c} grupo={grupo} canal={c} comissario={comissario} onConfigurar={() => configurar(c)} />
                 ))}
             </div>
@@ -460,7 +462,7 @@ function AbaRepasses({ dados, aRepassar, repassado }: { dados: DadosDoGrupo; aRe
                 <VazioDaTabela
                     icone={Wallet02}
                     titulo="Nenhum repasse registrado neste evento"
-                    texto={aRepassar > 0 ? "Cada pagamento de comissão feito ao comissário entra aqui. Use \"Registrar repasse\", no topo da página." : "Quando houver comissão a repassar, registre aqui cada pagamento feito ao comissário, pelo \"Registrar repasse\" no topo da página."}
+                    texto={aRepassar > 0 ? "Cada pagamento de comissão feito ao comissário entra aqui. Use \"Pagar comissão\", no topo da página." : "Quando houver comissão a repassar, registre aqui cada pagamento feito ao comissário, pelo \"Registrar repasse\" no topo da página."}
                 />
             ) : (
                 <CartaoDaTabela>

@@ -3,8 +3,8 @@
  * com período, critério, escolha de quem aparece e anotações que explicam os picos. Serve à produtora
  * (Relatórios > Comissários) e ao admin de uma equipe (Freepass, Minhas vendas).
  */
-import { useMemo, useState } from "react";
-import { Edit03, Plus, Trash01 } from "@untitledui/icons";
+import { useId, useMemo, useState } from "react";
+import { ChevronDown, Edit03, Plus, Trash01 } from "@untitledui/icons";
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { Button } from "@/components/base/buttons/button";
@@ -104,6 +104,8 @@ export function LinhaDoTempoDeVendas({
     const [escolha, setEscolha] = useState<string[] | null>(null);
     const [edicao, setEdicao] = useState<Anotacao | null>(null);
     const anotacoes = useAnotacoes();
+    const [listaAberta, setListaAberta] = useState(false);
+    const idDaLista = useId();
 
     const hoje = diaDe(new Date());
     const primeiro = movimentos.reduce((m, x) => (diaDe(new Date(x.data)) < m ? diaDe(new Date(x.data)) : m), hoje);
@@ -362,48 +364,65 @@ export function LinhaDoTempoDeVendas({
                 </tbody>
             </table>
 
-            {publicadas.length > 0 && (
-                <ol aria-label="Publicado para a rede no período" className="flex max-h-72 flex-col overflow-y-auto divide-y divide-secondary rounded-xl ring-1 ring-secondary">
-                    {publicadas.map((p) => (
-                        <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded bg-primary-solid text-xs font-semibold text-white">{p.letra}</span>
-                            <div className="min-w-0 flex-1">
-                                <p className="text-sm font-medium text-primary">
-                                    {curta(p.dia)}, {tipoDaPublicacao(p).toLowerCase()} publicado
-                                </p>
-                                <p className="text-sm break-words text-tertiary">
-                                    {p.titulo}
-                                    {p.evento && `, ${p.evento}`}
-                                    {p.foraDoAr && " (fora do ar)"}
-                                </p>
-                            </div>
-                            {p.abrir && (
-                                <Button size="sm" color="link-color" onClick={p.abrir}>
-                                    Ver {tipoDaPublicacao(p).toLowerCase()}
-                                </Button>
-                            )}
-                        </li>
-                    ))}
-                </ol>
-            )}
+            {publicadas.length + naTela.length > 0 && (
+                <div className="flex flex-col gap-3">
+                    <Button
+                        size="sm"
+                        color="secondary"
+                        aria-expanded={listaAberta}
+                        aria-controls={idDaLista}
+                        iconTrailing={<ChevronDown data-icon aria-hidden="true" className={listaAberta ? "rotate-180" : undefined} />}
+                        onClick={() => setListaAberta((v) => !v)}
+                        className="self-start"
+                    >
+                        Anotações do período ({publicadas.length + naTela.length})
+                    </Button>
+                    <div id={idDaLista} hidden={!listaAberta} className={listaAberta ? "flex flex-col gap-4" : undefined}>
+                    {publicadas.length > 0 && (
+                        <ol aria-label="Publicado para a rede no período" className="flex max-h-72 flex-col overflow-y-auto divide-y divide-secondary rounded-xl ring-1 ring-secondary">
+                            {publicadas.map((p) => (
+                                <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
+                                    <span className="flex size-5 shrink-0 items-center justify-center rounded bg-primary-solid text-xs font-semibold text-white">{p.letra}</span>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-sm font-medium text-primary">
+                                            {curta(p.dia)}, {tipoDaPublicacao(p).toLowerCase()} publicado
+                                        </p>
+                                        <p className="text-sm break-words text-tertiary">
+                                            {p.titulo}
+                                            {p.evento && `, ${p.evento}`}
+                                            {p.foraDoAr && " (fora do ar)"}
+                                        </p>
+                                    </div>
+                                    {p.abrir && (
+                                        <Button size="sm" color="link-color" onClick={p.abrir}>
+                                            Ver {tipoDaPublicacao(p).toLowerCase()}
+                                        </Button>
+                                    )}
+                                </li>
+                            ))}
+                        </ol>
+                    )}
 
-            {naTela.length > 0 && (
-                <ol aria-label="Anotações do período" className="flex flex-col divide-y divide-secondary rounded-xl ring-1 ring-secondary">
-                    {naTela.map((a, i) => (
-                        <li key={a.id} className="flex items-start gap-3 px-3 py-2.5">
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-solid text-xs font-semibold text-white tabular-nums">{i + 1}</span>
-                            <div className="min-w-0 flex-1">
-                                <p className="text-sm font-medium text-primary">
-                                    {curta(a.data)}, {a.motivo.toLowerCase()}
-                                </p>
-                                {a.texto && <p className="text-sm break-words text-tertiary">{a.texto}</p>}
-                                {publicacoes.some((p) => p.id === a.materialId) && <p className="text-sm break-words text-tertiary">Sobre: {publicacoes.find((p) => p.id === a.materialId)!.titulo}</p>}
-                            </div>
-                            <ButtonUtility size="xs" color="tertiary" icon={Edit03} tooltip="Editar anotação" onClick={() => setEdicao(a)} />
-                            <ButtonUtility size="xs" color="tertiary" icon={Trash01} tooltip="Apagar anotação" onClick={() => apagarAnotacao(a.id)} />
-                        </li>
-                    ))}
-                </ol>
+                    {naTela.length > 0 && (
+                        <ol aria-label="Anotações do período" className="flex flex-col divide-y divide-secondary rounded-xl ring-1 ring-secondary">
+                            {naTela.map((a, i) => (
+                                <li key={a.id} className="flex items-start gap-3 px-3 py-2.5">
+                                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-solid text-xs font-semibold text-white tabular-nums">{i + 1}</span>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-sm font-medium text-primary">
+                                            {curta(a.data)}, {a.motivo.toLowerCase()}
+                                        </p>
+                                        {a.texto && <p className="text-sm break-words text-tertiary">{a.texto}</p>}
+                                        {publicacoes.some((p) => p.id === a.materialId) && <p className="text-sm break-words text-tertiary">Sobre: {publicacoes.find((p) => p.id === a.materialId)!.titulo}</p>}
+                                    </div>
+                                    <ButtonUtility size="xs" color="tertiary" icon={Edit03} tooltip="Editar anotação" onClick={() => setEdicao(a)} />
+                                    <ButtonUtility size="xs" color="tertiary" icon={Trash01} tooltip="Apagar anotação" onClick={() => apagarAnotacao(a.id)} />
+                                </li>
+                            ))}
+                        </ol>
+                    )}
+                    </div>
+                </div>
             )}
 
             <div className="flex flex-col">
