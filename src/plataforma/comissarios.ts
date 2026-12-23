@@ -359,13 +359,15 @@ const DIA = 24 * 60 * 60 * 1000;
 /** Teto de vendas de exemplo por grupo-comissário e de pedidos de exemplo por canal. */
 export const MAX_VENDAS_DE_EXEMPLO = 40;
 export const MAX_PEDIDOS_DE_EXEMPLO_POR_CANAL = 40;
-/** Referência dos pedidos de exemplo dos grupos novos (fixa na sessão). */
+/** Os exemplos cobrem sempre os últimos dias até agora, para o relatório nunca ficar vazio (ECO-86). */
+const JANELA_DOS_EXEMPLOS = 45;
 const AGORA = Date.now();
 
-const dataAntes = (base: number, r: () => number) => {
-    const d = new Date(base - Math.floor(r() * 30) * DIA);
+/** Data do exemplo `n` de `total`: repartidas por igual na janela, em horário de venda e nunca no futuro. */
+const dataDoExemplo = (n: number, total: number, r: () => number) => {
+    const d = new Date(AGORA - Math.floor(((n + r()) / total) * JANELA_DOS_EXEMPLOS) * DIA);
     d.setHours(9 + Math.floor(r() * 14), Math.floor(r() * 60), 0, 0);
-    return d.toISOString();
+    return new Date(Math.min(d.getTime(), AGORA)).toISOString();
 };
 
 const canalDaVenda = (c: CanalGrupo): CanalComissario => (c === "link" ? "online" : c === "cortesia" ? "cortesia" : "bilheteria");
@@ -380,10 +382,10 @@ function vendasDeExemplo(ev: Evento, g: GrupoEquipe, ex: VendasDeExemplo, itens:
     const canais = ex.canais.filter((c) => opcoes(c).length > 0);
     if (canais.length === 0 || ex.vendedores.length === 0) return [];
     const r = sorteador(`${ev.id}:${g.id}`);
-    const base = Date.parse(ex.desde) || AGORA;
     const cond = ex.condicoes;
     const linhas: PedidoDoGrupo[] = [];
-    for (let n = 0; n < Math.min(MAX_VENDAS_DE_EXEMPLO, ex.quantidade); n++) {
+    const total = Math.min(MAX_VENDAS_DE_EXEMPLO, ex.quantidade);
+    for (let n = 0; n < total; n++) {
         const canal = canais[Math.floor(r() * canais.length)];
         const lista = opcoes(canal);
         const ing = lista[Math.floor(r() * lista.length)];
@@ -398,7 +400,7 @@ function vendasDeExemplo(ev: Evento, g: GrupoEquipe, ex: VendasDeExemplo, itens:
         const quantidade = cortesia ? 1 : 1 + Math.floor(r() * 3);
         const face = cortesia ? 0 : ing.preco - desconto + acrescimo;
         const cancelada = !cortesia && r() < 0.06;
-        const data = dataAntes(base, r);
+        const data = dataDoExemplo(n, total, r);
         const id = `${g.id}-ex-${n}`;
         const venda: VendaAtribuida = {
             id,
@@ -437,8 +439,6 @@ function pedidosDoUsoDeBase(ev: Evento, g: GrupoEquipe, itens: Map<string, ItemD
     const linhas: PedidoDoGrupo[] = [];
     const pessoas = g.operadores.length > 0 ? g.operadores : g.responsavel ? [g.responsavel] : [];
     if (pessoas.length === 0) return linhas;
-    const criado = Date.parse(g.criadoEm) || AGORA;
-    const janela = Math.min(30 * DIA, Math.max(DIA, AGORA - criado));
     for (const canal of CANAIS_GRUPO) {
         const cfg = g.canais[canal];
         if (!cfg) continue;
@@ -460,13 +460,13 @@ function pedidosDoUsoDeBase(ev: Evento, g: GrupoEquipe, itens: Map<string, ItemD
             for (let j = 0; j < k; j++) {
                 const quantidade = qtds[j];
                 const email = pessoas[Math.floor(r() * pessoas.length)];
-                const d = new Date(criado + Math.floor(r() * janela));
+                const data = dataDoExemplo(j, k, r);
                 linhas.push({
                     id: `${g.id}-${canal}-${id}-${j}`,
                     grupoId: g.id,
                     eventoId: ev.id,
                     pedido: uuidDe(r),
-                    data: d.toISOString(),
+                    data,
                     comprador: COMPRADORES[Math.floor(r() * COMPRADORES.length)],
                     item: item.nome,
                     detalhe: item.detalhe,
