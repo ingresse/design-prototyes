@@ -25,7 +25,8 @@ export const plural = (n: number, um: string, varios: string) => `${numero(n)} $
 export const textoComissao = (c: Pick<Condicoes, "tipo" | "comissao" | "porSetor">) =>
     (c.tipo === "acrescimo" ? `${moeda(c.comissao)} a mais por ingresso` : c.tipo === "fixo" ? `${moeda(c.comissao)} por ingresso` : `${String(c.comissao).replace(".", ",")}% por ingresso`) + (c.porSetor && Object.keys(c.porSetor).length ? ", varia por setor" : "");
 
-export const textoDesconto = (c: Pick<Condicoes, "desconto">) => (c.desconto ? `${String(c.desconto).replace(".", ",")}% de desconto` : "Sem desconto");
+export const textoDesconto = (c: Pick<Condicoes, "desconto" | "descontoPorSetor">) =>
+    c.desconto ? `${String(c.desconto).replace(".", ",")}% de desconto${c.descontoPorSetor && Object.keys(c.descontoPorSetor).length ? ", varia por setor" : ""}` : "Sem desconto";
 
 /** Link de venda do comissário no evento (MKT-262: parâmetro ref). */
 export const linkDeVenda = (slug: string, codigo: string) => `ingresse.com/e/${slug}?ref=${codigo}`;
@@ -36,7 +37,7 @@ const ICONE_DA_METRICA: Array<[RegExp, FC<{ className?: string }>]> = [
     [/^Vendido/, ShoppingBag01],
     [/^Cortesias/, Gift01],
     [/^Comissão/, CoinsHand],
-    [/^A repassar/, Wallet02],
+    [/^Comissão a pagar/, Wallet02],
     [/^Repassado/, CheckCircle],
 ];
 

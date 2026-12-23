@@ -78,13 +78,23 @@ export interface Condicoes {
     desconto: number | null;
     /** Comissão própria por setor (nome do setor), no mesmo tipo. Hipótese em teste (BAS-73). */
     porSetor?: Record<string, number>;
+    /** Desconto próprio por setor, em %. Setor ausente usa o desconto geral (BAS-78). */
+    descontoPorSetor?: Record<string, number>;
+    /** Categorias de ingresso (nomes) que contam para a comissão. Ausente: todas. Produto e combo não contam (BAS-77). */
+    categorias?: string[];
 }
 
 export const comissaoNoSetor = (c: Pick<Condicoes, "comissao" | "porSetor">, setor?: string) => (setor ? c.porSetor?.[setor] : undefined) ?? c.comissao;
 
+export const descontoNoSetor = (c: Pick<Condicoes, "desconto" | "descontoPorSetor">, setor?: string) => (c.desconto === null ? null : ((setor ? c.descontoPorSetor?.[setor] : undefined) ?? c.desconto));
+export const contaNaComissao = (c: Pick<Condicoes, "categorias">, ingresso?: string) => !c.categorias || (!!ingresso && c.categorias.includes(ingresso));
+
 /** Preço que quem compra pelo código paga, com o desconto ou o valor a mais do comissário. */
-export const precoComCodigo = (preco: number, c: Pick<Condicoes, "tipo" | "comissao" | "desconto" | "porSetor">, setor?: string) =>
-    c.tipo === "acrescimo" ? preco + comissaoNoSetor(c, setor) : c.desconto ? Math.round(preco * (100 - c.desconto)) / 100 : preco;
+export const precoComCodigo = (preco: number, c: Pick<Condicoes, "tipo" | "comissao" | "desconto" | "porSetor" | "descontoPorSetor">, setor?: string) => {
+    if (c.tipo === "acrescimo") return preco + comissaoNoSetor(c, setor);
+    const desconto = descontoNoSetor(c, setor);
+    return desconto ? Math.round(preco * (100 - desconto)) / 100 : preco;
+};
 
 /** Quanto o comissário ganha por ingresso desse preço. */
 export const ganhoPorIngresso = (preco: number, c: Condicoes, setor?: string) =>
@@ -391,8 +401,10 @@ function vendasDeExemplo(ev: Evento, g: GrupoEquipe, ex: VendasDeExemplo, itens:
         const ing = lista[Math.floor(r() * lista.length)];
         const cortesia = canal === "cortesia";
         // O valor a mais vale onde ele vende (link, cupom e bilheteria); o desconto, só no link e no cupom.
-        const acrescimo = cond.tipo === "acrescimo" && !cortesia ? comissaoNoSetor(cond, ing.setor) : 0;
-        const desconto = canal === "link" && cond.tipo !== "acrescimo" && cond.desconto ? Math.round(ing.preco * cond.desconto) / 100 : 0;
+        const conta = contaNaComissao(cond, ing.nome);
+        const acrescimo = cond.tipo === "acrescimo" && !cortesia && conta ? comissaoNoSetor(cond, ing.setor) : 0;
+        const noSetor = descontoNoSetor(cond, ing.setor);
+        const desconto = canal === "link" && cond.tipo !== "acrescimo" && noSetor ? Math.round(ing.preco * noSetor) / 100 : 0;
         const pedido = uuidDe(r);
         const comprador = COMPRADORES[Math.floor(r() * COMPRADORES.length)];
         // Atribuída pelo código usado: o do grupo vai para o responsável; o de cada vendedor, para ele (ECO-28).
@@ -420,7 +432,7 @@ function vendasDeExemplo(ev: Evento, g: GrupoEquipe, ex: VendasDeExemplo, itens:
             desconto: cortesia ? 0 : desconto,
             acrescimo: cortesia ? 0 : acrescimo,
             tipoAplicado: cortesia ? "fixo" : cond.tipo,
-            comissaoAplicada: cortesia ? 0 : comissaoNoSetor(cond, ing.setor),
+            comissaoAplicada: cortesia || !conta ? 0 : comissaoNoSetor(cond, ing.setor),
             status: cancelada ? "cancelada" : "confirmada",
             data,
             origem: "exemplo",
@@ -618,7 +630,7 @@ function linhasDoPedido(ev: Evento, p: Pedido, d: Destino, cond: Condicoes, cat:
                 desconto: !cortesia && cond.tipo !== "acrescimo" ? Math.max(0, centavos(tabela - pago)) : 0,
                 acrescimo: !cortesia && cond.tipo === "acrescimo" ? Math.max(0, centavos(pago - tabela)) : 0,
                 tipoAplicado: cortesia ? "fixo" : cond.tipo,
-                comissaoAplicada: cortesia ? 0 : comissaoNoSetor(cond, item?.setor ?? it.detalhe),
+                comissaoAplicada: cortesia || !contaNaComissao(cond, linha.item) ? 0 : comissaoNoSetor(cond, item?.setor ?? it.detalhe),
                 status: cancelado ? "cancelada" : "confirmada",
                 data,
                 origem: "banco",
@@ -630,6 +642,13 @@ function linhasDoPedido(ev: Evento, p: Pedido, d: Destino, cond: Condicoes, cat:
 /* ------------------------------------------------------------------ */
 /*  Leitura: tudo derivado do banco                                    */
 /* ------------------------------------------------------------------ */
+
+function semCortesiaDoComissario(g: GrupoEquipe): GrupoEquipe {
+    if (!g.comissarioId || !g.canais.link?.ligado) return g;
+    const { cortesia: _, ...canais } = g.canais;
+    const ex = g.vendasDeExemplo;
+    return { ...g, canais, vendasDeExemplo: ex && { ...ex, canais: ex.canais.filter((c) => c !== "cortesia") } };
+}
 
 /** Uso de cada canal e emitidos de cada pessoa, lidos das linhas do grupo (só as pagas). */
 function comUsoDosPedidos(g: GrupoEquipe, linhas: PedidoDoGrupo[]): GrupoEquipe {
@@ -699,7 +718,8 @@ function derivar(): Cache {
             pedidosPorEvento.set(p.eventoId, [...(pedidosPorEvento.get(p.eventoId) ?? []), p]);
         }
     for (const ev of comEquipe) {
-        const eq = ev.equipe!;
+        // Comissário não envia cortesia: no grupo que vende pelo link, o canal Cortesia não vale (BAS-76).
+        const eq = { ...ev.equipe!, grupos: ev.equipe!.grupos.map(semCortesiaDoComissario) };
         if (eq.exemplos) eventosComExemplos.push(ev.id);
         repasses.push(...eq.repasses);
         const org = tabelas.organizacoes[organizacaoDoEvento(ev)] as Organizacao | undefined;

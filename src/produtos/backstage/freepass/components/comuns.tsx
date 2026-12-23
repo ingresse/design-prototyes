@@ -10,7 +10,7 @@ const ICONE_DA_METRICA: Array<[RegExp, FC<{ className?: string }>]> = [
     [/^Vendido/, ShoppingBag01],
     [/^Cortesias/, Gift01],
     [/^(Comissão|Sua comissão)/, CoinsHand],
-    [/^A receber/, Wallet02],
+    [/^Comissão a receber/, Wallet02],
     [/^Já recebido/, CheckCircle],
 ];
 

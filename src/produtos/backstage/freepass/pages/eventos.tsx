@@ -202,7 +202,7 @@ function ResumoDeVendas({ vendem, responsavel }: { vendem: Participacao[]; respo
         <section aria-label="Resumo das suas vendas">
             <FaixaDeMetricas>
                 {responsavel ? (
-                    <Metrica rotulo="A receber" valor={moeda(aReceber)} apoio={`${moeda(recebido)} já recebidos`}>
+                    <Metrica rotulo="Comissão a receber" valor={moeda(aReceber)} apoio={`Sobre vendas já feitas. ${moeda(recebido)} já recebidos`}>
                         <Button color="link-color" size="sm" href="/freepass/recebimentos" iconTrailing={ChevronRight}>
                             Ver recebimentos
                         </Button>
@@ -298,7 +298,7 @@ function CartaoDoEvento({ p, funcao }: { p: Participacao; funcao?: Funcao }) {
             {foco === "vendas" ? (
                 <dl className="grid grid-cols-2 gap-3 border-t border-secondary px-4 py-3">
                     <Dado rotulo="Vendido" valor={moeda(p.t.receita)} />
-                    <Dado rotulo={p.papel === "responsavel" ? "A receber" : "Comissão"} valor={moeda(p.papel === "responsavel" ? p.t.aRepassar : p.t.comissao)} />
+                    <Dado rotulo={p.papel === "responsavel" ? "Comissão a receber" : "Comissão"} valor={moeda(p.papel === "responsavel" ? p.t.aRepassar : p.t.comissao)} />
                 </dl>
             ) : foco === "cortesia" ? (
                 <dl className="grid grid-cols-2 gap-3 border-t border-secondary px-4 py-3">

@@ -3,7 +3,7 @@ import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { Surgir } from "@/components/foundations/transicao";
-import { REGRA_DE_TRANSFERENCIA, ROTULO_CONTAGEM, type ContagemDaMeta, type RegrasDeMeta } from "@/plataforma/base-de-comissarios";
+import { DICA_CONTAGEM, REGRA_DE_TRANSFERENCIA, ROTULO_CONTAGEM, type ContagemDaMeta, type RegrasDeMeta } from "@/plataforma/base-de-comissarios";
 import type { IngressoPlano } from "@/plataforma/comissarios";
 
 /* ------------------------------------------------------------------ */
@@ -77,7 +77,7 @@ export function EditorDeMetas({ valor, onChange, mostrarErros, ingressos }: { va
                 <div className="grid gap-4 md:grid-cols-2">
                     <Select
                         label="Como somar as vendas"
-                        hint="Vale para o mínimo e para a cortesia."
+                        hint={`${DICA_CONTAGEM[valor.contagem]} Vale para o mínimo e para a cortesia.`}
                         selectedKey={valor.contagem}
                         onSelectionChange={(k) => k && onChange({ ...valor, contagem: String(k) as ContagemDaMeta })}
                         items={Object.entries(ROTULO_CONTAGEM).map(([id, label]) => ({ id, label }))}

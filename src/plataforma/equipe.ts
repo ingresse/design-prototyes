@@ -128,6 +128,8 @@ export interface GrupoEquipe {
     condicoes: Condicoes | null;
     /** Código do link e do cupom, único no evento. */
     codigo?: string;
+    /** O comissário escolheu o código ao aceitar o convite: não muda mais (BAS-79). */
+    codigoTravado?: boolean;
     /** E-mail da pessoa do grupo que responde pelo comissário (vê tudo e recebe os repasses). */
     responsavel?: string;
     /** Nome de cada pessoa, quando se sabe (o resto aparece pelo e-mail). */

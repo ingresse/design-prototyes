@@ -781,6 +781,8 @@ export interface EquipeDoEvento {
 export interface Evento {
     /** Fora da vitrine para novos comissários (BAS-66). Ausente: aparece. */
     fechadoANovosComissarios?: boolean;
+    /** Modelo de proposta que já vem escolhido neste evento (BAS-80). Ausente: o padrão da organização. */
+    modeloDePropostaId?: string;
     id: string;
     /** Usado no link de compra: /e/<slug>. */
     slug: string;
