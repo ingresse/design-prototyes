@@ -43,7 +43,7 @@ export function Recebimentos() {
                     titulo="Recebimentos"
                     subtitulo={
                         <span className="block max-w-[60ch]">
-                            Cada organizador paga a sua comissão direto para você, por Pix ou transferência. Aqui você confere o que já recebeu e o que falta.
+                            Cada organizador paga a sua comissão pela Ingresse ou direto para você. Aqui você confere o que já recebeu e o que falta. Você vê só o que é das suas vendas.
                         </span>
                     }
                 />
@@ -110,7 +110,7 @@ export function Recebimentos() {
                                                 <span className="truncate text-sm font-medium text-primary">{r.evento}</span>
                                                 <span className="truncate text-sm text-tertiary">
                                                     {r.organizacao}, {dia(r.data)}
-                                                    {r.observacao ? `, ${r.observacao}` : ""}
+                                                    {r.via === "plataforma" ? ", pela Ingresse" : ", pago por fora"}
                                                 </span>
                                             </span>
                                             <span className="shrink-0 text-sm font-semibold text-primary tabular-nums">{moeda(r.valor)}</span>

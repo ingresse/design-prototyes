@@ -8,14 +8,19 @@ import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { cx } from "@/utils/cx";
+import { useDoc } from "@/plataforma";
+import { materiaisDoEvento, situacaoDoMaterial } from "@/plataforma/materiais-de-divulgacao";
 import { BackstageLayout } from "../../components/Backstage";
 import { CarregandoTabela, SemResultados } from "../../components/tabela";
 import { useTodosOsEventos } from "../../components/escopo-dos-relatorios";
+import { LinhaDoTempoDeVendas, type Movimento } from "../../components/linha-do-tempo-de-vendas";
 import { setEventoAtual, useEventoAtual } from "../../eventos/data/eventos";
 import { BotaoMostrarMais, paraBusca, useMostrarMais } from "../../itens/components/escala";
 import { RelatorioPageHeader } from "../../relatorios/components/RelatorioPageHeader";
 import { ListaDaTabela } from "../../relatorios/components/TabelaLista";
 import { MetricaDoRelatorio, PainelDeMetricas } from "../../relatorios/components/visual-dos-relatorios";
+import { comissaoDaVenda, diasDosIngressos } from "@/plataforma/comissarios";
+import { marcosDeMeta } from "@/plataforma/base-de-comissarios";
 import { moeda, numero, plural, textoComissao } from "../components/comuns";
 import { totaisDosPedidos, useComissariosDaOrganizacao, type Comissario, type PedidoDoGrupo, type Repasse, type Totais } from "../data/comissarios";
 
@@ -50,6 +55,7 @@ export function RelatorioComissarios() {
     const navigate = useNavigate();
     const todos = useTodosOsEventos();
     const eventoAtual = useEventoAtual();
+    const documento = useDoc("eventos", eventoAtual.id);
     const { carregando, organizacao, comissarios, estado } = useComissariosDaOrganizacao();
     const [busca, setBusca] = useState("");
     // Um jeito só de ordenar, o dos relatórios: clique no cabeçalho da coluna (REL-237, COM-120). Padrão: mais vendas.
@@ -69,6 +75,46 @@ export function RelatorioComissarios() {
     }, [estado, comissarios, organizacao, todos, eventoAtual.id]);
 
     const geral = useMemo(() => totaisDosPedidos(linhas.flatMap((l) => l.pedidos), linhas.flatMap((l) => l.repasses)), [linhas]);
+
+    // Linha do tempo (BAS-50): os mesmos pedidos da tabela. A série é a pessoa, somada entre os eventos.
+    const tempo = useMemo(() => {
+        const nomes = new Map<string, string>();
+        const movimentos: Movimento[] = [];
+        for (const l of linhas) {
+            const serie = (l.c.email || l.c.nome).toLowerCase();
+            nomes.set(serie, l.c.nome);
+            for (const p of l.pedidos) {
+                if (p.status === "cancelado") continue;
+                const cortesia = p.canal === "cortesia";
+                movimentos.push({ serie, data: p.data, ingressos: cortesia ? 0 : p.quantidade, receita: cortesia ? 0 : p.valor, comissao: p.venda ? comissaoDaVenda(p.venda) : 0, cortesias: cortesia ? p.quantidade : 0, metas: 0 });
+            }
+            const evento = organizacao?.eventos?.find((e) => e.id === l.eventoId);
+            const grupo = estado.grupos.find((g) => g.id === l.c.id);
+            if (evento)
+                for (const v of marcosDeMeta(l.pedidos.flatMap((p) => p.venda ?? []), grupo?.metas, diasDosIngressos(evento)))
+                    movimentos.push({ serie, data: v.data, ingressos: 0, receita: 0, comissao: 0, cortesias: 0, metas: 1 });
+        }
+        return { movimentos, series: [...nomes].map(([id, nome]) => ({ id, nome })) };
+    }, [linhas, organizacao, estado.grupos]);
+
+    // O que foi publicado para a rede entra no dia, com o link da peça (BAS-75).
+    const eventosDoEscopo = todos ? (organizacao?.eventos ?? []) : documento ? [documento] : [];
+    const publicacoes = eventosDoEscopo.flatMap((ev) =>
+        materiaisDoEvento(ev)
+            .filter((m) => situacaoDoMaterial(m) !== "agendado")
+            .map((m) => ({
+                id: m.id,
+                data: m.liberarEm,
+                titulo: m.titulo,
+                comunicado: m.comunicado,
+                evento: todos ? ev.nome : undefined,
+                foraDoAr: situacaoDoMaterial(m) === "substituido",
+                abrir: () => {
+                    setEventoAtual(ev.id);
+                    navigate(`/backstage/evento/equipe/materiais?peca=${m.id}`);
+                },
+            })),
+    );
 
     const termo = paraBusca(busca.trim());
     const ordenadas = useMemo(() => {
@@ -139,6 +185,14 @@ export function RelatorioComissarios() {
                             <MetricaDoRelatorio rotulo="Comissão gerada" valor={moeda(geral.comissao)} apoio={geral.estornado > 0 ? `${moeda(geral.estornado)} estornados em cancelamentos` : undefined} />
                             <MetricaDoRelatorio rotulo="A repassar" valor={moeda(geral.aRepassar)} apoio={`${moeda(geral.repassado)} já repassados`} />
                         </PainelDeMetricas>
+
+                        <LinhaDoTempoDeVendas
+                            {...tempo}
+                            escopo={`org:${organizacao?.id ?? ""}`}
+                            eventoId={todos ? undefined : eventoAtual.id}
+                            rotuloDaSerie="Comissário"
+                            publicacoes={publicacoes}
+                        />
 
                         <section className="flex flex-col overflow-hidden rounded-2xl bg-primary ring-1 ring-secondary">
                             <div className="flex flex-col gap-3 border-b border-secondary px-4 py-4 md:flex-row md:items-center md:justify-between md:px-5">

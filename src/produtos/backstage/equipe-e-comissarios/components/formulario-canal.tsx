@@ -11,6 +11,8 @@ import { useDoc } from "@/plataforma";
 import { SeletorDeIngressos, useResumoDeIngressos } from "../../components/seletor-de-ingressos";
 import { useEventoAtual } from "../../eventos/data/eventos";
 import { EditorDeCondicoes, validarCondicoes } from "../../comissarios/components/condicoes";
+import { textoComissao, textoDesconto } from "../../comissarios/components/comuns";
+import { useSituacaoDaProposta } from "../../comissarios/components/proposta";
 import { EscolhaEmLista, ListaDeEscolhas, irParaPrimeiroErro } from "../../itens/components/comuns";
 import { SeletorDeLista } from "../../itens/components/SeletorDeLista";
 import { COMBOS, INGRESSOS, ITEM_POR_ID, PRODUTOS, eventoDoCatalogo, naSimulacao } from "../data/catalogo-evento";
@@ -90,6 +92,9 @@ export function FormularioCanal({
     const [removendo, setRemovendo] = useState(false);
     const [descartando, setDescartando] = useState(false);
     const errosCond = validarCondicoes(condicoes);
+    const situacao = useSituacaoDaProposta()(grupo);
+    // Com venda ou aceite, a condição só muda pela proposta, com confirmação (BAS-70).
+    const travado = !!grupo.comissarioId && (situacao.vendeu || situacao.exigeAceite);
     const codigoRepetido = codigosDoEvento.includes(codigo);
     const [seletor, setSeletor] = useState<TipoItem | null>(null);
     const evento = useEventoAtual();
@@ -229,7 +234,13 @@ export function FormularioCanal({
                 )}
                 {ehLink && (
                     <Secao titulo="Condições" descricao="Mudar depois vale para as próximas vendas; as feitas mantêm a condição da hora da venda." data-alerta={tentou && erros.condicoes ? true : undefined}>
-                        <EditorDeCondicoes valor={condicoes} onChange={setCondicoes} erros={errosCond} mostrarErros={tentou} />
+                        {travado ? (
+                            <p className="rounded-xl bg-secondary px-4 py-3 text-sm text-secondary">
+                                {textoComissao(condicoes)}. {textoDesconto(condicoes)}. Este comissário já está vendendo: para mudar, use Ajustar proposta na Configuração do grupo.
+                            </p>
+                        ) : (
+                            <EditorDeCondicoes valor={condicoes} onChange={setCondicoes} erros={errosCond} mostrarErros={tentou} />
+                        )}
                     </Secao>
                 )}
 

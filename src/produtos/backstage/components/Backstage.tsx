@@ -709,7 +709,7 @@ const PainelMobile = ({ topo, rotulo, onFechar, children }: { topo: string; rotu
 );
 
 /** Ordem dos módulos na grade do celular, como no Figma. */
-const ORDEM_ORG_MOBILE = ["eventos", "pacotes", "equipe", "financas", "produtos", "publico", "pedidos", "ajustes"];
+const ORDEM_ORG_MOBILE = ["eventos", "pacotes", "equipe", "comissarios", "financas", "produtos", "publico", "pedidos", "ajustes"];
 
 /** Usuário fictício do protótipo (o mesmo do Figma). */
 const USUARIO = { nome: "Olivia Rhye", email: "olivia@untitledui.com", iniciais: "OR" };
@@ -1443,8 +1443,9 @@ const ORG_NAV: Array<{ id: string; icon: ComponentType<{ className?: string }>; 
     // Pacotes multieventos, logo abaixo de Eventos (BKS-138, pacotes-multieventos/rules.md).
     { id: "pacotes", icon: ICONES_ORGANIZACAO.pacotes, label: "Pacotes", href: "/backstage/pacotes" },
     { id: "relatorios", icon: ICONES_ORGANIZACAO.relatorios, label: "Relatórios", href: "/backstage/relatorios/vendas-por-grupo" },
-    // Comissários saiu da organização (ECO-09): o item volta a ser só Membros.
     { id: "equipe", icon: ICONES_ORGANIZACAO.membros, label: "Membros", href: "/backstage/membros" },
+    // A base de comissários é da organização; o grupo continua no evento (BAS-01, no lugar de ECO-09).
+    { id: "comissarios", icon: ICONES_ORGANIZACAO.permissao, label: "Comissários", href: "/backstage/comissarios" },
     { id: "financas", icon: ICONES_ORGANIZACAO.financas, label: "Finanças", href: "/backstage/financas" },
     { id: "pedidos", icon: ICONES_ORGANIZACAO.pedidos, label: "Pedidos", href: "/backstage/pedidos" },
     { id: "produtos", icon: ICONES_ORGANIZACAO.produtos, label: "Produtos", href: "/backstage/produtos" },
@@ -1620,7 +1621,7 @@ const BarraDoFreepass = ({ funcao, telaDeEvento }: { funcao: Funcao | null; tela
 };
 
 const NO_MENU_DA_ORGANIZACAO = ["equipe", "ajustes"];
-const ORDEM_DA_BARRA_DO_TOPO = ["eventos", "pacotes", "produtos", "pedidos", "financas", "relatorios", "publico"];
+const ORDEM_DA_BARRA_DO_TOPO = ["eventos", "pacotes", "produtos", "pedidos", "financas", "relatorios", "publico", "comissarios"];
 /** Nomes que mudam só na barra do topo (BKS-87). */
 const ROTULOS_DA_BARRA_DO_TOPO: Record<string, string> = { pedidos: "Vendas" };
 

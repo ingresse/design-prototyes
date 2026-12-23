@@ -1,9 +1,10 @@
+import { diferencasDoModelo, termosDoGrupo, useModelosDeProposta, vendasPausadas } from "@/plataforma/base-de-comissarios";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
-import { ChevronRight, CoinsHand, Plus, UsersPlus } from "@untitledui/icons";
-import { BadgeWithIcon } from "@/components/base/badges/badges";
+import { ChevronRight, CoinsHand, Image01, Plus, UsersPlus } from "@untitledui/icons";
+import { BadgeWithIcon, Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonGroup, ButtonGroupItem } from "@/components/base/button-group/button-group";
 import { Select } from "@/components/base/select/select";
@@ -31,6 +32,7 @@ import {
     type DadosDoGrupo,
     type GrupoEquipe,
 } from "../data/equipe";
+import { ModalTrocarEmVarios } from "../../comissarios/components/proposta";
 
 type FiltroCanal = "todos" | CanalGrupo;
 type FiltroStatus = "todos" | "ativos" | "inativos";
@@ -57,6 +59,8 @@ export function EquipeEComissarios() {
     const [status, setStatus] = useState<FiltroStatus>("todos");
     const [desativando, setDesativando] = useState<GrupoEquipe | null>(null);
     const [criando, setCriando] = useState(false);
+    const [trocandoVarios, setTrocandoVarios] = useState(false);
+    const modelos = useModelosDeProposta(organizacao?.id);
 
     const filtrados = useMemo(() => {
         const q = busca.trim().toLowerCase();
@@ -102,13 +106,29 @@ export function EquipeEComissarios() {
                     subtitulo="Quem opera o evento, em quais canais, com quais itens e qual cota. Com comissário, o grupo também vende pelo link e ganha comissão."
                     acoes={
                         grupos.length > 0 && (
-                            <Button size="md" color="primary" onClick={() => setCriando(true)}>
-                                Criar grupo
-                            </Button>
+                            <div className="flex flex-wrap gap-3">
+                                <Button size="md" color="primary" onClick={() => navigate(`${BASE}/selecionar`)}>
+                                    Selecionar da base
+                                </Button>
+                                <Button size="md" color="secondary" onClick={() => setCriando(true)}>
+                                    Criar grupo
+                                </Button>
+                                {comComissarios.length > 1 && (
+                                    <Button size="md" color="secondary" onClick={() => setTrocandoVarios(true)}>
+                                        Trocar proposta de vários
+                                    </Button>
+                                )}
+                                {comComissarios.length > 0 && (
+                                    <Button size="md" color="secondary" iconLeading={Image01} onClick={() => navigate(`${BASE}/materiais`)}>
+                                        Materiais e comunicados
+                                    </Button>
+                                )}
+                            </div>
                         )
                     }
                 />
                 <AvisoDeEscala />
+                {trocandoVarios && <ModalTrocarEmVarios grupos={comComissarios.map((x) => x.grupo).filter((g) => g.ativo)} modelos={modelos} onFechar={() => setTrocandoVarios(false)} />}
 
                 {carregando ? (
                     <CarregandoTabela linhas={5} rotulo="Carregando grupos" />
@@ -127,8 +147,11 @@ export function EquipeEComissarios() {
                                         Criar ingressos
                                     </Button>
                                 )}
-                                <Button color="primary" size="md" iconLeading={Plus} onClick={() => setCriando(true)}>
+                                <Button color="secondary" size="md" iconLeading={Plus} onClick={() => setCriando(true)}>
                                     Criar grupo
+                                </Button>
+                                <Button color="primary" size="md" onClick={() => navigate(`${BASE}/selecionar`)}>
+                                    Selecionar da base
                                 </Button>
                             </>
                         }
@@ -240,6 +263,7 @@ function LinhaGrupo({ dados, onToggle, onAbrir }: { dados: DadosDoGrupo; onToggl
     const canais = ligados.length ? ligados.map((c) => ROTULO_CANAL[c]).join(", ") : "Nenhum canal ligado";
     const selos = !grupo.ativo || comissario;
 
+    const excecao = !!grupo.proposta && diferencasDoModelo(grupo.proposta.original, termosDoGrupo(grupo)).length > 0;
     const reduzir = useReducedMotion();
     return (
         // A linha toda abre o grupo (o botão cobre a linha); o toggle fica por cima. Mesmas classes da
@@ -274,6 +298,16 @@ function LinhaGrupo({ dados, onToggle, onAbrir }: { dados: DadosDoGrupo; onToggl
                                     <BadgeWithIcon size="sm" type="pill-color" color="brand" iconLeading={CoinsHand}>
                                         Comissário {comissario.codigo}
                                     </BadgeWithIcon>
+                                )}
+                                {excecao && (
+                                    <Badge size="sm" type="pill-color" color="warning">
+                                        Exceção na proposta
+                                    </Badge>
+                                )}
+                                {grupo.trocaDeProposta && (
+                                    <Badge size="sm" type="pill-color" color={vendasPausadas(grupo) ? "error" : "gray"}>
+                                        {vendasPausadas(grupo) ? "Vendas pausadas" : grupo.trocaDeProposta.recusadaEm ? "Troca recusada" : "Aguardando aceite"}
+                                    </Badge>
                                 )}
                             </span>
                         ) : undefined

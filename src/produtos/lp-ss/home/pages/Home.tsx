@@ -45,8 +45,8 @@ const MIST = "#F4F4F5";
 const LINE = "#E5E5E5";
 const MUTED = "#525252";
 
-const TITLE_FONT = "'Outfit', -apple-system, 'Segoe UI', Roboto, sans-serif";
-const BODY_FONT = "'Work Sans', -apple-system, 'Segoe UI', Roboto, sans-serif";
+const TITLE_FONT = "var(--font-body)";
+const BODY_FONT = "var(--font-body)";
 
 const KIT_AUTOPLAY_MS = 4500;
 
@@ -364,20 +364,6 @@ export function Home() {
                 return observer;
             });
         return () => observers.forEach((o) => o.disconnect());
-    }, []);
-
-    // Carrega as fontes da marca (Outfit + Work Sans) só nesta página, sem afetar o resto do app.
-    useEffect(() => {
-        const links = [
-            Object.assign(document.createElement("link"), { rel: "preconnect", href: "https://fonts.googleapis.com" }),
-            Object.assign(document.createElement("link"), { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" }),
-            Object.assign(document.createElement("link"), {
-                rel: "stylesheet",
-                href: "https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Work+Sans:ital,wght@0,400;0,500;0,600;0,700;1,600&display=swap",
-            }),
-        ];
-        links.forEach((l) => document.head.appendChild(l));
-        return () => links.forEach((l) => l.remove());
     }, []);
 
     const scrollSuave = (e: React.MouseEvent, href: string) => {

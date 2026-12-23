@@ -292,10 +292,50 @@ export async function renomearEnvio(envioId: string, nome: string) {
     await salvarVarios({ pedidos: docs.map((p) => ({ ...p, envio: { ...p.envio!, nome }, atualizadoEm: agora() })) });
 }
 
+/**
+ * Resgate de uma cortesia ganha por meta (BAS-57): um pedido sem cobrança, no nome de quem vai usar.
+ * Enviar para outra pessoa já conta como uma transferência. O emissor não é o comissário, para a
+ * cortesia da meta não consumir a cota de envio dele.
+ */
+export async function resgatarCortesiaDeMeta(input: {
+    eventoId: string;
+    ingressoId?: string;
+    grupoId: string;
+    vendedor: string;
+    para: { nome: string; email: string };
+}): Promise<IngressoEmitido | undefined> {
+    const ev = lerDoc("eventos", input.eventoId);
+    const posicoes = (ev?.sessoes ?? []).flatMap((s) => s.grupos.flatMap((g) => g.ingressos.map((t) => ({ sessaoId: s.id, grupoId: g.id, ingressoId: t.id }))));
+    const ref = posicoes.find((x) => x.ingressoId === input.ingressoId) ?? posicoes[0];
+    const email = input.para.email.trim().toLowerCase();
+    const paraOutro = email !== input.vendedor.toLowerCase();
+    if (!ref) return;
+    const [pedido] = await emitirCortesias({
+        eventoId: input.eventoId,
+        envio: { id: novoId("env"), nome: "Cortesia por meta", emissor: "Meta de vendas" },
+        emails: [email],
+        itens: [ref],
+    });
+    const atual = pedido && lerDoc("pedidos", pedido.id);
+    if (!atual) return;
+    await salvar("pedidos", {
+        ...atual,
+        cortesiaDeMeta: { grupoId: input.grupoId, vendedor: input.vendedor.toLowerCase(), transferenciasFeitas: paraOutro ? 1 : 0 },
+        atualizadoEm: agora(),
+    });
+    const ingresso = lerColecao("ingressos").find((i) => i.pedidoId === atual.id);
+    if (ingresso) await salvarVarios({ ingressos: [{ ...ingresso, titular: { nome: input.para.nome.trim(), email } }] });
+    return ingresso;
+}
+
 /** Transferência simples: muda o titular, mantém o código antigo inválido. */
 export async function transferirIngresso(id: string, para: { nome: string; email: string }) {
     const i = lerDoc("ingressos", id);
     if (!i || i.status !== "valido") return;
+    // Cortesia por meta não tem limite próprio: vale a regra do evento (BAS-58). Aqui só se conta.
+    const pedido = lerDoc("pedidos", i.pedidoId);
+    const meta = pedido?.cortesiaDeMeta;
+    if (pedido && meta) await salvar("pedidos", { ...pedido, cortesiaDeMeta: { ...meta, transferenciasFeitas: (meta.transferenciasFeitas ?? 0) + 1 }, atualizadoEm: agora() });
     const novo: IngressoEmitido = { ...i, id: novoId("ing"), titular: { nome: para.nome, email: para.email.toLowerCase() }, codigo: codigoIngresso(), emitidoEm: agora(), atualizadoEm: agora() };
     await salvarVarios({ ingressos: [{ ...i, status: "transferido" }, novo] });
     return novo;

@@ -651,7 +651,7 @@ function AreaEventosV2({
                 <motion.section
                     key="faixa"
                     aria-label="Eventos em operação"
-                    className="flex min-h-[72px] items-center gap-3 rounded-xl bg-primary p-3 ring-1 ring-border-secondary ring-inset"
+                    className="group/faixa flex min-h-[72px] flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-primary p-3 ring-1 ring-border-secondary ring-inset"
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: "auto" }}
                     exit={{ opacity: 0, height: 0 }}
@@ -662,7 +662,7 @@ function AreaEventosV2({
                         aria-expanded={false}
                         onClick={onExpandir}
                         aria-label={`Mostrar eventos. ${escolhido ? `Busca só em ${escolhido.nome}` : `${TXT_SELECAO_V2.contador(eventos.length)}: ${listaNomes}`}`}
-                        className="group flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg text-left outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2"
+                        className="flex min-w-0 flex-1 basis-0 cursor-pointer items-center gap-3 rounded-lg text-left outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2 md:min-w-[18rem]"
                     >
                         <span aria-hidden="true" className="mr-1 flex shrink-0 -space-x-2">
                             {(escolhido ? [escolhido] : eventos.slice(0, 5)).map((e, i) => (
@@ -676,13 +676,25 @@ function AreaEventosV2({
                             </span>
                             <span className="truncate text-sm text-tertiary tabular-nums">{escolhido ? `ID ${escolhido.id} · ${dataEvento(escolhido)}` : listaNomes}</span>
                         </span>
-                        {/* No celular, só a seta: o texto do botão cortava o nome dos eventos. */}
-                        <span aria-hidden="true" className={cx(rotuloSecundario, "hidden shrink-0 group-hover:bg-secondary_hover md:inline-flex")}>
-                            Mostrar eventos
-                        </span>
-                        <span aria-hidden="true" className={cx(rotuloSecundario, "size-11 shrink-0 px-0 group-hover:bg-secondary_hover md:hidden")}>
-                            <ChevronDown className="size-5 text-fg-quaternary" />
-                        </span>
+                    </button>
+                    {/* Evento escolhido com várias sessões: os horários continuam na faixa, como com um evento só (tela 2.3 do Figma).
+                        No desktop ficam entre o nome e o "Mostrar eventos"; no celular, numa linha embaixo. */}
+                    {escolhido && escolhido.sessoes.length > 1 && (
+                        <LinhaSessoes
+                            livre
+                            evento={escolhido}
+                            sessoes={[...escolhido.sessoes].sort((a, b) => a.inicio.localeCompare(b.inicio))}
+                            sessao={sessoes.find((k) => k.startsWith(`${escolhido.id}:`)) ?? null}
+                            onEscolherSessao={(k) => onSessao(escolhido.id, k)}
+                            className="order-last w-full justify-start md:order-none md:w-auto md:flex-1 md:basis-0 md:justify-end"
+                        />
+                    )}
+                    {/* No celular, só a seta: o texto do botão cortava o nome dos eventos. O nome já abre os eventos pelo teclado. */}
+                    <button type="button" tabIndex={-1} aria-hidden="true" onClick={onExpandir} className={cx(rotuloSecundario, "hidden shrink-0 cursor-pointer hover:bg-secondary_hover md:inline-flex")}>
+                        Mostrar eventos
+                    </button>
+                    <button type="button" tabIndex={-1} aria-hidden="true" onClick={onExpandir} className={cx(rotuloSecundario, "size-11 shrink-0 cursor-pointer px-0 hover:bg-secondary_hover md:hidden")}>
+                        <ChevronDown className="size-5 text-fg-quaternary" />
                     </button>
                 </motion.section>
             ) : (

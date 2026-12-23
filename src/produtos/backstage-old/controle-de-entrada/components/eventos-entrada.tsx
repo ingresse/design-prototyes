@@ -468,6 +468,8 @@ export function LinhaSessoes({
     const caixa = useRef<HTMLDivElement>(null);
     const medidas = useRef<HTMLDivElement>(null);
     const [cabem, setCabem] = useState(sessoes.length);
+    /** Com o menu do "+N" aberto, só ele fica destacado: a sessão escolhida volta ao visual normal até o menu fechar (21/12/2026, pedido da designer). */
+    const [menuAberto, setMenuAberto] = useState(false);
     useLayoutEffect(() => {
         const c = caixa.current;
         const m = medidas.current;
@@ -496,9 +498,10 @@ export function LinhaSessoes({
     return (
         <div ref={caixa} role="group" aria-label={`Sessões de ${evento.nome}`} className={cx("relative flex min-w-0 gap-2", className)}>
             {visiveis.map((s) => (
-                <ChipDeSessao key={s.id} eventoId={evento.id} s={s} sessao={sessao} onEscolherSessao={onEscolherSessao} onFechada={onFechada} livre={livre} />
+                <ChipDeSessao key={s.id} eventoId={evento.id} s={s} sessao={menuAberto ? null : sessao} onEscolherSessao={onEscolherSessao} onFechada={onFechada} livre={livre} />
             ))}
-            {ocultas > 0 && <MaisSessoes evento={evento} sessoes={sessoes} sessao={sessao} ocultas={ocultas} onEscolherSessao={onEscolherSessao} livre={livre} />}
+            {/* O "+N" lista só as sessões que não couberam na linha (21/12/2026, pedido da designer). */}
+            {ocultas > 0 && <MaisSessoes evento={evento} sessoes={sessoes.filter((s) => !visiveis.includes(s))} sessao={sessao} ocultas={ocultas} onEscolherSessao={onEscolherSessao} onOpenChange={setMenuAberto} livre={livre} />}
             {/* Régua invisível: os mesmos chips, para medir quanto cabe (o último é o "+N" com o maior número possível). */}
             <div ref={medidas} aria-hidden="true" className="invisible absolute top-0 left-0 flex h-0 w-0 gap-2 overflow-hidden *:shrink-0">
                 {sessoes.map((s) => (
@@ -519,6 +522,7 @@ export function MaisSessoes({
     sessao,
     ocultas,
     onEscolherSessao,
+    onOpenChange,
     livre = false,
 }: {
     evento: EventoV2;
@@ -526,13 +530,22 @@ export function MaisSessoes({
     sessao: string | null;
     ocultas: number;
     onEscolherSessao: (chave: string | null) => void;
+    onOpenChange?: (aberto: boolean) => void;
     livre?: boolean;
 }) {
     const fechadas = sessoes.filter((s) => !livre && situacaoSessao(s) !== "em-operacao").map((s) => chaveSessao(evento.id, s.id));
     return (
-        <Dropdown.Root>
+        <Dropdown.Root onOpenChange={onOpenChange}>
             <Tooltip title={TXT_SESSOES.tooltip} placement="top">
-                <AriaButton aria-label={TXT_SESSOES.aria(ocultas)} className={cx(chip, "shrink-0 cursor-pointer hover:bg-secondary_hover hover:text-primary")}>
+                <AriaButton
+                    aria-label={TXT_SESSOES.aria(ocultas)}
+                    className={cx(
+                        chip,
+                        "shrink-0 cursor-pointer hover:bg-secondary_hover hover:text-primary",
+                        // Menu aberto: o "+N" fica como chip escolhido, ligado à lista que abriu embaixo (21/12/2026, pedido da designer)
+                        "aria-expanded:bg-fg-primary aria-expanded:text-bg-primary aria-expanded:ring-transparent aria-expanded:hover:bg-fg-secondary aria-expanded:hover:text-bg-primary",
+                    )}
+                >
                     {TXT_SESSOES.rotulo(ocultas)}
                 </AriaButton>
             </Tooltip>
@@ -569,8 +582,8 @@ export function MaisSessoes({
 export const TXT_SESSOES = {
     rotulo: (n: number) => `+${n}`,
     aria: (n: number) => `Ver mais ${n} ${n === 1 ? "sessão" : "sessões"}`,
-    tooltip: "Ver todas as sessões",
-    titulo: "Todas as sessões",
+    tooltip: "Ver outras sessões",
+    titulo: "Outras sessões",
     /** Igual ao tooltip dos chips fechados ("Entrada abre às 16h"), mais curto. */
     abre: (s: SessaoV2) => (sessaoDeHoje(s) ? `Abre às ${aberturaSessao(s)}` : `Abre ${aberturaComDia(s)}`),
 };

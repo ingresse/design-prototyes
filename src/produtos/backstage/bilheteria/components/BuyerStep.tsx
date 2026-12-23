@@ -27,10 +27,12 @@ interface BuyerStepProps {
     advanceButton?: React.ReactNode;
     /** Com as ações no rodapé do painel de passos (BIL-80), o passo não mostra "Pular" nem "Avançar". */
     semAcoes?: boolean;
+    /** Quem opera é comissário: identificar quem compra é obrigatório (BIL-34). */
+    exigidaDeComissario?: boolean;
 }
 
 /** Passo 1 — identifica o comprador por documento ou e-mail. */
-export function BuyerStep({ term, onTermChange, search, onSearch, onSkip, onSelectBuyer, advanceButton, semAcoes = false }: BuyerStepProps) {
+export function BuyerStep({ term, onTermChange, search, onSearch, onSkip, onSelectBuyer, advanceButton, semAcoes = false, exigidaDeComissario = false }: BuyerStepProps) {
     const isSearching = search.status === "searching";
     const isInvalid = search.status === "invalid-email";
 
@@ -116,7 +118,9 @@ export function BuyerStep({ term, onTermChange, search, onSearch, onSkip, onSele
               ponto que mais gerou dúvida na apresentação.
             */}
             <p className="text-sm text-tertiary">
-                {EVENTO.identificacaoObrigatoria ? (
+                {exigidaDeComissario ? (
+                    <>Como comissário, você precisa identificar quem está comprando. Toda venda sua fica no nome de uma pessoa.</>
+                ) : EVENTO.identificacaoObrigatoria ? (
                     <>
                         Este evento exige identificar o comprador. Acesso por face e credenciamento emitem ingresso nominal, então não dá
                         para pular esta etapa.
@@ -136,7 +140,7 @@ export function BuyerStep({ term, onTermChange, search, onSearch, onSkip, onSele
             {/* Ação principal junto do resultado — "Pular" é saída secundária, não concorre com ela. */}
             {!semAcoes && (
                 <div className="flex flex-col-reverse items-stretch gap-3 md:flex-row md:items-center md:justify-end">
-                    <Button size="md" color="secondary" onClick={onSkip} isDisabled={EVENTO.identificacaoObrigatoria}>
+                    <Button size="md" color="secondary" onClick={onSkip} isDisabled={EVENTO.identificacaoObrigatoria || exigidaDeComissario}>
                         Pular identificação
                     </Button>
                     {advanceButton}

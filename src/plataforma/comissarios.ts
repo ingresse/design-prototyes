@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { assinarBanco, lerBanco, lerColecao, lerDoc, salvar } from "./db";
 import type { EquipeDoEvento, Evento, Organizacao, Pedido, ProdutoDaOrganizacao } from "./modelo";
 import { organizacaoDoEvento } from "./regras";
-import {
+import { codigosEmUso, codigoSugerido,
     atribuirCodigos,
     canaisLigados,
     canalNovo,
@@ -18,6 +18,7 @@ import {
     type GrupoEquipe,
     type VendasDeExemplo,
 } from "./equipe";
+import { recorteDaVenda, somaPorRecorte, type RegrasDeMeta, type PropostaNoGrupo, type FormaDePagamento } from "./base-de-comissarios";
 
 /* ------------------------------------------------------------------ */
 /*  Comissários (COM) e Equipe e Comissários (ECO): store único,       */
@@ -75,15 +76,19 @@ export interface Condicoes {
     comissao: number;
     /** `null`: sem desconto. */
     desconto: number | null;
+    /** Comissão própria por setor (nome do setor), no mesmo tipo. Hipótese em teste (BAS-73). */
+    porSetor?: Record<string, number>;
 }
 
+export const comissaoNoSetor = (c: Pick<Condicoes, "comissao" | "porSetor">, setor?: string) => (setor ? c.porSetor?.[setor] : undefined) ?? c.comissao;
+
 /** Preço que quem compra pelo código paga, com o desconto ou o valor a mais do comissário. */
-export const precoComCodigo = (preco: number, c: Pick<Condicoes, "tipo" | "comissao" | "desconto">) =>
-    c.tipo === "acrescimo" ? preco + c.comissao : c.desconto ? Math.round(preco * (100 - c.desconto)) / 100 : preco;
+export const precoComCodigo = (preco: number, c: Pick<Condicoes, "tipo" | "comissao" | "desconto" | "porSetor">, setor?: string) =>
+    c.tipo === "acrescimo" ? preco + comissaoNoSetor(c, setor) : c.desconto ? Math.round(preco * (100 - c.desconto)) / 100 : preco;
 
 /** Quanto o comissário ganha por ingresso desse preço. */
-export const ganhoPorIngresso = (preco: number, c: Condicoes) =>
-    c.tipo === "percentual" ? Math.round(precoComCodigo(preco, c) * c.comissao) / 100 : c.comissao;
+export const ganhoPorIngresso = (preco: number, c: Condicoes, setor?: string) =>
+    c.tipo === "percentual" ? Math.round(precoComCodigo(preco, c, setor) * comissaoNoSetor(c, setor)) / 100 : comissaoNoSetor(c, setor);
 
 /** Quem acessa "Suas vendas" pelo comissário. Responsável vê tudo do comissário; vendedor, só o que vendeu. */
 export interface PessoaDoComissario {
@@ -170,6 +175,8 @@ export interface VendaAtribuida {
     status: "confirmada" | "cancelada";
     data: string;
     origem?: OrigemDoPedido;
+    /** O grupo ainda não chegou ao mínimo de vendas deste recorte: não gera comissão. */
+    abaixoDoMinimo?: boolean;
 }
 
 /** Pagamento da comissão feito pela organização. */
@@ -180,6 +187,12 @@ export interface Repasse {
     valor: number;
     data: string;
     observacao?: string;
+    /** Número da nota fiscal do comissário, quando o produtor exige. */
+    notaFiscal?: string;
+    /** Nome do arquivo do comprovante (o protótipo não guarda o arquivo). */
+    comprovante?: string;
+    /** Como foi pago (COM-45). Ausente: por fora. */
+    via?: "plataforma" | "fora";
 }
 
 /**
@@ -346,13 +359,15 @@ const DIA = 24 * 60 * 60 * 1000;
 /** Teto de vendas de exemplo por grupo-comissário e de pedidos de exemplo por canal. */
 export const MAX_VENDAS_DE_EXEMPLO = 40;
 export const MAX_PEDIDOS_DE_EXEMPLO_POR_CANAL = 40;
-/** Referência dos pedidos de exemplo dos grupos novos (fixa na sessão). */
+/** Os exemplos cobrem sempre os últimos dias até agora, para o relatório nunca ficar vazio (ECO-86). */
+const JANELA_DOS_EXEMPLOS = 45;
 const AGORA = Date.now();
 
-const dataAntes = (base: number, r: () => number) => {
-    const d = new Date(base - Math.floor(r() * 30) * DIA);
+/** Data do exemplo `n` de `total`: repartidas por igual na janela, em horário de venda e nunca no futuro. */
+const dataDoExemplo = (n: number, total: number, r: () => number) => {
+    const d = new Date(AGORA - Math.floor(((n + r()) / total) * JANELA_DOS_EXEMPLOS) * DIA);
     d.setHours(9 + Math.floor(r() * 14), Math.floor(r() * 60), 0, 0);
-    return d.toISOString();
+    return new Date(Math.min(d.getTime(), AGORA)).toISOString();
 };
 
 const canalDaVenda = (c: CanalGrupo): CanalComissario => (c === "link" ? "online" : c === "cortesia" ? "cortesia" : "bilheteria");
@@ -367,16 +382,16 @@ function vendasDeExemplo(ev: Evento, g: GrupoEquipe, ex: VendasDeExemplo, itens:
     const canais = ex.canais.filter((c) => opcoes(c).length > 0);
     if (canais.length === 0 || ex.vendedores.length === 0) return [];
     const r = sorteador(`${ev.id}:${g.id}`);
-    const base = Date.parse(ex.desde) || AGORA;
     const cond = ex.condicoes;
     const linhas: PedidoDoGrupo[] = [];
-    for (let n = 0; n < Math.min(MAX_VENDAS_DE_EXEMPLO, ex.quantidade); n++) {
+    const total = Math.min(MAX_VENDAS_DE_EXEMPLO, ex.quantidade);
+    for (let n = 0; n < total; n++) {
         const canal = canais[Math.floor(r() * canais.length)];
         const lista = opcoes(canal);
         const ing = lista[Math.floor(r() * lista.length)];
         const cortesia = canal === "cortesia";
         // O valor a mais vale onde ele vende (link, cupom e bilheteria); o desconto, só no link e no cupom.
-        const acrescimo = cond.tipo === "acrescimo" && !cortesia ? cond.comissao : 0;
+        const acrescimo = cond.tipo === "acrescimo" && !cortesia ? comissaoNoSetor(cond, ing.setor) : 0;
         const desconto = canal === "link" && cond.tipo !== "acrescimo" && cond.desconto ? Math.round(ing.preco * cond.desconto) / 100 : 0;
         const pedido = uuidDe(r);
         const comprador = COMPRADORES[Math.floor(r() * COMPRADORES.length)];
@@ -385,7 +400,7 @@ function vendasDeExemplo(ev: Evento, g: GrupoEquipe, ex: VendasDeExemplo, itens:
         const quantidade = cortesia ? 1 : 1 + Math.floor(r() * 3);
         const face = cortesia ? 0 : ing.preco - desconto + acrescimo;
         const cancelada = !cortesia && r() < 0.06;
-        const data = dataAntes(base, r);
+        const data = dataDoExemplo(n, total, r);
         const id = `${g.id}-ex-${n}`;
         const venda: VendaAtribuida = {
             id,
@@ -405,7 +420,7 @@ function vendasDeExemplo(ev: Evento, g: GrupoEquipe, ex: VendasDeExemplo, itens:
             desconto: cortesia ? 0 : desconto,
             acrescimo: cortesia ? 0 : acrescimo,
             tipoAplicado: cortesia ? "fixo" : cond.tipo,
-            comissaoAplicada: cortesia ? 0 : cond.comissao,
+            comissaoAplicada: cortesia ? 0 : comissaoNoSetor(cond, ing.setor),
             status: cancelada ? "cancelada" : "confirmada",
             data,
             origem: "exemplo",
@@ -424,8 +439,6 @@ function pedidosDoUsoDeBase(ev: Evento, g: GrupoEquipe, itens: Map<string, ItemD
     const linhas: PedidoDoGrupo[] = [];
     const pessoas = g.operadores.length > 0 ? g.operadores : g.responsavel ? [g.responsavel] : [];
     if (pessoas.length === 0) return linhas;
-    const criado = Date.parse(g.criadoEm) || AGORA;
-    const janela = Math.min(30 * DIA, Math.max(DIA, AGORA - criado));
     for (const canal of CANAIS_GRUPO) {
         const cfg = g.canais[canal];
         if (!cfg) continue;
@@ -447,13 +460,13 @@ function pedidosDoUsoDeBase(ev: Evento, g: GrupoEquipe, itens: Map<string, ItemD
             for (let j = 0; j < k; j++) {
                 const quantidade = qtds[j];
                 const email = pessoas[Math.floor(r() * pessoas.length)];
-                const d = new Date(criado + Math.floor(r() * janela));
+                const data = dataDoExemplo(j, k, r);
                 linhas.push({
                     id: `${g.id}-${canal}-${id}-${j}`,
                     grupoId: g.id,
                     eventoId: ev.id,
                     pedido: uuidDe(r),
-                    data: d.toISOString(),
+                    data,
                     comprador: COMPRADORES[Math.floor(r() * COMPRADORES.length)],
                     item: item.nome,
                     detalhe: item.detalhe,
@@ -605,7 +618,7 @@ function linhasDoPedido(ev: Evento, p: Pedido, d: Destino, cond: Condicoes, cat:
                 desconto: !cortesia && cond.tipo !== "acrescimo" ? Math.max(0, centavos(tabela - pago)) : 0,
                 acrescimo: !cortesia && cond.tipo === "acrescimo" ? Math.max(0, centavos(pago - tabela)) : 0,
                 tipoAplicado: cortesia ? "fixo" : cond.tipo,
-                comissaoAplicada: cortesia ? 0 : cond.comissao,
+                comissaoAplicada: cortesia ? 0 : comissaoNoSetor(cond, item?.setor ?? it.detalhe),
                 status: cancelado ? "cancelada" : "confirmada",
                 data,
                 origem: "banco",
@@ -649,6 +662,25 @@ interface Cache {
     faltaCongelar: Record<string, Record<string, Condicoes>>;
 }
 let cache: Cache | null = null;
+
+/** Dia da sessão de cada ingresso (a primeira em que ele aparece), para as metas por dia. */
+export function diasDosIngressos(ev: Evento) {
+    const dias = new Map<string, string>();
+    for (const s of ev.sessoes ?? []) for (const g of s.grupos ?? []) for (const i of g.ingressos ?? []) if (!dias.has(i.id)) dias.set(i.id, s.inicio);
+    return dias;
+}
+
+/** Marca as vendas de um recorte que não chegou ao mínimo do grupo: a comissão delas não conta. */
+function marcarAbaixoDoMinimo(ev: Evento, grupos: GrupoEquipe[], linhas: PedidoDoGrupo[]) {
+    const dias = diasDosIngressos(ev);
+    for (const g of grupos) {
+        const m = g.metas;
+        if (!m || m.minimo === null) continue;
+        const doGrupo = linhas.filter((l) => l.grupoId === g.id && l.venda);
+        const soma = somaPorRecorte(doGrupo.map((l) => l.venda!), m.contagem, dias);
+        for (const l of doGrupo) if (l.venda!.canal !== "cortesia" && (soma.get(recorteDaVenda(l.venda!, m.contagem, dias)) ?? 0) < m.minimo) l.venda = { ...l.venda!, abaixoDoMinimo: true };
+    }
+}
 
 function derivar(): Cache {
     const { modo, tabelas } = lerBanco();
@@ -695,6 +727,7 @@ function derivar(): Cache {
             if (g.vendasDeExemplo) linhas.push(...vendasDeExemplo(ev, g, g.vendasDeExemplo, cat.itens));
             linhas.push(...pedidosDoUsoDeBase(ev, g, cat.itens));
         }
+        marcarAbaixoDoMinimo(ev, eq.grupos, linhas);
         pedidos.push(...linhas);
         for (const g of eq.grupos) grupos.push(comUsoDosPedidos(g, linhas.filter((l) => l.grupoId === g.id)));
     }
@@ -897,7 +930,7 @@ export function reiniciarComissarios() {
 /* ------------------------------------------------------------------ */
 
 const EXEMPLOS: Array<Pick<Comissario, "nome" | "email" | "codigo" | "telefone"> & { padrao: Condicoes; ativo?: boolean; vendedores?: string[] }> = [
-    { nome: "Vitor Almeida", email: "vitor.almeida@email.com", codigo: "VITOR", telefone: "(11) 98765-4321", padrao: { tipo: "percentual", comissao: 3, desconto: 10 } },
+    { nome: "Vitor Almeida", email: "vitor.almeida@email.com", codigo: "VITOR", telefone: "(11) 98765-4321", padrao: { tipo: "percentual", comissao: 3, desconto: 10 }, vendedores: ["Marina Alves", "Pedro Lima"] },
     { nome: "Atlética de Engenharia", email: "contato@atleticaeng.com.br", codigo: "ENGENHARIA", padrao: { tipo: "fixo", comissao: 5, desconto: null }, vendedores: ["Caio Prado", "Letícia Ramos", "João Vitor Sá"] },
     { nome: "Bruna Costa", email: "bruna.costa@email.com", codigo: "BRUNA", telefone: "(21) 99876-1234", padrao: { tipo: "percentual", comissao: 4, desconto: 5 } },
     { nome: "Coletivo Noite Sul", email: "producao@noitesul.com", codigo: "NOITESUL", padrao: { tipo: "percentual", comissao: 6, desconto: 10 }, vendedores: ["Duda Freitas"] },
@@ -935,7 +968,7 @@ export function semear(organizacaoId: string, eventos: Evento[]) {
         codigo: e.codigo,
         padrao: e.padrao,
         pessoas: [
-            { nome: e.vendedores ? `Presidência ${e.nome.replace(/^Atlética de /, "")}` : e.nome, email: e.email, papel: "responsavel" },
+            { nome: e.nome.startsWith("Atlética") ? `Presidência ${e.nome.replace(/^Atlética de /, "")}` : e.nome, email: e.email, papel: "responsavel" },
             ...(e.vendedores ?? []).map((n) => ({ nome: n, email: `${normalizarCodigo(n.split(" ")[0]).toLowerCase()}@${e.email.split("@")[1]}`, papel: "vendedor" as const })),
         ],
         ativo: e.ativo ?? true,
@@ -946,7 +979,9 @@ export function semear(organizacaoId: string, eventos: Evento[]) {
     // Até 3 eventos recebem comissários, primeiro os que estão vendendo; o resto fica sem, para mostrar o vazio.
     const vendendo = doBanco.filter((e) => e.status !== "encerrado" && e.status !== "rascunho").sort((a, b) => b.data.localeCompare(a.data));
     const outros = doBanco.filter((e) => !vendendo.includes(e)).sort((a, b) => b.data.localeCompare(a.data));
-    [...vendendo, ...outros].slice(0, 3).forEach((evento, ei) => {
+    const ordem = [...vendendo, ...outros];
+    const principal = doBanco.find((e) => e.id === "ig-110128");
+    (principal ? [principal, ...ordem.filter((e) => e !== principal)] : ordem).slice(0, 3).forEach((evento, ei) => {
         const quantos = ei === 0 ? 6 : 3;
         // Códigos em uso neste evento: os dos grupos primeiro; os dos vendedores entram ao atribuir.
         const usados = new Set(comissarios.slice(0, quantos).map((c) => c.codigo));
@@ -958,8 +993,12 @@ export function semear(organizacaoId: string, eventos: Evento[]) {
             const personalizado = ci === 0 && ei === 0;
             // No Freepass há quem só emite: nos outros eventos, o primeiro exemplo (o Vitor) só tem
             // bilheteria e cortesia, ou só cortesia, sem link de venda e sem comissão.
-            const soEmite = ci === 0 && ei > 0;
-            const antigos: CanalComissario[] = soEmite
+            // No terceiro evento, o Vitor tem um convite à espera de resposta, para a lista de convites não nascer vazia.
+            const convidado = comVitor && ci === 0 && ei === 2;
+            const soEmite = ci === 0 && ei > 0 && !convidado;
+            const antigos: CanalComissario[] = convidado
+                ? ["online"]
+                : soEmite
                 ? ei === 1
                     ? ["bilheteria", "cortesia"]
                     : ["cortesia"]
@@ -989,15 +1028,18 @@ export function semear(organizacaoId: string, eventos: Evento[]) {
                 gruposInativos: [],
                 emitidosPorOperador: {},
                 comissarioId: id,
+                ...(convidado ? { comissarioBaseId: `base-${organizacaoId}-${c.email.toLowerCase()}` } : {}),
                 // O Vitor tem outra comissão no evento principal.
                 condicoes: personalizado ? { tipo: "percentual", comissao: 5, desconto: c.padrao.desconto } : c.padrao,
                 codigo: c.codigo,
                 responsavel: c.email,
                 nomes: Object.fromEntries(c.pessoas.map((p) => [p.email, p.nome])),
                 canais,
+                // Meta de cortesia no evento principal: não mexe na comissão e dá o que mostrar em "metas batidas".
+                ...(ei === 0 ? { metas: { minimo: null, cortesia: { aCada: 10, limite: 5 }, contagem: "evento" as const } } : {}),
             };
             Object.assign(grupo, atribuirCodigos(grupo, usados));
-            if (c.ativo && !soEmite) grupo.vendasDeExemplo = exemploDoGrupo(grupo, 6 + Math.floor(r() * 28), agora);
+            if (c.ativo && !soEmite && !convidado) grupo.vendasDeExemplo = exemploDoGrupo(grupo, 6 + Math.floor(r() * 28), agora);
             grupos.push(grupo);
             const comissao = grupo.vendasDeExemplo ? vendasDeExemplo(evento, grupo, grupo.vendasDeExemplo, cat.itens).reduce((s, l) => s + (l.venda ? comissaoDaVenda(l.venda) : 0), 0) : 0;
             if (comissao > 0 && ci % 2 === 0) repasses.push({ id: `${id}-rep`, comissarioId: id, eventoId: evento.id, valor: Math.round(comissao * 0.5 * 100) / 100, data: agora, observacao: "Pix" });
@@ -1021,7 +1063,7 @@ export const comissaoBruta = (v: VendaAtribuida) => {
 };
 
 /** Comissão que conta: só pedido confirmado. Cancelado estorna (MKT-262). */
-export const comissaoDaVenda = (v: VendaAtribuida) => (v.status === "cancelada" ? 0 : comissaoBruta(v));
+export const comissaoDaVenda = (v: VendaAtribuida) => (v.status === "cancelada" || v.abaixoDoMinimo ? 0 : comissaoBruta(v));
 
 export interface Totais {
     vendidos: number;
@@ -1221,4 +1263,66 @@ export function tornarComissario(id: string, dados: { codigo: string; responsave
 /** Troca o código de um vendedor do grupo-comissário (quem chama valida: 3 a 20, único no evento). */
 export function definirCodigoVendedor(grupoId: string, email: string, codigo: string) {
     alterarGrupo(grupoId, (g) => ({ ...g, codigosVendedores: { ...(g.codigosVendedores ?? {}), [email]: codigo } }));
+}
+
+/** Um comissário da base escolhido para o evento: vira um grupo com o canal Comissário já ligado. */
+export interface ComissarioNovoNoEvento {
+    comissarioBaseId: string;
+    nome: string;
+    responsavel: string;
+    pessoas: Array<{ email: string; nome: string }>;
+    condicoes: Condicoes;
+    metas: RegrasDeMeta;
+    proposta?: PropostaNoGrupo;
+    pagamento?: FormaDePagamento[];
+    contrato?: string;
+    taxas?: string;
+    aceiteObrigatorio?: boolean;
+}
+
+/** Cria os grupos da seleção numa gravação só. O código vem do nome, sem repetir no evento. */
+export function adicionarComissariosNoEvento(eventoId: string, organizacaoId: string, lista: ComissarioNovoNoEvento[]) {
+    gravarEquipe(eventoId, (eq) => {
+        const codigos = codigosEmUso(eq.grupos, eventoId);
+        const nomes = new Set(eq.grupos.map((g) => g.nome.toLowerCase()));
+        const novos = lista.map((x, i): GrupoEquipe => {
+            const raiz = codigoSugerido(x.nome).padEnd(3, "X");
+            let codigo = raiz;
+            for (let n = 2; codigos.has(codigo); n++) codigo = `${raiz.slice(0, 20 - String(n).length)}${n}`;
+            codigos.add(codigo);
+            let nome = x.nome;
+            for (let n = 2; nomes.has(nome.toLowerCase()); n++) nome = `${x.nome} ${n}`;
+            nomes.add(nome.toLowerCase());
+            const id = `grp-${Date.now().toString(36)}-${i}`;
+            const emails = x.pessoas.map((p) => p.email);
+            return {
+                id,
+                eventoId,
+                organizacaoId,
+                nome,
+                ativo: true,
+                criadoEm: new Date().toISOString(),
+                gruposMembrosIds: [],
+                emailsAvulsos: emails,
+                operadores: emails,
+                operadoresInativos: [],
+                gruposInativos: [],
+                emitidosPorOperador: {},
+                comissarioId: id,
+                comissarioBaseId: x.comissarioBaseId,
+                condicoes: x.condicoes,
+                metas: x.metas,
+                proposta: x.proposta,
+                pagamento: x.pagamento,
+                contrato: x.contrato,
+                taxas: x.taxas,
+                aceiteObrigatorio: x.aceiteObrigatorio,
+                codigo,
+                responsavel: x.responsavel,
+                nomes: Object.fromEntries(x.pessoas.map((p) => [p.email, p.nome])),
+                canais: { link: canalNovo("link") },
+            };
+        });
+        return { ...eq, grupos: [...novos, ...eq.grupos] };
+    });
 }
