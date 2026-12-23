@@ -273,7 +273,7 @@ const UBER: Servico = {
         link: "https://m.uber.com/ul/?action=applyPromo",
         passosTitulo: "Resgate direto no app da Uber",
         passosTituloDesktop: "Como resgatar no app da Uber",
-        passos: ["Copie o código acima", "No app da Uber, abra Conta e toque em Carteira", "Toque em Adicionar saldo e depois em Gift Card", "Cole o código e toque em Adicionar"],
+        passos: ["Copie o código acima", "No app da Uber, abra Conta e toque em Carteira", "Toque em Adicionar saldo e depois em Voucher", "Cole o código e toque em Adicionar"],
     },
 };
 
