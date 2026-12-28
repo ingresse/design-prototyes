@@ -44,7 +44,8 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       do Início abre numa linha só, com os sete dias. Marcar um dia num horário tira o dia de onde ele estava; desmarcar
       fecha o dia, e embaixo aparece "Fechado no sábado." "+ Outro horário para alguns dias" abre uma linha sem dias e
       com o horário da última. A lixeira (com mais de um horário) devolve os dias à primeira linha que sobra, em vez de
-      fechá-los. A contagem de sessões ("16 sessões, a última às 17:30.") aparece uma vez por horário, não sete.
+      fechá-los. Sem a contagem de sessões embaixo dos horários ("16 sessões, a última às 17:30.", pedido do Victor: "Essa mensagem
+      [...] pode tirar"); fica só o "Termina no dia seguinte." quando o horário passa da meia-noite.
       Antes era uma linha por dia da semana, com fechar, adicionar e copiar com borda em cada uma (o `CampoRecorrencia`,
       comentado no Criar evento). _(components/semana-agrupada.tsx `SemanaAgrupada`)_
     - **Os grupos não se juntam no meio da digitação.** Ficam guardados no componente; só se refazem pela semana quando

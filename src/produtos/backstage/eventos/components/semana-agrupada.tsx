@@ -16,7 +16,6 @@ import {
     HORARIO_PADRAO,
     HorariosDoDia,
     Secao,
-    sessoesNoDia,
     somarHoras,
     type DataEspecial,
     type RegraNoFormulario,
@@ -212,9 +211,9 @@ export function SemanaAgrupada({
                             const nome = g.dias.length ? emLista(g.dias.map(nomeDoDia)) : "horário novo";
                             const linhaComErro = g.dias.find((d) => marcarLinha("semana", String(d)));
                             const comBloqueio = g.dias.some((d) => (bloqueiosDoDia?.[d] ?? 0) > 0);
-                            const texto = g.dias.length
-                                ? [sessoesNoDia(g.horarios, valor.duracao, valor.intervalo ?? 0), apoioDoDia(g.horarios)].filter(Boolean).join(" ")
-                                : "Escolha os dias deste horário.";
+                            // Sem "16 sessões, a última às 17:30." (28/12/2026, pedido do Victor: "Essa mensagem [...] pode tirar").
+                            // Era `[sessoesNoDia(g.horarios, valor.duracao, valor.intervalo ?? 0), apoioDoDia(g.horarios)]`.
+                            const texto = g.dias.length ? apoioDoDia(g.horarios) : "Escolha os dias deste horário.";
                             return (
                                 <motion.li key={g.id} data-grupo-id={g.id} {...entrada} className="overflow-hidden">
                                     {/* O vão entre os grupos fica dentro do item, para a altura animar sem pulo. */}
@@ -311,7 +310,7 @@ export function SemanaAgrupada({
                                                 apoio={
                                                     <Apoio
                                                         erro={comErro ? erro?.texto : undefined}
-                                                        texto={aberta ? [sessoesNoDia(x.horarios, x.duracao ?? valor.duracao, valor.intervalo ?? 0), apoioDoDia(x.horarios)].filter(Boolean).join(" ") : ""}
+                                                        texto={aberta ? apoioDoDia(x.horarios) : ""}
                                                     />
                                                 }
                                                 adicionar={
