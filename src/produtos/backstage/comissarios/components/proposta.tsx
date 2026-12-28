@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { UploadCloud02 } from "@untitledui/icons";
+import { ArrowRight, UploadCloud02 } from "@untitledui/icons";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
@@ -236,7 +236,20 @@ function Casca({ titulo, alterado, onFechar, onSalvar, extra, children }: { titu
 }
 
 /** Criar ou editar um modelo da organização. */
-export function ModalDeModelo({ organizacaoId, modelo, travado, onFechar }: { organizacaoId: string; modelo: ModeloDeProposta | null; travado?: boolean; onFechar: () => void }) {
+export function ModalDeModelo({
+    organizacaoId,
+    modelo,
+    travado,
+    onFechar,
+    onCriado,
+}: {
+    organizacaoId: string;
+    modelo: ModeloDeProposta | null;
+    travado?: boolean;
+    onFechar: () => void;
+    /** Modelo novo (ou duplicado) salvo: quem chama pode oferecer a troca (BAS-81). Sem ele, o modal só fecha. */
+    onCriado?: (m: ModeloDeProposta) => void;
+}) {
     // Depois de duplicar, o mesmo modal passa a editar a cópia.
     const [copia, setCopia] = useState<ModeloDeProposta | null>(null);
     if (travado && modelo && !copia)
@@ -270,10 +283,10 @@ export function ModalDeModelo({ organizacaoId, modelo, travado, onFechar }: { or
                 <ResumoDaProposta termos={modelo} />
             </CascaDoModalDeMembros>
         );
-    return <FormularioDoModelo key={copia?.id} organizacaoId={organizacaoId} modelo={copia ?? modelo} onFechar={onFechar} />;
+    return <FormularioDoModelo key={copia?.id} organizacaoId={organizacaoId} modelo={copia ?? modelo} onFechar={onFechar} onCriado={!modelo || copia ? onCriado : undefined} />;
 }
 
-function FormularioDoModelo({ organizacaoId, modelo, onFechar }: { organizacaoId: string; modelo: ModeloDeProposta | null; onFechar: () => void }) {
+function FormularioDoModelo({ organizacaoId, modelo, onFechar, onCriado }: { organizacaoId: string; modelo: ModeloDeProposta | null; onFechar: () => void; onCriado?: (m: ModeloDeProposta) => void }) {
     const inicial: ModeloDeProposta = modelo ?? { id: "", nome: "", condicoes: { tipo: "percentual", comissao: 10, desconto: null }, pagamento: ["plataforma"], metas: SEM_META };
     const [d, setD] = useState(inicial);
     const [tentou, setTentou] = useState(false);
@@ -283,7 +296,8 @@ function FormularioDoModelo({ organizacaoId, modelo, onFechar }: { organizacaoId
         // Só um modelo é o padrão (BAS-80).
         gravarModelos(organizacaoId, (ms) => (modelo ? ms.map((m) => (m.id === pronto.id ? pronto : m)) : [...ms, pronto]).map((m) => (pronto.padrao && m.id !== pronto.id ? { ...m, padrao: undefined } : m)));
         toast.success(modelo ? "Modelo salvo. Os eventos em que ele já foi aplicado não mudam." : "Modelo criado.");
-        onFechar();
+        if (onCriado) onCriado(pronto);
+        else onFechar();
     };
     const excluir = () => {
         gravarModelos(organizacaoId, (ms) => ms.filter((m) => m.id !== d.id));
@@ -388,18 +402,38 @@ export function mudancasDaProposta(antes: TermosDaProposta, depois: TermosDaProp
     return [...new Set([...de.keys(), ...para.keys()])].filter((r) => de.get(r) !== para.get(r)).map((r) => [r, de.get(r) ?? "Não há", para.get(r) ?? "Não há"]);
 }
 
-export function ListaDeMudancas({ mudancas }: { mudancas: [string, string, string][] }) {
+/** Duas colunas, "De" e "Para", com o que muda. Os nomes das propostas entram no cabeçalho quando existem. */
+export function ListaDeMudancas({ mudancas, de: nomeDe, para: nomePara }: { mudancas: [string, string, string][]; de?: string; para?: string }) {
+    const colunas = "grid grid-cols-[minmax(0,1fr)_1rem_minmax(0,1fr)] gap-x-3";
     return (
-        <dl className="flex flex-col gap-2">
-            {mudancas.map(([rotulo, de, para]) => (
-                <div key={rotulo} className="text-sm">
-                    <dt className="text-tertiary">{rotulo}</dt>
-                    <dd className="font-medium break-words text-primary">
-                        <span className="text-tertiary line-through">{de}</span> <span aria-label="passa a ser">→</span> {para}
-                    </dd>
-                </div>
-            ))}
-        </dl>
+        <div className="flex flex-col gap-3">
+            <p className={`${colunas} text-xs font-semibold text-secondary`} aria-hidden="true">
+                <span className="break-words">{nomeDe ? `De: ${nomeDe}` : "De"}</span>
+                <span />
+                <span className="break-words">{nomePara ? `Para: ${nomePara}` : "Para"}</span>
+            </p>
+            <dl className="flex flex-col gap-3">
+                {mudancas.map(([rotulo, de, para]) => (
+                    <div key={rotulo} className="flex flex-col gap-1 text-sm">
+                        <dt className="text-xs text-tertiary">{rotulo}</dt>
+                        <dd className={colunas}>
+                            <span className="break-words text-tertiary">{de}</span>
+                            <ArrowRight className="mt-0.5 size-4 text-fg-quaternary" aria-label="passa a ser" />
+                            <span className="font-semibold break-words text-primary">{para}</span>
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        </div>
+    );
+}
+
+/** Grupos que vendem em evento não encerrado, da organização toda ou de um evento. */
+export function useGruposQueVendem(organizacaoId: string | undefined, eventoId?: string) {
+    const { grupos } = useEstadoComissarios();
+    const eventos = useColecao("eventos");
+    return grupos.filter(
+        (g) => !!g.comissarioId && g.ativo && g.organizacaoId === organizacaoId && (!eventoId || g.eventoId === eventoId) && eventos.some((e) => e.id === g.eventoId && e.status !== "encerrado"),
     );
 }
 
@@ -446,7 +480,7 @@ export function ModalDeConfirmarTroca({ alvos, onFechar, onFeito }: { alvos: Alv
                 {alvos.map((a) => (
                     <li key={a.grupo.id} className="flex flex-col gap-2 py-3">
                         <p className="text-sm font-semibold text-primary">{a.grupo.nome}</p>
-                        <ListaDeMudancas mudancas={mudancasDaProposta(termosDoGrupo(a.grupo), a.termos)} />
+                        <ListaDeMudancas de={nomeDaPropostaAtual(a.grupo)} para={a.proposta.modeloNome} mudancas={mudancasDaProposta(termosDoGrupo(a.grupo), a.termos)} />
                     </li>
                 ))}
             </ul>
@@ -471,54 +505,97 @@ export function ModalDeConfirmarTroca({ alvos, onFechar, onFeito }: { alvos: Alv
     );
 }
 
-/** Trocar o modelo de vários comissários do evento de uma vez (BAS-74). */
-export function ModalTrocarEmVarios({ grupos, modelos, onFechar }: { grupos: GrupoEquipe[]; modelos: ModeloDeProposta[]; onFechar: () => void }) {
-    const disponiveis = grupos.filter((g) => !g.trocaDeProposta || g.trocaDeProposta.recusadaEm);
-    const [modeloId, setModeloId] = useState(modelos[0]?.id ?? "");
+/** O modelo que o grupo usa hoje; com mudança só dele, "com exceção". */
+function nomeDaPropostaAtual(g: GrupoEquipe) {
+    if (!g.proposta) return "Condições próprias";
+    return diferencasDoModelo(g.proposta.original, termosDoGrupo(g)).length ? `${g.proposta.modeloNome} com exceção` : g.proposta.modeloNome;
+}
+
+/**
+ * Trocar a proposta de um, alguns ou todos (BAS-74): cada linha mostra a proposta atual ao lado da nova
+ * antes de marcar. `recemCriado` é a troca oferecida logo depois de criar um modelo (BAS-81).
+ */
+export function ModalTrocarProposta({
+    grupos,
+    modelos,
+    modeloInicial,
+    recemCriado,
+    onFechar,
+}: {
+    grupos: GrupoEquipe[];
+    modelos: ModeloDeProposta[];
+    modeloInicial?: string;
+    recemCriado?: boolean;
+    onFechar: () => void;
+}) {
+    const eventos = useColecao("eventos");
+    const [modeloId, setModeloId] = useState(modeloInicial ?? modelos[0]?.id ?? "");
     const [marcados, setMarcados] = useState<string[]>([]);
     const [confirmando, setConfirmando] = useState<AlvoDaTroca[] | null>(null);
     const modelo = modelos.find((m) => m.id === modeloId);
+    const termos = modelo && termosDoModelo(modelo);
+    const aguardando = grupos.filter((g) => g.trocaDeProposta && !g.trocaDeProposta.recusadaEm);
+    const linhas = grupos
+        .filter((g) => !aguardando.includes(g))
+        .map((grupo) => ({ grupo, mudancas: termos ? mudancasDaProposta(termosDoGrupo(grupo), termos) : [] }))
+        // Quem já está com a proposta escolhida vai para o fim.
+        .sort((a, b) => Number(a.mudancas.length === 0) - Number(b.mudancas.length === 0));
+    const trocaveis = linhas.filter((l) => l.mudancas.length > 0).map((l) => l.grupo.id);
+    const escolhidos = marcados.filter((id) => trocaveis.includes(id));
+    const variosEventos = new Set(grupos.map((g) => g.eventoId)).size > 1;
+
     if (confirmando) return <ModalDeConfirmarTroca alvos={confirmando} onFechar={() => setConfirmando(null)} onFeito={onFechar} />;
+
     const continuar = () => {
-        if (!modelo) return;
-        const termos = termosDoModelo(modelo);
-        setConfirmando(disponiveis.filter((g) => marcados.includes(g.id)).map((grupo) => ({ grupo, termos, proposta: { modeloId: modelo.id, modeloNome: modelo.nome, original: termos } })));
+        if (!modelo || !termos) return;
+        setConfirmando(grupos.filter((g) => escolhidos.includes(g.id)).map((grupo) => ({ grupo, termos, proposta: { modeloId: modelo.id, modeloNome: modelo.nome, original: termos } })));
     };
+
     return (
         <CascaDoModalDeMembros
             isOpen
-            titulo="Trocar proposta de vários"
-            alterado={marcados.length > 0}
+            titulo="Trocar proposta"
+            alterado={escolhidos.length > 0}
             onFechar={onFechar}
-            largura="sm:max-w-[640px]"
+            largura="sm:max-w-[720px]"
             rodape={(pedirParaFechar) => (
                 <>
                     <Button size="lg" color="secondary" onClick={pedirParaFechar}>
-                        Cancelar
+                        {recemCriado ? "Agora não" : "Cancelar"}
                     </Button>
-                    <Button size="lg" onClick={continuar} isDisabled={!modelo || marcados.length === 0}>
-                        Continuar
+                    <Button size="lg" onClick={continuar} isDisabled={escolhidos.length === 0}>
+                        {escolhidos.length ? `Revisar troca (${escolhidos.length})` : "Revisar troca"}
                     </Button>
                 </>
             )}
         >
-            <Select label="Modelo" selectedKey={modeloId} onSelectionChange={(k) => k && setModeloId(String(k))} items={modelos.map((m) => ({ id: m.id, label: m.nome }))}>
+            {recemCriado && modelo && <p className="rounded-xl bg-secondary px-4 py-3 text-sm text-secondary">Quem já vende continua com a proposta atual. Se quiser, troque agora para o modelo novo.</p>}
+            <Select label="Nova proposta" selectedKey={modeloId} onSelectionChange={(k) => k && setModeloId(String(k))} items={modelos.map((m) => ({ id: m.id, label: m.nome }))}>
                 {(item) => <Select.Item id={item.id}>{item.label}</Select.Item>}
             </Select>
             <div className="flex flex-col gap-3">
                 <Checkbox
-                    label={`Selecionar os ${disponiveis.length} comissários`}
-                    isSelected={disponiveis.length > 0 && marcados.length === disponiveis.length}
-                    isIndeterminate={marcados.length > 0 && marcados.length < disponiveis.length}
-                    onChange={(v) => setMarcados(v ? disponiveis.map((g) => g.id) : [])}
+                    label={`Aplicar a todos (${trocaveis.length})`}
+                    isDisabled={trocaveis.length === 0}
+                    isSelected={trocaveis.length > 0 && escolhidos.length === trocaveis.length}
+                    isIndeterminate={escolhidos.length > 0 && escolhidos.length < trocaveis.length}
+                    onChange={(v) => setMarcados(v ? trocaveis : [])}
                 />
-                <ul className="flex flex-col gap-3 border-t border-secondary pt-3">
-                    {disponiveis.map((g) => (
-                        <li key={g.id}>
-                            <Checkbox label={g.nome} hint={g.condicoes ? textoComissao(g.condicoes) : undefined} isSelected={marcados.includes(g.id)} onChange={(v) => setMarcados((m) => (v ? [...m, g.id] : m.filter((x) => x !== g.id)))} />
+                <ul className="flex flex-col gap-3">
+                    {linhas.map(({ grupo: g, mudancas }) => (
+                        <li key={g.id} className={`flex flex-col gap-3 rounded-xl p-4 ring-1 ring-inset ${escolhidos.includes(g.id) ? "ring-2 ring-brand" : "ring-secondary"}`}>
+                            <Checkbox
+                                label={g.nome}
+                                hint={[variosEventos ? eventos.find((e) => e.id === g.eventoId)?.nome : null, mudancas.length === 0 ? "Já está com esta proposta" : null].filter(Boolean).join(". ") || undefined}
+                                isDisabled={mudancas.length === 0}
+                                isSelected={escolhidos.includes(g.id)}
+                                onChange={(v) => setMarcados((m) => (v ? [...m, g.id] : m.filter((x) => x !== g.id)))}
+                            />
+                            {mudancas.length > 0 && <ListaDeMudancas de={nomeDaPropostaAtual(g)} para={modelo?.nome} mudancas={mudancas} />}
                         </li>
                     ))}
                 </ul>
+                {aguardando.length > 0 && <p className="text-sm text-tertiary">Fora da lista, com troca aguardando aceite: {aguardando.map((g) => g.nome).join(", ")}.</p>}
             </div>
         </CascaDoModalDeMembros>
     );

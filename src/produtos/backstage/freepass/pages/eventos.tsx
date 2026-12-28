@@ -126,7 +126,7 @@ function NovasPropostas({ lista }: { lista: Participacao[] }) {
     return (
         <section className="flex flex-col gap-3" aria-label="Novas propostas">
             <h2 className="text-lg font-semibold text-primary">Novas propostas ({lista.length})</h2>
-            <ul className="grid gap-3 lg:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {lista.map((p) => (
                     <li key={p.grupo.id} className="flex flex-col gap-2 rounded-2xl bg-primary p-4 ring-1 ring-secondary">
                         <p className="truncate text-md font-semibold text-primary">{p.evento.nome}</p>
@@ -148,7 +148,7 @@ function Convites({ lista }: { lista: Participacao[] }) {
     return (
         <section className="flex flex-col gap-3" aria-label="Convites">
             <h2 className="text-lg font-semibold text-primary">Convites ({lista.length})</h2>
-            <ul className="grid gap-3 lg:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {lista.map((p) => {
                     const lote = loteAberto(p.evento);
                     return (

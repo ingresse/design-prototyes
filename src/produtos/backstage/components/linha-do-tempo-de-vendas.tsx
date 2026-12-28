@@ -86,7 +86,7 @@ export function LinhaDoTempoDeVendas({
     series,
     escopo,
     eventoId,
-    rotuloDaSerie, publicacoes = [] }: {
+    rotuloDaSerie, publicacoes = [], periodoDaPagina }: {
     movimentos: Movimento[];
     series: { id: string; nome: string }[];
     escopo: string;
@@ -94,6 +94,8 @@ export function LinhaDoTempoDeVendas({
     eventoId?: string;
     rotuloDaSerie: string;
     publicacoes?: Publicacao[];
+    /** Período escolhido no topo do relatório (AAAA-MM-DD): o gráfico segue e não mostra o seletor próprio. */
+    periodoDaPagina?: { inicio: string; fim: string } | null;
 }) {
     const [criterio, setCriterio] = useState<Criterio>("receita");
     // No celular, menos dias por padrão: 30 barras ou linhas não se leem em tela estreita (BAS-50).
@@ -109,8 +111,8 @@ export function LinhaDoTempoDeVendas({
 
     const hoje = diaDe(new Date());
     const primeiro = movimentos.reduce((m, x) => (diaDe(new Date(x.data)) < m ? diaDe(new Date(x.data)) : m), hoje);
-    const fim = periodo === "datas" ? ate : hoje;
-    const inicio = periodo === "datas" ? de : periodo === "tudo" ? primeiro : somarDias(hoje, -(Number(periodo) - 1));
+    const fim = periodoDaPagina?.fim ?? (periodo === "datas" ? ate : hoje);
+    const inicio = periodoDaPagina?.inicio ?? (periodo === "datas" ? de : periodo === "tudo" ? primeiro : somarDias(hoje, -(Number(periodo) - 1)));
     const noPeriodo = movimentos.filter((m) => {
         const d = diaDe(new Date(m.data));
         return d >= inicio && d <= fim;
@@ -186,12 +188,12 @@ export function LinhaDoTempoDeVendas({
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <div className="sm:w-44">
+                {!periodoDaPagina && <div className="sm:w-44">
                     <Select size="sm" aria-label="Período" selectedKey={periodo} onSelectionChange={(k) => k && setPeriodo(String(k))} items={PERIODOS}>
                         {(i) => <Select.Item id={i.id}>{i.label}</Select.Item>}
                     </Select>
-                </div>
-                {periodo === "datas" && (
+                </div>}
+                {!periodoDaPagina && periodo === "datas" && (
                     <div className="flex items-center gap-2">
                         <Input size="sm" type="date" aria-label="De" value={de} onChange={(v) => v && v <= ate && setDe(v)} />
                         <span className="text-sm text-tertiary">a</span>

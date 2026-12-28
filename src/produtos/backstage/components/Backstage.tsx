@@ -125,6 +125,8 @@ export type BackstageItem =
     | "emissao-cortesias"
     | "bilheteria-online"
     | "equipe-e-comissarios"
+    | "grupos-e-assessorias"
+    | "equipe-interna"
     | "vendas-por-grupo"
     | "transacoes"
     | "acesso"
@@ -943,6 +945,8 @@ const ITEM_LABELS: Record<BackstageItem, string> = {
     "emissao-cortesias": "Cortesia",
     "bilheteria-online": "Bilheteria online",
     "equipe-e-comissarios": "Equipe e Comissários",
+    "grupos-e-assessorias": "Grupos e Assessorias",
+    "equipe-interna": "Equipe interna",
     "vendas-por-grupo": "Vendas",
     transacoes: "Transações",
     acesso: "Acesso",

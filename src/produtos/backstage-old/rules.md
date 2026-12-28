@@ -16,11 +16,17 @@ como eram. Cada projeto aqui é uma cópia congelada: não recebe as mudanças d
 - **BKO-05** `/backstage-old` leva a Eventos (BKO-07). As rotas e os providers (Remix, Cortesias, Perguntas, Pesquisas e as três Equipes de operação) ficam em `components/backstage-old-rotas.tsx`; o `App.tsx` só aponta `/backstage-old/*` para lá.
 - **BKO-06** Telas que em 30/10 só abriam pelo endereço (Membros v2, Equipe de operação v2, Equipe e Permissões, Transações 2 e 3, Catálogo de itens, Pré-venda, Perguntas, Perguntas por ingresso) continuam assim.
 - **BKO-07** A página inicial é Eventos (`/backstage-old/eventos`), como em todo Backstage: `/backstage-old`, o logo do rail e o card da seleção de produtos levam para lá. O Início de 30/10 (`home/`) fica sem rota.
+- **BKO-08** Comissários, Equipe e comissários e o painel de quem vende (Freepass) entraram em 28/12/2026, copiados do Backstage atual para `comissarios-e-equipe/`, com a mesma estrutura de pastas e tudo de que dependem. É a exceção à data de 30/10 (BKO-01): continua sem importar de `src/produtos/backstage/`.
+  - `comissarios-e-equipe/components/Backstage.tsx` é um adaptador para o layout antigo. O menu ganhou Comissários (organização), Equipe e comissários (evento) e Relatórios › Comissários.
+  - Os dados são os mesmos do Backstage atual (`@/plataforma`): o que se muda numa versão aparece na outra. O que fica só no navegador usa o prefixo `backstage-old:` (BKO-02).
+  - O Freepass não existia em 30/10: usa uma barra simples com Eventos e Recebimentos, sem o menu da produtora.
+- **BKO-09** O menu do produtor no evento segue a ordem do trabalho: Preparar evento (Descrição, Pixel de rastreamento), O que vender (Ingressos, Combos, Produtos, Etiquetas, Perguntas por ingresso), Como vender (Aberturas de vendas, Bilheteria online, Cortesias, Lotes sincronizados, Códigos e cupons, Lista de espera), Quem vende (Comissários, Venda para grupos, Equipe interna), Acompanhar (Vendas, Comissários, Transações, Transferências, Questionários, Lista de espera) e Depois das vendas (Acesso ao evento, Borderô, Finanças). Os grupos abrem e fecham, um por vez; o da tela atual vem aberto. O que ainda não tem tela aparece desativado. Vale no computador e no celular; o menu da Equipe de operação v3 não muda. _(components/Backstage.tsx)_
 
 ## Projetos
 
 | Pasta | O que é | Entrada |
 | --- | --- | --- |
+| `comissarios-e-equipe/` | Comissários, Equipe e comissários e Freepass (BKO-08) | `/backstage-old/comissarios`, `/backstage-old/evento/equipe`, `/backstage-old/freepass` |
 | `home/` | Início de 30/10, sem rota (BKO-07) | nenhuma |
 | `eventos/` | Eventos (página inicial), Visão geral e Informações do evento | `/backstage-old/eventos` |
 | `alteracoes-pos-compra/` | Pedidos e alterações pós-compra | `/backstage-old/pedidos` |
@@ -50,3 +56,10 @@ como eram. Cada projeto aqui é uma cópia congelada: não recebe as mudanças d
 - 25/11/2026: voltou só o Gerenciamento de cotas (`equipe-de-operacao-v3/`), com o layout de 30/10 e os dados de eventos copiados para dentro de `components/`.
 - 30/11/2026: voltou o resto do Backstage de 30/10. Os dados de eventos saíram de `components/eventos/` e voltaram para `eventos/`, como eram na época.
 - 02/12/2026: a página inicial passa a ser Eventos (BKO-07); o Início de 30/10 sai das rotas.
+
+## Em aberto
+
+- O menu de BKO-09 não lista Equipe de operação, Comparativos e o Relatório personalizado: as telas continuam nas suas rotas, sem entrada no menu do evento.
+
+- A Bilheteria e as Cortesias abertas pelo Freepass antigo são as telas de 30/10: não identificam o comissário na venda nem na cortesia, como faz o Backstage atual (BKO-08).
+- A lista de Eventos antiga tem só os eventos de 30/10. Os eventos com vendas de comissários que não estão nela se abrem por Comissários › Por evento (BKO-08).

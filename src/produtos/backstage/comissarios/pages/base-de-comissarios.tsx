@@ -1,13 +1,16 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { ChevronRight, Link01, Plus, Upload01, Users01 } from "@untitledui/icons";
+import { ChevronRight, HelpCircle, Link01, Plus, SearchLg, Upload01, Users01 } from "@untitledui/icons";
 import { TabList, Tabs } from "@/components/application/tabs/tabs";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { Select } from "@/components/base/select/select";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { lerDoc, salvar, useColecao } from "@/plataforma";
+import { CartoesDeExplicacao, ModalDeApresentacao } from "../components/apresentacao";
+import { ModalDaRedeIngresse } from "../components/rede-ingresse";
+import { PainelDeDev, useTelaVazia } from "../components/painel-dev";
 import { VisaoPorEvento } from "../components/visao-por-evento";
 import { BackstageLayout } from "../../components/Backstage";
 import { SeloDeVisao } from "../../components/selo-de-visao";
@@ -16,7 +19,7 @@ import { RodapeDePaginacao, usePaginacao } from "../../components/rodape-de-pagi
 import { BarraDaLista, CabecalhoDaTabela, CarregandoTabela, CartaoDaTabela, Celula, LinhaDaTabela, SemResultados, TituloDaLinha, VazioDaTabela } from "../../components/tabela";
 import { paraBusca } from "../../itens/components/escala";
 import { moeda, numero, plural, textoComissao, textoDesconto } from "../components/comuns";
-import { ModalDeModelo } from "../components/proposta";
+import { ModalDeModelo, ModalTrocarProposta, useGruposQueVendem } from "../components/proposta";
 import { modeloPadrao, ROTULO_PAGAMENTO, textoDasMetas, useModelosDeProposta, useModelosTravados, type ModeloDeProposta } from "@/plataforma/base-de-comissarios";
 import { ModalAdicionarComissario, ModalDecidirInscricao, ModalImportarPlanilha } from "../components/modais-da-base";
 import { BASE_DE_COMISSARIOS, linkDeInscricao, ROTULO_ORIGEM, OPCOES_DE_CATEGORIA, ROTULO_TIPO, useBaseComHistorico, type ComissarioDaBase } from "../data/base";
@@ -44,14 +47,29 @@ export function BaseDeComissarios() {
     const organizacoes = useColecao("organizacoes");
     const modelos = useModelosDeProposta(orgId);
     const travados = useModelosTravados();
+    /** Modelo recém-criado: oferece a troca a quem já vende (BAS-81). */
+    const [trocarPara, setTrocarPara] = useState<string | null>(null);
+    const vendendo = useGruposQueVendem(orgId);
     const [tipo, setTipo] = useState("todos");
     const [cidade, setCidade] = useState("todas");
     const [ordem, setOrdem] = useState<Ordem>("vendas");
     const [modal, setModal] = useState<"adicionar" | "importar" | null>(null);
     const [decidindo, setDecidindo] = useState<{ pedido: ComissarioDaBase; decisao: "aprovar" | "reprovar" } | null>(null);
 
-    const aprovados = lista.filter((c) => c.status === "aprovado");
-    const pendentes = lista.filter((c) => c.status === "pendente");
+    const { ocultos, simular } = useTelaVazia();
+    const visiveis = ocultos ? lista.filter((c) => !ocultos.has(c.id)) : lista;
+    const modelosVisiveis = ocultos ? modelos.filter((m) => !ocultos.has(m.id)) : modelos;
+    const org = organizacoes.find((o) => o.id === orgId);
+    const [redeAberta, setRedeAberta] = useState(false);
+    // Onboarding na primeira visita; depois só em "Como funciona" (BAS-89).
+    const [apresentando, setApresentando] = useState(() => !localStorage.getItem("backstage:comissarios-apresentados"));
+    const fecharApresentacao = () => {
+        localStorage.setItem("backstage:comissarios-apresentados", "1");
+        setApresentando(false);
+    };
+
+    const aprovados = visiveis.filter((c) => c.status === "aprovado");
+    const pendentes = visiveis.filter((c) => c.status === "pendente");
     const cidades = useMemo(() => [...new Set(lista.map((c) => c.cidade).filter((c): c is string => !!c))].sort((a, b) => a.localeCompare(b, "pt-BR")), [lista]);
 
     const filtrados = useMemo(() => {
@@ -98,6 +116,12 @@ export function BaseDeComissarios() {
                             <Button size="md" color="secondary" iconLeading={Link01} onClick={copiarLink}>
                                 Copiar link de inscrição
                             </Button>
+                            <Button size="md" color="secondary" iconLeading={SearchLg} onClick={() => setRedeAberta(true)}>
+                                Buscar comissários na Ingresse
+                            </Button>
+                            <Button size="md" color="link-gray" className="self-center" iconLeading={HelpCircle} onClick={() => setApresentando(true)}>
+                                Como funciona
+                            </Button>
                         </div>
                     }
                 />
@@ -121,17 +145,17 @@ export function BaseDeComissarios() {
                 ) : aba === "modelos" ? (
                     <div className="flex flex-col gap-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                            <p className="max-w-2xl text-sm text-tertiary">O que você oferece a quem vende. Ao incluir comissários num evento, escolha um modelo. Mudar o modelo não altera evento já aplicado.</p>
+                            <p className="max-w-2xl text-sm text-tertiary">Modelo de proposta é o acordo pronto que você oferece a quem vende: comissão, desconto, pagamento e metas. Escolha um ao incluir comissários num evento. Mudar o modelo não altera evento já aplicado.</p>
                             <Button size="md" color="secondary" iconLeading={Plus} onClick={() => setModeloAberto("novo")}>
                                 Criar modelo
                             </Button>
                         </div>
-                        {modelos.length === 0 ? (
+                        {modelosVisiveis.length === 0 ? (
                             <VazioDaTabela icone={Users01} titulo="Nenhum modelo ainda" texto="Crie o primeiro para aplicar nos seus eventos." acao={<Button size="md" iconLeading={Plus} onClick={() => setModeloAberto("novo")}>Criar modelo</Button>} />
                         ) : (
                             <CartaoDaTabela>
                                 <ul className="flex flex-col divide-y divide-secondary">
-                                    {modelos.map((m) => (
+                                    {modelosVisiveis.map((m) => (
                                         <LinhaDaTabela key={m.id} interativa className="p-0 md:px-0">
                                             <button type="button" onClick={() => setModeloAberto(m)} className="flex w-full cursor-pointer items-center gap-4 px-5 py-3 text-left outline-focus-ring focus-visible:outline-2 focus-visible:-outline-offset-2 md:px-6">
                                                 <TituloDaLinha
@@ -153,9 +177,20 @@ export function BaseDeComissarios() {
                         )}
                     </div>
                 ) : aba === "eventos" ? (
+                    ocultos ? (
+                        <VazioDaTabela icone={Users01} titulo="Ninguém vendendo ainda" texto="Quando você escolher quem vende num evento, ele aparece aqui." />
+                    ) : (
                     <VisaoPorEvento eventos={organizacao?.eventos ?? []} estado={estado} />
+                    )
                 ) : aba === "inscricoes" ? (
-                    pendentes.length === 0 ? (
+                    <div className="flex flex-col gap-4">
+                    <p className="max-w-2xl text-sm text-tertiary">
+                        O link de inscrição é uma página pública onde a pessoa pede para vender os seus eventos. Aprove para ela entrar na base, ou recuse.{" "}
+                        <Button color="link-gray" size="sm" onClick={() => window.open(linkDeInscricao(orgId), "_blank")}>
+                            Ver a página
+                        </Button>
+                    </p>
+                    {pendentes.length === 0 ? (
                         <VazioDaTabela
                             icone={Users01}
                             titulo="Nenhuma inscrição para aprovar"
@@ -192,20 +227,30 @@ export function BaseDeComissarios() {
                                 ))}
                             </ul>
                         </CartaoDaTabela>
-                    )
+                    )}
+                    </div>
                 ) : aprovados.length === 0 ? (
+                    <div className="flex flex-col gap-4">
+                    <CartoesDeExplicacao link={linkDeInscricao(orgId)} onCopiar={copiarLink} onCriarModelo={() => setModeloAberto("novo")} onVerModelos={() => setParams({ aba: "modelos" }, { replace: true })} modelos={modelosVisiveis.length} />
                     <VazioDaTabela
                         icone={Users01}
                         titulo="Sua base está vazia"
-                        texto="Adicione um a um, importe a planilha que você já usa ou divulgue o link de inscrição."
+                        texto="Adicione uma pessoa, importe a planilha que você já usa ou divulgue o link de inscrição."
                         acao={
-                            <Button size="md" iconLeading={Plus} onClick={() => setModal("adicionar")}>
-                                Adicionar comissário
-                            </Button>
+                            <div className="flex flex-wrap justify-center gap-3">
+                                <Button size="md" iconLeading={Plus} onClick={() => setModal("adicionar")}>
+                                    Adicionar comissário
+                                </Button>
+                                <Button size="md" color="secondary" iconLeading={SearchLg} onClick={() => setRedeAberta(true)}>
+                                    Buscar comissários na Ingresse
+                                </Button>
+                            </div>
                         }
                     />
+                    </div>
                 ) : (
                     <div className="flex flex-col gap-4">
+                        <CartoesDeExplicacao link={linkDeInscricao(orgId)} onCopiar={copiarLink} onCriarModelo={() => setModeloAberto("novo")} onVerModelos={() => setParams({ aba: "modelos" }, { replace: true })} modelos={modelosVisiveis.length} />
                         <Toggle
                             label="Exigir nota fiscal dos comissários"
                             hint="Vale para todos. Cada um informa o CPF ou CNPJ antes de vender."
@@ -281,7 +326,17 @@ export function BaseDeComissarios() {
             </div>
             <ModalAdicionarComissario aberto={modal === "adicionar"} onFechar={() => setModal(null)} orgId={orgId} base={base} />
             <ModalImportarPlanilha aberto={modal === "importar"} onFechar={() => setModal(null)} orgId={orgId} base={base} />
-            {modeloAberto && <ModalDeModelo organizacaoId={orgId} modelo={modeloAberto === "novo" ? null : modeloAberto} travado={modeloAberto !== "novo" && travados.has(modeloAberto.id)} onFechar={() => setModeloAberto(null)} />}
+            {modeloAberto && <ModalDeModelo organizacaoId={orgId} modelo={modeloAberto === "novo" ? null : modeloAberto} travado={modeloAberto !== "novo" && travados.has(modeloAberto.id)} onFechar={() => setModeloAberto(null)} onCriado={(m) => { setModeloAberto(null); if (vendendo.length) setTrocarPara(m.id); }} />}
+            {trocarPara && <ModalTrocarProposta grupos={vendendo} modelos={modelos} modeloInicial={trocarPara} recemCriado onFechar={() => setTrocarPara(null)} />}
+            {apresentando && !carregando && <ModalDeApresentacao onFechar={fecharApresentacao} />}
+            {redeAberta && <ModalDaRedeIngresse orgId={orgId} onFechar={() => setRedeAberta(false)} />}
+            <PainelDeDev
+                vazia={!!ocultos}
+                onVazia={(v) => simular(v ? [...lista.map((c) => c.id), ...modelos.map((m) => m.id)] : null)}
+                onApresentacao={() => setApresentando(true)}
+                cliques={org?.redeIngresse?.cliques ?? 0}
+                respostas={org?.redeIngresse?.respostas ?? []}
+            />
             {decidindo && <ModalDecidirInscricao {...decidindo} base={base} onFechar={() => setDecidindo(null)} />}
         </BackstageLayout>
     );

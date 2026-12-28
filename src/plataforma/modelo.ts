@@ -420,6 +420,8 @@ export interface Organizacao {
     membros?: MembroDaOrganizacao[];
     /** Todo comissário precisa informar o documento da nota antes de vender (BAS-64). */
     comissariosExigemNota?: boolean;
+    /** Fake door da rede de comissários da Ingresse (BAS-90): cliques e respostas. */
+    redeIngresse?: { cliques: number; respostas: { data: string; interesse: boolean; comentario?: string }[] };
     /** Modelos de proposta para comissários (BAS-63). Ausente: os de exemplo. */
     modelosDeProposta?: ModeloDeProposta[];
     /** Base de comissários (BAS). Ausente: a de exemplo. */

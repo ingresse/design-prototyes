@@ -23,6 +23,7 @@ import {
     ShoppingCart01,
     Ticket01,
     Users01,
+    UserPlus01,
     UsersPlus,
     XClose,
 } from "@untitledui/icons";
@@ -61,7 +62,17 @@ import { ThemeToggle } from "./ThemeToggle";
 import { RemixDock } from "./remix/RemixShell";
 import { ROTA_ENTRADA } from "./rota-entrada";
 
+type EventoDoMenu = ReturnType<typeof useEventoAtual>;
+const EventoDoMenuContext = createContext<EventoDoMenu | null>(null);
+/** Comissários (BKO-08) tem a própria lista de eventos, a da plataforma: o card do evento mostra o evento de lá. */
+export const EventoDoMenuProvider = EventoDoMenuContext.Provider;
+function useEventoDoMenu(): EventoDoMenu {
+    const daCopia = useEventoAtual();
+    return useContext(EventoDoMenuContext) ?? daCopia;
+}
+
 export type BackstageSection =
+    | "equipe-e-comissarios"
     | "equipe-e-permissoes"
     | "informacoes-evento"
     | "itens"
@@ -79,6 +90,10 @@ export type BackstageSection =
 export type RailVariant = "gestao-operacao";
 
 export type BackstageItem =
+    | "equipe-e-comissarios"
+    | "grupos-e-assessorias"
+    | "equipe-interna"
+    | "relatorio-comissarios"
     | "informacoes-gerais"
     | "permissao-envio"
     | "catalogo-itens"
@@ -197,7 +212,7 @@ export function BackstageLayout({
     const mostrarSwitcher = useSwitcherVisivel();
     const [statusModalOpen, setStatusModalOpen] = useState(false);
     const [statusInicial, setStatusInicial] = useState<EventoStatus | undefined>(undefined);
-    const eventoAtual = useEventoAtual();
+    const eventoAtual = useEventoDoMenu();
 
     const abrirModalDeStatus = useCallback((status?: EventoStatus) => {
         setStatusInicial(status);
@@ -322,7 +337,7 @@ const LayoutSwitcher = ({ variant, onChange }: { variant: LayoutVariant; onChang
 /* ------------------------------------------------------------------ */
 
 const MobileTopBar = ({ onOpenMenu, showEventContext }: { onOpenMenu: () => void; showEventContext?: boolean }) => {
-    const evento = useEventoAtual();
+    const evento = useEventoDoMenu();
     const abrirModalDeStatus = useAbrirModalDeStatus();
     const compacto = useContext(CompactoAteXl);
     return (
@@ -364,7 +379,7 @@ const MobileTopBar = ({ onOpenMenu, showEventContext }: { onOpenMenu: () => void
 };
 
 const MobileEventCard = () => {
-    const evento = useEventoAtual();
+    const evento = useEventoDoMenu();
     const abrirModalDeStatus = useAbrirModalDeStatus();
     return (
         <div className="flex items-start gap-3 rounded-xl bg-secondary p-3">
@@ -424,6 +439,8 @@ const ITEM_LABELS: Record<BackstageItem, string> = {
     "relatorio-questionarios": "Questionários",
     "chave-de-acesso": "Chave de acesso",
     "formularios-compra": "Perguntas por ingresso",
+    "grupos-e-assessorias": "Grupos e Assessorias",
+    "equipe-interna": "Equipe interna",
 };
 
 const MobileSectionSelector = ({
@@ -493,6 +510,7 @@ const PRODUCER_NAV: Array<{
     children?: Array<{ id: string; label: string }>;
 }> = [
     { id: "eventos", icon: Calendar, label: "Eventos", href: "/backstage-old/eventos" },
+    { id: "comissarios", icon: UserPlus01, label: "Comissários", href: "/backstage-old/comissarios" },
     { id: "pedidos", icon: ShoppingCart01, label: "Pedidos", href: "/backstage-old/pedidos" },
     { id: "permissao", icon: UsersPlus, label: "Permissão", href: "/backstage-old/permissao-envio" },
     { id: "produtos", icon: Package, label: "Produtos" },
@@ -524,15 +542,20 @@ function comEntrada<T extends { id: string }>(lista: T[]): Array<T | (T & { id: 
 /*  Menu de funcionalidades — versão MOBILE (accordion touch).         */
 /* ------------------------------------------------------------------ */
 
+/** Itens do menu que ainda não têm tela no Backstage antigo: aparecem desativados (BKO-09). */
+type ItemSemTela = "pixel" | "etiquetas" | "lotes-sincronizados" | "lista-de-espera" | "relatorio-lista-de-espera" | "financas";
+type GrupoDoMenu = "preparar" | "o-que-vender" | "como-vender" | "quem-vende" | "acompanhar" | "depois-das-vendas";
+
 interface EventNavItem {
-    id: BackstageItem;
+    id: BackstageItem | ItemSemTela;
     label: string;
-    href: string;
+    /** Sem destino: ainda não há tela. */
+    href?: string;
     novo?: boolean;
     ia?: boolean;
 }
 interface EventNavSection {
-    id: BackstageSection;
+    id: BackstageSection | GrupoDoMenu;
     label: string;
     icon: ComponentType<{ className?: string }>;
     novo?: boolean;
@@ -540,39 +563,71 @@ interface EventNavSection {
     items: EventNavItem[];
 }
 
+/** Telas fora do menu (grupo, materiais, vincular itens) abrem o grupo pela seção que dizem ser. */
+const GRUPO_DA_SECAO: Partial<Record<BackstageSection, GrupoDoMenu>> = {
+    "informacoes-evento": "preparar",
+    itens: "o-que-vender",
+    pesquisas: "o-que-vender",
+    cortesias: "como-vender",
+    bilheteria: "como-vender",
+    marketing: "como-vender",
+    "equipe-e-comissarios": "quem-vende",
+    relatorios: "acompanhar",
+};
+const grupoDaTela = (secao?: BackstageSection, item?: BackstageItem): string | undefined =>
+    EVENT_NAV.find((g) => g.items.some((i) => i.id === item))?.id ?? (secao && GRUPO_DA_SECAO[secao]);
+
+/** Menu do produtor no evento, pela ordem do trabalho dele (BKO-09). */
 const EVENT_NAV: EventNavSection[] = [
     {
-        id: "informacoes-evento", label: "Informações do evento", icon: InfoCircle, items: [
-            { id: "informacoes-gerais", label: "Informações do evento", href: "/backstage-old/informacoes-evento" },
+        id: "preparar", label: "Preparar evento", icon: InfoCircle, items: [
+            { id: "informacoes-gerais", label: "Descrição", href: "/backstage-old/informacoes-evento" },
+            { id: "pixel", label: "Pixel de rastreamento" },
         ],
     },
-    { id: "equipe-de-operacao", label: "Equipe de operação", icon: UsersPlus, novo: true, items: [{ id: "grupos-operacao", label: "Grupos de operação", href: "/backstage-old/equipe-de-operacao" }] },
     {
-        id: "itens", label: "Itens", icon: ShoppingCart01, items: [
+        id: "o-que-vender", label: "O que vender", icon: ShoppingCart01, items: [
             { id: "catalogo-ingressos", label: "Ingressos", href: "/backstage-old/catalogo/ingressos" },
-            { id: "catalogo-combos", label: "Combos", href: "/backstage-old/catalogo/ingressos" },
-            { id: "catalogo-produtos", label: "Produtos", href: "/backstage-old/catalogo/ingressos", novo: true },
+            { id: "catalogo-combos", label: "Combos" },
+            { id: "catalogo-produtos", label: "Produtos" },
+            { id: "etiquetas", label: "Etiquetas" },
+            { id: "pesquisas", label: "Perguntas por ingresso", href: "/backstage-old/pesquisas" },
         ],
     },
     {
-        id: "cortesias", label: "Emissão de ingressos", icon: Ticket01, novo: true, items: [
-            { id: "emissao-cortesias", label: "Cortesia", href: "/backstage-old/cortesias" },
+        id: "como-vender", label: "Como vender", icon: Ticket01, items: [
+            { id: "catalogo-aberturas", label: "Aberturas de vendas", href: "/backstage-old/catalogo/aberturas-de-vendas" },
             { id: "bilheteria-online", label: "Bilheteria online", href: "/backstage-old/bilheteria" },
+            { id: "emissao-cortesias", label: "Cortesias", href: "/backstage-old/cortesias" },
+            { id: "lotes-sincronizados", label: "Lotes sincronizados" },
+            { id: "chave-de-acesso", label: "Códigos e cupons", href: "/backstage-old/marketing/chave-de-acesso" },
+            { id: "lista-de-espera", label: "Lista de espera" },
         ],
     },
     {
-        id: "relatorios", label: "Relatórios", icon: File03, items: [
-            { id: "vendas-por-grupo", label: "Vendas", href: "/backstage-old/relatorios/vendas-por-grupo" },
-            { id: "transacoes", label: "Transações", href: "/backstage-old/relatorios/transacoes" },
-            { id: "acesso", label: "Acesso", href: "/backstage-old/relatorios/acesso" },
-            { id: "bordero", label: "Borderô", href: "/backstage-old/relatorios/bordero" },
-            { id: "transferencias", label: "Transferências", href: "/backstage-old/relatorios/transferencias" },
-            { id: "comparativos", label: "Comparativos", href: "/backstage-old/relatorios/comparativos", novo: true },
-            { id: "relatorio-questionarios", label: "Questionários", href: "/backstage-old/relatorios/questionarios" },
-            { id: "relatorio-personalizado", label: "Relatório personalizado", href: "/backstage-old/relatorios/relatorio-personalizado", ia: true },
+        id: "quem-vende", label: "Quem vende", icon: Users01, items: [
+            { id: "equipe-e-comissarios", label: "Comissários", href: "/backstage-old/evento/equipe" },
+            { id: "grupos-e-assessorias", label: "Venda para grupos", href: "/backstage-old/evento/equipe?aba=grupos" },
+            { id: "equipe-interna", label: "Equipe interna", href: "/backstage-old/evento/equipe?aba=equipe" },
         ],
     },
-    { id: "marketing", label: "Marketing", icon: Announcement01, items: [{ id: "chave-de-acesso", label: "Chave de acesso", href: "/backstage-old/marketing/chave-de-acesso" }] },
+    {
+        id: "acompanhar", label: "Acompanhar", icon: File03, items: [
+            { id: "vendas-por-grupo", label: "Vendas", href: "/backstage-old/relatorios/vendas-por-grupo" },
+            { id: "relatorio-comissarios", label: "Comissários", href: "/backstage-old/relatorios/comissarios" },
+            { id: "transacoes", label: "Transações", href: "/backstage-old/relatorios/transacoes" },
+            { id: "transferencias", label: "Transferências", href: "/backstage-old/relatorios/transferencias" },
+            { id: "relatorio-questionarios", label: "Questionários", href: "/backstage-old/relatorios/questionarios" },
+            { id: "relatorio-lista-de-espera", label: "Lista de espera" },
+        ],
+    },
+    {
+        id: "depois-das-vendas", label: "Depois das vendas", icon: ClipboardCheck, items: [
+            { id: "acesso", label: "Acesso ao evento", href: "/backstage-old/relatorios/acesso" },
+            { id: "bordero", label: "Borderô", href: "/backstage-old/relatorios/bordero" },
+            { id: "financas", label: "Finanças" },
+        ],
+    },
 ];
 
 // Menu do contexto da Equipe de operação v3 (variante "gestao-operacao").
@@ -623,8 +678,10 @@ const ItemBadges = ({ item }: { item: EventNavItem }) => (
 );
 
 const MobileEventNav = ({ activeSection, activeItem, railVariant, onNavigate }: { activeSection?: BackstageSection; activeItem?: BackstageItem; railVariant?: RailVariant; onNavigate: (href: string) => void }) => {
-    const [open, setOpen] = useState<Set<string>>(() => new Set(activeSection ? [activeSection] : []));
-    const toggle = (id: string) => setOpen((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+    const abertoDeInicio = railVariant === "gestao-operacao" ? activeSection : grupoDaTela(activeSection, activeItem);
+    const [open, setOpen] = useState<Set<string>>(() => new Set(abertoDeInicio ? [abertoDeInicio] : []));
+    // Um grupo aberto por vez (BKO-09).
+    const toggle = (id: string) => setOpen((atual) => new Set(atual.has(id) ? [] : [id]));
 
     const rowBase = "flex items-center gap-3 rounded-lg px-3 py-3 text-left transition duration-100 ease-linear";
     const nav = railVariant === "gestao-operacao" ? EVENT_NAV_GESTAO_OPERACAO : EVENT_NAV;
@@ -633,7 +690,7 @@ const MobileEventNav = ({ activeSection, activeItem, railVariant, onNavigate }: 
     return (
         <div className="flex flex-col gap-0.5">
             {nav.map((sec) => {
-                const active = activeSection === sec.id;
+                const active = abertoDeInicio === sec.id;
                 const rowCls = cx(rowBase, active ? "bg-tertiary text-primary" : "text-secondary hover:bg-tertiary");
                 const badge = sec.novo && <Badge size="sm" type="pill-color" color="error">Novo</Badge>;
 
@@ -650,7 +707,7 @@ const MobileEventNav = ({ activeSection, activeItem, railVariant, onNavigate }: 
                 // Um único destino → a própria seção vira link.
                 if (sec.items.length === 1) {
                     return (
-                        <button key={sec.id} type="button" onClick={() => onNavigate(hrefs[sec.items[0].id] ?? sec.items[0].href)} className={rowCls}>
+                        <button key={sec.id} type="button" onClick={() => onNavigate(hrefs[sec.items[0].id as BackstageItem] ?? sec.items[0].href ?? "")} className={rowCls}>
                             <sec.icon className="size-5 shrink-0 text-fg-secondary" />
                             <span className="flex-1 text-sm font-medium">{sec.label}</span>
                             {badge}
@@ -671,11 +728,12 @@ const MobileEventNav = ({ activeSection, activeItem, railVariant, onNavigate }: 
                         {isOpen && (
                             <div className="flex flex-col gap-0.5 py-1 pl-11">
                                 {sec.items.map((it) => (
-                                    <button
+                                                                                                                <button
                                         key={it.id}
                                         type="button"
-                                        onClick={() => onNavigate(hrefs[it.id] ?? it.href)}
-                                        className={cx("flex items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm transition duration-100 ease-linear", activeItem === it.id ? "bg-tertiary font-medium text-primary" : "text-secondary hover:bg-tertiary")}
+                                        disabled={!it.href}
+                                            onClick={() => onNavigate(hrefs[it.id as BackstageItem] ?? it.href ?? "")}
+                                        className={cx("flex items-center gap-2 rounded-md px-3 py-2.5 text-left text-sm transition duration-100 ease-linear", !it.href ? "cursor-not-allowed text-tertiary opacity-60" : activeItem === it.id ? "bg-tertiary font-medium text-primary" : "text-secondary hover:bg-tertiary")}
                                     >
                                         <span className="flex-1">{it.label}</span>
                                         <ItemBadges item={it} />
@@ -890,6 +948,7 @@ const ProducerRail = ({ activeProducer }: { activeProducer?: string }) => {
             <nav className="flex flex-col items-center gap-1">
                 <ProducerRailItem icon={Calendar} label="Eventos" href="/backstage-old/eventos" isActive={activeProducer === "eventos" || !activeProducer} />
                 <ProducerRailItem icon={UsersPlus} label="Membros" href="/backstage-old/membros" isActive={activeProducer === "equipe"} />
+                <ProducerRailItem icon={UserPlus01} label="Comissários" href="/backstage-old/comissarios" isActive={activeProducer === "comissarios"} />
                 <ProducerRailItem icon={Bank} label="Finanças" />
                 <ProducerRailItem
                     icon={ShoppingCart01}
@@ -938,6 +997,7 @@ const EventRail = ({ activeSection, activeItem, railVariant }: EventRailProps) =
 const ORG_NAV: Array<{ id: string; icon: ComponentType<{ className?: string }>; label: string; href?: string }> = [
     { id: "eventos", icon: Calendar, label: "Eventos", href: "/backstage-old/eventos" },
     { id: "equipe", icon: UsersPlus, label: "Membros", href: "/backstage-old/membros" },
+    { id: "comissarios", icon: UserPlus01, label: "Comissários", href: "/backstage-old/comissarios" },
     { id: "financas", icon: Bank, label: "Finanças" },
     { id: "pedidos", icon: ShoppingCart01, label: "Pedidos", href: "/backstage-old/pedidos" },
     { id: "publico", icon: Users01, label: "Público" },
@@ -1020,7 +1080,7 @@ const STATUS_DESCRICAO_CURTA: Record<EventoStatus, string> = {
 };
 
 const EventDetailsCard = () => {
-    const evento = useEventoAtual();
+    const evento = useEventoDoMenu();
     const abrirModalDeStatus = useAbrirModalDeStatus();
     const encerrado = evento.status === "encerrado";
 
@@ -1133,15 +1193,13 @@ function useHrefsDoMenu(): Partial<Record<BackstageItem, string>> {
 const ACTIVE_CLASS = "bg-tertiary hover:bg-tertiary";
 
 const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: EventFunctionalitiesListProps) => {
-    const grupoAtivo: Key | undefined = activeSection;
-    const [expandedKeys, setExpandedKeys] = useState<Set<Key>>(
-        () => new Set(grupoAtivo ? [grupoAtivo] : []),
-    );
+    const grupoAtivo: Key | undefined = railVariant === "gestao-operacao" ? activeSection : grupoDaTela(activeSection, activeItem);
+    const [expandedKeys, setExpandedKeys] = useState<Set<Key>>(() => new Set(grupoAtivo ? [grupoAtivo] : []));
+    // Um grupo aberto por vez (BKO-09): o que acabou de abrir fecha os outros.
+    const abrirSoUm = (keys: Set<Key>) => setExpandedKeys((atual) => new Set([...keys].filter((k) => !atual.has(k))));
 
     useEffect(() => {
-        if (grupoAtivo) {
-            setExpandedKeys((prev) => (prev.has(grupoAtivo) ? prev : new Set([...prev, grupoAtivo])));
-        }
+        if (grupoAtivo) setExpandedKeys(new Set([grupoAtivo]));
     }, [grupoAtivo]);
 
     const itemClass = (id: BackstageItem) => (activeItem === id ? ACTIVE_CLASS : undefined);
@@ -1156,7 +1214,7 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
                 selectionMode="none"
                 disabledKeys={[...DISABLED_KEYS, "lotes-sincronizados", "compras-em-grupo", "coleta-dados"]}
                 expandedKeys={expandedKeys}
-                onExpandedChange={(keys: Set<Key>) => setExpandedKeys(new Set(keys))}
+                onExpandedChange={abrirSoUm}
             >
                 <TreeView.Item id="informacoes-evento" textValue="Informações do evento" href="/backstage-old/informacoes-evento">
                     <TreeView.ItemContent icon={InfoCircle} className={activeSection === "informacoes-evento" ? ACTIVE_CLASS : undefined}>
@@ -1263,95 +1321,20 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
             aria-label="Funcionalidades do evento"
             size="sm"
             selectionMode="none"
-            disabledKeys={DISABLED_KEYS}
+            disabledKeys={EVENT_NAV.flatMap((g) => g.items.filter((i) => !i.href).map((i) => i.id))}
             expandedKeys={expandedKeys}
-            onExpandedChange={(keys: Set<Key>) => setExpandedKeys(new Set(keys))}
+            onExpandedChange={abrirSoUm}
         >
-            <TreeView.Item id="informacoes-evento" textValue="Informações do evento" href="/backstage-old/informacoes-evento">
-                <TreeView.ItemContent icon={InfoCircle} className={activeSection === "informacoes-evento" ? ACTIVE_CLASS : undefined}>
-                    Informações do evento
-                </TreeView.ItemContent>
-            </TreeView.Item>
-
-            <TreeView.Item id="equipe-de-operacao" textValue="Equipe de operação" href="/backstage-old/equipe-de-operacao">
-                <TreeView.ItemContent
-                    icon={UsersPlus}
-                    className={activeSection === "equipe-de-operacao" ? ACTIVE_CLASS : undefined}
-                >
-                    Equipe de operação
-                </TreeView.ItemContent>
-            </TreeView.Item>
-
-            <TreeView.Item id="itens" textValue="Itens">
-                <TreeView.ItemContent icon={ShoppingCart01}>Itens</TreeView.ItemContent>
-                <TreeView.Item id="catalogo-ingressos" textValue="Ingressos" href={hrefs["catalogo-ingressos"] ?? "/backstage-old/catalogo/ingressos"}>
-                    <TreeView.ItemContent className={itemClass("catalogo-ingressos")}>Ingressos</TreeView.ItemContent>
+            {EVENT_NAV.map((g) => (
+                <TreeView.Item key={g.id} id={g.id} textValue={g.label}>
+                    <TreeView.ItemContent icon={g.icon}>{g.label}</TreeView.ItemContent>
+                    {g.items.map((i) => (
+                        <TreeView.Item key={i.id} id={i.id} textValue={i.label} href={i.href && (hrefs[i.id as BackstageItem] ?? i.href)}>
+                            <TreeView.ItemContent className={activeItem === i.id ? ACTIVE_CLASS : undefined}>{i.label}</TreeView.ItemContent>
+                        </TreeView.Item>
+                    ))}
                 </TreeView.Item>
-                <TreeView.Item id="catalogo-combos" textValue="Combos">
-                    <TreeView.ItemContent className={itemClass("catalogo-combos")}>Combos</TreeView.ItemContent>
-                </TreeView.Item>
-                <TreeView.Item id="catalogo-produtos" textValue="Produtos">
-                    <TreeView.ItemContent className={itemClass("catalogo-produtos")}>Produtos</TreeView.ItemContent>
-                </TreeView.Item>
-                <TreeView.Item id="catalogo-aberturas" textValue="Aberturas de vendas" href="/backstage-old/catalogo/aberturas-de-vendas">
-                    <TreeView.ItemContent className={itemClass("catalogo-aberturas")}>Aberturas de vendas</TreeView.ItemContent>
-                </TreeView.Item>
-            </TreeView.Item>
-
-            <TreeView.Item id="cortesias" textValue="Emissão de ingressos">
-                <TreeView.ItemContent icon={Ticket01}>Emissão de ingressos</TreeView.ItemContent>
-                <TreeView.Item id="emissao-cortesias" textValue="Cortesia" href="/backstage-old/cortesias">
-                    <TreeView.ItemContent className={itemClass("emissao-cortesias")}>Cortesia</TreeView.ItemContent>
-                </TreeView.Item>
-                <TreeView.Item id="bilheteria-online" textValue="Bilheteria online" href="/backstage-old/bilheteria">
-                    <TreeView.ItemContent className={itemClass("bilheteria-online")}>Bilheteria online</TreeView.ItemContent>
-                </TreeView.Item>
-            </TreeView.Item>
-
-            <TreeView.Item id="relatorios" textValue="Relatórios">
-                <TreeView.ItemContent icon={File03}>Relatórios</TreeView.ItemContent>
-                <TreeView.Item id="vendas-por-grupo" textValue="Vendas" href="/backstage-old/relatorios/vendas-por-grupo">
-                    <TreeView.ItemContent className={itemClass("vendas-por-grupo")}>Vendas</TreeView.ItemContent>
-                </TreeView.Item>
-                <TreeView.Item id="transacoes" textValue="Transações" href="/backstage-old/relatorios/transacoes">
-                    <TreeView.ItemContent className={itemClass("transacoes")}>Transações</TreeView.ItemContent>
-                </TreeView.Item>
-                <TreeView.Item id="acesso" textValue="Acesso" href="/backstage-old/relatorios/acesso">
-                    <TreeView.ItemContent className={itemClass("acesso")}>Acesso</TreeView.ItemContent>
-                </TreeView.Item>
-                <TreeView.Item id="bordero" textValue="Borderô" href="/backstage-old/relatorios/bordero">
-                    <TreeView.ItemContent className={itemClass("bordero")}>Borderô</TreeView.ItemContent>
-                </TreeView.Item>
-                <TreeView.Item id="transferencias" textValue="Transferências" href="/backstage-old/relatorios/transferencias">
-                    <TreeView.ItemContent className={itemClass("transferencias")}>Transferências</TreeView.ItemContent>
-                </TreeView.Item>
-                <TreeView.Item id="comparativos" textValue="Comparativos" href="/backstage-old/relatorios/comparativos">
-                    <TreeView.ItemContent className={itemClass("comparativos")}>Comparativos</TreeView.ItemContent>
-                </TreeView.Item>
-                <TreeView.Item id="relatorio-questionarios" textValue="Questionários" href="/backstage-old/relatorios/questionarios">
-                    <TreeView.ItemContent className={itemClass("relatorio-questionarios")}>Questionários</TreeView.ItemContent>
-                </TreeView.Item>
-                <TreeView.Item id="relatorio-personalizado" textValue="Relatório personalizado" href="/backstage-old/relatorios/relatorio-personalizado">
-                    <TreeView.ItemContent
-                        className={itemClass("relatorio-personalizado")}
-                        action={
-                            <Badge size="sm" type="pill-color" color="brand">
-                                IA
-                            </Badge>
-                        }
-                    >
-                        Relatório personalizado
-                    </TreeView.ItemContent>
-                </TreeView.Item>
-            </TreeView.Item>
-
-            <TreeView.Item id="marketing" textValue="Marketing">
-                <TreeView.ItemContent icon={Announcement01}>Marketing</TreeView.ItemContent>
-                <TreeView.Item id="chave-de-acesso" textValue="Chave de acesso" href="/backstage-old/marketing/chave-de-acesso">
-                    <TreeView.ItemContent className={itemClass("chave-de-acesso")}>Chave de acesso</TreeView.ItemContent>
-                </TreeView.Item>
-            </TreeView.Item>
-
+            ))}
         </TreeView>
     );
 };
