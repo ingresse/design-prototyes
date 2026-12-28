@@ -385,6 +385,23 @@ const primeiraSessaoDe = (f: Formulario): SessaoExtra[] =>
     f.sessoesExtras.length === 0 && /^\d{2}:\d{2}$/.test(f.inicio.slice(11, 16)) ? [{ id: Date.now(), valor: f.inicio.slice(0, 16), fim: "" }] : f.sessoesExtras;
 
 /**
+ * As sessões quando o início ou o fim mudam (EVT-235). A sessão que nasceu do início (a única, no início de antes)
+ * acompanha o início novo; com a lista vazia, o início dito, com data e hora, faz nascer a primeira sessão. Só quando o
+ * início muda: tirar o dia do início pela lixeira e mexer no fim não traz a sessão de volta. Com o intervalo inteiro e
+ * em ordem, as sessões fora dele saem (EVT-215: enquanto o ano do fim é digitado, ele passa por 0002 e 0202).
+ */
+const sessoesDoIntervalo = (sessoes: SessaoExtra[], inicio: string, fim: string, inicioAnterior: string): SessaoExtra[] => {
+    let novas = sessoes;
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(inicio) && inicio.slice(0, 16) !== inicioAnterior.slice(0, 16)) {
+        if (sessoes.length === 1 && sessoes[0].valor === inicioAnterior.slice(0, 16)) novas = [{ ...sessoes[0], valor: inicio.slice(0, 16) }];
+        else if (sessoes.length === 0) novas = [{ id: Date.now(), valor: inicio.slice(0, 16), fim: "" }];
+    }
+    const [d1, d2] = [inicio.slice(0, 10), fim.slice(0, 10)];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d1) || !/^\d{4}-\d{2}-\d{2}$/.test(d2) || d2 < d1) return novas;
+    return novas.filter((x) => x.valor.slice(0, 10) >= d1 && x.valor.slice(0, 10) <= d2);
+};
+
+/**
  * Ao dividir em sessões, cada dia do período nasce com uma sessão na hora de início de cima (21/12/2026, critique do
  * Wander: "a pessoa já preencheu, você só replica o que tá em cima"; Victor: "a informação não é perdida"). Só uma
  * vez, no clique, e só sem sessões: não é o efeito que recriava a sessão tirada (o de 20/12/2026, comentado abaixo).
@@ -1138,7 +1155,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             });
         } else if (f.formato === "recorrente" && f.periodoInicio && f.periodoFim && diasDoPeriodo(f.periodoInicio, f.periodoFim) <= LIMITE_DO_CRONOGRAMA) {
             voltarFoco();
-            setF((a) => ({ ...a, formato: "sessoes" as const, inicio: `${a.periodoInicio}${a.inicio.slice(10)}`, fim: `${a.periodoFim}${a.fim.slice(10)}` }));
+            // As sessões seguem o intervalo da volta, como no campo de datas: a do início anda com ele, a fora do intervalo
+            // sai e, sem nenhuma, a primeira nasce no início (EVT-235). Era só `{ ...a, formato: "sessoes", inicio, fim }`.
+            setF((a) => {
+                const [inicio, fim] = [`${a.periodoInicio}${a.inicio.slice(10)}`, `${a.periodoFim}${a.fim.slice(10)}`];
+                return { ...a, formato: "sessoes" as const, inicio, fim, sessoesExtras: sessoesDoIntervalo(a.sessoesExtras, inicio, fim, a.inicio) };
+            });
         }
     }, [editando, f.tipo, f.formato, f.inicio, f.fim, f.periodoInicio, f.periodoFim]);
     // Um rascunho ou uma troca de tipo que traga o formato de antes ("continuo" ou "dia") entra em sessões, com a primeira
@@ -2811,22 +2833,13 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     // }
                     // Só com o período inteiro e em ordem (EVT-215): enquanto o ano do fim é digitado ele passa por 0002,
                     // 0020 e 0202, um período que acaba antes de começar, e a primeira sessão saía junto sem voltar.
+                    // A sessão que nasceu do início acompanha o início, e o início dito (data e hora) faz nascer a primeira
+                    // sessão quando a lista está vazia (EVT-235, print "intervalo selecionado"): `sessoesDoIntervalo`. Apagar
+                    // a hora para escrever outra passa por um início sem hora, e o de antes é o último com hora.
                     onChange={(inicio, fim) =>
                         setF((a) => {
-                            const [d1, d2] = [inicio.slice(0, 10), fim.slice(0, 10)];
-                            // A sessão que nasceu do início acompanha o início, e o início dito (data e hora) faz nascer a
-                            // primeira sessão quando a lista está vazia (EVT-235, print "intervalo selecionado"). Só quando o
-                            // início muda: tirar o dia do início pela lixeira e mexer no fim não traz a sessão de volta.
-                            const comHora = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(inicio);
                             const anterior = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(a.inicio) ? a.inicio : ultimoInicioComHora.current;
-                            const ligada = a.sessoesExtras.length === 1 && a.sessoesExtras[0].valor === anterior.slice(0, 16);
-                            let sessoesExtras = a.sessoesExtras;
-                            if (comHora && inicio.slice(0, 16) !== a.inicio.slice(0, 16)) {
-                                if (ligada) sessoesExtras = [{ ...a.sessoesExtras[0], valor: inicio.slice(0, 16) }];
-                                else if (a.formato === "sessoes" && a.sessoesExtras.length === 0) sessoesExtras = [{ id: Date.now(), valor: inicio.slice(0, 16), fim: "" }];
-                            }
-                            if (!d1 || !d2 || d2 < d1) return { ...a, inicio, fim, sessoesExtras };
-                            return { ...a, inicio, fim, sessoesExtras: sessoesExtras.filter((x) => x.valor.slice(0, 10) >= d1 && x.valor.slice(0, 10) <= d2) };
+                            return { ...a, inicio, fim, sessoesExtras: sessoesDoIntervalo(a.sessoesExtras, inicio, fim, anterior) };
                         })
                     }
                     erroInicio={erros.inicio}
@@ -3419,7 +3432,15 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                         opcao={reservasEntreSessoes || undefined}
                                     > */}
                                 {(!ehRecorrente(f) || !editando) && (
-                                    <Surgir visivel={ehRecorrente(f) || (/^\d{4}-\d{2}-\d{2}/.test(f.inicio) && /^\d{4}-\d{2}-\d{2}/.test(f.fim))} gap={16} className="-mx-2 px-2">
+                                    /* A lista só aparece com o início inteiro (data e hora) e a data do fim, para já nascer com a primeira sessão (28/12/2026,
+                                    pedido do Victor: "quando eu adicionar um intervalo até 8 dias, a primeira sessão já vem criada com a
+                                    data e horário inicial"). Antes bastavam as duas datas, e escolhê-las antes da hora mostrava o dia
+                                    do início sem sessão. */
+                                    <Surgir
+                                        visivel={ehRecorrente(f) || (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(f.inicio) && /^\d{4}-\d{2}-\d{2}/.test(f.fim))}
+                                        gap={16}
+                                        className="-mx-2 px-2"
+                                    >
                                         {reservasEntreSessoes && <div className="pb-3">{reservasEntreSessoes}</div>}
                                         {/* O compartilhar reservas logo abaixo do "Dividir em sessões", antes da lista ou dos horários (21/12/2026,
                                             pedido do Victor: "o checkbox de compartilhar reservas deve ficar abaixo do dividir em sessões quando

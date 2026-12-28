@@ -32,6 +32,17 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### A lista nasce com a primeira sessão (28/12/2026, EVT-236)
+
+- **EVT-236** **Até 8 dias, a lista só aparece com a primeira sessão já criada** (pedido do Victor: "quando eu adicionar
+  um intervalo até 8 dias, a primeira sessão já vem criada com a data e horário inicial").
+    - A lista espera o Início inteiro (data e hora) e a data do Fim. Antes bastavam as duas datas, e quem escolhia as
+      datas antes da hora via o dia do início sem sessão, com só "+ Adicionar horário". _(pages/CriarEvento.tsx, o
+      `visivel` do `Surgir` da lista)_
+    - Voltar de mais de 8 dias para 8 ou menos também refaz a lista: a sessão do início anda com ele, a que ficou fora do
+      intervalo sai e, sem nenhuma, a primeira nasce no início. Antes a volta mantinha as sessões de antes da troca, sem
+      olhar o intervalo novo. _(pages/CriarEvento.tsx `sessoesDoIntervalo`, usado pelo campo de datas e pela volta)_
+
 ### Os dias do evento sem o "Dividir em sessões" (28/12/2026, EVT-235)
 
 - **EVT-235** **Escolhido o intervalo, a lista de dias aparece sozinha** (pedido do Victor, com quatro prints na
@@ -39,7 +50,8 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
   adicionar horário dos portões, tire o dividir em sessões, mantenha as diferentes configurações de sessões, para
   menos de 9 sessões (igual os prints) e mais de 9 sessões").
     - **Sem o checkbox "Dividir em sessões"** (EVT-219). Vazio, o Quando tem só o Início e o Fim, com a data e a
-      hora, e o "+ Adicionar horário dos portões" embaixo. Com a data do início e a do fim escritas, a lista desliza
+      hora, e o "+ Adicionar horário dos portões" embaixo. Com a data do início e a do fim escritas (e a hora do início,
+      desde EVT-236), a lista desliza
       para baixo dos portões, na largura toda do Quando, sem o recuo de antes. O checkbox fica comentado no código
       (`DividirEmSessoes`), e o `alternarSessoes`, sem uso. _(pages/CriarEvento.tsx)_
     - **Até 8 dias entre o início e o fim, a lista só com os dias que têm sessão** ("intervalo selecionado"). Ela nasce
