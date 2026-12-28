@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "react-router";
-import { ChevronRight } from "@untitledui/icons";
 import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
@@ -20,7 +19,7 @@ import { totalSacola, useSacola } from "../utils/sacola";
  * produto (como a lista de ingressos). O resumo só aparece depois do primeiro item: no desktop, entra
  * à direita e a grade passa de 4 para 3 colunas; a página rola junto para o card que a pessoa tocou
  * ficar na mesma altura da tela (nunca sai da vista). No celular, é a barra fixa do rodapé, que abre
- * como gaveta. A recarga fecha a grade e leva à oferta dela, com checkout próprio.
+ * como gaveta.
  */
 /** Entrada e saída do resumo. */
 const MOVIMENTO = { duration: 0.45, ease: [0.2, 0, 0, 1] } as const;
@@ -129,10 +128,7 @@ export function Loja() {
                                     <CartaoProdutoGrade produto={p} linhas={linhas} />
                                 </li>
                             ))}
-                            <li data-card-loja className="rounded-2xl">
-                                <CartaoRecarga />
-                            </li>
-                            {/* Esgotados sempre no fim, depois até da recarga */}
+                            {/* Esgotados sempre no fim */}
                             {PRODUTOS_VITRINE.filter((p) => p.esgotado).map((p) => (
                                 <li key={p.id} data-card-loja className="rounded-2xl">
                                     <CartaoProdutoGrade produto={p} linhas={linhas} />
@@ -186,26 +182,5 @@ export function Loja() {
                 </div>
             )}
         </FundoPagina>
-    );
-}
-
-/** Recarga no fim da grade: mesmo formato dos produtos, só com texto; abre a oferta dela (checkout próprio). */
-function CartaoRecarga() {
-    const navigate = useNavigate();
-    return (
-        <button
-            type="button"
-            onClick={() => navigate("/novos-negocios/servicos-adicionais/meep")}
-            className="group flex w-full flex-col gap-3 rounded-2xl text-left outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-4"
-        >
-            <span className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-2xl bg-secondary p-4 text-center ring-1 ring-secondary">
-                <span className="text-sm font-semibold text-primary sm:text-md">{LOJA.recarga.titulo}</span>
-                <span className="text-xs text-tertiary sm:text-sm">{textoDoEvento(LOJA.recarga.apoio, EVENTO_LOJA)}</span>
-            </span>
-            <span className="flex items-center gap-1 px-0.5 text-sm font-semibold text-brand-secondary sm:text-md">
-                {LOJA.recarga.acao}
-                <ChevronRight className="size-4 transition duration-150 ease-out group-hover:translate-x-0.5" aria-hidden="true" />
-            </span>
-        </button>
     );
 }

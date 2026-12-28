@@ -71,7 +71,6 @@ export const LOJA = {
     legenda: "Camiseta, boné, copo e mais. Pague aqui e retire na loja oficial, no dia do evento.",
     esgotado: "Esgotado",
     ultimas: "Últimas unidades",
-    recarga: { titulo: "Faça sua recarga", apoio: "Saldo pra comer e beber {noEvento}", acao: "Fazer recarga" },
     produto: { limite: "Até 4 por pedido", limiteAtingido: "Você chegou ao limite de 4 por pedido" },
     lista: { itensTitulo: "Seus produtos" },
     // Botão do card: "Eu quero" (pedido da designer: clima de festival, não de e-commerce); depois do
