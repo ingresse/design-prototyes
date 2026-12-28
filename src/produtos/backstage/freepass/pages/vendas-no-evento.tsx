@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
-import { ChevronRight } from "@untitledui/icons";
 import { TabList, Tabs } from "@/components/application/tabs/tabs";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { marcosDeMeta } from "@/plataforma/base-de-comissarios";
-import { comissaoBruta, comissaoDaVenda, diasDosIngressos, setoresDoEvento, type CanalComissario } from "@/plataforma/comissarios";
+import { comissaoBruta, comissaoDaVenda, contaNaComissao, diasDosIngressos, setoresDoEvento, type CanalComissario } from "@/plataforma/comissarios";
 import { useDoc } from "@/plataforma";
 import { materiaisDoEvento, materiaisDoGrupo, situacaoDoMaterial } from "@/plataforma/materiais-de-divulgacao";
 import { BackstageLayout } from "../../components/Backstage";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
+import { SeloDeVisao } from "../../components/selo-de-visao";
 import { LinhaDoTempoDeVendas, type Movimento } from "../../components/linha-do-tempo-de-vendas";
 import { useEventoAtual } from "../../eventos/data/eventos";
 import { vendasPausadas } from "@/plataforma/base-de-comissarios";
@@ -16,14 +16,14 @@ import { CompartilharLink, CopiarLink, Metrica } from "../components/comuns";
 import { abrirPeca, MateriaisDoEvento } from "../components/materiais-do-evento";
 import { CortesiasDaMeta } from "../components/cortesias-da-meta";
 import { AvisosDoEvento, EquipeDoGrupo, QuantoFalta, ResumoDasVendas } from "../components/meu-evento";
-import { nomeCurto, useAcessoNoEvento, useMinhasVendas } from "../data/minhas-vendas";
+import { useMinhasVendas } from "../data/minhas-vendas";
 import { CANAL_CURTO, dataHora, ganhoPorIngresso, precoComCodigo, linkDeVenda, moeda, numero, plural, textoComissao } from "../utils/formato";
 
 /* ------------------------------------------------------------------ */
 /*  Minhas vendas no evento em contexto, no Freepass (FCO-10 a FCO-29) */
 /*                                                                     */
 /*  O link para divulgar no topo, quanto ele ganha em cada ingresso e  */
-/*  as vendas, pedido a pedido. Quem comprou aparece com nome curto.   */
+/*  as vendas, pedido a pedido, sem dados de quem comprou.           */
 /* ------------------------------------------------------------------ */
 
 type Filtro = "todas" | CanalComissario;
@@ -33,8 +33,6 @@ const PASSO = 15;
 export function VendasNoEvento() {
     const eventoId = useEventoAtual().id;
     const { carregando, participacoes } = useMinhasVendas();
-    // Cota de cortesia vem do grupo de operação (ou da seed, sem grupo): a mesma que limita o envio (COR-94).
-    const acesso = useAcessoNoEvento(eventoId);
     const p = participacoes.find((x) => x.evento.id === eventoId);
     const documento = useDoc("eventos", eventoId);
     const [filtro, setFiltro] = useState<Filtro>("todas");
@@ -86,17 +84,17 @@ export function VendasNoEvento() {
     const vendeOnline = p.vinculo.canais.includes("online");
     const responsavel = p.papel === "responsavel";
     const canais = (["online", "bilheteria", "cortesia"] as CanalComissario[]).filter((c) => p.vinculo.canais.includes(c) || p.vendas.some((v) => v.canal === c));
-    const cortesias = p.t.cortesias;
 
     return (
         <BackstageLayout activeSection="comissarios" activeItem="minhas-vendas-evento">
             <div className="flex w-full min-w-0 flex-1 flex-col gap-6">
                 <CabecalhoDaPagina
                     titulo="Minhas vendas"
+                    selo={<SeloDeVisao de="comissario" />}
                     subtitulo={`${p.organizacao}${p.comissario.pessoas.length > 1 ? `, por ${p.comissario.nome}, seu código ${p.codigo}` : `, código ${p.codigo}`}`}
                 />
                 {/* Aviso fixo do comissário (FCO-90). */}
-                <p className="-mt-3 text-sm text-tertiary">Você vê só o que é das suas vendas.</p>
+                <p className="-mt-3 text-sm text-tertiary">Você vê só o que é das suas vendas: data, quantidade e valor, sem dados de quem comprou.</p>
                 <AvisosDoEvento p={p} />
 
                 {/* O que ele mais faz: divulgar. */}
@@ -127,7 +125,7 @@ export function VendasNoEvento() {
                                 {p.cond.tipo === "acrescimo"
                                     ? ` O ingresso sai ${moeda(p.cond.comissao)} mais caro por ele, e essa diferença é sua.`
                                     : p.cond.desconto
-                                      ? ` E ganha ${String(p.cond.desconto).replace(".", ",")}% de desconto.`
+                                      ? ` E ganha ${String(p.cond.desconto).replace(".", ",")}% de desconto${p.cond.descontoPorSetor ? ", que varia por setor" : ""}.`
                                       : ""}
                             </p>
                         </div>
@@ -149,26 +147,14 @@ export function VendasNoEvento() {
 
                 <MateriaisDoEvento p={p} />
 
-                <section aria-label="Seu resultado neste evento" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <section aria-label="Seu resultado neste evento" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     {responsavel ? (
-                        <Metrica rotulo="A receber" valor={moeda(p.t.aRepassar)} apoio={`${moeda(p.t.repassado)} já recebidos`} />
+                        <Metrica rotulo="Comissão a receber" valor={moeda(p.t.aRepassar)} apoio={`Sobre vendas já feitas. ${moeda(p.t.repassado)} já recebidos`} />
                     ) : (
                         <Metrica rotulo="Sua comissão" valor={moeda(p.t.comissao)} apoio="Paga ao responsável" />
                     )}
                     <Metrica rotulo="Vendido" valor={moeda(p.t.receita)} apoio={plural(p.t.vendidos, "ingresso", "ingressos")} />
-                    <Metrica rotulo="Comissão gerada" valor={moeda(p.t.comissao)} apoio={p.t.estornado > 0 ? `${moeda(p.t.estornado)} estornados` : undefined} />
-                    <Metrica
-                        rotulo="Cortesias"
-                        valor={acesso?.funcoes.includes("cortesia") && acesso.saldoCortesias !== null ? `${numero(cortesias)} de ${numero(cortesias + acesso.saldoCortesias)}` : numero(cortesias)}
-                        apoio={acesso?.funcoes.includes("cortesia") ? (acesso.saldoCortesias !== null ? "Sua cota" : "Sem limite") : "Não envia aqui"}
-                    >
-                        {/* Atalho para o mesmo envio de cortesias do Backstage (FCO-17). */}
-                        {p.funcoes.includes("cortesia") && !p.passou && (
-                            <Button color="link-color" size="sm" href="/freepass/cortesias" iconTrailing={ChevronRight} className="mt-1 self-start">
-                                Enviar cortesias
-                            </Button>
-                        )}
-                    </Metrica>
+                    <Metrica rotulo="Comissão gerada" valor={moeda(p.t.comissao)} apoio={p.t.estornado > 0 ? `${textoComissao(p.cond)}. ${moeda(p.t.estornado)} estornados` : textoComissao(p.cond)} />
                 </section>
 
                 <QuantoFalta p={p} />
@@ -186,7 +172,7 @@ export function VendasNoEvento() {
                         <h2 className="text-lg font-semibold text-primary">Quanto você ganha</h2>
                         <p className="text-sm text-tertiary">
                             {textoComissao(p.cond)}
-                            {p.cond.tipo === "percentual" ? ", sobre o valor pago sem a taxa" : p.cond.tipo === "acrescimo" ? ", que você cobra além do preço do ingresso" : ""}. Cortesia não gera comissão, e pedido cancelado é estornado.
+                            {p.cond.tipo === "percentual" ? ", sobre o valor pago sem a taxa" : p.cond.tipo === "acrescimo" ? ", que você cobra além do preço do ingresso" : ""}. Produtos, combos e cortesias não geram comissão, e pedido cancelado é estornado.
                         </p>
                     </div>
                     {ingressos.length === 0 ? (
@@ -202,8 +188,8 @@ export function VendasNoEvento() {
                                         </span>
                                     </span>
                                     <span className="shrink-0 text-right text-sm tabular-nums">
-                                        <span className="block font-semibold text-primary">{moeda(ganhoPorIngresso(i.preco, p.cond, i.setor))}</span>
-                                        <span className="text-tertiary">por ingresso</span>
+                                        <span className="block font-semibold text-primary">{contaNaComissao(p.cond, i.nome) ? moeda(ganhoPorIngresso(i.preco, p.cond, i.setor)) : "Não conta"}</span>
+                                        <span className="text-tertiary">{contaNaComissao(p.cond, i.nome) ? "por ingresso" : "para a comissão"}</span>
                                     </span>
                                 </li>
                             ))}
@@ -241,7 +227,7 @@ export function VendasNoEvento() {
                                             {v.quantidade}× {[v.ingresso, v.setor].filter(Boolean).join(", ")}
                                         </span>
                                         <span className="text-sm text-tertiary">
-                                            {nomeCurto(v.comprador)}, {CANAL_CURTO[v.canal].toLowerCase()}, {dataHora(v.data)}
+                                            {dataHora(v.data)}, {CANAL_CURTO[v.canal].toLowerCase()}
                                             {responsavel && p.comissario.pessoas.length > 1 ? `, por ${v.vendedor}` : ""}
                                         </span>
                                     </span>
@@ -263,7 +249,10 @@ export function VendasNoEvento() {
                                         ) : (
                                             <>
                                                 <span className="font-semibold text-success-primary">+{moeda(comissaoDaVenda(v))}</span>
-                                                <span className="text-tertiary">de {moeda(v.face * v.quantidade)}</span>
+                                                <span className="text-tertiary">
+                                                    {v.comissaoAplicada === 0 ? "categoria fora da regra, " : `${v.tipoAplicado === "percentual" ? `${String(v.comissaoAplicada).replace(".", ",")}%` : `${moeda(v.comissaoAplicada)} cada`} de `}
+                                                    {moeda(v.face * v.quantidade)}
+                                                </span>
                                             </>
                                         )}
                                     </span>

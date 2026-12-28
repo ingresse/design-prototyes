@@ -60,9 +60,9 @@ cortesias, reenvio e resgate), removido em 2026-11-11.
 - **FCO-12** Sem o canal Link de venda, o topo diz por quais canais ele vende aqui. Pausado: "Vendas pausadas", com o que muda e para falar com o organizador. Encerrado: "Vendas encerradas". _(pages/vendas-no-evento.tsx)_
 - **FCO-13** Resultado no evento: a receber (com já recebido), vendido, comissão gerada e cortesias ("X de Y" com cota). _(pages/vendas-no-evento.tsx)_
 - **FCO-14** Quanto você ganha: a regra da comissão e, para cada ingresso que ele pode vender, o preço com o código (com desconto ou com o valor a mais) e quanto ganha por ingresso. Com valor a mais, o texto do link diz que o ingresso sai mais caro por ele e que a diferença é dele. _(pages/vendas-no-evento.tsx, utils/formato.ts)_
-- **FCO-15** Vendas, da mais nova para a mais antiga, com filtro por canal quando há mais de um: ingresso, quem comprou (nome curto, "Ana R."), canal, data e a comissão de cada pedido. Mostra 15 por vez. _(pages/vendas-no-evento.tsx)_
+- **FCO-15** Vendas, da mais nova para a mais antiga, com filtro por canal quando há mais de um: ingresso, data, canal, valor e a comissão de cada pedido com a regra aplicada, sem dado de quem comprou (desde 23/12/2026, BAS-85). Mostra 15 por vez. _(pages/vendas-no-evento.tsx)_
 - **FCO-16** Pedido cancelado aparece como "Cancelado", com a comissão estornada; cortesia aparece sem comissão. _(pages/vendas-no-evento.tsx)_
-- **FCO-17** Com o canal cortesia liberado, evento à venda e sem pausa, o resultado tem o atalho "Enviar cortesias". _(pages/vendas-no-evento.tsx)_
+- **FCO-17** ~~Com o canal cortesia liberado, o resultado tem o atalho "Enviar cortesias".~~ Saiu em 23/12/2026: comissário não envia cortesia (BAS-76).
 - **FCO-18** O link e o cupom do topo são os da pessoa: o vendedor vê o próprio código; o responsável, o código do grupo (ECO-27). O subtítulo diz "por <grupo>, seu código <X>" quando o grupo tem mais de uma pessoa. O cartão do evento copia o link da pessoa. _(pages/vendas-no-evento.tsx, pages/eventos.tsx, data/minhas-vendas.ts)_
 - **FCO-88** O topo de Minhas vendas é o cabeçalho de página do Backstage (`CabecalhoDaPagina`, BKS-100): título "Minhas vendas" e, de subtítulo, a organização e o código (FCO-18). Até 21/11/2026 era um título próprio. _(pages/vendas-no-evento.tsx)_
 
@@ -78,7 +78,7 @@ cortesias, reenvio e resgate), removido em 2026-11-11.
 - **FCO-33** A tela diz que o pagamento é combinado com o organizador, fora da Ingresse, e que divergência se resolve com ele. _(pages/recebimentos.tsx)_
 
 ### Comissário da base (desde 21/12/2026)
-- **FCO-90** Minhas vendas mostra o aviso fixo "Você vê só o que é das suas vendas." _(pages/vendas-no-evento.tsx)_
+- **FCO-90** Minhas vendas mostra o aviso fixo "Você vê só o que é das suas vendas: data, quantidade e valor, sem dados de quem comprou." e o selo "Visão do comissário" _(pages/vendas-no-evento.tsx)_
 - **FCO-91** Para o responsável: convite sem resposta, com o atalho para vê-lo, e o aviso de nota fiscal exigida. _(components/meu-evento.tsx)_
 - **FCO-92** "Quanto falta": mínimo (vendas do grupo, só para o responsável; o vendedor lê só a regra) e próxima cortesia (vendas da própria pessoa). Sem metas, a seção não aparece. _(idem)_
 - **FCO-93** Resumo das vendas por dia da venda ou por setor, até 10 linhas. _(idem)_
@@ -115,7 +115,7 @@ cortesias, reenvio e resgate), removido em 2026-11-11.
 - Qual das duas visualizações segue: por evento ou por funcionalidade.
 - O Freepass antigo tinha resgatar cortesias para si e reenviar com histórico; no fluxo do Backstage não existem.
 - Quem é responsável e quem é vendedor no mesmo grupo vê a mesma tela, com dados diferentes; não há tela para o responsável gerenciar os vendedores. (Em 21/12/2026, a equipe entrou em Minhas vendas, FCO-94; desligar um membro ainda não existe.)
-- Mostrar o nome curto de quem comprou é proposta (dado pessoal do comprador): validar com jurídico.
+- Nome de quem comprou: saiu de Minhas vendas em 23/12/2026 (BAS-85).
 - Exportar as vendas (planilha) não existe.
 - A lista "Suas vendas" não segue BKS-110 a BKS-118: filtro por canal em abas (não botões segmentados), "Mostrar mais 15" no lugar da paginação do DS (FCO-15) e "Nenhuma venda…" em texto solto, não o vazio do DS. _(pages/vendas-no-evento.tsx)_
 

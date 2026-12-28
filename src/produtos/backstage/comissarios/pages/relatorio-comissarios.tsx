@@ -183,7 +183,7 @@ export function RelatorioComissarios() {
                             />
                             <MetricaDoRelatorio rotulo="Vendido por comissários" valor={moeda(geral.receita)} apoio={plural(geral.vendidos, "ingresso", "ingressos")} />
                             <MetricaDoRelatorio rotulo="Comissão gerada" valor={moeda(geral.comissao)} apoio={geral.estornado > 0 ? `${moeda(geral.estornado)} estornados em cancelamentos` : undefined} />
-                            <MetricaDoRelatorio rotulo="A repassar" valor={moeda(geral.aRepassar)} apoio={`${moeda(geral.repassado)} já repassados`} />
+                            <MetricaDoRelatorio rotulo="Comissão a pagar" valor={moeda(geral.aRepassar)} apoio={`Sobre vendas já feitas. ${moeda(geral.repassado)} já pagos`} />
                         </PainelDeMetricas>
 
                         <LinhaDoTempoDeVendas
@@ -212,7 +212,7 @@ export function RelatorioComissarios() {
                                                 {todos ? <Table.Head id="evento" label="Evento" allowsSorting /> : null}
                                                 <Table.Head id="receita" label="Vendido" allowsSorting className="[&>div]:justify-end" />
                                                 <Table.Head id="comissao" label="Comissão" allowsSorting className="[&>div]:justify-end" />
-                                                <Table.Head id="aRepassar" label="A repassar" allowsSorting className="[&>div]:justify-end" />
+                                                <Table.Head id="aRepassar" label="Comissão a pagar" allowsSorting className="[&>div]:justify-end" />
                                             </Table.Header>
                                             <Table.Body items={visiveis.map((l) => ({ ...l, id: l.chave }))}>
                                                 {(l) => (

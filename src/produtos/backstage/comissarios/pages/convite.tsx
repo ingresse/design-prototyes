@@ -6,11 +6,11 @@ import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Input } from "@/components/base/input/input";
 import { useBanco, useColecao } from "@/plataforma";
 import { organizacaoDoEvento } from "@/plataforma/regras";
-import { comProposta, termosDoGrupo, textoDasMetas, grupoDoComissario, mudarComissario, useBaseDeComissarios } from "@/plataforma/base-de-comissarios";
+import { comProposta, DICA_CONTAGEM, DICA_PAGAMENTO, temMeta, temVendaNoGrupo, termosDoGrupo, textoDasMetas, grupoDoComissario, mudarComissario, useBaseDeComissarios } from "@/plataforma/base-de-comissarios";
 import { toast } from "sonner";
 import { linhasDaProposta, ListaDeMudancas, mudancasDaProposta } from "../components/proposta";
-import { alterarGrupo, semear, useEstadoComissarios } from "@/plataforma/comissarios";
-import type { GrupoEquipe } from "@/plataforma/equipe";
+import { alterarGrupo, normalizarCodigo, semear, useEstadoComissarios } from "@/plataforma/comissarios";
+import { codigosEmUso, type GrupoEquipe } from "@/plataforma/equipe";
 import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
 import { ganhoEstimado, loteAberto, momentoDoEvento } from "../data/potencial";
 import { moeda, textoComissao, textoDesconto } from "../components/comuns";
@@ -111,10 +111,21 @@ function Convite({ grupo }: { grupo: GrupoEquipe }) {
     const [consente, setConsente] = useState(naBase?.consentiuIngresse ?? false);
     const [tentou, setTentou] = useState(false);
     const [recusando, setRecusando] = useState(false);
+    const estado = useEstadoComissarios();
+    const [codigo, setCodigo] = useState(grupo.codigo ?? "");
+    // Quem já vendeu fica com o código: mudar quebraria o link divulgado (BAS-79).
+    const codigoFixo = !!grupo.codigoTravado || temVendaNoGrupo(estado.vendas, grupo);
+    const erroDoCodigo = codigoFixo
+        ? undefined
+        : codigo.length < 3
+          ? "Use de 3 a 20 letras ou números."
+          : codigosEmUso(estado.grupos, grupo.eventoId, { grupoId: grupo.id }).has(codigo)
+            ? `${codigo} já é usado neste evento. Escolha outro.`
+            : undefined;
 
     const aceitar = () => {
-        if (!nome.trim() || telefone.replace(/\D/g, "").length < 10 || (exigeNota && documento.replace(/\D/g, "").length < 11)) return setTentou(true);
-        alterarGrupo(grupo.id, (g) => ({ ...g, conviteAceitoEm: new Date().toISOString(), nomes: { ...g.nomes, [responsavel]: nome.trim() } }));
+        if (erroDoCodigo || !nome.trim() || telefone.replace(/\D/g, "").length < 10 || (exigeNota && documento.replace(/\D/g, "").length < 11)) return setTentou(true);
+        alterarGrupo(grupo.id, (g) => ({ ...g, conviteAceitoEm: new Date().toISOString(), codigo: codigoFixo ? g.codigo : codigo, codigoTravado: true, nomes: { ...g.nomes, [responsavel]: nome.trim() } }));
         if (naBase)
             mudarComissario(naBase, base, {
                 responsavel: { ...naBase.responsavel, nome: nome.trim(), telefone: telefone.trim() || undefined },
@@ -127,7 +138,7 @@ function Convite({ grupo }: { grupo: GrupoEquipe }) {
     if (!grupo.ativo) return <PaginaPublica titulo="Convite encerrado" texto={`Você não está vendendo ${evento}. Se mudar de ideia, fale com ${org}.`} />;
     if (grupo.conviteAceitoEm)
         return (
-            <PaginaPublica titulo="Convite aceito" texto={`Você já pode vender ${evento}. Seu código é ${grupo.codigo}.`}>
+            <PaginaPublica titulo="Convite aceito" texto={`Você já pode vender ${evento}. Seu código é ${grupo.codigo} e não muda mais.`}>
                 <CheckCircle className="size-10 text-fg-success-primary" aria-hidden="true" />
                 <Button size="lg" href="/freepass/eventos">
                     Ver meus eventos
@@ -139,13 +150,13 @@ function Convite({ grupo }: { grupo: GrupoEquipe }) {
     const termos: Array<[string, string]> = [
         ["Comissão", c ? textoComissao(c) : "A combinar"],
         ["Desconto para quem compra", c ? textoDesconto(c) : "Sem desconto"],
-        ["Metas", textoDasMetas(grupo.metas)],
+        ["Metas", temMeta(grupo.metas) ? `${textoDasMetas(grupo.metas)}. ${DICA_CONTAGEM[grupo.metas.contagem]}` : textoDasMetas(grupo.metas)],
         // Só as próprias condições, sem o nome do modelo (BAS-63).
-        ...(grupo.proposta ? linhasDaProposta(termosDoGrupo(grupo)).filter(([r]) => ["Comissão por setor", "Formas de pagamento", "Contrato", "Taxas e combinações"].includes(r)) : []),
+        ...(grupo.proposta ? linhasDaProposta(termosDoGrupo(grupo)).filter(([r]) => ["Comissão por setor", "Desconto por setor", "O que conta para a comissão", "Formas de pagamento", "Contrato", "Taxas e combinações"].includes(r)) : []),
         ["Se a proposta mudar", (grupo.aceiteObrigatorio ?? true) ? "Você precisa aceitar a mudança" : "A mudança vale sem o seu aceite"],
         ["Nota fiscal", exigeNota ? "Exigida antes de vender" : "Não é exigida"],
-        ["Seu código", grupo.codigo ?? ""],
     ];
+    const formas = grupo.pagamento ?? [];
 
     return (
         <PaginaPublica titulo={`${org} convidou você`} texto={`Venda ${evento}${grupo.nome === nome ? "" : ` como ${grupo.nome}`}.`}>
@@ -174,6 +185,7 @@ function Convite({ grupo }: { grupo: GrupoEquipe }) {
                     <div key={rotulo} className="flex flex-col gap-0.5 px-4 py-3">
                         <dt className="text-sm text-tertiary">{rotulo}</dt>
                         <dd className="text-sm font-medium text-primary">{valor}</dd>
+                        {rotulo === "Formas de pagamento" && formas.map((f) => <dd key={f} className="text-sm text-tertiary">{DICA_PAGAMENTO[f]}</dd>)}
                     </div>
                 ))}
             </dl>
@@ -185,6 +197,15 @@ function Convite({ grupo }: { grupo: GrupoEquipe }) {
                     aceitar();
                 }}
             >
+                <Input
+                    label="Seu código"
+                    isRequired
+                    isDisabled={codigoFixo}
+                    value={codigo}
+                    onChange={(v) => setCodigo(normalizarCodigo(v))}
+                    isInvalid={!!erroDoCodigo}
+                    hint={codigoFixo ? "Você já vendeu com este código, por isso ele não muda." : (erroDoCodigo ?? "Vira o seu link e o seu cupom. Depois do aceite, não muda.")}
+                />
                 <Input label="Seu nome" isRequired autoComplete="name" value={nome} onChange={setNome} isInvalid={tentou && !nome.trim()} hint={tentou && !nome.trim() ? "Informe seu nome." : undefined} />
                 <Input label="WhatsApp" type="tel" autoComplete="tel" isRequired value={telefone} onChange={setTelefone} isInvalid={tentou && telefone.replace(/\D/g, "").length < 10} hint={tentou && telefone.replace(/\D/g, "").length < 10 ? "Informe o WhatsApp com DDD." : "Por ele chegam o link de venda e os comunicados."} />
                 {exigeNota && (

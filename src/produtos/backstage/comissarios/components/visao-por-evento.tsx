@@ -1,5 +1,8 @@
+import { useState } from "react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router";
+import { ChevronDown } from "@untitledui/icons";
+import { cx } from "@/utils/cx";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { Button } from "@/components/base/buttons/button";
 import { salvar, useColecao } from "@/plataforma";
@@ -17,6 +20,7 @@ export function VisaoPorEvento({ eventos, estado }: { eventos: { id: string; nom
     const navigate = useNavigate();
     const documentos = useColecao("eventos");
     const ingressos = useColecao("ingressos");
+    const [aberto, setAberto] = useState<string | null>(null);
 
     const linhas = eventos.flatMap((e) => {
         const doc = documentos.find((d) => d.id === e.id);
@@ -29,7 +33,10 @@ export function VisaoPorEvento({ eventos, estado }: { eventos: { id: string; nom
         );
         const ofertados = (doc.sessoes ?? []).flatMap((s) => s.grupos.flatMap((g) => g.ingressos.flatMap((i) => i.lotes))).reduce((s, l) => s + l.quantidade, 0);
         const emitidos = ingressos.filter((i) => i.eventoId === e.id && i.status !== "transferido" && i.status !== "cancelado").length;
-        return [{ doc, comissarios: grupos.length, pendentes: grupos.filter((g) => g.comissarioBaseId && !g.conviteAceitoEm).length, t, estoque: Math.max(0, ofertados - emitidos) }];
+        const porComissario = grupos
+            .map((g) => ({ id: g.id, nome: g.nome, t: totaisDosPedidos(estado.pedidos.filter((p) => p.grupoId === g.id), []) }))
+            .sort((a, b) => b.t.receita - a.t.receita);
+        return [{ doc, porComissario, comissarios: grupos.length, pendentes: grupos.filter((g) => g.comissarioBaseId && !g.conviteAceitoEm).length, t, estoque: Math.max(0, ofertados - emitidos) }];
     });
     linhas.sort((a, b) => b.t.receita - a.t.receita);
 
@@ -45,8 +52,8 @@ export function VisaoPorEvento({ eventos, estado }: { eventos: { id: string; nom
                 <span className="w-32">Aceita novos</span>
             </CabecalhoDaTabela>
             <ul className="flex flex-col divide-y divide-secondary">
-                {linhas.map(({ doc, comissarios, pendentes, t, estoque }) => (
-                    <LinhaDaTabela key={doc.id} className="flex-col @min-[44rem]:flex-row">
+                {linhas.map(({ doc, porComissario, comissarios, pendentes, t, estoque }) => (
+                    <LinhaDaTabela key={doc.id} className="flex-wrap @min-[44rem]:flex-row">
                         <TituloDaLinha
                             className="w-full"
                             titulo={
@@ -83,6 +90,31 @@ export function VisaoPorEvento({ eventos, estado }: { eventos: { id: string; nom
                                 }}
                             />
                         </div>
+                        {porComissario.length > 0 && (
+                            <div className="w-full basis-full">
+                                <Button
+                                    size="sm"
+                                    color="link-gray"
+                                    aria-expanded={aberto === doc.id}
+                                    iconTrailing={<ChevronDown data-icon className={cx("size-4 transition-transform duration-100", aberto === doc.id && "rotate-180")} />}
+                                    onClick={() => setAberto(aberto === doc.id ? null : doc.id)}
+                                >
+                                    Vendas por comissário
+                                </Button>
+                                {aberto === doc.id && (
+                                    <ul aria-label={`Vendas por comissário em ${doc.nome}`} className="mt-2 flex flex-col divide-y divide-secondary rounded-xl bg-secondary px-4">
+                                        {porComissario.map((c) => (
+                                            <li key={c.id} className="flex items-center justify-between gap-4 py-2.5 text-sm">
+                                                <span className="min-w-0 truncate font-medium text-primary">{c.nome}</span>
+                                                <span className="shrink-0 text-tertiary tabular-nums">
+                                                    {plural(c.t.vendidos, "ingresso", "ingressos")}, <span className="font-semibold text-primary">{moeda(c.t.receita)}</span>
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        )}
                     </LinhaDaTabela>
                 ))}
             </ul>

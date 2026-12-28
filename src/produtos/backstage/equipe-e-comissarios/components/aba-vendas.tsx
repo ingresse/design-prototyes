@@ -72,18 +72,13 @@ export function AbaVendas({
         <>
             <FaixaDeMetricas>
                 <Metrica rotulo="Vendido" valor={moeda(t.receita)} apoio={plural(t.vendidos, "ingresso", "ingressos")} />
-                <Metrica
-                    rotulo="Cortesias enviadas"
-                    valor={temCortesia && cota ? `${numero(cortesias)} de ${numero(cota)}` : numero(cortesias)}
-                    apoio={temCortesia ? (cota ? "Cota do canal Cortesia" : "Sem limite no canal Cortesia") : "Canal Cortesia desligado"}
-                />
                 <Metrica rotulo="Comissão gerada" valor={moeda(t.comissao)} apoio={t.cancelados > 0 ? `${plural(t.cancelados, "ingresso cancelado", "ingressos cancelados")}, ${moeda(t.estornado)} estornados` : undefined} />
-                <Metrica rotulo="A repassar" valor={moeda(t.aRepassar)} apoio={`${moeda(t.repassado)} já repassados`} destaque={t.aRepassar > 0} />
+                <Metrica rotulo="Comissão a pagar" valor={moeda(t.aRepassar)} apoio={`Sobre vendas já feitas. ${moeda(t.repassado)} já pagos`} destaque={t.aRepassar > 0} />
             </FaixaDeMetricas>
 
             <Secao titulo="Venda por canal">
-                <dl className="grid gap-4 sm:grid-cols-3">
-                    {CANAIS.map((canal) => (
+                <dl className="grid gap-4 sm:grid-cols-2">
+                    {CANAIS.filter((c) => c !== "cortesia").map((canal) => (
                         <div key={canal} className="flex flex-col gap-1">
                             <dt className="text-sm text-tertiary">{canal === "bilheteria" ? "PDV e bilheteria" : CANAL_LABEL[canal]}</dt>
                             <dd className="text-lg font-semibold text-primary tabular-nums">

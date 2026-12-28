@@ -6,8 +6,9 @@ import { Button } from "@/components/base/buttons/button";
 import { Checkbox } from "@/components/base/checkbox/checkbox";
 import { Select } from "@/components/base/select/select";
 import { adicionarComissariosNoEvento, alterarGrupo, comissarioDoGrupo, ingressosDoEvento } from "@/plataforma/comissarios";
-import { useDoc } from "@/plataforma";
-import { SEM_META, termosDoModelo, useModelosDeProposta, type ModeloDeProposta, type RegrasDeMeta, type TermosDaProposta } from "@/plataforma/base-de-comissarios";
+import { lerDoc, salvar, useDoc } from "@/plataforma";
+import { SeloDeVisao } from "../../components/selo-de-visao";
+import { modeloPadrao, SEM_META, termosDoModelo, useModelosDeProposta, type ModeloDeProposta, type RegrasDeMeta, type TermosDaProposta } from "@/plataforma/base-de-comissarios";
 import { BackstageLayout } from "../../components/Backstage";
 import { SeletorDeRede } from "../components/seletor-de-rede";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
@@ -22,7 +23,7 @@ import { BASE_DE_COMISSARIOS, grupoDoComissario, linkDeInscricao, OPCOES_DE_CATE
 import { BASE } from "../data/equipe";
 
 /* ------------------------------------------------------------------ */
-/*  Selecionar da base para o evento (BAS-35 a BAS-44). Passo 1: quem  */
+/*  Meus comissários no evento (BAS-35 a BAS-44). Passo 1: quem        */
 /*  vende. Passo 2: condições e metas. Cada comissário vira um grupo.  */
 /* ------------------------------------------------------------------ */
 
@@ -39,6 +40,7 @@ export function SelecionarDaBase() {
     const [tipo, setTipo] = useState("todos");
     const modelos = useModelosDeProposta(orgId);
     const [modeloEscolhido, setModeloEscolhido] = useState("");
+    const [fixarNoEvento, setFixarNoEvento] = useState(false);
     const [proprias, setProprias] = useState<Record<string, PropostaEscolhida>>({});
     /** Metas mudadas só para este evento; `null`: as do modelo. */
     const [metasDoEvento, setMetasDoEvento] = useState<RegrasDeMeta | null>(null);
@@ -99,7 +101,8 @@ export function SelecionarDaBase() {
     const daRedeMarcados = Object.keys(daRede).filter((id) => marcados.includes(id)).length;
 
     // Um modelo para todos os selecionados (BAS-63); a exceção de cada um fica por cima.
-    const modelo = modelos.find((m) => m.id === modeloEscolhido) ?? modelos[0];
+    const padrao = modeloPadrao(modelos, documento?.modeloDePropostaId);
+    const modelo = modelos.find((m) => m.id === modeloEscolhido) ?? padrao;
     const aplicar = (m: ModeloDeProposta): TermosDaProposta => ({ ...termosDoModelo(m), metas: metasDoEvento ?? m.metas });
     const propostaDe = (id: string): PropostaEscolhida | undefined => {
         if (proprias[id]) return proprias[id];
@@ -135,6 +138,9 @@ export function SelecionarDaBase() {
                 };
             }),
         );
+        // Lê de novo: a inclusão acabou de gravar o evento.
+        const atual = lerDoc("eventos", evento.id);
+        if (fixarNoEvento && atual && modelo) void salvar("eventos", { ...atual, modeloDePropostaId: modelo.id });
         toast.success(`${plural(escolhidos.length, "comissário incluído", "comissários incluídos")} em ${evento.nome}. O link de convite está em cada grupo.`);
         voltar();
     };
@@ -146,8 +152,9 @@ export function SelecionarDaBase() {
         <BackstageLayout activeSection="equipe-e-comissarios" activeItem="equipe-e-comissarios">
             <div className="flex min-w-0 flex-1 flex-col gap-6">
                 <CabecalhoDaPagina
-                    voltar={{ rotulo: passo === 1 ? "Equipe e comissários" : "Quem vende", onClick: passo === 1 ? voltar : () => setPasso(1) }}
-                    titulo={passo === 1 ? "Quem vai vender" : "Proposta do evento"}
+                    voltar={{ rotulo: passo === 1 ? "Voltar para a equipe do evento" : "Voltar para Meus comissários", onClick: passo === 1 ? voltar : () => setPasso(1) }}
+                    titulo={passo === 1 ? "Meus comissários" : "Proposta do evento"}
+                    selo={<SeloDeVisao de="produtor" />}
                     subtitulo={passo === 1 ? `Escolha da sua base quem vende ${evento.nome}. Cada comissário vira um grupo do evento.` : `Passo 2 de 2. Vale para ${plural(escolhidos.length, "comissário", "comissários")} em ${evento.nome}; dá para mudar um a um.`}
                 />
 
@@ -260,9 +267,14 @@ export function SelecionarDaBase() {
                             <span role="status" className="text-sm font-medium text-secondary">
                                 {plural(escolhidos.length, "selecionado", "selecionados")}
                             </span>
-                            <Button size="md" isDisabled={escolhidos.length === 0} onClick={() => setPasso(2)}>
-                                Definir proposta
-                            </Button>
+                            <div className="flex flex-wrap gap-3">
+                                <Button size="md" color="secondary" onClick={voltar}>
+                                    Voltar
+                                </Button>
+                                <Button size="md" isDisabled={escolhidos.length === 0} onClick={() => setPasso(2)}>
+                                    Definir proposta
+                                </Button>
+                            </div>
                         </div>
                     </div>
                 ) : (
@@ -278,6 +290,7 @@ export function SelecionarDaBase() {
                             ) : (
                                 <p className="text-sm text-tertiary">Você ainda não tem um modelo. Crie o primeiro para incluir os comissários.</p>
                             )}
+                            {modelo && modelos.length > 1 && modelo.id !== padrao?.id && <Checkbox label="Usar como padrão neste evento" hint="Vem escolhido quando você incluir mais comissários aqui." isSelected={fixarNoEvento} onChange={setFixarNoEvento} />}
                             <Button size="sm" color="link-color" className="self-start" onClick={() => setCriandoModelo(true)}>
                                 Criar modelo
                             </Button>
