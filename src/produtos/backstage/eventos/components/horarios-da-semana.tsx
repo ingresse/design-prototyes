@@ -282,10 +282,12 @@ export function HorariosDaSemana({
                             <li key={d.id} data-dia-da-semana={d.id}>
                                 <Linha
                                     rotulo={
+                                        // 24 px entre o nome do dia e os campos (pedido do Victor, 28/12/2026): a coluna tem a largura do
+                                        // nome mais largo ("Dom", 30 px) e a margem soma 12 px aos 12 px do vão da grade. Era `w-20`.
                                         <span
                                             aria-label={maiuscula(d.longo)}
                                             className={cx(
-                                                "w-20 text-sm font-medium transition-colors duration-200 ease-out",
+                                                "mr-3 w-7.5 text-sm font-medium whitespace-nowrap transition-colors duration-200 ease-out",
                                                 aberto ? "text-primary" : "text-quaternary",
                                             )}
                                         >
