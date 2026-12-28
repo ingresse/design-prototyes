@@ -8,7 +8,7 @@ import { CloseButton } from "@/components/base/buttons/close-button";
 import { Tooltip, TooltipTrigger } from "@/components/base/tooltip/tooltip";
 import { LOJA } from "../../data/loja";
 import { brl } from "../../data/servicos";
-import { type LinhaCompleta } from "../../utils/sacola";
+import { rotuloItens, unidades, type LinhaCompleta } from "../../utils/sacola";
 import { ItensResumoEditaveis, estaVoando, limparResumo } from "./cartao-produto";
 
 /**
@@ -96,16 +96,18 @@ export function SacolaV2({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar
                             <AriaHeading slot="title" className="flex-1 text-lg font-bold text-primary">
                                 {LOJA.lista.itensTitulo}
                             </AriaHeading>
-                            {temItens && (
-                                <Button size="sm" color="link-gray" aria-label={LOJA.lista.limparRotulo} onClick={() => limparResumo(linhas)}>
-                                    {LOJA.lista.limpar}
-                                </Button>
-                            )}
                             <CloseButton size="sm" onClick={close} />
                         </header>
                         {temItens ? (
                             <>
                                 <div className="min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-6">
+                                    {/* "Limpar tudo" junto dos produtos, longe do fechar do cabeçalho (pedido da designer) */}
+                                    <div className="flex items-center justify-between gap-3 pt-4 pb-2">
+                                        <span className="text-sm text-tertiary">{rotuloItens(unidades(linhas))}</span>
+                                        <Button size="sm" color="link-gray" aria-label={LOJA.lista.limparRotulo} onClick={() => limparResumo(linhas)}>
+                                            {LOJA.lista.limpar}
+                                        </Button>
+                                    </div>
                                     <ItensResumoEditaveis linhas={linhas} semCabecalho />
                                 </div>
                                 <footer className="flex w-full flex-col gap-4 border-t border-secondary px-6 pt-4 pb-6">
