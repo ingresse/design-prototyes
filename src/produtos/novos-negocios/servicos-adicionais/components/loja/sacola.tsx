@@ -23,7 +23,7 @@ export const CHAVE_APRESENTADA = "servicos-adicionais:sacola-apresentada";
 export function Sacola({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar: () => void }) {
     const [aberta, setAberta] = useState(false);
     const bolsaRef = useRef<HTMLSpanElement>(null);
-    // Primeira vez que algo pousa na sacola: o painel abre sozinho por 2 s, pra mostrar que a quantidade
+    // Primeira vez que algo pousa na sacola: o painel abre sozinho por 1 s, pra mostrar que a quantidade
     // se ajusta ali, e fecha. Se a pessoa mexer nele nesse tempo, fica aberto (fecha só quando ela quiser).
     const fecharSozinho = useRef<number | null>(null);
     const cancelarFechamento = () => {
@@ -40,13 +40,13 @@ export function Sacola({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar: 
             // Só no desktop: no celular, o resumo já fica à vista no rodapé (pedido da designer)
             if (window.matchMedia("(min-width: 1024px)").matches && !sessionStorage.getItem(CHAVE_APRESENTADA)) {
                 sessionStorage.setItem(CHAVE_APRESENTADA, "1");
-                // Espera a bolsa dar o pulinho e abre; 2 s depois de terminar de abrir (0,3 s), fecha
+                // Espera a bolsa dar o pulinho e abre; 1 s depois de terminar de abrir (0,3 s), fecha (pedido da designer)
                 window.setTimeout(() => {
                     setAberta(true);
                     fecharSozinho.current = window.setTimeout(() => {
                         fecharSozinho.current = null;
                         setAberta(false);
-                    }, 2300);
+                    }, 1300);
                 }, 350);
             }
             bolsaRef.current?.animate([{ transform: "scale(1)" }, { transform: "scale(1.18)" }, { transform: "scale(0.96)" }, { transform: "scale(1)" }], {
