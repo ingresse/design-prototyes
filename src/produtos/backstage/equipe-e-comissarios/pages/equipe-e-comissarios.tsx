@@ -1,4 +1,4 @@
-import { diferencasDoModelo, termosDoGrupo, useModelosDeProposta, vendasPausadas } from "@/plataforma/base-de-comissarios";
+import { diferencasDoModelo, termosDoGrupo, useBaseDeComissarios, useModelosDeProposta, vendasPausadas } from "@/plataforma/base-de-comissarios";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -35,7 +35,8 @@ import {
     type DadosDoGrupo,
     type GrupoEquipe,
 } from "../data/equipe";
-import { ModalTrocarEmVarios } from "../../comissarios/components/proposta";
+import { ModalTrocarProposta } from "../../comissarios/components/proposta";
+import { abaDoGrupo, ITEM_DA_ABA, lerAba, VAZIO_DA_ABA } from "../data/abas";
 
 type FiltroCanal = "todos" | CanalGrupo;
 type FiltroStatus = "todos" | "ativos" | "inativos";
@@ -57,10 +58,12 @@ const STATUS: Array<{ id: FiltroStatus; label: string }> = [
 export function EquipeEComissarios() {
     const navigate = useNavigate();
     const { carregando, evento, organizacao, grupos } = useEquipeDoEvento();
-    // Comissários e equipe interna em abas separadas; a aba vai no endereço para o Voltar do grupo (BAS-82).
+    // Comissários, grupos e assessorias e equipe interna em abas separadas; a aba vai no endereço para o Voltar do grupo (BAS-82).
     const [params, setParams] = useSearchParams();
-    const aba = params.get("aba") === "equipe" ? "equipe" : "comissarios";
-    const daAba = useMemo(() => grupos.filter((x) => !!x.comissario === (aba === "comissarios")), [grupos, aba]);
+    const aba = lerAba(params.get("aba"));
+    const base = useBaseDeComissarios(organizacao?.id ?? "");
+    const porAba = useMemo(() => Object.groupBy(grupos, (x) => abaDoGrupo(x.grupo, !!x.comissario, base)), [grupos, base]);
+    const daAba = useMemo(() => porAba[aba] ?? [], [porAba, aba]);
     const [busca, setBusca] = useState("");
     const [canal, setCanal] = useState<FiltroCanal>("todos");
     const [status, setStatus] = useState<FiltroStatus>("todos");
@@ -89,7 +92,7 @@ export function EquipeEComissarios() {
 
     // Soma exata dos grupos-comissário: os mesmos pedidos e repasses que cada grupo lista (ECO-87).
     const comComissarios = useMemo(() => grupos.filter((x) => x.comissario), [grupos]);
-    const geral = useMemo(() => totaisDosPedidos(comComissarios.flatMap((x) => x.pedidos), comComissarios.flatMap((x) => x.repasses)), [comComissarios]);
+    const geral = useMemo(() => totaisDosPedidos(daAba.flatMap((x) => x.pedidos), daAba.flatMap((x) => x.repasses)), [daAba]);
 
     // Busca, filtro ou tamanho novo voltam à página 1 (BKS-114, ECO-03).
     const paginacao = usePaginacao(filtrados, [aba, busca, canal, status]);
@@ -106,40 +109,15 @@ export function EquipeEComissarios() {
     const alternar = (g: GrupoEquipe) => (g.ativo ? setDesativando(g) : mudarAtivo(g, true));
 
     return (
-        <BackstageLayout activeSection="equipe-e-comissarios" activeItem="equipe-e-comissarios">
+        <BackstageLayout activeSection="equipe-e-comissarios" activeItem={ITEM_DA_ABA[aba]}>
             <TemaCotas className="gap-6">
                 <CabecalhoDaPagina
                     titulo="Equipe e comissários"
                     selo={<SeloDeVisao de="produtor" />}
                     subtitulo="Comissários vendem pelo próprio link e ganham comissão. A equipe interna opera PDV, bilheteria e cortesias."
-                    acoes={
-                        grupos.length > 0 && (
-                            <div className="flex flex-wrap gap-3">
-                                {aba === "comissarios" ? (
-                                    <Button size="md" color="primary" onClick={() => navigate(`${BASE}/selecionar`)}>
-                                        Meus comissários
-                                    </Button>
-                                ) : (
-                                    <Button size="md" color="primary" onClick={() => setCriando(true)}>
-                                        Criar grupo
-                                    </Button>
-                                )}
-                                {aba === "comissarios" && comComissarios.length > 1 && (
-                                    <Button size="md" color="secondary" onClick={() => setTrocandoVarios(true)}>
-                                        Trocar proposta de vários
-                                    </Button>
-                                )}
-                                {aba === "comissarios" && comComissarios.length > 0 && (
-                                    <Button size="md" color="secondary" iconLeading={Image01} onClick={() => navigate(`${BASE}/materiais`)}>
-                                        Materiais e comunicados
-                                    </Button>
-                                )}
-                            </div>
-                        )
-                    }
                 />
                 <AvisoDeEscala />
-                {trocandoVarios && <ModalTrocarEmVarios grupos={comComissarios.map((x) => x.grupo).filter((g) => g.ativo)} modelos={modelos} onFechar={() => setTrocandoVarios(false)} />}
+                {trocandoVarios && <ModalTrocarProposta grupos={daAba.map((x) => x.grupo).filter((g) => g.ativo)} modelos={modelos} onFechar={() => setTrocandoVarios(false)} />}
 
                 {carregando ? (
                     <CarregandoTabela linhas={5} rotulo="Carregando grupos" />
@@ -169,21 +147,46 @@ export function EquipeEComissarios() {
                     />
                 ) : (
                     <main className="flex flex-1 flex-col gap-6">
-                        <Tabs selectedKey={aba} onSelectionChange={(k) => setParams(k === "equipe" ? { aba: "equipe" } : {}, { replace: true })}>
+                        <Tabs selectedKey={aba} onSelectionChange={(k) => setParams(k === "comissarios" ? {} : { aba: String(k) }, { replace: true })}>
                             <TabList
                                 type="underline"
                                 size="sm"
                                 aria-label="Quem trabalha no evento"
                                 items={[
-                                    { id: "comissarios", label: "Comissários", badge: String(comComissarios.length) },
-                                    { id: "equipe", label: "Equipe interna", badge: String(grupos.length - comComissarios.length) },
+                                    { id: "comissarios", label: "Comissários", badge: String(porAba.comissarios?.length ?? 0) },
+                                    { id: "grupos", label: "Grupos e Assessorias", badge: String(porAba.grupos?.length ?? 0) },
+                                    { id: "equipe", label: "Equipe interna", badge: String(porAba.equipe?.length ?? 0) },
                                 ]}
                             />
                         </Tabs>
-                        {aba === "comissarios" && comComissarios.length > 0 && (
+                        {/* Ações da aba escolhida (BAS-82). */}
+                        <div className="flex flex-wrap gap-3">
+                            {aba === "equipe" ? (
+                                <Button size="md" color="primary" onClick={() => setCriando(true)}>
+                                    Criar grupo
+                                </Button>
+                            ) : (
+                                <>
+                                    <Button size="md" color="primary" onClick={() => navigate(`${BASE}/selecionar`)}>
+                                        Meus comissários
+                                    </Button>
+                                    {daAba.length > 0 && (
+                                        <Button size="md" color="secondary" onClick={() => setTrocandoVarios(true)}>
+                                            Trocar proposta
+                                        </Button>
+                                    )}
+                                    {comComissarios.length > 0 && (
+                                        <Button size="md" color="secondary" iconLeading={Image01} onClick={() => navigate(`${BASE}/materiais`)}>
+                                            Materiais e comunicados
+                                        </Button>
+                                    )}
+                                </>
+                            )}
+                        </div>
+                        {aba !== "equipe" && daAba.length > 0 && (
                             <FaixaDeMetricas>
                                 <Metrica
-                                    rotulo="Vendido por comissários"
+                                    rotulo={aba === "grupos" ? "Vendido por grupos e assessorias" : "Vendido por comissários"}
                                     valor={moeda(geral.receita)}
                                     apoio={`${plural(geral.porCanal.online.quantidade, "ingresso", "ingressos")} no link, ${numero(geral.porCanal.bilheteria.quantidade)} no PDV e na bilheteria`}
                                 />
@@ -233,7 +236,7 @@ export function EquipeEComissarios() {
                                 <CabecalhoDaTabela>
                                     <span className="w-9 shrink-0">Ativo</span>
                                     <span className="min-w-0 flex-1">{aba === "comissarios" ? "Comissário" : "Grupo"}</span>
-                                    {aba === "comissarios" ? (
+                                    {aba !== "equipe" ? (
                                         <>
                                             <span className="w-28 text-right">Ingressos</span>
                                             <span className="w-36 text-right">Vendido</span>
@@ -248,7 +251,7 @@ export function EquipeEComissarios() {
                                 </CabecalhoDaTabela>
                                 {daAba.length === 0 ? (
                                     <p className="px-5 py-10 text-center text-sm text-tertiary">
-                                        {aba === "comissarios" ? "Nenhum comissário neste evento. Use Meus comissários para incluir quem vende." : "Ninguém da equipe interna neste evento. Crie um grupo para PDV, bilheteria ou cortesias."}
+                                        {VAZIO_DA_ABA[aba]}
                                     </p>
                                 ) : filtrados.length === 0 ? (
                                     <SemResultados texto="Nenhum grupo encontrado para essa busca ou esses filtros." onLimpar={limparFiltros} />

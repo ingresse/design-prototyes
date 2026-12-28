@@ -42,6 +42,8 @@ import {
     type CanalGrupo,
     type DadosDoGrupo,
 } from "../data/equipe";
+import { abaDoGrupo, ITEM_DA_ABA } from "../data/abas";
+import { useBaseDeComissarios } from "@/plataforma/base-de-comissarios";
 
 type Aba = "configuracao" | "pessoas" | "pedidos" | "repasses";
 
@@ -52,6 +54,9 @@ export function GrupoDaEquipe() {
     const [params, setParams] = useSearchParams();
     const { carregando, evento, grupos } = useEquipeDoEvento();
     const dados = grupos.find((x) => x.grupo.id === grupoId);
+    const base = useBaseDeComissarios(dados?.grupo.organizacaoId ?? "");
+    const abaDaLista = dados ? abaDoGrupo(dados.grupo, !!dados.comissario, base) : "comissarios";
+    const daLista = abaDaLista === "comissarios" ? BASE : `${BASE}?aba=${abaDaLista}`;
     const slug = useDoc("eventos", evento.id)?.slug ?? evento.id;
     const [repasse, setRepasse] = useState(false);
     const location = useLocation();
@@ -62,12 +67,12 @@ export function GrupoDaEquipe() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [grupoId]);
 
-    const voltar = () => navigate(BASE);
+    const voltar = () => navigate(daLista);
 
     // Carregando e "não encontrado" também abrem com o cabeçalho de página (BKS-100).
     if (carregando)
         return (
-            <BackstageLayout activeSection="equipe-e-comissarios" activeItem="equipe-e-comissarios">
+            <BackstageLayout activeSection="equipe-e-comissarios" activeItem={ITEM_DA_ABA[abaDaLista]}>
                 <TemaCotas className="gap-6">
                     <CabecalhoDaPagina voltar={{ rotulo: "Equipe e comissários", onClick: voltar }} titulo="Grupo" />
                     <CarregandoTabela linhas={4} rotulo="Carregando grupo" />
@@ -77,7 +82,7 @@ export function GrupoDaEquipe() {
 
     if (!dados)
         return (
-            <BackstageLayout activeSection="equipe-e-comissarios" activeItem="equipe-e-comissarios">
+            <BackstageLayout activeSection="equipe-e-comissarios" activeItem={ITEM_DA_ABA[abaDaLista]}>
                 <TemaCotas className="gap-6">
                     <CabecalhoDaPagina
                         voltar={{ rotulo: "Equipe e comissários", onClick: voltar }}
@@ -101,10 +106,10 @@ export function GrupoDaEquipe() {
     const link = comissario ? linkDeVenda(slug, comissario.codigo) : "";
 
     return (
-        <BackstageLayout activeSection="equipe-e-comissarios" activeItem="equipe-e-comissarios">
+        <BackstageLayout activeSection="equipe-e-comissarios" activeItem={ITEM_DA_ABA[abaDaLista]}>
             <TemaCotas className="gap-6">
                 <CabecalhoDaPagina
-                    voltar={{ rotulo: "Equipe e comissários", onClick: comissario ? voltar : () => navigate(`${BASE}?aba=equipe`) }}
+                    voltar={{ rotulo: "Equipe e comissários", onClick: voltar }}
                     selo={<SeloDeVisao de="produtor" />}
                     titulo={grupo.nome}
                     subtitulo={

@@ -17,7 +17,7 @@ import { BarraDaLista, CarregandoTabela, CartaoDaTabela, LinhaDaTabela, SemResul
 import { useEventoAtual } from "../../eventos/data/eventos";
 import { paraBusca } from "../../itens/components/escala";
 import { moeda, plural, textoComissao } from "../../comissarios/components/comuns";
-import { ModalDeModelo, ModalDeProposta, ResumoDaProposta, SeloDaProposta, termosValidos, type PropostaEscolhida } from "../../comissarios/components/proposta";
+import { ModalDeModelo, ModalDeProposta, ModalTrocarProposta, useGruposQueVendem, ResumoDaProposta, SeloDaProposta, termosValidos, type PropostaEscolhida } from "../../comissarios/components/proposta";
 import { EditorDeMetas, metasValidas } from "../../comissarios/components/metas";
 import { BASE_DE_COMISSARIOS, grupoDoComissario, linkDeInscricao, OPCOES_DE_CATEGORIA, useBaseComHistorico, type ComissarioComHistorico } from "../../comissarios/data/base";
 import { BASE } from "../data/equipe";
@@ -39,6 +39,9 @@ export function SelecionarDaBase() {
     const [busca, setBusca] = useState("");
     const [tipo, setTipo] = useState("todos");
     const modelos = useModelosDeProposta(orgId);
+    /** Modelo recém-criado: oferece a troca a quem já vende neste evento (BAS-81). */
+    const [trocarPara, setTrocarPara] = useState<string | null>(null);
+    const vendendo = useGruposQueVendem(orgId, evento.id);
     const [modeloEscolhido, setModeloEscolhido] = useState("");
     const [fixarNoEvento, setFixarNoEvento] = useState(false);
     const [proprias, setProprias] = useState<Record<string, PropostaEscolhida>>({});
@@ -374,7 +377,20 @@ export function SelecionarDaBase() {
                     </div>
                 )}
             </div>
-            {criandoModelo && <ModalDeModelo organizacaoId={orgId} modelo={null} onFechar={() => setCriandoModelo(false)} />}
+            {criandoModelo && (
+                <ModalDeModelo
+                    organizacaoId={orgId}
+                    modelo={null}
+                    onFechar={() => setCriandoModelo(false)}
+                    onCriado={(m) => {
+                        setCriandoModelo(false);
+                        setModeloEscolhido(m.id);
+                        setMetasDoEvento(null);
+                        if (vendendo.length) setTrocarPara(m.id);
+                    }}
+                />
+            )}
+            {trocarPara && <ModalTrocarProposta grupos={vendendo} modelos={modelos} modeloInicial={trocarPara} recemCriado onFechar={() => setTrocarPara(null)} />}
             {ajustando && (
                 <ModalDeProposta
                     nome={ajustando.nome}

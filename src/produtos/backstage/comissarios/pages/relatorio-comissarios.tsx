@@ -1,14 +1,18 @@
 import { useMemo, useState } from "react";
 import type { SortDescriptor } from "react-aria-components";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
+import type { DateValue } from "react-aria-components";
+import { parseDate } from "@internationalized/date";
 import { SearchLg, Users01 } from "@untitledui/icons";
+import { DateRangePicker } from "@/components/application/date-picker/date-range-picker";
+import { Tabs, TabList } from "@/components/application/tabs/tabs";
 import { EmptyState } from "@/components/application/empty-state/empty-state";
 import { Table } from "@/components/application/table/table";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
 import { cx } from "@/utils/cx";
-import { useDoc } from "@/plataforma";
+import { useColecao, useDoc } from "@/plataforma";
 import { materiaisDoEvento, situacaoDoMaterial } from "@/plataforma/materiais-de-divulgacao";
 import { BackstageLayout } from "../../components/Backstage";
 import { CarregandoTabela, SemResultados } from "../../components/tabela";
@@ -18,10 +22,12 @@ import { setEventoAtual, useEventoAtual } from "../../eventos/data/eventos";
 import { BotaoMostrarMais, paraBusca, useMostrarMais } from "../../itens/components/escala";
 import { RelatorioPageHeader } from "../../relatorios/components/RelatorioPageHeader";
 import { ListaDaTabela } from "../../relatorios/components/TabelaLista";
-import { MetricaDoRelatorio, PainelDeMetricas } from "../../relatorios/components/visual-dos-relatorios";
+import { abaDoGrupo } from "../../equipe-e-comissarios/data/abas";
+import { ComparativosDeVendas } from "../components/relatorio-comparativos";
+import { CartoesDeVendas, MixDeReceita, VendasPorIngresso, type VendaDoRelatorio } from "../components/relatorio-vendas";
 import { comissaoDaVenda, diasDosIngressos } from "@/plataforma/comissarios";
-import { marcosDeMeta } from "@/plataforma/base-de-comissarios";
-import { moeda, numero, plural, textoComissao } from "../components/comuns";
+import { marcosDeMeta, useBaseDeComissarios } from "@/plataforma/base-de-comissarios";
+import { moeda, plural, textoComissao } from "../components/comuns";
 import { totaisDosPedidos, useComissariosDaOrganizacao, type Comissario, type PedidoDoGrupo, type Repasse, type Totais } from "../data/comissarios";
 
 /* ------------------------------------------------------------------ */
@@ -56,10 +62,53 @@ export function RelatorioComissarios() {
     const todos = useTodosOsEventos();
     const eventoAtual = useEventoAtual();
     const documento = useDoc("eventos", eventoAtual.id);
+    const documentos = useColecao("eventos");
     const { carregando, organizacao, comissarios, estado } = useComissariosDaOrganizacao();
     const [busca, setBusca] = useState("");
+    const base = useBaseDeComissarios(organizacao?.id ?? "");
+    const [params, setParams] = useSearchParams();
+    const visao = params.get("aba") === "comparativos" ? "comparativos" : "resumo";
+    // Sem escolha, vale da primeira venda até hoje.
+    const [intervalo, setIntervalo] = useState<{ start: DateValue; end: DateValue } | null>(null);
     // Um jeito só de ordenar, o dos relatórios: clique no cabeçalho da coluna (REL-237, COM-120). Padrão: mais vendas.
     const [ordem, setOrdem] = useState<SortDescriptor>({ column: "receita", direction: "descending" });
+
+    // Todas as vendas pagas da organização: o resumo recorta o evento, os comparativos olham para fora dele.
+    const { vendas, nomes } = useMemo(() => {
+        const nomes = new Map<string, string>();
+        const vendas: VendaDoRelatorio[] = [];
+        for (const v of estado.vinculos) {
+            const c = comissarios.find((x) => x.id === v.comissarioId);
+            const grupo = estado.grupos.find((g) => g.id === v.grupoId);
+            if (!c || !grupo) continue;
+            const serie = (c.email || c.nome).toLowerCase();
+            nomes.set(serie, c.nome);
+            const tipo = abaDoGrupo(grupo, true, base) === "grupos" ? "grupos" : "comissarios";
+            for (const p of estado.pedidos) {
+                if (p.grupoId !== v.grupoId || p.status === "cancelado" || p.canal === "cortesia") continue;
+                vendas.push({
+                    serie,
+                    tipo,
+                    eventoId: v.eventoId,
+                    data: p.data,
+                    ingresso: p.item,
+                    ingressos: p.quantidade,
+                    bruto: p.valor + (p.venda?.desconto ?? 0) * p.quantidade,
+                    receita: p.valor,
+                    comissao: p.venda ? comissaoDaVenda(p.venda) : 0,
+                });
+            }
+        }
+        return { vendas, nomes };
+    }, [estado, comissarios, base]);
+
+    const dia = (iso: string) => new Date(iso).toLocaleDateString("sv-SE");
+    const hoje = dia(new Date().toISOString());
+    const primeira = vendas.reduce((m, v) => (dia(v.data) < m ? dia(v.data) : m), hoje);
+    const periodo = intervalo ? { inicio: intervalo.start.toString(), fim: intervalo.end.toString() } : { inicio: primeira, fim: hoje };
+    const noPeriodo = (iso: string) => dia(iso) >= periodo.inicio && dia(iso) <= periodo.fim;
+    const vendasNoPeriodo = vendas.filter((v) => noPeriodo(v.data));
+    const vendasDoEscopo = vendasNoPeriodo.filter((v) => todos || v.eventoId === eventoAtual.id);
 
     const linhas = useMemo<Linha[]>(() => {
         const nomeDoEvento = (id: string) => organizacao?.eventos?.find((e) => e.id === id)?.nome ?? "Evento";
@@ -68,13 +117,11 @@ export function RelatorioComissarios() {
             .map((v) => {
                 const c = comissarios.find((x) => x.id === v.comissarioId)!;
                 // Cada linha é o comissário NAQUELE evento: os pedidos do grupo (os mesmos da aba Pedidos) e os repasses dele.
-                const pedidos = estado.pedidos.filter((x) => x.grupoId === v.grupoId);
+                const pedidos = estado.pedidos.filter((x) => x.grupoId === v.grupoId && noPeriodo(x.data));
                 const repasses = estado.repasses.filter((x) => x.comissarioId === c.id && x.eventoId === v.eventoId);
                 return { chave: `${c.id}:${v.eventoId}`, c, eventoId: v.eventoId, evento: nomeDoEvento(v.eventoId), pedidos, repasses, t: totaisDosPedidos(pedidos, repasses) };
             });
-    }, [estado, comissarios, organizacao, todos, eventoAtual.id]);
-
-    const geral = useMemo(() => totaisDosPedidos(linhas.flatMap((l) => l.pedidos), linhas.flatMap((l) => l.repasses)), [linhas]);
+    }, [estado, comissarios, organizacao, todos, eventoAtual.id, intervalo]);
 
     // Linha do tempo (BAS-50): os mesmos pedidos da tabela. A série é a pessoa, somada entre os eventos.
     const tempo = useMemo(() => {
@@ -147,9 +194,39 @@ export function RelatorioComissarios() {
     return (
         <BackstageLayout activeSection="relatorios" activeItem="relatorio-comissarios">
             <div className="flex min-w-0 flex-1 flex-col gap-6">
-                <RelatorioPageHeader title="Comissários" withFilters={false} />
+                {/* Como em Vendas: o período vale para o relatório todo; o nível é o do seletor do topo (BKS-27, BAS-87). */}
+                <RelatorioPageHeader
+                    title="Comissários"
+                    withFilters={false}
+                    actions={<DateRangePicker size="md" value={{ start: parseDate(periodo.inicio), end: parseDate(periodo.fim) }} onChange={(r) => setIntervalo(r)} />}
+                />
+                <Tabs selectedKey={visao} onSelectionChange={(k) => {
+                    // Só a aba muda: o resto do endereço fica (`?de=evento`, BKS-90).
+                    const p = new URLSearchParams(params);
+                    if (k === "comparativos") p.set("aba", "comparativos");
+                    else p.delete("aba");
+                    setParams(p, { replace: true });
+                }}>
+                    <TabList
+                        type="underline"
+                        size="sm"
+                        aria-label="Visão do relatório"
+                        items={[
+                            { id: "resumo", label: "Resumo" },
+                            { id: "comparativos", label: "Comparativos" },
+                        ]}
+                    />
+                </Tabs>
                 {carregando ? (
                     <CarregandoTabela linhas={5} rotulo="Carregando comissários" />
+                ) : visao === "comparativos" ? (
+                    <ComparativosDeVendas
+                        key={todos ? "organizacao" : eventoAtual.id}
+                        vendas={vendasNoPeriodo}
+                        eventos={(organizacao?.eventos ?? []).map((e) => ({ id: e.id, nome: e.nome, data: documentos.find((d) => d.id === e.id)?.data }))}
+                        nomes={nomes}
+                        eventoAtualId={todos ? undefined : eventoAtual.id}
+                    />
                 ) : linhas.length === 0 ? (
                     // Vazio do DS (BKS-117): num evento, a ação leva à Equipe e Comissários dele (COM-115, COM-119).
                     <div className="rounded-2xl bg-primary px-6 py-12 ring-1 ring-secondary">
@@ -172,19 +249,7 @@ export function RelatorioComissarios() {
                     </div>
                 ) : (
                     <>
-                        {/* O painel de métricas comum dos relatórios (REL-221). */}
-                        <PainelDeMetricas rotulo="Resumo dos comissários" className="xl:grid-cols-4">
-                            <MetricaDoRelatorio
-                                rotulo="Comissários ativos"
-                                // Pessoas, não linhas: quem vende em mais de um evento conta uma vez.
-                                valor={numero(new Set(linhas.filter((l) => l.c.ativo).map((l) => (l.c.email || l.c.nome).toLowerCase())).size)}
-                                apoio={`Em ${plural(linhas.length, "grupo", "grupos")} com o canal Comissário`}
-                                destaque
-                            />
-                            <MetricaDoRelatorio rotulo="Vendido por comissários" valor={moeda(geral.receita)} apoio={plural(geral.vendidos, "ingresso", "ingressos")} />
-                            <MetricaDoRelatorio rotulo="Comissão gerada" valor={moeda(geral.comissao)} apoio={geral.estornado > 0 ? `${moeda(geral.estornado)} estornados em cancelamentos` : undefined} />
-                            <MetricaDoRelatorio rotulo="Comissão a pagar" valor={moeda(geral.aRepassar)} apoio={`Sobre vendas já feitas. ${moeda(geral.repassado)} já pagos`} />
-                        </PainelDeMetricas>
+                        <CartoesDeVendas vendas={vendasDoEscopo} />
 
                         <LinhaDoTempoDeVendas
                             {...tempo}
@@ -192,7 +257,11 @@ export function RelatorioComissarios() {
                             eventoId={todos ? undefined : eventoAtual.id}
                             rotuloDaSerie="Comissário"
                             publicacoes={publicacoes}
+                            periodoDaPagina={periodo}
                         />
+
+                        <MixDeReceita vendas={vendasDoEscopo} />
+                        <VendasPorIngresso vendas={vendasDoEscopo} />
 
                         <section className="flex flex-col overflow-hidden rounded-2xl bg-primary ring-1 ring-secondary">
                             <div className="flex flex-col gap-3 border-b border-secondary px-4 py-4 md:flex-row md:items-center md:justify-between md:px-5">
