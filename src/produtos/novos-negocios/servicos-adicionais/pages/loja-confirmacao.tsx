@@ -79,21 +79,28 @@ export function LojaConfirmacao() {
                     {textos.ctaCarteira}
                 </Button>
 
-                {/* Banner da recarga (Meep): o próximo passo natural depois dos produtos */}
+                {/* Banner da recarga (Meep), como o atalho com imagem do Prepare seu rolê na Carteira: fundo escuro,
+                    um recorte do banner do evento (o céu com a aurora) e o degradê preto à esquerda para o texto em branco. A seta já diz que abre. */}
                 {!recargaFeita && (
                     <button
                         type="button"
                         onClick={() => navigate(`/novos-negocios/servicos-adicionais/${meep.id}?de=checklist`)}
                         aria-label={textoDoEvento(textos.recarga.rotulo, evento)}
-                        className="group mt-2 flex w-full items-center gap-4 rounded-2xl bg-primary p-4 text-left shadow-xs ring-1 ring-secondary outline-focus-ring transition duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] lg:hover:-translate-y-0.5 lg:hover:shadow-md lg:hover:ring-primary"
+                        className="group relative isolate mt-2 flex w-full items-center gap-4 overflow-hidden rounded-2xl bg-black p-5 text-left ring-1 ring-black/10 outline-focus-ring transition duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] lg:p-6 lg:hover:-translate-y-0.5 lg:hover:shadow-lg"
                     >
+                        <img
+                            src={evento.poster}
+                            alt=""
+                            aria-hidden="true"
+                            className="absolute inset-0 -z-10 size-full object-cover object-[center_8%] transition duration-300 ease-out group-hover:scale-105"
+                        />
+                        <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/55 to-black/15" />
                         <SeloServico servico={meep} tamanho="md" />
                         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                            <span className="text-md font-semibold text-primary">{textos.recarga.titulo}</span>
-                            <span className="text-sm text-tertiary">{textoDoEvento(textos.recarga.texto, evento)}</span>
-                            <span className="mt-1.5 text-sm font-semibold text-brand-secondary">{textos.recarga.cta}</span>
+                            <span className="text-md font-bold text-white">{textos.recarga.titulo}</span>
+                            <span className="text-sm text-white/80">{textoDoEvento(textos.recarga.texto, evento)}</span>
                         </span>
-                        <ChevronRight className="size-5 shrink-0 text-fg-quaternary transition duration-150 ease-out group-hover:translate-x-1 group-hover:text-fg-secondary" aria-hidden="true" />
+                        <ChevronRight className="size-5 shrink-0 text-white/80 transition duration-150 ease-out group-hover:translate-x-1" aria-hidden="true" />
                     </button>
                 )}
             </main>

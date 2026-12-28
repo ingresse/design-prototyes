@@ -104,16 +104,15 @@ export const LOJA = {
     // e tom das confirmações dos serviços (pedido da designer; copy do agente de Writing)
     confirmacao: {
         titulo: "Tudo certo com seus produtos",
-        legenda: "Seus produtos {doEvento} estão garantidos. Pra retirar, é só ir à loja oficial no dia do evento.",
+        legenda: "Pra retirar, é só ir à loja oficial no dia do evento.",
         // Passos provisórios: a designer ainda vai definir o conteúdo
         passos: ["Procure a loja oficial {noEvento}", "Retire no dia do evento, enquanto a loja estiver aberta", "Mostre o QR code pela Carteira e pronto"],
         ctaCarteira: "Ver na Carteira",
         // Banner da recarga (Meep) embaixo, depois da compra dos produtos
         recarga: {
             titulo: "Produtos garantidos. E a recarga?",
-            texto: "Compre antes de sair de casa e use nos bares e comidas {doEvento}.",
-            cta: "Fazer minha recarga",
-            rotulo: "Recarga antecipada: compre antes de sair de casa e use nos bares e comidas {doEvento}. Fazer minha recarga",
+            texto: "Compre antes de sair de casa e use pra comer e beber {noEvento}.",
+            rotulo: "Produtos garantidos. E a recarga? Compre antes de sair de casa e use pra comer e beber {noEvento}. Abrir",
         },
     },
     hub: {
