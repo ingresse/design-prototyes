@@ -228,6 +228,7 @@ export function ResumoCelular({
                     type="button"
                     onClick={() => setAberto((a) => !a)}
                     aria-expanded={aberto}
+                    data-resumo-dobra
                     className="flex items-center justify-between gap-3 border-b border-secondary px-4 py-3 text-sm font-semibold text-primary outline-focus-ring focus-visible:outline-2"
                 >
                     {titulo}

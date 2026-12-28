@@ -103,7 +103,7 @@ export function Loja() {
                     <div className="flex items-center justify-between gap-4 lg:sticky lg:top-0 lg:z-20 lg:-mx-3 lg:bg-secondary lg:px-3 lg:py-3">
                         <MarcaLoja evento={evento} semEvento />
                         {/* Celular: compartilhar na linha da marca, como nos outros serviços */}
-                        <div className="shrink-0 lg:hidden">{botaoCompartilhar}</div>
+                        <div className="shrink-0 lg:hidden" data-compartilhar-celular>{botaoCompartilhar}</div>
                         <div className="hidden shrink-0 lg:block">
                             <Sacola linhas={linhas} onPagar={pagar} />
                         </div>
@@ -116,7 +116,7 @@ export function Loja() {
                                 {textoDoEvento(LOJA.titulo, evento)}
                             </h1>
                             {/* Desktop: à direita do título (a linha da marca fica só para a sacola) */}
-                            <div className="mt-1.5 hidden shrink-0 lg:block">{botaoCompartilhar}</div>
+                            <div className="mt-1.5 hidden shrink-0 lg:block" data-compartilhar-desktop>{botaoCompartilhar}</div>
                         </div>
                         <p className="text-md text-tertiary lg:text-lg">{LOJA.legenda}</p>
                     </header>
@@ -141,7 +141,7 @@ export function Loja() {
                         itens={<ItensResumoEditaveis linhas={linhas} semCabecalho />}
                         total={total}
                         acao={
-                            <Button size="xl" color="primary" className="w-full" onClick={pagar}>
+                            <Button size="xl" color="primary" className="w-full" onClick={pagar} data-acao="pagar">
                                 {LOJA.sacola.cta}
                             </Button>
                         }

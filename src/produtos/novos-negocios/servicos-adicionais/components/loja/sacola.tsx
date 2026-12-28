@@ -143,7 +143,7 @@ export function Sacola({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar: 
                                         <span className="text-md font-semibold text-primary">Total a pagar</span>
                                         <span className="text-lg font-bold text-primary tabular-nums">{brl(total)}</span>
                                     </div>
-                                    <Button size="lg" color="primary" className="w-full" onClick={onPagar}>
+                                    <Button size="lg" color="primary" className="w-full" onClick={onPagar} data-acao="pagar">
                                         {LOJA.sacola.cta}
                                     </Button>
                                 </footer>
