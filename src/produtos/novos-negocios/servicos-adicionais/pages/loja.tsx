@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/base/buttons/button";
@@ -12,7 +12,7 @@ import { ResumoCelular } from "../components/moldura-checkout";
 import { Topo, TopoComImagem } from "../components/topo";
 import { EVENTO_LOJA, LOJA, PRODUTOS_VITRINE } from "../data/loja";
 import { brl, textoDoEvento } from "../data/servicos";
-import { totalSacola, useSacola } from "../utils/sacola";
+import { esvaziar, totalSacola, useSacola } from "../utils/sacola";
 
 /**
  * Loja oficial do evento numa página só: vitrine em grade com descrição e − 0 + embaixo de cada
@@ -24,7 +24,20 @@ import { totalSacola, useSacola } from "../utils/sacola";
 /** Entrada e saída do resumo. */
 const MOVIMENTO = { duration: 0.45, ease: [0.2, 0, 0, 1] } as const;
 
+/**
+ * Só para teste do protótipo: ao recarregar a página da loja, o resumo volta ao estado zero.
+ * Uma vez por carregamento (ir ao pagamento e voltar pela navegação mantém os produtos).
+ */
+let jaLimpouNoReload = false;
+function limparSeRecarregou() {
+    if (jaLimpouNoReload) return;
+    jaLimpouNoReload = true;
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (nav?.type === "reload") esvaziar();
+}
+
 export function Loja() {
+    useState(limparSeRecarregou);
     useForceLightTheme();
     const navigate = useNavigate();
     const linhas = useSacola();
