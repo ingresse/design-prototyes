@@ -38,7 +38,7 @@ export interface Produto {
     ultimas?: boolean;
 }
 
-const CAMISETA = "Camiseta 100% algodão, modelagem reta, com a aurora no peito e o line-up nas costas.";
+const CAMISETA = "Camiseta 100% algodão, modelagem reta, com a aurora no peito e o line-up nas costas. Pra curtir os shows com o festival no corpo e lembrar depois de quem passou pelo palco.";
 
 export const PRODUTOS: Produto[] = [
     { id: "camiseta-preta-p", nome: "Camiseta Aurora Preta · P", preco: 120, descricao: CAMISETA, foto: camisetaPretaFrente },
@@ -47,10 +47,10 @@ export const PRODUTOS: Produto[] = [
     { id: "camiseta-preta-g", nome: "Camiseta Aurora Preta · G", preco: 120, descricao: CAMISETA, foto: camisetaPretaFrente, esgotado: true },
     { id: "camiseta-off-m", nome: "Camiseta Aurora Off-white · M", preco: 120, descricao: CAMISETA, foto: camisetaOffFrente },
     // Estado de últimas unidades
-    { id: "moletom-preto-m", nome: "Moletom Aurora Preto · M", preco: 260, descricao: "Moletom com capuz, felpado por dentro, pra quando o sol se pôr no Villa-Lobos.", foto: moletomPretoFrente, ultimas: true },
+    { id: "moletom-preto-m", nome: "Moletom Aurora Preto · M", preco: 260, descricao: "Moletom com capuz, felpado por dentro, pra quando o sol se pôr no Villa-Lobos. Vai com você pra noite do festival e continua no armário pra todo rolê frio que vier depois.", foto: moletomPretoFrente, ultimas: true },
     { id: "bone-preto", nome: "Boné Aurora Preto", preco: 90, descricao: "Aba curva, aurora bordada na frente e regulagem atrás.", foto: bonePretoFrente },
     { id: "bone-areia", nome: "Boné Aurora Areia", preco: 90, descricao: "Aba curva, aurora bordada na frente e regulagem atrás.", foto: boneAreiaFrente },
-    { id: "copo", nome: "Copo Aurora 500 ml", preco: 35, descricao: "Reutilizável, pra usar nos bares do festival e levar de lembrança.", foto: copo },
+    { id: "copo", nome: "Copo Aurora 500 ml", preco: 35, descricao: "Reutilizável, pra usar nos bares do festival e levar de lembrança. Menos copo descartável a cada rodada e um pedaço do Aurora pra levar pra casa depois do último show.", foto: copo },
     { id: "ecobag", nome: "Ecobag Aurora", preco: 60, descricao: "Algodão cru, 40 x 38 cm, pra carregar o essencial no dia.", foto: ecobagCru },
     { id: "bucket-preto", nome: "Bucket Aurora Preto", preco: 95, descricao: "Chapéu bucket com a aurora bordada.", foto: bucketPreto },
 ];
@@ -71,7 +71,8 @@ export const LOJA = {
     legenda: "Camiseta, boné, copo e mais. Pague aqui e retire na loja oficial, no dia do evento.",
     esgotado: "Esgotado",
     ultimas: "Últimas unidades",
-    produto: { limite: "Até 4 por pedido", limiteAtingido: "Você chegou ao limite de 4 por pedido" },
+    // Descrição em até 2 linhas no card; o resto abre num popover (agente de Writing)
+    produto: { limite: "Até 4 por pedido", limiteAtingido: "Você chegou ao limite de 4 por pedido", verMais: "Ver mais", verMaisRotulo: "Ver mais sobre {produto}" },
     lista: { itensTitulo: "Seus produtos", limpar: "Limpar tudo", limparRotulo: "Limpar tudo: tirar todos os produtos de Seus produtos", limpo: "Você tirou todos os produtos.", desfazer: "Desfazer" },
     // Botão do card: "Eu quero" (pedido da designer: clima de festival, não de e-commerce); depois do
     // toque, desabilitado como "Já tá levando" (agente de Writing, resposta natural ao "Eu quero"), porque a quantidade se ajusta lá

@@ -9,6 +9,7 @@ import { LIMITE_POR_PEDIDO, LOJA, type Produto } from "../../data/loja";
 import { brl } from "../../data/servicos";
 import { definirQuantidade, esvaziar, naSacola, nomeLinha, restaurar, type LinhaCompleta } from "../../utils/sacola";
 import { DURACAO_FESTA_MS, FestaBotao, rastroDoVoo } from "./cimatica";
+import { DescricaoProduto } from "./descricao-produto";
 import { SeletorQuantidade, SeloEstado } from "./pecas-loja";
 
 /**
@@ -173,7 +174,7 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
                     <h2 id={`${idBase}-nome`} className={cx("text-sm font-semibold sm:text-md", esgotado ? "text-tertiary" : "text-primary")}>
                         {produto.nome}
                     </h2>
-                    <p className="line-clamp-3 text-sm text-tertiary">{produto.descricao}</p>
+                    <DescricaoProduto nome={produto.nome} descricao={produto.descricao} falado={falado} />
                 </div>
                 <p className={cx("text-lg font-bold tabular-nums", esgotado ? "text-tertiary" : "mt-auto text-primary")}>{brl(produto.preco)}</p>
             </div>
