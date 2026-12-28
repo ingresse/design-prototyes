@@ -1,22 +1,27 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Clock, Edit05, ReverseLeft, Trash01, XClose } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
-import { AnimatePresence, motion } from "motion/react";
+import { CalendarColumnHeader } from "@/components/application/calendar/base-components/calendar-column-header";
+import { CalendarMonthViewCell } from "@/components/application/calendar/base-components/calendar-month-view-cell";
+import { CalendarMonthViewEvent } from "@/components/application/calendar/base-components/calendar-month-view-event";
+import { SlideoutMenu } from "@/components/application/slideout-menus/slideout-menu";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { useTransicao } from "@/components/foundations/transicao";
 import { cx } from "@/utils/cx";
+import { contarSessoes, DIAS_NA_TELA, LIMITES, formatarDuracao, sessoesEntre, type RegraDaAgenda, type SessaoRecorrente } from "../data/recorrencia";
 import {
-    contarSessoes,
-    DIAS_NA_TELA,
-    LIMITES,
-    formatarDuracao,
-    sessoesEntre,
-    type RegraDaAgenda,
-    type SessaoRecorrente,
-} from "../data/recorrencia";
-import { CampoRecorrencia, erroDoFormulario, erroDosHorarios, mudarODia, regraDoFormulario, tirarSessao, voltarAoPadrao, type RegraNoFormulario } from "./campo-recorrencia";
+    CampoRecorrencia,
+    erroDoFormulario,
+    erroDosHorarios,
+    mudarODia,
+    regraDoFormulario,
+    tirarSessao,
+    voltarAoPadrao,
+    type RegraNoFormulario,
+} from "./campo-recorrencia";
 
 /* ------------------------------------------------------------------ */
 /*  Horários do evento recorrente (REC-18), no modelo da página de     */
@@ -94,7 +99,10 @@ export function ResumoDosHorarios({
         return (
             <div
                 data-erro={mostrarErros ? "" : undefined}
-                className={cx("flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary p-4", mostrarErros && "ring-1 ring-error_subtle ring-inset")}
+                className={cx(
+                    "flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary p-4",
+                    mostrarErros && "ring-1 ring-error_subtle ring-inset",
+                )}
             >
                 <p className={cx("text-sm", mostrarErros ? "text-error-primary" : "text-secondary")}>
                     {mostrarErros ? "Configure os horários das sessões." : "Falta configurar os horários das sessões."}
@@ -174,7 +182,9 @@ export function PainelDeHorarios({
     const concluir = () => {
         setTentou(true);
         if (erroDosHorarios(rascunho)) {
-            requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-painel-horarios] [data-erro]")?.scrollIntoView({ behavior: "smooth", block: "center" }));
+            requestAnimationFrame(() =>
+                document.querySelector<HTMLElement>("[data-painel-horarios] [data-erro]")?.scrollIntoView({ behavior: "smooth", block: "center" }),
+            );
             return;
         }
         onConcluir({ semana: rascunho.semana, duracao: rascunho.duracao, intervalo: rascunho.intervalo ?? 0, datasEspeciais: rascunho.datasEspeciais });
@@ -203,11 +213,24 @@ export function PainelDeHorarios({
                             {/* No desktop, esta caixa some (contents) e o editor e o cartão viram células da grade. */}
                             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:contents">
                                 {/* Com outro editor, a coluna tem largura fixa: ele mede a si mesmo (`@container`) e não dá largura à coluna. */}
-                                <div className={cx("shrink-0 px-4 py-4 sm:px-6 lg:col-start-1 lg:row-start-2 lg:min-h-0 lg:max-w-[48rem] lg:overflow-y-auto", editor && "lg:w-[38rem]")}>
+                                <div
+                                    className={cx(
+                                        "shrink-0 px-4 py-4 sm:px-6 lg:col-start-1 lg:row-start-2 lg:min-h-0 lg:max-w-[48rem] lg:overflow-y-auto",
+                                        editor && "lg:w-[38rem]",
+                                    )}
+                                >
                                     {editor ? (
                                         editor({ valor: rascunho, onChange: setRascunho, mostrarErros: tentou, diaEmFoco: foco })
                                     ) : (
-                                        <CampoRecorrencia valor={rascunho} onChange={setRascunho} mostrarErros={tentou} periodo={false} comTotal={false} diaEmFoco={foco} semDatasEspeciais={semDatasEspeciais} />
+                                        <CampoRecorrencia
+                                            valor={rascunho}
+                                            onChange={setRascunho}
+                                            mostrarErros={tentou}
+                                            periodo={false}
+                                            comTotal={false}
+                                            diaEmFoco={foco}
+                                            semDatasEspeciais={semDatasEspeciais}
+                                        />
                                     )}
                                 </div>
                                 <PreviaDoMes
@@ -218,16 +241,21 @@ export function PainelDeHorarios({
                                     onMudarDia={(dia) => {
                                         const { valor: novo, id } = mudarODia(rascunho, dia);
                                         setRascunho(novo);
-                                        // A data nova aparece em Datas especiais com o cursor no primeiro horário (ou no interruptor, se o dia é fechado na semana).
+                                        // A data nova aparece na lista, marcada (o dia da gaveta é o `diaEmFoco`), com o foco na linha inteira.
+                                        // Até 28/12/2026 o cursor ia para o primeiro horário, o que abria a lista de horas por cima de tudo
+                                        // (Victor: "o focus é só na hora inicial", EVT-242 de eventos):
+                                        //   // Era "[data-horario-id] [role='spinbutton']", antes dos campos com máscara (20/12/2026).
+                                        //   linha?.querySelector<HTMLElement>("[data-horario-id] input, input[role='switch'], input[type='checkbox']")?.focus({ preventScroll: true });
                                         requestAnimationFrame(() => {
                                             const linha = document.querySelector<HTMLElement>(`[data-data-id="${id}"]`);
                                             linha?.scrollIntoView({ behavior: "smooth", block: "center" });
-                                            // Era "[data-horario-id] [role='spinbutton']", antes dos campos com máscara (20/12/2026).
-                                            linha?.querySelector<HTMLElement>("[data-horario-id] input, input[role='switch'], input[type='checkbox']")?.focus({ preventScroll: true });
+                                            linha?.focus({ preventScroll: true });
                                         });
                                     }}
                                     onVoltarAoPadrao={(dia) => setRascunho((r) => voltarAoPadrao(r, dia))}
                                     semMudarODia={semDatasEspeciais}
+                                    // O nome da data na legenda segue o editor: "Datas fora da regra" na criação, "Datas especiais" no recorrente.
+                                    nomeDaData={editor ? "Data fora da regra" : "Data especial"}
                                 />
                             </div>
 
@@ -292,23 +320,30 @@ type EstadoDoDia = "outro-mes" | "fora" | "fechado" | "aberto";
  * que gera as sessões de verdade. Anda mês a mês dentro do período; sem período, mostra o mês atual a partir
  * de hoje. Serve à prévia do painel e ao resumo do cartão "Quando".
  */
-function useMesDaAgenda(regra: RegraDaAgenda, diaInicial?: string | null) {
+function useMesDaAgenda(regra: RegraDaAgenda, diaInicial?: string | null, { seisSemanas = false }: { seisSemanas?: boolean } = {}) {
     const comPeriodo = temPeriodo(regra);
     const hoje = isoDoDia(new Date());
     const primeiroMes = primeiroDoMes(comPeriodo ? regra.inicio : hoje);
     const ultimoMes = comPeriodo ? primeiroDoMes(regra.fim) : primeiroMes;
-    const [mes, setMes] = useState(diaInicial ? primeiroDoMes(diaInicial) : primeiroMes);
+    const [mes, setMesAgora] = useState(diaInicial ? primeiroDoMes(diaInicial) : primeiroMes);
+    // Para que lado o mês anda: o mês novo entra pelo lado da seta (EVT-242 de eventos).
+    const [direcao, setDirecao] = useState(1);
+    const setMes = (novo: string) => {
+        setDirecao(novo >= mes ? 1 : -1);
+        setMesAgora(novo);
+    };
     // Mudou o período: volta para o primeiro mês dele.
     const [doPeriodo, setDoPeriodo] = useState(primeiroMes);
     if (doPeriodo !== primeiroMes) {
         setDoPeriodo(primeiroMes);
-        setMes(primeiroMes);
+        setMesAgora(primeiroMes);
     }
 
     // A grade: do domingo da primeira semana ao sábado da última, de 4 a 6 semanas.
     const inicioDaGrade = domingoDa(mes);
     const fimDoMes = somarDias(somarMeses(mes, 1), -1);
-    const fimDaGrade = somarDias(domingoDa(fimDoMes), 6);
+    // Com `seisSemanas` (o mês do painel, EVT-242 de eventos), sempre seis linhas: a grade não muda de altura entre os meses.
+    const fimDaGrade = seisSemanas ? somarDias(inicioDaGrade, 41) : somarDias(domingoDa(fimDoMes), 6);
     const dias: string[] = [];
     for (let d = inicioDaGrade; d <= fimDaGrade; d = somarDias(d, 1)) dias.push(d);
 
@@ -324,12 +359,52 @@ function useMesDaAgenda(regra: RegraDaAgenda, diaInicial?: string | null) {
     const estado = (d: string): EstadoDoDia =>
         d.slice(0, 7) !== mes.slice(0, 7) ? "outro-mes" : d < regraDoMes.inicio || d > regraDoMes.fim ? "fora" : porDia.get(d)?.length ? "aberto" : "fechado";
 
-    return { comPeriodo, hoje, mes, setMes, primeiroMes, ultimoMes, dias, porDia, totalDoMes, estado };
+    return { comPeriodo, hoje, mes, setMes, direcao, primeiroMes, ultimoMes, dias, porDia, totalDoMes, estado };
 }
 type MesDaAgenda = ReturnType<typeof useMesDaAgenda>;
 
 /** O nome do mês, o total dele (só no painel) e as setas, quando o período passa de um mês. */
-function CabecalhoDoMes({ m, comTotal = false, className }: { m: MesDaAgenda; comTotal?: boolean; className?: string }) {
+function CabecalhoDoMes({
+    m,
+    comTotal = false,
+    setasJuntas = false,
+    className,
+}: {
+    m: MesDaAgenda;
+    comTotal?: boolean;
+    setasJuntas?: boolean;
+    className?: string;
+}) {
+    // No painel (EVT-242 de eventos): as setas logo depois do nome do mês, e não na outra ponta do cartão.
+    if (setasJuntas)
+        return (
+            <div className="flex flex-col gap-0.5">
+                <div className="flex items-center gap-3">
+                    <h3 className={cx("font-semibold text-primary first-letter:uppercase", className)}>{mesAno.format(dataDoDia(m.mes))}</h3>
+                    {m.comPeriodo && m.primeiroMes !== m.ultimoMes && (
+                        <div className="flex items-center gap-1">
+                            <ButtonUtility
+                                icon={ChevronLeft}
+                                size="sm"
+                                color="tertiary"
+                                tooltip="Mês anterior"
+                                onClick={() => m.setMes(somarMeses(m.mes, -1))}
+                                isDisabled={m.mes <= m.primeiroMes}
+                            />
+                            <ButtonUtility
+                                icon={ChevronRight}
+                                size="sm"
+                                color="tertiary"
+                                tooltip="Próximo mês"
+                                onClick={() => m.setMes(somarMeses(m.mes, 1))}
+                                isDisabled={m.mes >= m.ultimoMes}
+                            />
+                        </div>
+                    )}
+                </div>
+                {comTotal && m.comPeriodo && <p className="text-sm text-tertiary">{plural(m.totalDoMes, "sessão", "sessões")}</p>}
+            </div>
+        );
     return (
         <div className="flex items-center gap-3">
             <div className="flex min-w-0 flex-1 flex-col">
@@ -338,8 +413,22 @@ function CabecalhoDoMes({ m, comTotal = false, className }: { m: MesDaAgenda; co
             </div>
             {m.comPeriodo && m.primeiroMes !== m.ultimoMes && (
                 <div className="flex items-center gap-2">
-                    <ButtonUtility icon={ChevronLeft} size="sm" color="secondary" tooltip="Mês anterior" onClick={() => m.setMes(somarMeses(m.mes, -1))} isDisabled={m.mes <= m.primeiroMes} />
-                    <ButtonUtility icon={ChevronRight} size="sm" color="secondary" tooltip="Próximo mês" onClick={() => m.setMes(somarMeses(m.mes, 1))} isDisabled={m.mes >= m.ultimoMes} />
+                    <ButtonUtility
+                        icon={ChevronLeft}
+                        size="sm"
+                        color="secondary"
+                        tooltip="Mês anterior"
+                        onClick={() => m.setMes(somarMeses(m.mes, -1))}
+                        isDisabled={m.mes <= m.primeiroMes}
+                    />
+                    <ButtonUtility
+                        icon={ChevronRight}
+                        size="sm"
+                        color="secondary"
+                        tooltip="Próximo mês"
+                        onClick={() => m.setMes(somarMeses(m.mes, 1))}
+                        isDisabled={m.mes >= m.ultimoMes}
+                    />
                 </div>
             )}
         </div>
@@ -351,7 +440,19 @@ function CabecalhoDoMes({ m, comTotal = false, className }: { m: MesDaAgenda; co
  * são várias. O azul fica para o que localiza (hoje e o dia escolhido). No celular, só o número do dia e o
  * ponto de dia aberto. `emFoco` só existe no painel (o dia escolhido); no resumo, o clique abre o painel.
  */
-function GradeDoMes({ m, regra, emFoco, onEscolher, compacta = false }: { m: MesDaAgenda; regra: RegraDaAgenda; emFoco?: string; onEscolher: (dia: string) => void; compacta?: boolean }) {
+function GradeDoMes({
+    m,
+    regra,
+    emFoco,
+    onEscolher,
+    compacta = false,
+}: {
+    m: MesDaAgenda;
+    regra: RegraDaAgenda;
+    emFoco?: string;
+    onEscolher: (dia: string) => void;
+    compacta?: boolean;
+}) {
     return (
         <div className="shrink-0 overflow-hidden rounded-xl ring-1 ring-secondary">
             <div className="grid grid-cols-7 border-b border-secondary bg-secondary">
@@ -393,12 +494,16 @@ function GradeDoMes({ m, regra, emFoco, onEscolher, compacta = false }: { m: Mes
                                 >
                                     {dataDoDia(d).getDate()}
                                 </span>
-                                {regra.excecoes?.[d] && e !== "outro-mes" && <span aria-hidden="true" className="size-2 rounded-full bg-fg-warning-secondary max-lg:hidden" />}
+                                {regra.excecoes?.[d] && e !== "outro-mes" && (
+                                    <span aria-hidden="true" className="size-2 rounded-full bg-fg-warning-secondary max-lg:hidden" />
+                                )}
                             </span>
                             {e === "aberto" && <span aria-hidden="true" className="size-1.5 rounded-full bg-fg-quaternary lg:hidden" />}
                             {e === "aberto" && (
                                 <span className="line-clamp-2 text-sm font-medium text-secondary tabular-nums max-lg:hidden">
-                                    {doDia.length === 1 ? `${horaCurta(doDia[0].inicio)} às ${horaCurta(doDia[0].fim)}` : plural(doDia.length, "sessão", "sessões")}
+                                    {doDia.length === 1
+                                        ? `${horaCurta(doDia[0].inicio)} às ${horaCurta(doDia[0].fim)}`
+                                        : plural(doDia.length, "sessão", "sessões")}
                                 </span>
                             )}
                             {e === "fechado" && <span className="text-sm text-quaternary max-lg:hidden">Fechado</span>}
@@ -434,10 +539,12 @@ function MesDoResumo({ regra, onEscolher }: { regra: RegraDaAgenda; onEscolher: 
 }
 
 /**
+ * FORA DE USO desde 28/12/2026 (EVT-242 de eventos): a prévia com o dia embaixo da grade. Fica até a decisão fechar.
  * A prévia do painel: o mês e, embaixo, as sessões do dia escolhido com o horário exato, onde dá para tirar
  * uma sessão ou mudar o dia.
  */
-function PreviaDoMes({
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+function PreviaDoMesEmBaixo({
     regra,
     diaInicial,
     onTirarSessao,
@@ -484,7 +591,11 @@ function PreviaDoMes({
                             {especial(emFoco) && <span aria-label="Data especial" className="size-2 shrink-0 rounded-full bg-fg-warning-secondary" />}
                         </p>
                         <p className="text-sm text-tertiary">
-                            {estadoEmFoco === "aberto" ? plural(sessoesEmFoco.length, "sessão", "sessões") : estadoEmFoco === "fechado" ? "Fechado" : "Fora do período"}
+                            {estadoEmFoco === "aberto"
+                                ? plural(sessoesEmFoco.length, "sessão", "sessões")
+                                : estadoEmFoco === "fechado"
+                                  ? "Fechado"
+                                  : "Fora do período"}
                         </p>
                     </div>
                     {/* Mudar o dia: cria a data especial dele em Datas especiais; numa data especial, volta ao horário da semana (REC-13). */}
@@ -520,15 +631,17 @@ function PreviaDoMes({
                                         <span className="text-sm font-medium text-utility-blue-700 tabular-nums">{horario}</span>
                                         {/* Aparece no hover e no foco; em tela de toque, sempre. */}
                                         {/* Tirar uma sessão cria a data especial do dia: sem datas especiais, não aparece. */}
-                                        {!semMudarODia && <ButtonUtility
-                                            icon={Trash01}
-                                            size="xs"
-                                            color="tertiary"
-                                            tooltip="Tirar esta sessão"
-                                            aria-label={`Tirar a sessão das ${horario}`}
-                                            onClick={() => onTirarSessao(s)}
-                                            className="opacity-0 transition duration-100 ease-linear group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
-                                        />}
+                                        {!semMudarODia && (
+                                            <ButtonUtility
+                                                icon={Trash01}
+                                                size="xs"
+                                                color="tertiary"
+                                                tooltip="Tirar esta sessão"
+                                                aria-label={`Tirar a sessão das ${horario}`}
+                                                onClick={() => onTirarSessao(s)}
+                                                className="opacity-0 transition duration-100 ease-linear group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                                            />
+                                        )}
                                     </motion.li>
                                 );
                             })}
@@ -538,6 +651,323 @@ function PreviaDoMes({
             </div>
 
             <LegendaDasEspeciais regra={regra} />
+        </section>
+    );
+}
+
+/* ---------------- prévia com a gaveta do dia (EVT-242 de eventos) ---------------- */
+
+/*
+ * O mês no cartão inteiro e o dia numa gaveta por cima dele (28/12/2026, pedido do Victor: "melhore o layout do
+ * calendário"). Antes, toda célula repetia o horário ("10h às 14h"), as divisórias pesavam, o dia fora do período
+ * parecia fechado e o dia escolhido ficava embaixo da grade, longe do clique. A primeira versão desta rodada pôs o dia
+ * numa coluna fixa ao lado do mês; o Victor achou péssimo ("quando clico na data abre um slideout por cima do
+ * calendário mesmo que pode ser fechado", "slideout sem efeito de blur e escurecer o fundo").
+ * - A grade é a visão de mês do calendário do DS (Untitled UI: `CalendarColumnHeader`, `CalendarMonthViewCell`,
+ *   `CalendarMonthViewEvent`) e ocupa o cartão inteiro (pedido do Victor: "use o componentes de calendário do untitled
+ *   para ocupar o container todo"; a versão anterior desta rodada era só o número e pontos, e sobrava meio cartão).
+ *   Cada sessão é um evento do mês ("10h às 14h"), até duas, e "+N" depois; fechado diz "Fechado"; o dia de outro mês e
+ *   o fora do período ficam desabilitados, como no DS. Hoje e o dia escolhido usam os estados da célula do DS. A data
+ *   fora da regra tem o ponto amarelo no canto, explicado na legenda. Cartão estreito (abaixo de 44rem): um ponto por
+ *   sessão no lugar dos eventos.
+ * - Clicar num dia abre a gaveta por cima do calendário, presa ao cartão, sem escurecer nem desfocar nada: o editor dos
+ *   horários continua à vista e funcionando ao lado. Na gaveta: a data, quantas sessões, cada sessão com o horário
+ *   exato e a lixeira, e o "Mudar este dia" ou o "Voltar ao padrão". Fecha no X ou no Esc (o Esc não fecha o painel);
+ *   trocar de mês também fecha. Com a gaveta aberta, clicar noutro dia troca o conteúdo dela.
+ * - Sempre seis semanas, para a grade não mudar de altura; o mês novo entra deslizando pelo lado da seta, a gaveta
+ *   desliza da direita e o conteúdo troca com um fade curto (UI-VIS-008). Com movimento reduzido, só o fade.
+ */
+
+/** A troca do mês e do dia: com movimento reduzido, só o fade, sem deslizar. */
+function useTransicaoDaPrevia() {
+    const transicao = useTransicao();
+    const reduzir = useReducedMotion();
+    return reduzir ? { ...transicao, x: { duration: 0 }, y: { duration: 0 } } : transicao;
+}
+
+const deslizeDoMes = {
+    entra: (direcao: number) => ({ opacity: 0, x: direcao * 16 }),
+    parado: { opacity: 1, x: 0 },
+    sai: (direcao: number) => ({ opacity: 0, x: direcao * -16 }),
+};
+
+/** Quantos eventos cabem numa célula; do terceiro em diante, "+N". */
+const EVENTOS_NA_CELULA = 2;
+
+/**
+ * Os dias do mês na visão de mês do calendário do DS, que preenche a altura que tiver. A célula do DS é um `div` com
+ * clique: aqui ela ganha papel de botão, foco e teclado. O botão de adicionar evento que a célula mostra no hover não
+ * vale aqui e fica escondido; os textos de 12 px do DS sobem para 14 px (regra do Victor, nada abaixo de 14 px).
+ */
+function GradeDoCalendario({
+    m,
+    regra,
+    emFoco,
+    onEscolher,
+    nomeDaData,
+}: {
+    m: MesDaAgenda;
+    regra: RegraDaAgenda;
+    emFoco: string | null;
+    onEscolher: (dia: string) => void;
+    nomeDaData: string;
+}) {
+    return (
+        <div className="grid size-full grid-cols-7 grid-rows-6">
+            {m.dias.map((d, i) => {
+                const e = m.estado(d);
+                const desabilitado = e === "outro-mes" || e === "fora";
+                const doDia = m.porDia.get(d) ?? [];
+                const especial = !!regra.excecoes?.[d];
+                const visiveis = doDia.length > EVENTOS_NA_CELULA ? doDia.slice(0, EVENTOS_NA_CELULA - 1) : doDia;
+                const resto = doDia.length - visiveis.length;
+                return (
+                    <CalendarMonthViewCell
+                        key={d}
+                        day={dataDoDia(d).getDate()}
+                        isDisabled={desabilitado}
+                        state={d === emFoco ? "selected" : d === m.hoje ? "current" : "default"}
+                        data-dia={d}
+                        role={desabilitado ? undefined : "button"}
+                        tabIndex={desabilitado ? undefined : 0}
+                        aria-pressed={desabilitado ? undefined : d === emFoco}
+                        aria-disabled={desabilitado || undefined}
+                        aria-label={`${diaLongo.format(dataDoDia(d))}: ${e === "aberto" ? plural(doDia.length, "sessão", "sessões") : e === "fechado" ? "fechado" : e === "fora" ? "fora do período" : "outro mês"}${especial ? `, ${nomeDaData.toLowerCase()}` : ""}`}
+                        onClick={() => !desabilitado && onEscolher(d)}
+                        onKeyDown={(ev) => {
+                            if (desabilitado || (ev.key !== "Enter" && ev.key !== " ")) return;
+                            ev.preventDefault();
+                            onEscolher(d);
+                        }}
+                        className={cx(
+                            "min-w-0 overflow-hidden outline-hidden focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset [&>div.z-10]:hidden!",
+                            i >= 35 && "before:border-b-0",
+                            (i + 1) % 7 === 0 && "before:border-r-0",
+                        )}
+                    >
+                        {especial && (
+                            <span
+                                aria-hidden="true"
+                                className="absolute top-1 right-1 size-2 rounded-full bg-fg-warning-secondary @[44rem]:top-2.5 @[44rem]:right-2.5"
+                            />
+                        )}
+                        {e === "fechado" && <span className="truncate text-sm text-quaternary">Fechado</span>}
+                        {e === "aberto" && (
+                            <>
+                                {/* Cartão largo: os eventos do DS. Estreito: um ponto por sessão, até três. */}
+                                <div className="hidden min-w-0 flex-col gap-1 @[44rem]:flex">
+                                    {visiveis.map((s) => (
+                                        <CalendarMonthViewEvent key={s.id} label={`${horaCurta(s.inicio)} às ${horaCurta(s.fim)}`} color="gray" />
+                                    ))}
+                                    {resto > 0 && <span className="truncate text-sm font-semibold text-utility-neutral-500">+{resto}</span>}
+                                </div>
+                                <span aria-hidden="true" className="flex items-center gap-0.5 pl-1.5 @[44rem]:hidden">
+                                    {Array.from({ length: Math.min(doDia.length, 3) }, (_, k) => (
+                                        <span key={k} className="size-1.5 rounded-full bg-fg-quaternary" />
+                                    ))}
+                                </span>
+                            </>
+                        )}
+                    </CalendarMonthViewCell>
+                );
+            })}
+        </div>
+    );
+}
+
+function PreviaDoMes({
+    regra,
+    diaInicial,
+    onTirarSessao,
+    onFoco,
+    onMudarDia,
+    onVoltarAoPadrao,
+    semMudarODia = false,
+    nomeDaData = "Data especial",
+}: {
+    regra: RegraDaAgenda;
+    diaInicial?: string | null;
+    onTirarSessao: (s: SessaoRecorrente) => void;
+    onFoco: (dia: string | null) => void;
+    onMudarDia: (dia: string) => void;
+    onVoltarAoPadrao: (dia: string) => void;
+    semMudarODia?: boolean;
+    nomeDaData?: string;
+}) {
+    const transicao = useTransicaoDaPrevia();
+    const reduzir = useReducedMotion();
+    const m = useMesDaAgenda(regra, diaInicial, { seisSemanas: true });
+    const { mes, porDia, estado } = m;
+    const secao = useRef<HTMLElement>(null);
+    const gaveta = useRef<HTMLDivElement>(null);
+    // O dia da gaveta; sem dia, a gaveta está fechada. Aberto pelo resumo num dia, o painel já vem com ele.
+    const [aberto, setAberto] = useState<string | null>(diaInicial ?? null);
+    const especial = (d: string) => !!regra.excecoes?.[d];
+
+    // Trocar de mês fecha a gaveta.
+    if (aberto && aberto.slice(0, 7) !== mes.slice(0, 7)) setAberto(null);
+    useEffect(() => onFoco(aberto), [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Ao abrir, o foco vai para a gaveta; trocar de dia com ela aberta deixa o foco no dia clicado.
+    const temGaveta = aberto !== null;
+    useEffect(() => {
+        if (temGaveta) gaveta.current?.focus({ preventScroll: true });
+    }, [temGaveta]);
+
+    const fechar = () => {
+        const dia = aberto;
+        setAberto(null);
+        secao.current?.querySelector<HTMLElement>(`[data-dia="${dia}"]`)?.focus({ preventScroll: true });
+    };
+
+    const sessoesDoDia = aberto ? (porDia.get(aberto) ?? []) : [];
+    const estadoDoDia = aberto ? estado(aberto) : null;
+    const deslizeDaGaveta = reduzir ? { fora: { opacity: 0 }, dentro: { opacity: 1 } } : { fora: { x: "100%" }, dentro: { x: "0%" } };
+
+    return (
+        <section
+            ref={secao}
+            aria-label="Prévia do mês"
+            className="@container relative mx-4 mb-4 flex min-w-0 shrink-0 flex-col overflow-x-hidden rounded-2xl bg-primary p-4 shadow-xs ring-1 ring-secondary sm:mx-6 sm:p-6 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:m-3 lg:ml-0 lg:min-h-0 lg:overflow-y-auto"
+        >
+            <div className="flex min-h-full min-w-0 flex-1 flex-col gap-4">
+                <CabecalhoDoMes m={m} comTotal setasJuntas className="text-lg" />
+                {/* O calendário do DS, com a moldura dele, preenchendo o resto do cartão. `[&_.text-xs]`: nada abaixo de 14 px. */}
+                <div className="flex min-h-[30rem] flex-1 flex-col overflow-hidden rounded-xl bg-primary shadow-xs ring-1 ring-secondary [&_.text-xs]:text-sm">
+                    <div className="grid grid-cols-7">
+                        {DIAS_NA_TELA.map((d) => (
+                            <CalendarColumnHeader key={d.id} weekDay={d.curto} className="before:border-b" />
+                        ))}
+                    </div>
+                    {/* `relative`: o mês que sai fica por cima, no mesmo lugar, enquanto o novo entra (popLayout). */}
+                    <div className="relative grid flex-1">
+                        <AnimatePresence initial={false} mode="popLayout" custom={m.direcao}>
+                            <motion.div
+                                key={mes}
+                                custom={m.direcao}
+                                variants={deslizeDoMes}
+                                initial="entra"
+                                animate="parado"
+                                exit="sai"
+                                transition={transicao}
+                                className="grid"
+                            >
+                                <GradeDoCalendario m={m} regra={regra} emFoco={aberto} onEscolher={setAberto} nomeDaData={nomeDaData} />
+                            </motion.div>
+                        </AnimatePresence>
+                    </div>
+                </div>
+                {regra.excecoes && Object.keys(regra.excecoes).length > 0 && (
+                    <p className="flex items-center gap-2 text-sm text-tertiary">
+                        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-fg-warning-secondary" />
+                        {nomeDaData}
+                    </p>
+                )}
+            </div>
+
+            {/* A gaveta do dia: por cima do calendário, presa ao cartão, sem escurecer o fundo. Não é modal: o editor ao
+                lado continua funcionando. O Esc fecha só ela. A lixeira tira uma sessão desta data (REC-26). */}
+            <AnimatePresence>
+                {aberto && (
+                    <motion.div
+                        key="gaveta"
+                        ref={gaveta}
+                        role="dialog"
+                        aria-labelledby="titulo-do-dia-na-gaveta"
+                        tabIndex={-1}
+                        variants={deslizeDaGaveta}
+                        initial="fora"
+                        animate="dentro"
+                        exit="fora"
+                        transition={transicao}
+                        onKeyDown={(e) => {
+                            if (e.key !== "Escape") return;
+                            e.stopPropagation();
+                            fechar();
+                        }}
+                        className="absolute inset-y-0 right-0 z-10 flex w-full max-w-sm flex-col overflow-y-auto bg-primary shadow-xl ring-1 ring-secondary_alt outline-hidden"
+                    >
+                        <div aria-live="polite" className="relative">
+                            <AnimatePresence initial={false} mode="popLayout">
+                                <motion.div
+                                    key={aberto}
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={{ opacity: 0 }}
+                                    transition={transicao}
+                                    className="flex flex-col gap-5 pb-6"
+                                >
+                                    <SlideoutMenu.Header onClose={fechar} className="flex flex-col gap-0.5 pt-5 pr-14">
+                                        <h3 id="titulo-do-dia-na-gaveta" className="flex items-center gap-2 text-lg font-semibold text-primary">
+                                            <span className="first-letter:uppercase">{diaLongo.format(dataDoDia(aberto))}</span>
+                                            {especial(aberto) && (
+                                                <span aria-label={nomeDaData} className="size-2 shrink-0 rounded-full bg-fg-warning-secondary" />
+                                            )}
+                                        </h3>
+                                        <p className="text-sm text-tertiary">
+                                            {estadoDoDia === "aberto"
+                                                ? plural(sessoesDoDia.length, "sessão", "sessões")
+                                                : estadoDoDia === "fechado"
+                                                  ? "Fechado"
+                                                  : "Fora do período"}
+                                        </p>
+                                    </SlideoutMenu.Header>
+                                    <div className="flex flex-col gap-5 px-4 md:px-6">
+                                        {sessoesDoDia.length > 0 && (
+                                            <ul className="flex flex-col items-start gap-2">
+                                                <AnimatePresence initial={false}>
+                                                    {sessoesDoDia.map((s) => {
+                                                        const horario = `${s.inicio.slice(11, 16)} às ${s.fim.slice(11, 16)}`;
+                                                        return (
+                                                            <motion.li
+                                                                key={s.id}
+                                                                layout
+                                                                initial={{ opacity: 0, scale: 0.9 }}
+                                                                animate={{ opacity: 1, scale: 1 }}
+                                                                exit={{ opacity: 0, scale: 0.9 }}
+                                                                transition={transicao}
+                                                                className="group flex items-center gap-0.5 rounded-lg bg-utility-blue-500/10 py-0.5 pr-0.5 pl-2.5 ring-1 ring-utility-blue-500/20 ring-inset"
+                                                            >
+                                                                <span className="text-sm font-medium text-utility-blue-700 tabular-nums">{horario}</span>
+                                                                {/* Aparece no hover e no foco; em tela de toque, sempre. Tirar uma sessão cria a data do dia. */}
+                                                                {!semMudarODia && (
+                                                                    <ButtonUtility
+                                                                        icon={Trash01}
+                                                                        size="xs"
+                                                                        color="tertiary"
+                                                                        tooltip="Tirar esta sessão"
+                                                                        aria-label={`Tirar a sessão das ${horario}`}
+                                                                        onClick={() => onTirarSessao(s)}
+                                                                        className="opacity-0 transition duration-100 ease-linear group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+                                                                    />
+                                                                )}
+                                                            </motion.li>
+                                                        );
+                                                    })}
+                                                </AnimatePresence>
+                                            </ul>
+                                        )}
+                                        {/* Mudar o dia: cria a data dele nas datas fora da regra; numa delas, volta ao horário da semana (REC-13). */}
+                                        {!semMudarODia && estadoDoDia !== "fora" && (
+                                            <div className="flex">
+                                                {especial(aberto) ? (
+                                                    <Button color="secondary" size="sm" iconLeading={ReverseLeft} onClick={() => onVoltarAoPadrao(aberto)}>
+                                                        Voltar ao padrão
+                                                    </Button>
+                                                ) : (
+                                                    <Button color="secondary" size="sm" iconLeading={Edit05} onClick={() => onMudarDia(aberto)}>
+                                                        Mudar este dia
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        )}
+                                    </div>
+                                </motion.div>
+                            </AnimatePresence>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </section>
     );
 }

@@ -32,6 +32,34 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### Mais de 8 dias: o mês do painel com a gaveta do dia (28/12/2026, EVT-242)
+
+- **EVT-242** **O mês ocupa o cartão inteiro e o dia abre numa gaveta por cima dele** (pedido do Victor: "melhore o
+  layout do calendário"; das três direções mostradas, a do dia ao lado do mês, que depois virou gaveta: "quando clico
+  na data abre um slideout por cima do calendário mesmo que pode ser fechado", "slideout sem efeito de blur e escurecer
+  o fundo"; e "use o componentes de calendário do untitled para ocupar o container todo").
+    - **A visão de mês do calendário do DS** (`CalendarColumnHeader`, `CalendarMonthViewCell`, `CalendarMonthViewEvent`),
+      com a moldura dele, preenchendo o cartão até embaixo. Cada sessão é um evento cinza do mês ("10h às 14h"), até
+      dois; com mais, o primeiro e "+N". Dia fechado diz "Fechado"; dia de outro mês e fora do período ficam
+      desabilitados, como no DS. Hoje e o dia escolhido usam os estados da célula do DS (o azul de hoje e o contorno do
+      escolhido saíram). Cartão abaixo de 44rem (a tela de 1280 px e o celular): um ponto por sessão no lugar dos
+      eventos. A data fora da regra é o ponto amarelo no canto do dia, com a legenda embaixo. Sempre seis semanas, para
+      a grade não mudar de altura. As setas ficam ao lado do nome do mês, com o total embaixo.
+    - **Ajustes no componente do DS, por fora dele**: a célula ganha papel de botão, foco e Enter ou espaço; o botão
+      "Add event" que ela mostra no hover fica escondido; os textos de 12 px sobem para 14 px.
+    - **A gaveta do dia**: clicar num dia abre uma gaveta da direita, presa ao cartão do mês, sem escurecer nem desfocar
+      o fundo e sem travar o editor, que continua à vista ao lado. Nela, a data, quantas sessões (ou "Fechado", "Fora
+      do período"), cada sessão com o horário exato e a lixeira, e o "Mudar este dia" ou o "Voltar ao padrão". Fecha no
+      X ou no Esc, que não fecha o painel, e o foco volta ao dia; trocar de mês também fecha. Com ela aberta, outro dia
+      troca o conteúdo. No celular, cobre o cartão inteiro.
+    - **"Mudar este dia" põe o foco na linha da data**, marcada, e não mais no primeiro horário, que abria a lista de
+      horas por cima de tudo (Victor: "o focus é só na hora inicial"). Tab entra nos campos dela. Vale também no evento
+      recorrente.
+    - **Movimento**: o mês novo entra deslizando pelo lado da seta, a gaveta desliza da direita e o conteúdo troca com
+      um fade curto. Com movimento reduzido, só o fade.
+    - A versão anterior (o dia embaixo da grade) fica no código, fora de uso (`PreviaDoMesEmBaixo`). O resumo do cartão
+      "Quando" continua com a grade antiga (`MesDoResumo`). _(evento-recorrente/components/painel-de-horarios.tsx)_
+
 ### Mais de 8 dias: o painel do calendário com os mesmos sete dias (28/12/2026, EVT-241)
 
 - **EVT-241** **O "Ver no calendário" edita com os mesmos sete dias do cartão** (pedido do Victor: "replica isso no
@@ -1584,8 +1612,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 ### Da semana agrupada (28/12/2026, EVT-237)
 
 - **Dois nomes para a mesma coisa**: no Criar evento (cartão e, desde EVT-241, painel "Ver no calendário") a seção se
-  chama "Datas fora da regra", e no evento recorrente, "Datas especiais" (REC-13); a legenda do mês do painel ainda diz
-  "Data especial". Falta escolher um nome só.
+  chama "Datas fora da regra", e no evento recorrente, "Datas especiais" (REC-13); desde EVT-242 a legenda do mês do
+  painel segue o editor de cada um. Falta escolher um nome só.
 - ~~**O painel do calendário não edita as datas fora da regra na criação**~~ Resolvido em EVT-241: o painel usa os
   mesmos sete dias e as datas fora da regra do cartão.
 - **Várias datas de uma vez**: o Cal.com deixa escolher várias datas no calendário e dar o mesmo horário a todas (fechar

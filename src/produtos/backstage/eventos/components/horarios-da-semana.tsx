@@ -368,6 +368,9 @@ export function HorariosDaSemana({
                                     <motion.li
                                         key={x.id}
                                         data-data-id={x.id}
+                                        // Focável pelo "Mudar este dia" do painel: o foco vai para a linha inteira, sem abrir a lista de horas (EVT-242).
+                                        tabIndex={-1}
+                                        className="outline-hidden"
                                         // O corte só durante a entrada e a saída: parada, a marca do dia em foco passa da borda.
                                         initial={{ opacity: 0, height: 0, overflow: "hidden" }}
                                         animate={{ opacity: 1, height: "auto", transitionEnd: { overflow: "visible" } }}

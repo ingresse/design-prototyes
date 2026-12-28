@@ -758,6 +758,9 @@ export function CampoRecorrencia({
                                     <motion.li
                                         key={x.id}
                                         data-data-id={x.id}
+                                        // Focável pelo "Mudar este dia" do painel: o foco vai para o cartão inteiro, sem abrir a lista de horas (EVT-242 de eventos).
+                                        tabIndex={-1}
+                                        className="outline-hidden"
                                         initial={{ opacity: 0, height: 0 }}
                                         animate={{ opacity: 1, height: "auto" }}
                                         exit={{ opacity: 0, height: 0 }}
