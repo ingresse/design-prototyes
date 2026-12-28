@@ -12,43 +12,50 @@ import { DURACAO_FESTA_MS, FestaBotao, rastroDoVoo } from "./cimatica";
 import { SeletorQuantidade, SeloEstado } from "./pecas-loja";
 
 /**
- * Itens que acabaram de entrar e esperam a foto chegar: no resumo, o espaço já existe (pra medir o
- * destino do voo), mas as informações só aparecem quando a foto pousa ("loja:chegou").
+ * Itens que acabaram de entrar e esperam a foto chegar: no resumo, o item fica fechado (altura 0)
+ * enquanto a foto voa; o espaço abre na reta final do voo ("loja:abrir") e as informações aparecem
+ * quando a foto pousa ("loja:chegou").
  */
 const aguardandoVoo = new Set<string>();
+const aguardandoAbrir = new Set<string>();
 
 /** O item ainda está voando até o resumo (o total também espera ele pousar). */
 export const estaVoando = (id: string) => aguardandoVoo.has(id);
 
 /**
  * Sequência do "Eu quero", uma micro-interação depois da outra: 1) o botão fica vermelho e mostra
- * "Já tá levando" em branco (fica assim durante o voo); 2) a foto sai do card e voa até "Seus produtos" (0,7 s); 3) ao pousar, as
- * informações do item aparecem e ele pisca.
+ * "Já tá levando" em branco (fica assim durante o voo); 2) a foto sai do card e voa até "Seus
+ * produtos" (0,7 s); 3) na reta final, o espaço do item abre (0,28 s) e termina junto com o pouso;
+ * 4) ao pousar, as informações do item aparecem e ele pisca.
  */
 const INICIO_VOO_MS = 650;
+const DURACAO_VOO_MS = 700;
+const ABRIR_ESPACO_MS = 280;
+
+const suave = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /**
  * Voo do produto até "Seus produtos": uma cópia da foto sai do card em arco e encolhe até a miniatura
  * do item no resumo (desktop) ou até a barra do rodapé (celular). O item novo entra no fim da lista,
- * que rola até o fim (quem quiser ver os primeiros, sobe). Sai depois da comemoração no botão (INICIO_VOO_MS). Ao chegar, avisa o resumo ("loja:chegou") para o item piscar.
+ * que rola até o fim (quem quiser ver os primeiros, sobe). Como o espaço abre durante o voo, o destino
+ * é medido a cada quadro. Sai depois da comemoração no botão (INICIO_VOO_MS).
  */
 function voarParaResumo(origem: HTMLImageElement | null, id: string, atraso = INICIO_VOO_MS) {
+    const abrir = () => {
+        if (aguardandoAbrir.delete(id)) window.dispatchEvent(new CustomEvent("loja:abrir", { detail: id }));
+    };
     const chegou = () => {
+        abrir();
         aguardandoVoo.delete(id);
         window.dispatchEvent(new CustomEvent("loja:chegou", { detail: id }));
     };
     const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.setTimeout(() => {
         const lista = [...document.querySelectorAll<HTMLElement>("[data-resumo-lista]")].find((e) => e.offsetParent);
-        if (lista) lista.scrollTop = lista.scrollHeight;
         if (!origem || reduzir) return chegou();
         const alvo = lista?.querySelector<HTMLElement>(`[data-resumo-item="${id}"] img`) ?? document.querySelector<HTMLElement>("[data-resumo-celular]");
         if (!alvo) return chegou();
         const a = origem.getBoundingClientRect();
-        const b = alvo.getBoundingClientRect();
-        const escala = Math.min(b.width, 48) / a.width;
-        const dx = b.left + b.width / 2 - (a.left + a.width / 2);
-        const dy = b.top + b.height / 2 - (a.top + a.height / 2);
         const copia = origem.cloneNode() as HTMLImageElement;
         Object.assign(copia.style, {
             position: "fixed",
@@ -64,19 +71,27 @@ function voarParaResumo(origem: HTMLImageElement | null, id: string, atraso = IN
         });
         copia.setAttribute("aria-hidden", "true");
         document.body.append(copia);
-        const voo = copia.animate(
-            [
-                { transform: "translate(0, 0) scale(1)", opacity: 1 },
-                { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 80}px) scale(${(1 + escala) / 2})`, opacity: 1, offset: 0.45 },
-                { transform: `translate(${dx}px, ${dy}px) scale(${escala})`, opacity: 0.6 },
-            ],
-            { duration: 700, easing: "cubic-bezier(0.4, 0, 0.2, 1)" },
-        );
-        rastroDoVoo(copia, voo);
-        voo.onfinish = () => {
+        let voando = true;
+        rastroDoVoo(copia, () => voando);
+        const inicio = performance.now();
+        const quadro = (agora: number) => {
+            const t = Math.min(1, (agora - inicio) / DURACAO_VOO_MS);
+            if (t >= 1 - ABRIR_ESPACO_MS / DURACAO_VOO_MS) abrir();
+            // A lista acompanha o espaço abrindo (o item novo fica sempre à vista, no fim)
+            if (lista) lista.scrollTop = lista.scrollHeight;
+            const b = alvo.getBoundingClientRect();
+            const escala = Math.min(b.width, 48) / a.width;
+            const e = suave(t);
+            const dx = (b.left + b.width / 2 - (a.left + a.width / 2)) * e;
+            const dy = (b.top + b.height / 2 - (a.top + a.height / 2)) * e - 80 * Math.sin(Math.PI * e);
+            copia.style.transform = `translate(${dx}px, ${dy}px) scale(${1 + (escala - 1) * e})`;
+            copia.style.opacity = String(e < 0.45 ? 1 : 1 - 0.4 * ((e - 0.45) / 0.55));
+            if (t < 1) return void requestAnimationFrame(quadro);
+            voando = false;
             copia.remove();
             chegou();
         };
+        requestAnimationFrame(quadro);
     }, atraso);
 }
 
@@ -114,6 +129,7 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
     const quero = () => {
         if (noResumo) return;
         aguardandoVoo.add(produto.id);
+        aguardandoAbrir.add(produto.id);
         definirQuantidade(produto.id, 1);
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) voarParaResumo(null, produto.id, 280);
         else {
@@ -226,8 +242,14 @@ export function ItensResumoEditaveis({
             linha.animate([{ backgroundColor: "var(--color-bg-brand-primary)" }, { backgroundColor: "transparent" }], { duration: 1200, easing: "ease-out" });
             linha.querySelector("img")?.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 350, easing: "ease-out" });
         };
+        // A foto está chegando: abre o espaço do item
+        const abrir = () => atualizar((n) => n + 1);
         window.addEventListener("loja:chegou", chegou);
-        return () => window.removeEventListener("loja:chegou", chegou);
+        window.addEventListener("loja:abrir", abrir);
+        return () => {
+            window.removeEventListener("loja:chegou", chegou);
+            window.removeEventListener("loja:abrir", abrir);
+        };
     }, []);
 
     return (
@@ -249,10 +271,11 @@ export function ItensResumoEditaveis({
                                 key={l.produto}
                                 data-resumo-item={l.produto}
                                 layout="position"
-                                initial={{ opacity: 0, height: 0 }}
-                                animate={{ opacity: 1, height: "auto" }}
+                                initial={{ height: 0 }}
+                                // Fechado enquanto a foto voa; abre quando ela está chegando
+                                animate={{ height: aguardandoAbrir.has(l.produto) ? 0 : "auto" }}
                                 exit={{ opacity: 0, height: 0 }}
-                                transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
+                                transition={{ duration: ABRIR_ESPACO_MS / 1000, ease: [0.4, 0, 0.2, 1] }}
                                 className="shrink-0 overflow-hidden"
                             >
                                 <motion.div

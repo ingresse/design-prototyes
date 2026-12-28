@@ -44,8 +44,7 @@ export function FestaBotao({ rotulo }: { rotulo: string }) {
  * Durante o voo, a cópia da foto deixa um rastro de partículas vermelhas que caem e somem (o som
  * viajando até a lista). Para sozinho quando o voo acaba.
  */
-export function rastroDoVoo(copia: HTMLElement, voo: Animation) {
-    let raf = 0;
+export function rastroDoVoo(copia: HTMLElement, voando: () => boolean) {
     const soltar = () => {
         const r = copia.getBoundingClientRect();
         for (let k = 0; k < 4; k++) {
@@ -69,8 +68,7 @@ export function rastroDoVoo(copia: HTMLElement, voo: Animation) {
                 easing: "ease-out",
             }).onfinish = () => p.remove();
         }
-        if (voo.playState === "running") raf = requestAnimationFrame(soltar);
+        if (voando()) requestAnimationFrame(soltar);
     };
-    raf = requestAnimationFrame(soltar);
-    voo.addEventListener("finish", () => cancelAnimationFrame(raf));
+    requestAnimationFrame(soltar);
 }
