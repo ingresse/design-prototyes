@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
-import { Check, File06, Link01, LinkExternal01, Plus, Users01 } from "@untitledui/icons";
+import { useState, type ReactNode } from "react";
+import { Check, File06, Link01, LinkExternal01, Plus, Users01, XClose } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
+import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { CascaDoModalDeMembros } from "../../components/CriarMembroModal";
 
@@ -45,11 +46,32 @@ const Possibilidades = ({ itens }: { itens: string[] }) => (
     </ul>
 );
 
-const Cartao = ({ passo, children }: { passo: (typeof PASSOS)[number]; children?: ReactNode }) => (
+export type Explicacao = "link" | "modelos";
+
+const CHAVE = "backstage:comissarios-explicacoes-fechadas";
+
+/** Explicações que a pessoa fechou: não voltam neste navegador (BAS-92). */
+export function useExplicacoesFechadas() {
+    const [fechadas, setFechadas] = useState<Explicacao[]>(() => {
+        try {
+            return JSON.parse(localStorage.getItem(CHAVE) ?? "[]");
+        } catch {
+            return [];
+        }
+    });
+    const gravar = (v: Explicacao[]) => {
+        localStorage.setItem(CHAVE, JSON.stringify(v));
+        setFechadas(v);
+    };
+    return { fechadas, fechar: (e: Explicacao) => gravar([...fechadas, e]), reabrir: () => gravar([]) };
+}
+
+const Cartao = ({ passo, onFechar, children }: { passo: (typeof PASSOS)[number]; onFechar: () => void; children?: ReactNode }) => (
     <section className="flex flex-col gap-3 rounded-2xl bg-primary p-5 ring-1 ring-secondary ring-inset">
         <div className="flex items-center gap-3">
             <FeaturedIcon icon={passo.icone} color="gray" theme="modern" size="md" />
-            <h2 className="text-md font-semibold text-primary">{passo.titulo}</h2>
+            <h2 className="flex-1 text-md font-semibold text-primary">{passo.titulo}</h2>
+            <ButtonUtility size="xs" color="tertiary" icon={XClose} tooltip="Fechar e não mostrar de novo" onClick={onFechar} />
         </div>
         <p className="text-sm text-secondary">{passo.texto}</p>
         <Possibilidades itens={passo.pode} />
@@ -58,18 +80,37 @@ const Cartao = ({ passo, children }: { passo: (typeof PASSOS)[number]; children?
 );
 
 /** Os dois cartões da aba Base. */
-export function CartoesDeExplicacao({ link, onCopiar, onCriarModelo, onVerModelos, modelos }: { link: string; onCopiar: () => void; onCriarModelo: () => void; onVerModelos: () => void; modelos: number }) {
+export function CartoesDeExplicacao({
+    link,
+    onCopiar,
+    onCriarModelo,
+    onVerModelos,
+    modelos,
+    fechadas,
+    onFechar,
+}: {
+    link: string;
+    onCopiar: () => void;
+    onCriarModelo: () => void;
+    onVerModelos: () => void;
+    modelos: number;
+    fechadas: Explicacao[];
+    onFechar: (e: Explicacao) => void;
+}) {
+    const temLink = !fechadas.includes("link");
+    const temModelos = !fechadas.includes("modelos");
+    if (!temLink && !temModelos) return null;
     return (
-        <div className="grid gap-4 lg:grid-cols-2">
-            <Cartao passo={PASSOS[0]}>
+        <div className={temLink && temModelos ? "grid gap-4 lg:grid-cols-2" : "grid gap-4"}>
+            {temLink && <Cartao passo={PASSOS[0]} onFechar={() => onFechar("link")}>
                 <Button size="sm" color="secondary" iconLeading={Link01} onClick={onCopiar}>
                     Copiar link
                 </Button>
                 <Button size="sm" color="link-gray" iconTrailing={LinkExternal01} onClick={() => window.open(link, "_blank")}>
                     Ver a página
                 </Button>
-            </Cartao>
-            <Cartao passo={PASSOS[1]}>
+            </Cartao>}
+            {temModelos && <Cartao passo={PASSOS[1]} onFechar={() => onFechar("modelos")}>
                 <Button size="sm" color="secondary" iconLeading={Plus} onClick={onCriarModelo}>
                     Criar modelo
                 </Button>
@@ -78,7 +119,7 @@ export function CartoesDeExplicacao({ link, onCopiar, onCriarModelo, onVerModelo
                         Ver modelos ({modelos})
                     </Button>
                 )}
-            </Cartao>
+            </Cartao>}
         </div>
     );
 }
