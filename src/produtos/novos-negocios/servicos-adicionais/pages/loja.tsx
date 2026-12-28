@@ -95,8 +95,8 @@ export function Loja() {
                                         transition={MOVIMENTO}
                                         className="sticky top-6 ml-8 flex w-80 flex-col gap-1 rounded-2xl bg-primary p-5 shadow-xs ring-1 ring-secondary"
                                     >
-                                        <ItensResumoEditaveis linhas={linhas} />
-                                        <div className="flex flex-col gap-4 border-t border-secondary pt-4">
+                                        <ItensResumoEditaveis linhas={linhas} comDivisor />
+                                        <div className="-mx-5 flex flex-col gap-4 border-t border-secondary px-5 pt-4">
                                             <div className="flex items-baseline justify-between gap-3">
                                                 <span className="text-md font-semibold text-primary">Total a pagar</span>
                                                 <span className="text-lg font-bold text-primary tabular-nums">{brl(total)}</span>

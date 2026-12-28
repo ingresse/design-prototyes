@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { cx } from "@/utils/cx";
 import { LIMITE_POR_PEDIDO, LOJA, type Produto } from "../../data/loja";
 import { brl } from "../../data/servicos";
-import { definirQuantidade, naSacola, nomeLinha, unidades, type LinhaCompleta } from "../../utils/sacola";
+import { definirQuantidade, naSacola, nomeLinha, type LinhaCompleta } from "../../utils/sacola";
 import { SeletorQuantidade, SeloEstado } from "./pecas-loja";
 
 /**
@@ -47,14 +47,14 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
 }
 
 /**
- * Itens do resumo da loja, editáveis e enxutos: título com a contagem, foto pequena, nome em até duas
+ * Itens do resumo da loja, editáveis e enxutos: título, foto pequena, nome em até duas
  * linhas, subtotal e, na mesma linha, − + compacto e remover.
  */
-export function ItensResumoEditaveis({ linhas }: { linhas: LinhaCompleta[] }) {
+export function ItensResumoEditaveis({ linhas, comDivisor = false }: { linhas: LinhaCompleta[]; /** Linha de ponta a ponta sob o título (card do desktop, padding 20). */ comDivisor?: boolean }) {
     return (
         <div className="flex flex-col gap-4">
-            <p className="text-md font-semibold text-primary">
-                {LOJA.lista.itensTitulo} <span className="font-normal text-tertiary">({unidades(linhas)})</span>
+            <p className={cx("text-lg font-bold text-primary", comDivisor && "-mx-5 border-b border-secondary px-5 pb-4")}>
+                {LOJA.lista.itensTitulo}
             </p>
             <ul className="flex flex-col">
                 <AnimatePresence initial={false}>
