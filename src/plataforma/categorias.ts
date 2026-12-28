@@ -23,6 +23,18 @@ import { agora, novoId } from "./regras";
 /* ------------------------------------------------------------------ */
 
 export const MODELO_EMBEDDING = "Xenova/paraphrase-multilingual-MiniLM-L12-v2";
+
+/**
+ * IA grátis no cadastro (28/12/2026, EVT-243 de eventos, pedido do Victor para o teste de usabilidade: "não vamos mais
+ * usar a foto do evento para categorizar e vamos usar embedding grátis para categorizar e classificar e uma api do open
+ * router para gerar a descrição, assim levo o custo a 0"). Sem `VITE_IA_DO_CADASTRO=claude`, nenhuma imagem vai para o
+ * Claude: a leitura do banner e o texto alternativo ficam desligados, e as categorias e as marcações saem só do embedding
+ * (nome e descrição). A descrição vai para um modelo grátis do OpenRouter (ia-local/plugin.ts). Para voltar ao Claude,
+ * `VITE_IA_DO_CADASTRO=claude` no .env.local.
+ */
+export const IA_DO_CADASTRO: "gratis" | "claude" = import.meta.env.VITE_IA_DO_CADASTRO === "claude" ? "claude" : "gratis";
+/** O Claude lê as imagens do cadastro (banner e alt) só com a IA do Claude ligada. */
+export const LE_IMAGENS = IA_DO_CADASTRO === "claude";
 /** Sem citação, a tag entra só com esta similaridade... */
 export const LIMIAR_SEM_CITACAO = 0.74;
 /** ...e com esta folga sobre a segunda mais parecida do mesmo grupo. */
@@ -359,6 +371,7 @@ export async function registrarCriacao(dados: DadosParaLer & { eventoId: string;
  * Sem a ponte ou com erro, devolve null e a leitura segue sem o banner.
  */
 export async function lerBanner(dataUrl: string): Promise<string | null> {
+    if (!LE_IMAGENS) return null;
     try {
         const res = await fetch("/api/ia-local", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ imagem: dataUrl }) });
         if (!res.ok || !(res.headers.get("content-type") ?? "").includes("application/json")) return null;
@@ -388,6 +401,8 @@ async function emJpeg(dataUrl: string): Promise<string> {
  * ponte ou com erro, devolve null e a imagem fica sem descrição, para a pessoa escrever.
  */
 export async function descreverImagem(dataUrl: string): Promise<string | null> {
+    // Na IA grátis (EVT-243), a imagem fica sem descrição, para a pessoa escrever.
+    if (!LE_IMAGENS) return null;
     try {
         const imagem = await emJpeg(dataUrl);
         const res = await fetch("/api/ia-local", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tipo: "alt", imagem }) });

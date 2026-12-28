@@ -61,7 +61,7 @@ import { Popover } from "@/components/base/select/popover";
 import { Toggle } from "@/components/base/toggle/toggle";
 // import { Surgir, useTransicao } from "@/components/foundations/transicao";
 import { atualizarEvento, useColecao, useDoc, type AntesDeIr, type RespostaAntesDeIr, type CategoriaLimite, type ConfiguracoesAvancadas, type EntradaDoLocal, type Evento as EventoDoBanco, type Modalidade, type TipoEvento } from "@/plataforma";
-import { categoriaDoEvento, descreverImagem, doMapa, registrarCriacao, TAG_POR_ID, TAGS, tagsValidas } from "@/plataforma/categorias";
+import { categoriaDoEvento, descreverImagem, doMapa, LE_IMAGENS, registrarCriacao, TAG_POR_ID, TAGS, tagsValidas } from "@/plataforma/categorias";
 import { cx } from "@/utils/cx";
 import { BackstageLayout, prepararGuiaDoEventoNovo } from "../../components/Backstage";
 import { DescricaoRica, paragrafosDoHtml } from "../../components/descricao-rica";
@@ -1742,6 +1742,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // está sendo lido (EVT-190) e o texto novo entra revelado. O editor do DS não segue o conteúdo de fora:
     // cada texto novo remonta o editor.
     const [versaoDoRascunho, setVersaoDoRascunho] = useState(0);
+    // Na IA grátis (EVT-243), o modelo da descrição não classifica: o texto que entrou (ou o que voltou) vai para a
+    // leitura do embedding, que sugere categoria, gênero e o que o público vai viver pela regra de dono de cada campo.
+    useEffect(() => {
+        if (LE_IMAGENS || versaoDoRascunho === 0 || f.tipo !== "show") return;
+        void lerTagsRef.current();
+    }, [versaoDoRascunho]);
     // O último texto que saiu daqui e o que havia antes dele: um diz se o que está na tela ainda é nosso, o outro
     // é o caminho de volta.
     const ultimoRascunho = useRef<string | null>(null);
@@ -1813,7 +1819,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             (r) => (resposta = r),
             () => (resposta = null),
         );
-        const etapas = (modo === "gerar" ? ETAPAS_DE_GERAR : ETAPAS_DO_RASCUNHO).filter((e) => !e.comBanner || x.banner);
+        // Na IA grátis o cartaz não é lido (EVT-243): a etapa dele não aparece.
+        const etapas = (modo === "gerar" ? ETAPAS_DE_GERAR : ETAPAS_DO_RASCUNHO).filter((e) => !e.comBanner || (x.banner && LE_IMAGENS));
         const volta = Math.max(0, etapas.findIndex((e) => e.texto === VOLTA_DO_RASCUNHO));
         for (let i = 0; ; i++) {
             if (!valendo()) return;
@@ -1847,7 +1854,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         setTextoMontado(!resposta);
         // A resposta também classifica, a partir do texto dela e da capa, pela regra de dono de cada campo
         // (EVT-189): campo mexido à mão não muda. Grupo que veio vazio não mexe no campo. Só no show ou festa,
-        // onde esses campos existem na tela.
+        // onde esses campos existem na tela. Na IA grátis (EVT-243) a resposta vem sem nada disso: quem classifica é o
+        // embedding, com o texto novo.
         if (resposta && fRef.current.tipo === "show")
             aplicarSugestao({
                 categorias: resposta.categorias.length ? resposta.categorias : undefined,

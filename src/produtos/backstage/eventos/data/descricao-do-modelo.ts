@@ -6,7 +6,13 @@
 /*  local (ia-local/descricao-do-evento.ts). Só no `npm run dev`: na   */
 /*  Vercel não há ponte, a resposta é `null` e vale o rascunho montado */
 /*  na página (EVT-177). Erro e demora também dão `null`.              */
+/*                                                                     */
+/*  Na IA grátis (EVT-243, 28/12/2026), a ponte usa um modelo grátis   */
+/*  do OpenRouter: o pedido vai sem o cartaz e sem as listas, e as     */
+/*  categorias e as marcações saem do embedding na página.             */
 /* ------------------------------------------------------------------ */
+
+import { LE_IMAGENS } from "@/plataforma/categorias";
 
 export type CamposDoRascunho = Record<string, string | number | string[] | undefined>;
 
@@ -38,13 +44,19 @@ export async function pedirRascunhoAoModelo({ campos, cartaz, marcacoes, categor
         const res = await fetch("/api/ia-local", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ tipo: "descricao", campos, cartaz, marcacoes: marcacoes.map((m) => m.nome), categorias, modo }),
+            // Na IA grátis, sem o cartaz e sem as listas: o prompt só pede marcações e categorias quando recebe as listas.
+            body: JSON.stringify(
+                LE_IMAGENS
+                    ? { tipo: "descricao", campos, cartaz, marcacoes: marcacoes.map((m) => m.nome), categorias, modo }
+                    : { tipo: "descricao", campos, marcacoes: [], categorias: [], modo },
+            ),
             signal: sinal,
         });
         if (!(res.headers.get("content-type") ?? "").includes("application/json")) return null;
-        const r = (await res.json()) as { ok: boolean; html?: string; tags?: string[]; categories?: string[]; erro?: string };
+        const r = (await res.json()) as { ok: boolean; html?: string; tags?: string[]; categories?: string[]; erro?: string; modelo?: string };
+        if (r.modelo) console.info(`Descrição escrita por ${r.modelo}.`);
         if (!r.ok || !r.html?.trim()) {
-            if (r.erro) console.warn(`Rascunho sem o Claude, vale o montado na página: ${r.erro}`);
+            if (r.erro) console.warn(`Rascunho sem o modelo, vale o montado na página: ${r.erro}`);
             return null;
         }
         const porNome = new Map(marcacoes.map((m) => [comparavel(m.nome), m.id]));

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { lerBanner, lerTags, type LeituraDeTags } from "@/plataforma/categorias";
+import { LE_IMAGENS, lerBanner, lerTags, type LeituraDeTags } from "@/plataforma/categorias";
 import { exportarRecorte, type ImagemDoBanner, type Recorte } from "../components/campo-banner";
 
 /* ------------------------------------------------------------------ */
@@ -9,6 +9,8 @@ import { exportarRecorte, type ImagemDoBanner, type Recorte } from "../component
 /*  sai do campo aberto, do nome ou da descrição (`ler`), e quando o   */
 /*  banner muda: o Claude lê o recorte e a frase entra na leitura.     */
 /*  Só busca com o campo aberto preenchido.                            */
+/*  Na IA grátis (EVT-243, 28/12/2026), o banner não é lido: trocar a  */
+/*  capa não muda a leitura, que sai do nome e da descrição.           */
 /*  Resposta antiga que chega depois de uma nova é descartada.         */
 /* ------------------------------------------------------------------ */
 
@@ -85,7 +87,7 @@ export function useTagsDoEvento(entrada: EntradaDasTags) {
     // Banner novo, recortado de novo ou removido: o Claude lê o recorte e as tags são lidas outra vez.
     const chaveDoBanner = entrada.banner && entrada.recorte ? `${entrada.banner.url}|${JSON.stringify(entrada.recorte)}` : null;
     useEffect(() => {
-        if (!entrada.ativo) return;
+        if (!entrada.ativo || !LE_IMAGENS) return;
         if (!chaveDoBanner) {
             leituraDoBanner.current = null;
             if (atual.current.bannerDescricao !== null) {

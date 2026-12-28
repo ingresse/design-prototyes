@@ -32,6 +32,31 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### IA grátis no cadastro, para o teste de usabilidade (28/12/2026, EVT-243)
+
+- **EVT-243** Nada do Criar evento chama o Claude (pedido do Victor: "não vamos mais usar a foto do evento para
+  categorizar e vamos usar embedding grátis para categorizar e classificar e uma api do open router para gerar a
+  descrição, assim levo o custo a 0"). É reversível: `VITE_IA_DO_CADASTRO=claude` no `.env.local` volta tudo como era
+  (o Vite reinicia sozinho); sem a variável, vale a IA grátis.
+    - **Categoria, gênero e o que o público vai viver** saem só do embedding no navegador (o modelo do Hugging Face de
+      EVT-97), com o nome e a descrição. A capa não é lida: trocar o banner não muda a leitura, e a etapa "Extraindo
+      texto da imagem do evento…" sai das etapas da descrição. Quando a descrição gerada (ou a volta ao texto anterior)
+      entra, o embedding lê de novo, pela regra de dono de cada campo de EVT-189.
+    - **A descrição** (gerar e aprimorar) vai para um modelo grátis do OpenRouter, com o mesmo prompt de EVT-194, sem
+      o cartaz e sem pedir marcações nem categorias. A chave é a `VITE_OPENROUTER_API_KEY` do `.env.local` (a mesma do
+      relatório), lida só pela ponte local. Os modelos são tentados em ordem: **Particle-1** (o único que seguiu todas
+      as regras do prompt no teste do dia, de 16 a 34 s), **Nemotron 3.5 Super VL** sem raciocínio (6 s, mas quebra
+      regras: fez bloco de regras de entrada e pôs a hora de início no line-up) e **Gemma 4 31B** (no limite de uso o
+      dia inteiro). O que dá limite de uso (429) passa a vez em menos de 1 s; cada um tem até 50 s, e o pedido inteiro
+      cabe nos 2 minutos. Trocar a lista: `VITE_OPENROUTER_MODELOS_DA_DESCRICAO`. O console da página diz qual modelo
+      escreveu.
+    - **Texto alternativo** das imagens (capa, galeria, imagem na descrição): desligado; a imagem fica sem descrição,
+      para a pessoa escrever.
+    - Sem resposta de nenhum modelo, vale o que já valia sem a ponte: no gerar, o texto montado dos campos; no
+      aprimorar, o texto da pessoa intacto, com o aviso (EVT-204).
+    - Continua só no `npm run dev`, como a ponte de antes. _(ia-local/plugin.ts, src/plataforma/categorias.ts
+      `IA_DO_CADASTRO`, data/tags-do-evento.ts, data/descricao-do-modelo.ts, pages/CriarEvento.tsx)_
+
 ### Mais de 8 dias: o mês do painel com a gaveta do dia (28/12/2026, EVT-242)
 
 - **EVT-242** **O mês ocupa o cartão inteiro e o dia abre numa gaveta por cima dele** (pedido do Victor: "melhore o
@@ -1623,6 +1648,13 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Afeta:** site (só lista publicados, via `apareceNoSite`); link de compra `/e/<slug>` e seleção (`/comprar/:id`) só vendem em privado ou publicado (`vendeNoLink`); checkout e carteiras recebem pedidos só desses eventos. O evento em contexto escolhido aqui alimenta Ingressos, Informações do evento e o cartão do menu do evento.
 
 ## Em aberto
+
+### Da IA grátis (28/12/2026, EVT-243)
+
+- **Voltar ou não ao Claude depois do teste de usabilidade.** A IA grátis escreve pior que o Sonnet (blocos com um
+  item só, inferências como "os portões abrem no horário de início"), demora mais (de 16 a 50 s, contra 7 a 10 s) e
+  não lê o cartaz, então o line-up que vinha da arte some. O plano grátis do OpenRouter também tem limite diário de
+  pedidos. Para voltar: `VITE_IA_DO_CADASTRO=claude`.
 
 ### Da semana agrupada (28/12/2026, EVT-237)
 
