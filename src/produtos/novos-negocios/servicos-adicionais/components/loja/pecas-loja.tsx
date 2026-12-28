@@ -135,7 +135,7 @@ export function ItensResumoLoja({ linhas }: { linhas: LinhaCompleta[] }) {
 
 /**
  * Card da loja no Prepare seu rolê (mesmo desenho dos cards de serviço). Depois da compra, vira status
- * ("Seus produtos estão garantidos") e abre a confirmação com o QR code.
+ * ("Seus produtos estão garantidos") e abre a confirmação do pedido (o QR code fica na Carteira).
  */
 export function CartaoLojaHub() {
     const navigate = useNavigate();

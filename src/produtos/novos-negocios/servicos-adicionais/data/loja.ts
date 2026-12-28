@@ -100,19 +100,28 @@ export const LOJA = {
         vazioBotao: "Ver produtos",
     },
     checkout: { voltar: "Voltar para a loja" },
+    // Confirmação sem QR code (o QR fica só na Carteira; na hora, pareceria um ingresso): mesma estrutura
+    // da confirmação de compra de ingresso, adaptada a produtos (pedido da designer; copy do agente de Writing)
     confirmacao: {
-        titulo: "Tudo certo com seu pedido",
-        legenda: "É só mostrar o QR code na loja oficial, no dia do evento. Ele também fica salvo na sua Carteira.",
-        qrTitulo: "Seu QR code de retirada",
-        qrLegenda: "Mostre na loja oficial pra pegar seus produtos",
+        titulo: "Pronto, já tá levando!",
+        legenda: "Seu pedido já tá na Carteira. É só retirar na loja oficial {doEvento}, no dia do evento.",
+        selo: "Retirar no dia",
+        // Passos provisórios: a designer ainda vai definir o conteúdo
         passos: ["Procure a loja oficial {noEvento}", "Retire no dia do evento, enquanto a loja estiver aberta", "Mostre o QR code pela Carteira e pronto"],
         ctaCarteira: "Ver na Carteira",
         ctaServicos: "Ver outros serviços",
+        // Banner da recarga (Meep) embaixo, depois da compra dos produtos
+        recarga: {
+            titulo: "Produtos garantidos. E a recarga?",
+            texto: "Compre antes de sair de casa e use nos bares e comidas {doEvento}.",
+            cta: "Fazer minha recarga",
+            rotulo: "Recarga antecipada: compre antes de sair de casa e use nos bares e comidas {doEvento}. Fazer minha recarga",
+        },
     },
     hub: {
         titulo: "Leve o Aurora pra casa",
         apoio: "Camiseta, boné e mais na loja oficial",
         rotulo: "Ver a loja oficial, com camiseta, boné e mais",
-        status: { titulo: "Seus produtos estão garantidos", apoio: "{itens} · retire na loja oficial", acao: "Ver QR code", rotulo: "Produtos da loja oficial comprados. Ver QR code" },
+        status: { titulo: "Seus produtos estão garantidos", apoio: "{itens} · retire na loja oficial", acao: "Ver pedido", rotulo: "Produtos da loja oficial comprados. Ver pedido" },
     },
 };
