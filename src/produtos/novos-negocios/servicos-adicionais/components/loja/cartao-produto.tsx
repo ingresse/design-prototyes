@@ -12,6 +12,54 @@ import { DURACAO_FESTA_MS, EstouroConfete } from "./confete";
 import { SeletorQuantidade, SeloEstado } from "./pecas-loja";
 
 /**
+ * Voo do produto até "Seus produtos": uma cópia da foto sai do card em arco e encolhe até a miniatura
+ * do item no resumo (desktop) ou até a barra do rodapé (celular). Ao chegar, avisa o resumo
+ * ("loja:chegou") para o item piscar. A lista volta ao topo, onde fica o mais novo.
+ */
+function voarParaResumo(origem: HTMLImageElement | null, id: string) {
+    const lista = [...document.querySelectorAll<HTMLElement>("[data-resumo-lista]")].find((e) => e.offsetParent);
+    if (lista) lista.scrollTop = 0;
+    const chegou = () => window.dispatchEvent(new CustomEvent("loja:chegou", { detail: id }));
+    if (!origem || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return chegou();
+    requestAnimationFrame(() => {
+        const alvo = lista?.querySelector<HTMLElement>(`[data-resumo-item="${id}"] img`) ?? document.querySelector<HTMLElement>("[data-resumo-celular]");
+        if (!alvo) return chegou();
+        const a = origem.getBoundingClientRect();
+        const b = alvo.getBoundingClientRect();
+        const escala = Math.min(b.width, 48) / a.width;
+        const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+        const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+        const copia = origem.cloneNode() as HTMLImageElement;
+        Object.assign(copia.style, {
+            position: "fixed",
+            left: `${a.left}px`,
+            top: `${a.top}px`,
+            width: `${a.width}px`,
+            height: `${a.height}px`,
+            borderRadius: "16px",
+            objectFit: "cover",
+            zIndex: "60",
+            pointerEvents: "none",
+            boxShadow: "0 12px 24px -6px rgb(0 0 0 / 0.25)",
+        });
+        copia.setAttribute("aria-hidden", "true");
+        document.body.append(copia);
+        const voo = copia.animate(
+            [
+                { transform: "translate(0, 0) scale(1)", opacity: 1 },
+                { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - 80}px) scale(${(1 + escala) / 2})`, opacity: 1, offset: 0.45 },
+                { transform: `translate(${dx}px, ${dy}px) scale(${escala})`, opacity: 0.6 },
+            ],
+            { duration: 700, easing: "cubic-bezier(0.4, 0, 0.2, 1)" },
+        );
+        voo.onfinish = () => {
+            copia.remove();
+            chegou();
+        };
+    });
+}
+
+/**
  * Card da vitrine em grade: foto, nome, descrição, preço e um botão só, na largura do card. A
  * quantidade se ajusta no resumo ("Seus produtos"), então a grade não repete o − +.
  * - "Eu quero" põe uma unidade no resumo; aí o botão fica desabilitado como "Já tá levando" (a
@@ -29,6 +77,7 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
     // desliza) → "festa" (comemoração dentro do CTA) → fim (desabilitado "Já tá levando")
     const [fase, setFase] = useState<"espera" | "festa" | null>(null);
     const timers = useRef<number[]>([]);
+    const fotoRef = useRef<HTMLImageElement>(null);
     useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
 
     // Para leitor de tela: "Camiseta Aurora Preta · M" vira "Camiseta Aurora Preta, tamanho M"
@@ -38,20 +87,25 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
     const quero = () => {
         if (noResumo) return;
         definirQuantidade(produto.id, 1);
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) voarParaResumo(null, produto.id);
+        else {
             // Primeiro item no desktop: a grade passa de 4 para 3 colunas e o card desliza (500 ms).
             // A comemoração espera o card chegar, pra uma coisa acontecer de cada vez.
             const reorganiza = linhas.length === 0 && window.matchMedia("(min-width: 1024px)").matches;
             const espera = reorganiza ? 550 : 0;
             timers.current.forEach((t) => window.clearTimeout(t));
             setFase(reorganiza ? "espera" : "festa");
-            if (!reorganiza) setEstouro((n) => n + 1);
+            if (!reorganiza) {
+                setEstouro((n) => n + 1);
+                voarParaResumo(fotoRef.current, produto.id);
+            }
             timers.current = [
                 ...(reorganiza
                     ? [
                           window.setTimeout(() => {
                               setFase("festa");
                               setEstouro((n) => n + 1);
+                              voarParaResumo(fotoRef.current, produto.id);
                           }, espera),
                       ]
                     : []),
@@ -69,7 +123,7 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
     return (
         <article aria-labelledby={`${idBase}-nome`} className="flex h-full flex-col gap-3">
             <div className="relative overflow-hidden rounded-2xl bg-secondary ring-1 ring-secondary">
-                <img src={produto.foto} alt="" className={cx("aspect-square w-full object-cover", esgotado && "opacity-50 grayscale")} />
+                <img ref={fotoRef} src={produto.foto} alt="" className={cx("aspect-square w-full object-cover", esgotado && "opacity-50 grayscale")} />
                 <SeloEstado produto={produto} className="absolute top-3 left-3" />
             </div>
             {/* Título e descrição juntos; o preço, maior, um pouco mais afastado */}
@@ -134,6 +188,20 @@ export function ItensResumoEditaveis({
     /** Card do desktop (padding 20): linha de ponta a ponta sob o título e lista com rolagem própria. */
     comDivisor?: boolean;
 }) {
+    // Quando o produto que voou do card chega, o item dele pisca em vermelho bem clarinho
+    const listaRef = useRef<HTMLUListElement>(null);
+    useEffect(() => {
+        const piscar = (e: Event) => {
+            const id = (e as CustomEvent<string>).detail;
+            const linha = listaRef.current?.querySelector<HTMLElement>(`[data-resumo-item="${id}"] [data-resumo-linha]`);
+            if (!linha || !linha.offsetParent) return;
+            linha.animate([{ backgroundColor: "var(--color-bg-brand-primary)" }, { backgroundColor: "transparent" }], { duration: 1200, easing: "ease-out" });
+            linha.querySelector("img")?.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 350, easing: "ease-out" });
+        };
+        window.addEventListener("loja:chegou", piscar);
+        return () => window.removeEventListener("loja:chegou", piscar);
+    }, []);
+
     return (
         <div className={cx("flex flex-col gap-4", comDivisor && "min-h-0 flex-1")}>
             <div className={cx("flex items-center justify-between gap-3", comDivisor && "-mx-5 border-b border-secondary px-5 pb-4")}>
@@ -143,14 +211,15 @@ export function ItensResumoEditaveis({
                     {LOJA.lista.limpar}
                 </Button>
             </div>
-            {/* 28px entre um produto e outro; no desktop, só a lista rola (título e total ficam sempre à vista) */}
-            <ul className={cx("flex flex-col pb-4", comDivisor && "-mx-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1")}>
+            {/* 28px entre um produto e outro (8 + 12 + 8); o mais novo fica no topo; no desktop, só a lista rola (título e total ficam sempre à vista) */}
+            <ul ref={listaRef} data-resumo-lista className={cx("flex flex-col pb-2", comDivisor && "-mx-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5")}>
                 <AnimatePresence initial={false}>
                     {linhas.map((l, i) => {
                         const nome = nomeLinha(l);
                         return (
                             <motion.li
                                 key={l.produto}
+                                data-resumo-item={l.produto}
                                 layout="position"
                                 initial={{ opacity: 0, height: 0 }}
                                 animate={{ opacity: 1, height: "auto" }}
@@ -158,7 +227,7 @@ export function ItensResumoEditaveis({
                                 transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
                                 className="shrink-0 overflow-hidden"
                             >
-                                <div className={cx("flex gap-3", i > 0 && "pt-7")}>
+                                <div data-resumo-linha className={cx("flex gap-3 rounded-lg py-2", i > 0 && "mt-3")}>
                                     <img src={l.foto} alt="" className="size-12 shrink-0 rounded-lg bg-secondary object-cover ring-1 ring-secondary" />
                                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                                         <div className="flex items-start justify-between gap-3 text-sm">

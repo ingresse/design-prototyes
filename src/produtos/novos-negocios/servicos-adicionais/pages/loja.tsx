@@ -201,7 +201,7 @@ export function Loja() {
 
             {/* Celular: resumo no rodapé, como no checkout de ingressos (só depois do primeiro item) */}
             {temItens && (
-                <div className="lg:hidden">
+                <div className="lg:hidden" data-resumo-celular>
                     <ResumoCelular
                         marca={<p className="text-md font-bold text-primary">Resumo da compra</p>}
                         itens={<ItensResumoEditaveis linhas={linhas} />}
