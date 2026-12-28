@@ -24,7 +24,7 @@ import { totalSacola, useSacola } from "../utils/sacola";
  * como gaveta. A recarga fecha a grade e leva à oferta dela, com checkout próprio.
  */
 /** Entrada e saída do resumo. */
-const MOVIMENTO = { duration: 0.25, ease: [0.4, 0, 0.2, 1] } as const;
+const MOVIMENTO = { duration: 0.45, ease: [0.2, 0, 0, 1] } as const;
 
 export function Loja() {
     useForceLightTheme();
@@ -41,9 +41,10 @@ export function Loja() {
 
     // Âncora de rolagem: quando o resumo entra ou sai, a grade muda de 4 para 3 colunas (e volta).
     // Guarda onde estava o card que a pessoa tocou (ou o primeiro visível) e, depois da troca,
-    // rola a diferença para ele continuar na mesma altura da tela.
+    // rola a diferença para ele continuar na mesma altura da tela. Os cards deslizam da posição antiga
+    // para a nova (FLIP), em vez de pular.
     const ultimoCard = useRef<HTMLElement | null>(null);
-    const ancora = useRef<{ el: HTMLElement; topo: number } | null>(null);
+    const ancora = useRef<{ el: HTMLElement; topo: number; antes: Map<HTMLElement, DOMRect> } | null>(null);
     const tinhaItens = useRef(temItens);
     useEffect(() => {
         const marcar = (e: Event) => {
@@ -60,9 +61,10 @@ export function Loja() {
     if (tinhaItens.current !== temItens) {
         // Ainda com a grade antiga na tela: mede antes da troca
         tinhaItens.current = temItens;
-        const visivel = [...document.querySelectorAll<HTMLElement>("[data-card-loja]")].find((c) => c.getBoundingClientRect().bottom > 80);
+        const cards = [...document.querySelectorAll<HTMLElement>("[data-card-loja]")];
+        const visivel = cards.find((c) => c.getBoundingClientRect().bottom > 80);
         const el = ultimoCard.current?.isConnected ? ultimoCard.current : visivel;
-        ancora.current = el ? { el, topo: el.getBoundingClientRect().top } : null;
+        ancora.current = el ? { el, topo: el.getBoundingClientRect().top, antes: new Map(cards.map((c) => [c, c.getBoundingClientRect()])) } : null;
     }
     useLayoutEffect(() => {
         const a = ancora.current;
@@ -70,15 +72,32 @@ export function Loja() {
         if (!a || !window.matchMedia("(min-width: 1024px)").matches) return;
         const diferenca = a.el.getBoundingClientRect().top - a.topo;
         if (diferenca) window.scrollBy({ top: diferenca, behavior: "instant" as ScrollBehavior });
-        // O card pode ter mudado de coluna: um contorno rápido mostra onde ele está agora
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-            a.el.animate(
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        // Cada card sai de onde estava e desliza até o novo lugar (posição e largura)
+        a.antes.forEach((antes, card) => {
+            if (!card.isConnected) return;
+            const agora = card.getBoundingClientRect();
+            const dx = antes.left - agora.left;
+            const dy = antes.top - agora.top;
+            const escala = antes.width / agora.width;
+            if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(escala - 1) < 0.01) return;
+            card.animate(
                 [
-                    { outline: "2px solid var(--color-border-brand)", outlineOffset: "8px" },
-                    { outline: "2px solid transparent", outlineOffset: "8px" },
+                    { transform: `translate(${dx}px, ${dy}px) scale(${escala})`, transformOrigin: "0 0" },
+                    { transform: "none", transformOrigin: "0 0" },
                 ],
-                { duration: 1200, easing: "ease-out" },
+                { duration: 500, easing: "cubic-bezier(0.2, 0, 0, 1)" },
             );
+        });
+        // Quando chega, um contorno suave mostra onde está o card tocado
+        a.el.animate(
+            [
+                { outline: "2px solid transparent", outlineOffset: "8px" },
+                { outline: "2px solid var(--color-border-brand)", outlineOffset: "8px", offset: 0.3 },
+                { outline: "2px solid transparent", outlineOffset: "8px" },
+            ],
+            { duration: 1400, delay: 250, easing: "ease-in-out" },
+        );
     }, [temItens]);
 
     return (
@@ -126,10 +145,10 @@ export function Loja() {
                                     <motion.aside
                                         aria-label="Resumo da compra"
                                         key="resumo"
-                                        initial={{ opacity: 0, y: 12 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        exit={{ opacity: 0, y: 12 }}
-                                        transition={MOVIMENTO}
+                                        initial={{ opacity: 0, x: 24 }}
+                                        animate={{ opacity: 1, x: 0 }}
+                                        exit={{ opacity: 0, x: 24 }}
+                                        transition={{ ...MOVIMENTO, delay: 0.12 }}
                                         className="sticky top-6 ml-8 flex w-80 flex-col gap-1 rounded-2xl bg-primary p-5 shadow-xs ring-1 ring-secondary"
                                     >
                                         <ItensResumoEditaveis linhas={linhas} comDivisor />
