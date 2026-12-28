@@ -162,9 +162,10 @@ export function Loja() {
                     {/* Desktop: 4 colunas; com o resumo, 3 (a âncora de rolagem mantém o card tocado na vista) */}
                     <div className="flex flex-col items-start lg:flex-row">
                         <ul className={cx("grid w-full min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:gap-x-6 lg:gap-y-10", temItens ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
-                            {PRODUTOS_VITRINE.filter((p) => !p.esgotado).map((p) => (
+                            {/* TESTE da cimática: um jeito em cada um dos 3 primeiros cards (os outros usam o do botão) */}
+                            {PRODUTOS_VITRINE.filter((p) => !p.esgotado).map((p, i) => (
                                 <li key={p.id} data-card-loja className="rounded-2xl">
-                                    <CartaoProdutoGrade produto={p} linhas={linhas} />
+                                    <CartaoProdutoGrade produto={p} linhas={linhas} variante={(["botao", "foto", "chegada"] as const)[i] ?? "botao"} />
                                 </li>
                             ))}
                             {/* Esgotados sempre no fim */}

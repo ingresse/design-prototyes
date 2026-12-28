@@ -8,7 +8,7 @@ import { cx } from "@/utils/cx";
 import { LIMITE_POR_PEDIDO, LOJA, type Produto } from "../../data/loja";
 import { brl } from "../../data/servicos";
 import { definirQuantidade, esvaziar, naSacola, nomeLinha, restaurar, type LinhaCompleta } from "../../utils/sacola";
-import { DURACAO_FESTA_MS, EstouroConfete } from "./confete";
+import { DURACAO_FESTA_MS, FestaCimatica, FiguraNaChegada, FiguraNaFoto, rastroDoVoo, type VarianteCimatica } from "./cimatica";
 import { SeletorQuantidade, SeloEstado } from "./pecas-loja";
 
 /**
@@ -20,9 +20,12 @@ const aguardandoVoo = new Set<string>();
 /** O item ainda está voando até o resumo (o total também espera ele pousar). */
 export const estaVoando = (id: string) => aguardandoVoo.has(id);
 
+/** Itens que pousam com a figura cimática no resumo (variante "chegada" do teste). */
+const chegadaCimatica = new Set<string>();
+
 /**
- * Sequência do "Eu quero", uma micro-interação depois da outra: 1) o botão fica vermelho com o
- * confete (0 a ~0,7 s); 2) a foto sai do card e voa até "Seus produtos" (0,7 s); 3) ao pousar, as
+ * Sequência do "Eu quero", uma micro-interação depois da outra: 1) o botão fica vermelho com a
+ * cimática (0 a ~0,7 s); 2) a foto sai do card e voa até "Seus produtos" (0,7 s); 3) ao pousar, as
  * informações do item aparecem e ele pisca.
  */
 const INICIO_VOO_MS = 650;
@@ -30,9 +33,9 @@ const INICIO_VOO_MS = 650;
 /**
  * Voo do produto até "Seus produtos": uma cópia da foto sai do card em arco e encolhe até a miniatura
  * do item no resumo (desktop) ou até a barra do rodapé (celular). O item novo entra no fim da lista,
- * que rola até o fim (quem quiser ver os primeiros, sobe). Sai depois do confete (INICIO_VOO_MS). Ao chegar, avisa o resumo ("loja:chegou") para o item piscar.
+ * que rola até o fim (quem quiser ver os primeiros, sobe). Sai depois da comemoração no botão (INICIO_VOO_MS). Ao chegar, avisa o resumo ("loja:chegou") para o item piscar.
  */
-function voarParaResumo(origem: HTMLImageElement | null, id: string, atraso = INICIO_VOO_MS) {
+function voarParaResumo(origem: HTMLImageElement | null, id: string, atraso = INICIO_VOO_MS, rastro = false) {
     const chegou = () => {
         aguardandoVoo.delete(id);
         window.dispatchEvent(new CustomEvent("loja:chegou", { detail: id }));
@@ -72,6 +75,7 @@ function voarParaResumo(origem: HTMLImageElement | null, id: string, atraso = IN
             ],
             { duration: 700, easing: "cubic-bezier(0.4, 0, 0.2, 1)" },
         );
+        if (rastro) rastroDoVoo(copia, voo);
         voo.onfinish = () => {
             copia.remove();
             chegou();
@@ -87,7 +91,16 @@ function voarParaResumo(origem: HTMLImageElement | null, id: string, atraso = IN
  * - Cada item é um produto só, já com cor e tamanho no nome (a plataforma ainda não tem variações).
  * - Esgotado: foto apagada e selo, sem botão (fica sempre no fim da vitrine).
  */
-export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linhas: LinhaCompleta[] }) {
+export function CartaoProdutoGrade({
+    produto,
+    linhas,
+    variante = "botao",
+}: {
+    produto: Produto;
+    linhas: LinhaCompleta[];
+    /** TESTE: onde a cimática aparece no "Eu quero" (um jeito em cada um dos 3 primeiros cards). */
+    variante?: VarianteCimatica;
+}) {
     const noResumo = naSacola(linhas, produto.id) > 0;
     const esgotado = !!produto.esgotado;
     const idBase = `produto-${produto.id}`;
@@ -98,15 +111,29 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
     const [fase, setFase] = useState<"espera" | "festa" | null>(null);
     const timers = useRef<number[]>([]);
     const fotoRef = useRef<HTMLImageElement>(null);
+    const caixaFotoRef = useRef<HTMLDivElement>(null);
     useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
 
     // Para leitor de tela: "Camiseta Aurora Preta · M" vira "Camiseta Aurora Preta, tamanho M"
     const falado = produto.nome.replace(/ · /g, ", tamanho ");
     const comNome = (t: string) => t.replace("{produto}", falado);
 
+    // Começa a festa e o voo, conforme a variante do teste
+    const festejar = () => {
+        setEstouro((n) => n + 1);
+        // "O grave bate": a foto dá um tranco de caixa de som enquanto a figura se forma sobre ela
+        if (variante === "foto")
+            caixaFotoRef.current?.animate([{ transform: "scale(1)" }, { transform: "scale(0.96)" }, { transform: "scale(1.025)" }, { transform: "scale(1)" }], {
+                duration: 380,
+                easing: "cubic-bezier(0.3, 0, 0.2, 1)",
+            });
+        voarParaResumo(fotoRef.current, produto.id, INICIO_VOO_MS, variante === "chegada");
+    };
+
     const quero = () => {
         if (noResumo) return;
         aguardandoVoo.add(produto.id);
+        if (variante === "chegada") chegadaCimatica.add(produto.id);
         definirQuantidade(produto.id, 1);
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) voarParaResumo(null, produto.id, 280);
         else {
@@ -116,17 +143,13 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
             const espera = reorganiza ? 550 : 0;
             timers.current.forEach((t) => window.clearTimeout(t));
             setFase(reorganiza ? "espera" : "festa");
-            if (!reorganiza) {
-                setEstouro((n) => n + 1);
-                voarParaResumo(fotoRef.current, produto.id);
-            }
+            if (!reorganiza) festejar();
             timers.current = [
                 ...(reorganiza
                     ? [
                           window.setTimeout(() => {
                               setFase("festa");
-                              setEstouro((n) => n + 1);
-                              voarParaResumo(fotoRef.current, produto.id);
+                              festejar();
                           }, espera),
                       ]
                     : []),
@@ -143,8 +166,9 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
 
     return (
         <article aria-labelledby={`${idBase}-nome`} className="flex h-full flex-col gap-3">
-            <div className="relative overflow-hidden rounded-2xl bg-secondary ring-1 ring-secondary">
+            <div ref={caixaFotoRef} className="relative overflow-hidden rounded-2xl bg-secondary ring-1 ring-secondary">
                 <img ref={fotoRef} src={produto.foto} alt="" className={cx("aspect-square w-full object-cover", esgotado && "opacity-50 grayscale")} />
+                {variante === "foto" && estouro > 0 && <FiguraNaFoto key={estouro} />}
                 <SeloEstado produto={produto} className="absolute top-3 left-3" />
             </div>
             {/* Título e descrição juntos; o preço, maior, um pouco mais afastado */}
@@ -160,7 +184,7 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
             {/* Esgotado: só o selo e a foto apagada, sem botão */}
             {!esgotado && (
                 <>
-                    {/* Confete estoura do botão no "Eu quero" */}
+                    {/* Comemoração dentro do botão no "Eu quero" */}
                     <div className="relative">
                     {/* No resumo: desabilitado de verdade (DS: sem hover, sem cursor de clique); o anúncio do toque já disse onde ajustar */}
                     <Button
@@ -177,7 +201,7 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
                             </motion.span>
                         </AnimatePresence>
                     </Button>
-                        {estouro > 0 && <EstouroConfete key={estouro} />}
+                        {estouro > 0 && <FestaCimatica key={estouro} variante={variante} />}
                     </div>
                     <span className="sr-only" aria-live="polite">
                         {anuncio}
@@ -213,13 +237,21 @@ export function ItensResumoEditaveis({
     // bem clarinho (até lá, o item fica só com o espaço reservado)
     const listaRef = useRef<HTMLUListElement>(null);
     const [, atualizar] = useState(0);
+    const [figura, setFigura] = useState<{ id: string; chave: number } | null>(null);
     useEffect(() => {
         const chegou = (e: Event) => {
             const id = (e as CustomEvent<string>).detail;
+            // Variante "chegada": a figura cimática se forma atrás do item no lugar do piscar vermelho
+            // (o resumo existe no desktop e no celular; cada um confere antes de limpar)
+            const comFigura = chegadaCimatica.has(id);
+            if (comFigura) {
+                setFigura({ id, chave: Date.now() });
+                window.setTimeout(() => chegadaCimatica.delete(id), 0);
+            }
             atualizar((n) => n + 1);
             const linha = listaRef.current?.querySelector<HTMLElement>(`[data-resumo-item="${id}"] [data-resumo-linha]`);
             if (!linha || !linha.offsetParent) return;
-            linha.animate([{ backgroundColor: "var(--color-bg-brand-primary)" }, { backgroundColor: "transparent" }], { duration: 1200, easing: "ease-out" });
+            if (!comFigura) linha.animate([{ backgroundColor: "var(--color-bg-brand-primary)" }, { backgroundColor: "transparent" }], { duration: 1200, easing: "ease-out" });
             linha.querySelector("img")?.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 350, easing: "ease-out" });
         };
         window.addEventListener("loja:chegou", chegou);
@@ -253,11 +285,12 @@ export function ItensResumoEditaveis({
                             >
                                 <motion.div
                                     data-resumo-linha
-                                    className={cx("flex gap-3 rounded-lg py-2", i > 0 && "mt-3")}
+                                    className={cx("relative isolate flex gap-3 rounded-lg py-2", i > 0 && "mt-3")}
                                     initial={false}
                                     animate={{ opacity: aguardandoVoo.has(l.produto) ? 0 : 1 }}
                                     transition={{ duration: 0.2 }}
                                 >
+                                    {figura?.id === l.produto && <FiguraNaChegada key={figura.chave} />}
                                     <img src={l.foto} alt="" className="size-12 shrink-0 rounded-lg bg-secondary object-cover ring-1 ring-secondary" />
                                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                                         <div className="flex items-start justify-between gap-3 text-sm">
