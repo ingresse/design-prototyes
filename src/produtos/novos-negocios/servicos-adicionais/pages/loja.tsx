@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import { ChevronRight } from "@untitledui/icons";
 import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/base/buttons/button";
+import { cx } from "@/utils/cx";
 import { useForceLightTheme } from "../../utils/use-force-light-theme";
 import { TopoEvento } from "../components/contexto-evento";
 import { FundoPagina } from "../components/fundo-pagina";
@@ -18,8 +19,9 @@ import { totalSacola, useSacola } from "../utils/sacola";
 /**
  * Loja oficial do evento numa página só: vitrine em grade com descrição e − 0 + embaixo de cada
  * produto (como a lista de ingressos). O resumo só aparece depois do primeiro item: no desktop, entra
- * na coluna da direita, já reservada (a grade não muda, o produto escolhido não sai do lugar); no celular, é a barra fixa do rodapé, que abre como
- * gaveta. A recarga fecha a grade e leva à oferta dela, com checkout próprio.
+ * à direita e a grade passa de 4 para 3 colunas; a página rola junto para o card que a pessoa tocou
+ * ficar na mesma altura da tela (nunca sai da vista). No celular, é a barra fixa do rodapé, que abre
+ * como gaveta. A recarga fecha a grade e leva à oferta dela, com checkout próprio.
  */
 /** Entrada e saída do resumo. */
 const MOVIMENTO = { duration: 0.25, ease: [0.4, 0, 0.2, 1] } as const;
@@ -36,6 +38,48 @@ export function Loja() {
     useEffect(() => {
         window.scrollTo(0, 0);
     }, []);
+
+    // Âncora de rolagem: quando o resumo entra ou sai, a grade muda de 4 para 3 colunas (e volta).
+    // Guarda onde estava o card que a pessoa tocou (ou o primeiro visível) e, depois da troca,
+    // rola a diferença para ele continuar na mesma altura da tela.
+    const ultimoCard = useRef<HTMLElement | null>(null);
+    const ancora = useRef<{ el: HTMLElement; topo: number } | null>(null);
+    const tinhaItens = useRef(temItens);
+    useEffect(() => {
+        const marcar = (e: Event) => {
+            const card = (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-card-loja]");
+            if (card) ultimoCard.current = card;
+        };
+        document.addEventListener("pointerdown", marcar, true);
+        document.addEventListener("focusin", marcar, true);
+        return () => {
+            document.removeEventListener("pointerdown", marcar, true);
+            document.removeEventListener("focusin", marcar, true);
+        };
+    }, []);
+    if (tinhaItens.current !== temItens) {
+        // Ainda com a grade antiga na tela: mede antes da troca
+        tinhaItens.current = temItens;
+        const visivel = [...document.querySelectorAll<HTMLElement>("[data-card-loja]")].find((c) => c.getBoundingClientRect().bottom > 80);
+        const el = ultimoCard.current?.isConnected ? ultimoCard.current : visivel;
+        ancora.current = el ? { el, topo: el.getBoundingClientRect().top } : null;
+    }
+    useLayoutEffect(() => {
+        const a = ancora.current;
+        ancora.current = null;
+        if (!a || !window.matchMedia("(min-width: 1024px)").matches) return;
+        const diferenca = a.el.getBoundingClientRect().top - a.topo;
+        if (diferenca) window.scrollBy({ top: diferenca, behavior: "instant" as ScrollBehavior });
+        // O card pode ter mudado de coluna: um contorno rápido mostra onde ele está agora
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+            a.el.animate(
+                [
+                    { outline: "2px solid var(--color-border-brand)", outlineOffset: "8px" },
+                    { outline: "2px solid transparent", outlineOffset: "8px" },
+                ],
+                { duration: 1200, easing: "ease-out" },
+            );
+    }, [temItens]);
 
     return (
         <FundoPagina className="lg:bg-secondary lg:pb-16">
@@ -57,27 +101,26 @@ export function Loja() {
                         </div>
                     </header>
 
-                    {/* Desktop: grade fixa em 3 colunas e a coluna do resumo já reservada. O resumo aparece no
-                        primeiro item sem mexer na grade: o produto que a pessoa escolheu nunca sai do lugar. */}
+                    {/* Desktop: 4 colunas; com o resumo, 3 (a âncora de rolagem mantém o card tocado na vista) */}
                     <div className="flex flex-col items-start lg:flex-row">
-                        <ul className="grid w-full min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:gap-x-6 lg:gap-y-10">
+                        <ul className={cx("grid w-full min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:gap-x-6 lg:gap-y-10", temItens ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
                             {PRODUTOS_VITRINE.filter((p) => !p.esgotado).map((p) => (
-                                <li key={p.id}>
+                                <li key={p.id} data-card-loja className="rounded-2xl">
                                     <CartaoProdutoGrade produto={p} linhas={linhas} />
                                 </li>
                             ))}
-                            <li>
+                            <li data-card-loja className="rounded-2xl">
                                 <CartaoRecarga />
                             </li>
                             {/* Esgotados sempre no fim, depois até da recarga */}
                             {PRODUTOS_VITRINE.filter((p) => p.esgotado).map((p) => (
-                                <li key={p.id}>
+                                <li key={p.id} data-card-loja className="rounded-2xl">
                                     <CartaoProdutoGrade produto={p} linhas={linhas} />
                                 </li>
                             ))}
                         </ul>
 
-                        <div className="hidden w-[352px] shrink-0 self-stretch lg:block">
+                        <div className={cx("hidden shrink-0 self-stretch", temItens && "lg:block lg:w-[352px]")}>
                             <AnimatePresence initial={false}>
                                 {temItens && (
                                     <motion.aside
