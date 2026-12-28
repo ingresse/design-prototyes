@@ -68,7 +68,7 @@ export const EVENTO_LOJA: Evento = EVENTO;
 export const LOJA = {
     marca: "Loja oficial",
     titulo: "Escolha agora, retire {noEvento}",
-    legenda: "Camiseta, boné, copo e mais. Pague aqui e retire na loja oficial, no dia do evento.",
+    legenda: "Pague aqui e retire na loja oficial, no dia do evento.",
     esgotado: "Esgotado",
     ultimas: "Últimas unidades",
     // Descrição em até 2 linhas no card; o resto abre num popover (agente de Writing)
