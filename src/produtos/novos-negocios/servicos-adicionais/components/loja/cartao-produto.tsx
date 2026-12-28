@@ -33,7 +33,7 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
                     </h2>
                     <p className="line-clamp-3 text-sm text-tertiary">{produto.descricao}</p>
                 </div>
-                <p className={cx("mt-auto text-lg font-bold tabular-nums", esgotado ? "text-tertiary" : "text-primary")}>{brl(produto.preco)}</p>
+                <p className={cx("text-lg font-bold tabular-nums", esgotado ? "text-tertiary" : "mt-auto text-primary")}>{brl(produto.preco)}</p>
             </div>
             {/* Esgotado: só o selo e a foto apagada, sem seletor */}
             {!esgotado && (

@@ -89,14 +89,16 @@ export function Loja() {
                 { duration: 500, easing: "cubic-bezier(0.2, 0, 0, 1)" },
             );
         });
-        // Quando chega, um contorno suave mostra onde está o card tocado
+        // Quando chega, o card tocado ganha um fundo um pouco mais escuro que a página (bg-tertiary),
+        // estendido em volta dele com a sombra da mesma cor, que acende e apaga devagar
+        const destaque = "var(--color-bg-tertiary)";
         a.el.animate(
             [
-                { outline: "2px solid transparent", outlineOffset: "8px" },
-                { outline: "2px solid var(--color-border-brand)", outlineOffset: "8px", offset: 0.3 },
-                { outline: "2px solid transparent", outlineOffset: "8px" },
+                { backgroundColor: "transparent", boxShadow: "0 0 0 12px transparent" },
+                { backgroundColor: destaque, boxShadow: `0 0 0 12px ${destaque}`, offset: 0.3 },
+                { backgroundColor: "transparent", boxShadow: "0 0 0 12px transparent" },
             ],
-            { duration: 1400, delay: 250, easing: "ease-in-out" },
+            { duration: 1600, delay: 250, easing: "ease-in-out" },
         );
     }, [temItens]);
 
