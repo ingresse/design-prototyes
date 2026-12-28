@@ -12,6 +12,7 @@ import { ResumoCelular } from "../components/moldura-checkout";
 import { Topo, TopoComImagem } from "../components/topo";
 import { EVENTO_LOJA, LOJA, PRODUTOS_VITRINE } from "../data/loja";
 import { textoDoEvento } from "../data/servicos";
+import { carregarCoresDoEvento } from "../utils/paleta-evento";
 import { esvaziar, totalSacola, useSacola } from "../utils/sacola";
 
 /** Só para teste do protótipo: ao recarregar a página, a sacola volta ao estado zero. */
@@ -52,7 +53,9 @@ export function Loja() {
 
     useEffect(() => {
         window.scrollTo(0, 0);
-    }, []);
+        // Tons do banner do evento para o rastro do "Eu quero"
+        carregarCoresDoEvento(evento.poster);
+    }, [evento.poster]);
 
     // Compartilhar a loja: o link é o da página, sem marcações de teste (?x=)
     const link = window.location.href.split("?")[0];

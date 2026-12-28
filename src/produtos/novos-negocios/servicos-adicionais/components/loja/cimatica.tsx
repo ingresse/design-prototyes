@@ -41,10 +41,11 @@ export function FestaBotao({ rotulo }: { rotulo: string }) {
 }
 
 /**
- * Durante o voo, a cópia da foto deixa um rastro de partículas vermelhas que caem e somem (o som
- * viajando até a lista). Para sozinho quando o voo acaba.
+ * Durante o voo, a cópia da foto deixa um rastro de partículas que caem e somem (o som viajando até a
+ * lista). Cada partícula sorteia um dos tons do banner do evento (teste da designer, 28/12/2026; sem
+ * tons, o vermelho da marca). Para sozinho quando o voo acaba.
  */
-export function rastroDoVoo(copia: HTMLElement, voando: () => boolean) {
+export function rastroDoVoo(copia: HTMLElement, voando: () => boolean, cores: string[] = ["var(--color-fg-brand-primary)"]) {
     const soltar = () => {
         const r = copia.getBoundingClientRect();
         for (let k = 0; k < 4; k++) {
@@ -57,7 +58,7 @@ export function rastroDoVoo(copia: HTMLElement, voando: () => boolean) {
                 width: `${t}px`,
                 height: `${t}px`,
                 borderRadius: "1px",
-                background: "var(--color-fg-brand-primary)",
+                background: cores[Math.floor(Math.random() * cores.length)],
                 zIndex: "59",
                 pointerEvents: "none",
             });

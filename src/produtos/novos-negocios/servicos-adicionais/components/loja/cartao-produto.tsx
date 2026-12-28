@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { cx } from "@/utils/cx";
-import { LIMITE_POR_PEDIDO, LOJA, type Produto } from "../../data/loja";
+import { EVENTO_LOJA, LIMITE_POR_PEDIDO, LOJA, type Produto } from "../../data/loja";
+import { coresDoEvento } from "../../utils/paleta-evento";
 import { brl } from "../../data/servicos";
 import { definirQuantidade, esvaziar, naSacola, nomeLinha, restaurar, type LinhaCompleta } from "../../utils/sacola";
 import { DURACAO_FESTA_MS, FestaBotao, rastroDoVoo } from "./cimatica";
@@ -75,7 +76,7 @@ function voarParaResumo(origem: HTMLImageElement | null, id: string, atraso = IN
         copia.setAttribute("aria-hidden", "true");
         document.body.append(copia);
         let voando = true;
-        rastroDoVoo(copia, () => voando);
+        rastroDoVoo(copia, () => voando, coresDoEvento(EVENTO_LOJA.poster));
         const inicio = performance.now();
         const quadro = (agora: number) => {
             const t = Math.min(1, (agora - inicio) / DURACAO_VOO_MS);
