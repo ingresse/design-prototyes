@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Trash01 } from "@untitledui/icons";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
@@ -25,6 +25,10 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
     const idBase = `produto-${produto.id}`;
     const [anuncio, setAnuncio] = useState("");
     const [estouro, setEstouro] = useState(0);
+    // Durante o estouro (0,8 s) o botão fica só com o confete; depois entra "Já tá levando"
+    const [festa, setFesta] = useState(false);
+    const timerFesta = useRef<number | undefined>(undefined);
+    useEffect(() => () => window.clearTimeout(timerFesta.current), []);
 
     // Para leitor de tela: "Camiseta Aurora Preta · M" vira "Camiseta Aurora Preta, tamanho M"
     const falado = produto.nome.replace(/ · /g, ", tamanho ");
@@ -34,11 +38,16 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
         if (noResumo) return;
         definirQuantidade(produto.id, 1);
         setEstouro((n) => n + 1);
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            setFesta(true);
+            window.clearTimeout(timerFesta.current);
+            timerFesta.current = window.setTimeout(() => setFesta(false), 800);
+        }
         const total = brl(linhas.reduce((t, l) => t + l.subtotal, 0) + produto.preco);
         setAnuncio(comNome(LOJA.botao.anuncio).replace("{total}", total));
     };
 
-    const rotulo = noResumo ? LOJA.botao.noResumo : LOJA.botao.adicionar;
+    const rotulo = festa ? "\u00a0" : noResumo ? LOJA.botao.noResumo : LOJA.botao.adicionar;
 
     return (
         <article aria-labelledby={`${idBase}-nome`} className="flex h-full flex-col gap-3">
