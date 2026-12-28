@@ -879,7 +879,11 @@ function PreviaDoMes({
             aria-label="Prévia do mês"
             // Sem o recuo em volta do calendário: ele cola nas laterais e embaixo do cartão, e só o título mantém a margem (pedido
             // do Victor, 28/12/2026). Era `p-4 sm:p-6` no cartão e a moldura do calendário com borda e cantos próprios.
-            className="mx-4 mb-4 flex min-w-0 shrink-0 flex-col overflow-hidden rounded-2xl bg-primary shadow-xs ring-1 ring-secondary sm:mx-6 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:m-3 lg:ml-0 lg:min-h-0 lg:overflow-y-auto"
+            // O cartão também cola nas bordas do painel, sem cantos (pedido do Victor, 28/12/2026: "remover esse padding do modal
+            // inteiro e o border radius do container com o calendário"); uma linha o separa do editor (à esquerda no desktop, em
+            // cima no celular), e os cantos de fora são os do painel. Era `mx-4 mb-4 sm:mx-6 lg:m-3 lg:ml-0 rounded-2xl shadow-xs
+            // ring-1 ring-secondary`.
+            className="flex min-w-0 shrink-0 flex-col overflow-hidden border-t border-secondary bg-primary lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:border-l"
         >
             {/* `@container`: as células medem o calendário. */}
             <div className="@container flex min-w-0 flex-1 flex-col">

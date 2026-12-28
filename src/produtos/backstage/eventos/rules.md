@@ -41,7 +41,9 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
   calendário, não passa por cima"; e "faça abrir por baixo do calendário e sobrepondo o calendário").
     - **A visão de mês do calendário do DS** (`CalendarColumnHeader`, `CalendarMonthViewCell`), colada nas laterais e
       embaixo do cartão, sem recuo nem moldura própria; só o título tem margem (Victor: "pode grudar nas laterais e em
-      baixo, mantendo a margem do título"). Cada dia aberto diz só quantas sessões tem ("16 sessões"), sem o horário
+      baixo, mantendo a margem do título"). O cartão também cola nas bordas do painel, sem cantos, com só uma linha
+      entre ele e o editor (à esquerda no desktop, em cima no celular); os cantos de fora são os do painel (Victor:
+      "remover esse padding do modal inteiro e o border radius do container com o calendário"). Cada dia aberto diz só quantas sessões tem ("16 sessões"), sem o horário
       da primeira (Victor: "só coloque o texto de quantidade de sessões dentro dos dias"; eram até dois eventos do DS,
       `CalendarMonthViewEvent`, e "+N"). Dia fechado diz "Fechado". Hoje e o dia escolhido usam os estados da célula do
       DS (o azul de hoje e o contorno do escolhido saíram). Calendário abaixo de 36rem (o celular): só o número e um
