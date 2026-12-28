@@ -211,7 +211,6 @@ import { CheckoutServico } from '../produtos/novos-negocios/servicos-adicionais/
 import { EnderecoServico } from '../produtos/novos-negocios/servicos-adicionais/pages/endereco';
 import { ConfirmacaoServico } from '../produtos/novos-negocios/servicos-adicionais/pages/confirmacao';
 import { Loja } from '../produtos/novos-negocios/servicos-adicionais/pages/loja';
-import { LojaV2 } from '../produtos/novos-negocios/servicos-adicionais/pages/loja-v2';
 import { LojaCheckout } from '../produtos/novos-negocios/servicos-adicionais/pages/loja-checkout';
 import { LojaConfirmacao } from '../produtos/novos-negocios/servicos-adicionais/pages/loja-confirmacao';
 import { RedirecionaRevenda } from '../produtos/novos-negocios/utils/redireciona-revenda';
@@ -534,7 +533,7 @@ export default function App() {
         <Route path="/novos-negocios/servicos-adicionais" element={<ServicosAdicionais />} />
         <Route path="/novos-negocios/servicos-adicionais/checklist" element={<ServicosChecklist />} />
         <Route path="/novos-negocios/servicos-adicionais/loja" element={<Loja />} />
-        <Route path="/novos-negocios/servicos-adicionais/loja-v2" element={<LojaV2 />} />
+        <Route path="/novos-negocios/servicos-adicionais/loja-v2" element={<Navigate to="/novos-negocios/servicos-adicionais/loja" replace />} />
         {/* Loja numa página só: produto e sacola antigos voltam para a loja */}
         <Route path="/novos-negocios/servicos-adicionais/loja/sacola" element={<Navigate to="/novos-negocios/servicos-adicionais/loja" replace />} />
         <Route path="/novos-negocios/servicos-adicionais/loja/checkout" element={<LojaCheckout />} />

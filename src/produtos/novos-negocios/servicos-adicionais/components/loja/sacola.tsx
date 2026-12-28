@@ -12,7 +12,7 @@ import { type LinhaCompleta } from "../../utils/sacola";
 import { ItensResumoEditaveis, estaVoando } from "./cartao-produto";
 
 /**
- * Sacola da loja V2 (desktop): botão da bolsa com contador e o total dentro (só o ícone quando vazia), numa barra presa
+ * Sacola da loja (desktop): botão da bolsa com contador e o total dentro (só o ícone quando vazia), numa barra presa
  * no topo da coluna de produtos. O "Eu quero" faz a foto voar até a bolsa; quando ela pousa, o
  * contador e o total atualizam e a bolsa dá um pulinho. Clicar abre "Seus produtos" num painel
  * lateral (slideout do DS) com a lista editável, o total e o pagamento.
@@ -20,7 +20,7 @@ import { ItensResumoEditaveis, estaVoando } from "./cartao-produto";
 /** Já mostrou o painel aberto sozinho nesta sessão (o reload de teste da loja limpa). */
 export const CHAVE_APRESENTADA = "servicos-adicionais:sacola-apresentada";
 
-export function SacolaV2({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar: () => void }) {
+export function Sacola({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar: () => void }) {
     const [aberta, setAberta] = useState(false);
     const bolsaRef = useRef<HTMLSpanElement>(null);
     // Primeira vez que algo pousa na sacola: o painel abre sozinho por 2 s, pra mostrar que a quantidade
