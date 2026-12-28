@@ -51,13 +51,13 @@ function gravar(linhas: LinhaSacola[]) {
 /** Quantas unidades do produto já estão no resumo. */
 export const naSacola = (linhas: LinhaSacola[], produto: string) => linhas.find((l) => l.produto === produto)?.quantidade ?? 0;
 
-/** Quantidade do produto no resumo (0 tira; até o limite por pedido). A linha nova entra no topo (mais novo primeiro). */
+/** Quantidade do produto no resumo (0 tira; até o limite por pedido). A linha nova entra no fim (ordem em que a pessoa escolheu). */
 export function definirQuantidade(produto: string, quantidade: number) {
     const q = Math.max(0, Math.min(quantidade, LIMITE_POR_PEDIDO));
     const linhas = ler();
     const existe = linhas.some((l) => l.produto === produto);
     if (q === 0) gravar(linhas.filter((l) => l.produto !== produto));
-    else gravar(existe ? linhas.map((l) => (l.produto === produto ? { ...l, quantidade: q } : l)) : [{ produto, quantidade: q }, ...linhas]);
+    else gravar(existe ? linhas.map((l) => (l.produto === produto ? { ...l, quantidade: q } : l)) : [...linhas, { produto, quantidade: q }]);
 }
 
 export function esvaziar() {

@@ -13,15 +13,17 @@ import { SeletorQuantidade, SeloEstado } from "./pecas-loja";
 
 /**
  * Voo do produto até "Seus produtos": uma cópia da foto sai do card em arco e encolhe até a miniatura
- * do item no resumo (desktop) ou até a barra do rodapé (celular). Ao chegar, avisa o resumo
- * ("loja:chegou") para o item piscar. A lista volta ao topo, onde fica o mais novo.
+ * do item no resumo (desktop) ou até a barra do rodapé (celular). O item novo entra no fim da lista,
+ * que rola até o fim (quem quiser ver os primeiros, sobe). Espera o item terminar de entrar (0,28 s)
+ * para medir onde ele ficou. Ao chegar, avisa o resumo ("loja:chegou") para o item piscar.
  */
 function voarParaResumo(origem: HTMLImageElement | null, id: string) {
-    const lista = [...document.querySelectorAll<HTMLElement>("[data-resumo-lista]")].find((e) => e.offsetParent);
-    if (lista) lista.scrollTop = 0;
     const chegou = () => window.dispatchEvent(new CustomEvent("loja:chegou", { detail: id }));
-    if (!origem || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return chegou();
-    requestAnimationFrame(() => {
+    const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.setTimeout(() => {
+        const lista = [...document.querySelectorAll<HTMLElement>("[data-resumo-lista]")].find((e) => e.offsetParent);
+        if (lista) lista.scrollTop = lista.scrollHeight;
+        if (!origem || reduzir) return chegou();
         const alvo = lista?.querySelector<HTMLElement>(`[data-resumo-item="${id}"] img`) ?? document.querySelector<HTMLElement>("[data-resumo-celular]");
         if (!alvo) return chegou();
         const a = origem.getBoundingClientRect();
@@ -56,7 +58,7 @@ function voarParaResumo(origem: HTMLImageElement | null, id: string) {
             copia.remove();
             chegou();
         };
-    });
+    }, 280);
 }
 
 /**
@@ -211,7 +213,7 @@ export function ItensResumoEditaveis({
                     {LOJA.lista.limpar}
                 </Button>
             </div>
-            {/* 28px entre um produto e outro (8 + 12 + 8); o mais novo fica no topo; no desktop, só a lista rola (título e total ficam sempre à vista) */}
+            {/* 28px entre um produto e outro (8 + 12 + 8); o mais novo entra no fim e a lista rola até ele; no desktop, só a lista rola (título e total ficam sempre à vista) */}
             <ul ref={listaRef} data-resumo-lista className={cx("flex flex-col pb-2", comDivisor && "-mx-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5")}>
                 <AnimatePresence initial={false}>
                     {linhas.map((l, i) => {
