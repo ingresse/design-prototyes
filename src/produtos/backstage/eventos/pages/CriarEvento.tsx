@@ -65,7 +65,8 @@ import { categoriaDoEvento, descreverImagem, doMapa, registrarCriacao, TAG_POR_I
 import { cx } from "@/utils/cx";
 import { BackstageLayout, prepararGuiaDoEventoNovo } from "../../components/Backstage";
 import { DescricaoRica, paragrafosDoHtml } from "../../components/descricao-rica";
-import { DividirEmSessoes, OpcaoDasSessoes } from "../components/dividir-em-sessoes";
+// import { DividirEmSessoes, OpcaoDasSessoes } from "../components/dividir-em-sessoes";  (o checkbox saiu em EVT-235)
+import { OpcaoDasSessoes } from "../components/dividir-em-sessoes";
 import { BotaoDeAprimorar } from "../components/botao-de-aprimorar";
 import { PontosQueGrudam } from "../components/pontos-que-grudam";
 import { useOrganizacaoAtual } from "../../organizacoes/data/organizacao-atual";
@@ -261,7 +262,9 @@ const INICIAL: Omit<Formulario, "tipo"> = {
     // formato: "dia",
     // Desde EVT-217 (20/12/2026) não há escolha de datas: todo evento tem início e fim, com data e hora, num dia ou em
     // vários, e as sessões entram pelo "Dividir em sessões". "dia" ficou só para o futebol, que é de um dia.
-    formato: "continuo",
+    // formato: "continuo",
+    // Sem o "Dividir em sessões" desde EVT-235 (28/12/2026): todo evento nasce em sessões, e a primeira é o início.
+    formato: "sessoes",
     tipoDefinido: true,
     moeda: "BRL",
     idadeMinima: "0",
@@ -402,9 +405,17 @@ const sessoesHerdadas = (f: Formulario): SessaoExtra[] => {
     return sessoes;
 };
 
+/**
+ * Uma sessão só, na data e na hora do início: é o evento de um horário (28/12/2026, EVT-235). Sem o "Dividir em
+ * sessões", todo evento mostra a lista de dias, que nasce com essa sessão; ela vale como o evento contínuo de antes,
+ * com o fim de cima, na validação, na prévia e no que se grava.
+ */
+const umHorarioSo = (f: Formulario) => f.formato === "sessoes" && f.sessoesExtras.length === 1 && f.sessoesExtras[0].valor === f.inicio.slice(0, 16);
+
 /** Evento em sessões (num dia só ou em vários): vale o horário das sessões, não o geral (EVT-98). */
 // Desde EVT-221 o futebol também se divide em sessões. Era `... && f.formato === "sessoes" && f.tipo !== "futebol"`.
-const emSessoes = (f: Formulario) => !!f.inicio && !!f.fim && f.formato === "sessoes";
+// Desde EVT-235, a sessão única no início não conta como sessões (`umHorarioSo`). Era `... && f.formato === "sessoes"`.
+const emSessoes = (f: Formulario) => !!f.inicio && !!f.fim && f.formato === "sessoes" && !umHorarioSo(f);
 
 /** Índices das sessões com problema (vazia ou fora dos dias do evento). */
 const sessoesInvalidas = (f: Formulario) =>
@@ -665,12 +676,14 @@ function camposDoRascunho(f: Formulario, categoria: string | undefined, escrito:
         nome: f.nome.trim(),
         onde: f.local ? [f.local.apelido?.trim() || f.local.nome, f.local.cidade].filter(Boolean).join(", ") : undefined,
         quando: d1 ? (d2 && d2 !== d1 ? `${dataCurta(d1)} a ${dataCurta(d2)}` : dataCurta(d1)) : undefined,
-        começa_às: (f.formato === "sessoes" ? primeiraSessao?.valor.slice(11, 16) : recorrente ? undefined : f.inicio.slice(11, 16)) || undefined,
-        termina_às: (f.formato === "continuo" || f.formato === "dia" ? f.fim.slice(11, 16) : undefined) || undefined,
-        sessões: f.formato === "sessoes" && f.sessoesExtras.length ? f.sessoesExtras.length : undefined,
+        // Com a sessão única no início valendo como horário só (EVT-235), o fim vai também. Era `f.formato === "sessoes"` no
+        // começo e nas sessões, e `f.formato === "continuo" || f.formato === "dia"` no fim.
+        começa_às: (emSessoes(f) ? primeiraSessao?.valor.slice(11, 16) : recorrente ? undefined : f.inicio.slice(11, 16)) || undefined,
+        termina_às: (!emSessoes(f) && !recorrente ? f.fim.slice(11, 16) : undefined) || undefined,
+        sessões: emSessoes(f) && f.sessoesExtras.length ? f.sessoesExtras.length : undefined,
         // "Ler tudo" (22/12/2026, Victor, na conversa com a Jana): o que o formulário tem e não ia para o modelo. Os horários
         // de cada sessão (ou da semana, no recorrente), a segunda categoria, o limite por pessoa e o lugar marcado.
-        horários_das_sessões: f.formato === "sessoes" ? horariosDasSessoes(f) : recorrente ? [...textoDaSemana(regraDoFormulario(f)), textoDaDuracao(f.duracao, f.intervalo)].join(" ") : undefined,
+        horários_das_sessões: emSessoes(f) ? horariosDasSessoes(f) : recorrente ? [...textoDaSemana(regraDoFormulario(f)), textoDaDuracao(f.duracao, f.intervalo)].join(" ") : undefined,
         categoria,
         segunda_categoria: subcategoria,
         limite_por_pessoa: Number(f.limitePorUsuario) > 0 ? `até ${f.limitePorUsuario} ingressos por pessoa` : undefined,
@@ -834,9 +847,16 @@ function formularioDoEvento(e: EventoDoBanco): Formulario {
         // formato: e.recorrencia ? "recorrente" : varias ? "sessoes" : (e.tipo ?? "show") === "futebol" ? "dia" : "continuo",
         // Desde EVT-221 o futebol também tem o fim com a data dele e pode ter sessões.
         fim: fimNoFormulario(primeira?.inicio ?? e.data.slice(0, 16), (e.fim ?? ultimaFim ?? primeira?.fim ?? "").slice(0, 16), true),
-        formato: e.recorrencia ? "recorrente" : varias ? "sessoes" : "continuo",
+        // formato: e.recorrencia ? "recorrente" : varias ? "sessoes" : "continuo",
+        // Desde EVT-235 o evento de um horário abre em sessões, com a única no início (vale como o contínuo de antes).
+        formato: e.recorrencia ? "recorrente" : "sessoes",
         tipoDefinido: true,
-        sessoesExtras: varias ? sessoes.map((s, i) => ({ id: i + 1, valor: s.inicio.slice(0, 16), fim: s.fim?.slice(11, 16) ?? "" })) : [],
+        // sessoesExtras: varias ? sessoes.map((s, i) => ({ id: i + 1, valor: s.inicio.slice(0, 16), fim: s.fim?.slice(11, 16) ?? "" })) : [],
+        sessoesExtras: varias
+            ? sessoes.map((s, i) => ({ id: i + 1, valor: s.inicio.slice(0, 16), fim: s.fim?.slice(11, 16) ?? "" }))
+            : e.recorrencia
+              ? []
+              : [{ id: 1, valor: (primeira?.inicio ?? e.data).slice(0, 16), fim: "" }],
         moeda: e.moeda ?? "BRL",
         idadeMinima: String(e.idadeMinima ?? 0),
         antesDeIr: e.antesDeIr ?? {},
@@ -1066,6 +1086,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
      */
     // Com mais de 8 dias, marcar entra na recorrência; desmarcar a recorrência volta ao período, com as horas de antes
     // (21/12/2026, pedido do Victor). Era só `ligado ? { …, formato: "sessoes" } : { …, formato: "continuo" }`.
+    // Sem uso desde EVT-235 (28/12/2026), com o "Dividir em sessões" fora: a lista e a recorrência abrem pelo intervalo.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const alternarSessoes = (ligado: boolean) =>
         setF((a) => {
             if (ligado && a.tipo === "show" && diasDoPeriodo(a.inicio, a.fim) > LIMITE_DO_CRONOGRAMA) {
@@ -1086,13 +1108,50 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         });
     // Já em sessões, esticar o fim para mais de 8 dias leva à recorrência; na recorrência, encurtar para 8 ou menos
     // volta ao cronograma. Só na criação: evento recorrente gravado continua recorrente na edição (REC-14).
+    // Desde EVT-235 (28/12/2026) é só assim que se entra na recorrência: sem o "Dividir em sessões", todo evento está em
+    // sessões, e passar de 8 dias entre o início e o fim já mostra os horários por dia da semana. A semana abre com o início
+    // e o fim de cima, se ainda é a de fábrica, como o checkbox fazia (critique de 21/12/2026). Era
+    // `setF((a) => diasDaRegraMudados({ ...a, formato: "recorrente" as const, horariosConfigurados: true }, …))`.
     useEffect(() => {
         if (editando || f.tipo !== "show") return;
-        if (f.formato === "sessoes" && diasDoPeriodo(f.inicio, f.fim) > LIMITE_DO_CRONOGRAMA)
-            setF((a) => diasDaRegraMudados({ ...a, formato: "recorrente" as const, horariosConfigurados: true }, a.inicio.slice(0, 10), a.fim.slice(0, 10)));
-        else if (f.formato === "recorrente" && f.periodoInicio && f.periodoFim && diasDoPeriodo(f.periodoInicio, f.periodoFim) <= LIMITE_DO_CRONOGRAMA)
+        // A troca desenha outro campo de datas (sem as horas, ou com elas): o foco que estava nas datas volta para a data
+        // do fim, onde a pessoa estava, em vez de se perder (EVT-235, agora que a troca é o caminho de todo evento longo).
+        const voltarFoco = () => {
+            if (!document.activeElement?.closest("#campo-quando")) return;
+            requestAnimationFrame(() =>
+                requestAnimationFrame(() => document.querySelectorAll<HTMLInputElement>('#campo-quando input[placeholder="DD/MM/AAAA"]')[1]?.focus({ preventScroll: true })),
+            );
+        };
+        if (f.formato === "sessoes" && diasDoPeriodo(f.inicio, f.fim) > LIMITE_DO_CRONOGRAMA) {
+            voltarFoco();
+            setF((a) => {
+                // A troca acontece quando a data do fim passa de 8 dias, quase sempre antes da hora do fim: sem ela, a
+                // semana fecha 4 h depois do início, a sugestão do Fim.
+                const hi = a.inicio.slice(11, 16);
+                const hf = /^\d{2}:\d{2}$/.test(a.fim.slice(11, 16)) ? a.fim.slice(11, 16) : /^\d{2}:\d{2}$/.test(hi) ? horaFimSugerida(hi, 4) : "";
+                const herdar = /^\d{2}:\d{2}$/.test(hi) && /^\d{2}:\d{2}$/.test(hf) && semanaIntocada(a.semana);
+                return diasDaRegraMudados(
+                    { ...a, formato: "recorrente" as const, horariosConfigurados: true, semana: herdar ? semanaCom({ inicio: hi, fim: hf }) : a.semana },
+                    a.inicio.slice(0, 10),
+                    a.fim.slice(0, 10),
+                );
+            });
+        } else if (f.formato === "recorrente" && f.periodoInicio && f.periodoFim && diasDoPeriodo(f.periodoInicio, f.periodoFim) <= LIMITE_DO_CRONOGRAMA) {
+            voltarFoco();
             setF((a) => ({ ...a, formato: "sessoes" as const, inicio: `${a.periodoInicio}${a.inicio.slice(10)}`, fim: `${a.periodoFim}${a.fim.slice(10)}` }));
+        }
     }, [editando, f.tipo, f.formato, f.inicio, f.fim, f.periodoInicio, f.periodoFim]);
+    // Um rascunho ou uma troca de tipo que traga o formato de antes ("continuo" ou "dia") entra em sessões, com a primeira
+    // no início (EVT-235): sem o "Dividir em sessões", não há outro caminho até a lista.
+    useEffect(() => {
+        if (f.formato === "continuo" || f.formato === "dia") setF((a) => ({ ...a, formato: "sessoes" as const, sessoesExtras: primeiraSessaoDe(a) }));
+    }, [f.formato]);
+    // O último início com data e hora: apagar a hora para escrever outra passa por um início sem hora, e a sessão que
+    // nasceu dele precisa continuar ligada a ele (EVT-235).
+    const ultimoInicioComHora = useRef(f.inicio);
+    useEffect(() => {
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(f.inicio)) ultimoInicioComHora.current = f.inicio;
+    }, [f.inicio]);
     /**
      * Escolher o tipo de evento (EVT-213). É ele que diz como o campo de data abre: um dia (uma data e dois
      * horários), um período (início e fim) ou várias datas (o cronograma). Em "várias datas" a primeira sessão é o
@@ -2755,8 +2814,19 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     onChange={(inicio, fim) =>
                         setF((a) => {
                             const [d1, d2] = [inicio.slice(0, 10), fim.slice(0, 10)];
-                            if (!d1 || !d2 || d2 < d1) return { ...a, inicio, fim };
-                            return { ...a, inicio, fim, sessoesExtras: a.sessoesExtras.filter((x) => x.valor.slice(0, 10) >= d1 && x.valor.slice(0, 10) <= d2) };
+                            // A sessão que nasceu do início acompanha o início, e o início dito (data e hora) faz nascer a
+                            // primeira sessão quando a lista está vazia (EVT-235, print "intervalo selecionado"). Só quando o
+                            // início muda: tirar o dia do início pela lixeira e mexer no fim não traz a sessão de volta.
+                            const comHora = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(inicio);
+                            const anterior = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(a.inicio) ? a.inicio : ultimoInicioComHora.current;
+                            const ligada = a.sessoesExtras.length === 1 && a.sessoesExtras[0].valor === anterior.slice(0, 16);
+                            let sessoesExtras = a.sessoesExtras;
+                            if (comHora && inicio.slice(0, 16) !== a.inicio.slice(0, 16)) {
+                                if (ligada) sessoesExtras = [{ ...a.sessoesExtras[0], valor: inicio.slice(0, 16) }];
+                                else if (a.formato === "sessoes" && a.sessoesExtras.length === 0) sessoesExtras = [{ id: Date.now(), valor: inicio.slice(0, 16), fim: "" }];
+                            }
+                            if (!d1 || !d2 || d2 < d1) return { ...a, inicio, fim, sessoesExtras };
+                            return { ...a, inicio, fim, sessoesExtras: sessoesExtras.filter((x) => x.valor.slice(0, 10) >= d1 && x.valor.slice(0, 10) <= d2) };
                         })
                     }
                     erroInicio={erros.inicio}
@@ -3337,13 +3407,20 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 {/* Na recorrência criada pelas sessões (mais de 8 dias), o "Dividir em sessões" continua marcado e
                                     mostra a repetição com o calendário no lugar do cronograma (21/12/2026). Era `{!ehRecorrente(f) && (`
                                     e `ligado={f.formato === "sessoes"}`. */}
-                                {(!ehRecorrente(f) || !editando) && (
+                                {/* Sem o "Dividir em sessões" desde EVT-235 (28/12/2026, pedido do Victor, com os prints "default",
+                                    "intervalo selecionado", "selecionando sessão" e "sessão adicionada": "tire o dividir em sessões,
+                                    mantenha as diferentes configurações de sessões"). Escolhido o intervalo, a lista de dias desliza
+                                    para baixo do Início e do Fim, na largura toda do Quando, e com mais de 8 dias (show ou festa) os
+                                    horários por dia da semana entram no lugar dela. Era o checkbox, com o conteúdo recuado:
                                     <DividirEmSessoes
                                         ligado={f.formato === "sessoes" || ehRecorrente(f)}
                                         esportivo={f.tipo === "esportivo"}
                                         onMudar={alternarSessoes}
                                         opcao={reservasEntreSessoes || undefined}
-                                    >
+                                    > */}
+                                {(!ehRecorrente(f) || !editando) && (
+                                    <Surgir visivel={ehRecorrente(f) || (/^\d{4}-\d{2}-\d{2}/.test(f.inicio) && /^\d{4}-\d{2}-\d{2}/.test(f.fim))} gap={16} className="-mx-2 px-2">
+                                        {reservasEntreSessoes && <div className="pb-3">{reservasEntreSessoes}</div>}
                                         {/* O compartilhar reservas logo abaixo do "Dividir em sessões", antes da lista ou dos horários (21/12/2026,
                                             pedido do Victor: "o checkbox de compartilhar reservas deve ficar abaixo do dividir em sessões quando
                                             esse for selecionado"), alinhado com ele, sem recuo ("pode ficar alinhado com o de cima"): vai em
@@ -3396,8 +3473,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                           />
                                         </div>
                                         )}
-                                    </DividirEmSessoes>
+                                    </Surgir>
                                 )}
+                                {/* </DividirEmSessoes> */}
                                 {/* </div> (o fim do bloco do Quando) */}
                             </LinhaDaFicha>
                         </div>

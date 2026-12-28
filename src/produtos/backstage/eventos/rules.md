@@ -32,6 +32,41 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### Os dias do evento sem o "Dividir em sessões" (28/12/2026, EVT-235)
+
+- **EVT-235** **Escolhido o intervalo, a lista de dias aparece sozinha** (pedido do Victor, com quatro prints na
+  ordem "default", "intervalo selecionado", "selecionando sessão" e "sessão adicionada": "Mantém o botão para
+  adicionar horário dos portões, tire o dividir em sessões, mantenha as diferentes configurações de sessões, para
+  menos de 9 sessões (igual os prints) e mais de 9 sessões").
+    - **Sem o checkbox "Dividir em sessões"** (EVT-219). Vazio, o Quando tem só o Início e o Fim, com a data e a
+      hora, e o "+ Adicionar horário dos portões" embaixo. Com a data do início e a do fim escritas, a lista desliza
+      para baixo dos portões, na largura toda do Quando, sem o recuo de antes. O checkbox fica comentado no código
+      (`DividirEmSessoes`), e o `alternarSessoes`, sem uso. _(pages/CriarEvento.tsx)_
+    - **Até 8 dias entre o início e o fim, a lista só com os dias que têm sessão** ("intervalo selecionado"). Ela nasce
+      com o dia do início e uma sessão na hora de começar ("Qui, 31 Dez", 00:30); a sessão acompanha a hora do Início
+      enquanto for a única e estiver nela, mesmo passando por um Início sem hora durante a edição. Cada sessão é o
+      campo de hora com o X dentro, depois de uma linha; "+ Adicionar horário" fica por extenso em toda linha (antes,
+      só o "+" quando o dia já tinha horário); a lixeira no fim da linha tira o dia e os horários dele. Dia sem horário
+      fica com a data apagada ("Qua, 6 Jan"). Tirar o último horário pelo X deixa a linha; quem tira o dia é a
+      lixeira. Antes, todo dia do intervalo era uma linha (`CronogramaComTodosOsDias`, fora de uso).
+      _(components/cronograma-de-sessoes.tsx `CronogramaDeSessoes`, `LinhaDoDia`;
+      ../components/campos-de-data-e-hora.tsx `SeletorDeHora acaoNoFim`)_
+    - **"+ Adicionar outro dia" abre o calendário do DS** ("selecionando sessão"), acima do botão e embaixo quando
+      não cabe, só com os dias do intervalo; os que já estão na lista ficam marcados com o ponto e indisponíveis. É a
+      caixa do calendário do campo de data, sem a data digitada e o "Hoje". O dia escolhido entra deslizando ("sessão
+      adicionada"), e o foco vai para o "Adicionar horário" dele. Sem dia livre no intervalo, o botão some; sem
+      nenhum dia na lista, ele diz "Adicionar dia". _(components/cronograma-de-sessoes.tsx `AdicionarOutroDia`)_
+    - **Mais de 8 dias, no show ou festa, os horários por dia da semana**, como antes com o checkbox marcado (a regra
+      de REC-10 a REC-13, `LIMITE_DO_CRONOGRAMA`): a troca acontece quando a data do fim passa de 8 dias. A semana abre
+      com a hora do Início e a do Fim; como a troca vem quase sempre antes da hora do fim, sem ela a semana fecha 4 h
+      depois do início, a sugestão do Fim (22:00 às 02:00, "Termina no dia seguinte."). Na troca o campo de datas é
+      outro, e o foco volta para a data do fim. Futebol e esportivo seguem com a lista em qualquer duração.
+      "Menos de 9 sessões" do pedido foi lido como os 8 dias que já separavam as duas configurações.
+    - **A sessão única no início vale como o horário só de antes** (`umHorarioSo`): na validação (o Início e o Fim
+      com hora são cobrados), na prévia, no contexto da descrição e no que se grava, o evento de uma sessão continua
+      sendo do início ao fim de cima. Todo evento nasce em sessões (`formato: "sessoes"`), e a edição abre o evento de
+      um horário com essa sessão, sem marcar alteração. Rascunho com o formato antigo entra em sessões sozinho.
+
 ### A prévia com a página da main e o line-up sempre (22/12/2026, EVT-233)
 
 - **EVT-233** **A prévia mostra a página de evento da main do site, com a capa e as Regras de entrada** (pedidos do
@@ -1176,7 +1211,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ### Sessões como campos (20/12/2026, EVT-219)
 
-- **EVT-219** **"Dividir em sessões" é um checkbox, e cada sessão é um campo de hora** (pedidos do Victor em
+- **EVT-219** **"Dividir em sessões" é um checkbox, e cada sessão é um campo de hora** _(o checkbox saiu em EVT-235: a lista
+  aparece com o intervalo)_ (pedidos do Victor em
   20/12/2026: "use um checkbox onde a caixa fica alinhada com as bolinhas de início e fim", "essa interação para
   adicionar e editar horário ainda não me pegou", "o tamanho do campo durante a edição e do badge após a edição
   me incomoda" e "se eu não posso criar um horário durante a edição, pode tirar o botão de adição nesse meio
