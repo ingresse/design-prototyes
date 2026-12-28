@@ -32,6 +32,14 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### Sem as datas do ano na lista de categorias (28/12/2026, EVT-244)
+
+- **EVT-244** Carnaval, Réveillon e Festa junina saem da lista de categorias (pedido do Victor: "Tira carnaval, festa
+  junina e réveillon da lista de categorias"). Continuam como tag em "O que o público vai viver" (grupo sazonal, só
+  perto da data, CAT-18). Valia desde a Design Weekly de 21/12/2026 ("Datas do ano como categoria", mais abaixo). As
+  três entradas ficaram comentadas no catálogo, e também saem da lista de categorias dos comissários, que lê o mesmo
+  catálogo. _(../../../plataforma/categorias-catalogo.ts `CATEGORIAS`)_
+
 ### IA grátis no cadastro, para o teste de usabilidade (28/12/2026, EVT-243)
 
 - **EVT-243** Nada do Criar evento chama o Claude (pedido do Victor: "não vamos mais usar a foto do evento para
@@ -42,6 +50,15 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       EVT-97), com o nome e a descrição. A capa não é lida: trocar o banner não muda a leitura, e a etapa "Extraindo
       texto da imagem do evento…" sai das etapas da descrição. Quando a descrição gerada (ou a volta ao texto anterior)
       entra, o embedding lê de novo, pela regra de dono de cada campo de EVT-189.
+    - **A categoria nunca fica sem classificação** (pedido do Victor: "faça de uma forma que a categoria não fica sem
+      classificação"). Com uma categoria citada no nome ou na descrição, vale ela, como antes. Sem nenhuma, vale a do
+      perfil mais parecido pelo embedding (frases que descrevem cada categoria, como "peça de teatro" ou "feira com
+      expositores"), só quando ele está seguro: nota de 0,45 ou mais e folga de 0,06 sobre a segunda. Senão, **Shows**,
+      a mais ampla. Calibrado com 22 nomes: só pelo nome, o modelo não sabe que "Ivete Sangalo" é cantora nem que
+      "Afonso Padilha" é humorista; com a regra, Hamlet sai Teatro, Expo Noivas e Bienal do Livro saem Feiras, e o
+      resto cai em Shows. A descrição gerada costuma citar a categoria ("um show de samba"), e a leitura depois dela
+      corrige o palpite. Vale nas duas IAs (grátis e Claude). _(../../../plataforma/categorias.ts `categoriaPeloPerfil`,
+      ../../../plataforma/categorias-catalogo.ts `perfil`)_
     - **A descrição** (gerar e aprimorar) vai para um modelo grátis do OpenRouter, com o mesmo prompt de EVT-194, sem
       o cartaz e sem pedir marcações nem categorias. A chave é a `VITE_OPENROUTER_API_KEY` do `.env.local` (a mesma do
       relatório), lida só pela ponte local. Os modelos são tentados em ordem: **Particle-1** (o único que seguiu todas
@@ -726,7 +743,7 @@ Apresentação do Victor para Wander, Juliana e David. Transcrição: "Design We
   "Shows é a ~~principal~~ categoria principal (22/12/2026) e vai ~~no endereço~~ na URL do evento." com **Trocar a principal** (link com o ícone de troca), que inverte
   a ordem sem desmarcar nada. Wander: "a gente já perde a referência de qual é a primeira"; trocar pedia desmarcar e
   marcar de novo. A linha entra e sai deslizando. Com uma só, nada: ela é a principal. _(pages/CriarEvento.tsx)_
-- **Datas do ano como categoria.** Carnaval, Réveillon e Festa junina entram no fim das pílulas, com cor própria
+- **Datas do ano como categoria.** (Fora da lista desde 28/12/2026, EVT-244.) Carnaval, Réveillon e Festa junina entram no fim das pílulas, com cor própria
   (~~fúcsia da paleta utilitária: fundo, contorno, texto e ícone~~ contorno da marca desde o critique do mesmo dia)
   enquanto não estão marcadas; marcadas, ficam como as
   outras. Juliana: "o pessoal pediu para criar já a categoria de carnaval"; Wander: "elas deveriam ficar com uma
@@ -1648,6 +1665,12 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Afeta:** site (só lista publicados, via `apareceNoSite`); link de compra `/e/<slug>` e seleção (`/comprar/:id`) só vendem em privado ou publicado (`vendeNoLink`); checkout e carteiras recebem pedidos só desses eventos. O evento em contexto escolhido aqui alimenta Ingressos, Informações do evento e o cartão do menu do evento.
 
 ## Em aberto
+
+### Das datas do ano (28/12/2026, EVT-244)
+
+- **Carnaval, Réveillon e Festa junina como categoria**: saíram da lista a pedido do Victor, depois de entrarem a
+  pedido da Design Weekly de 21/12 (Juliana e Wander). O código está comentado no catálogo; a cor própria das pílulas
+  sazonais e a tag que acompanhava a categoria (`comTagsSazonais`) ficaram sem uso. Falta decidir se voltam.
 
 ### Da IA grátis (28/12/2026, EVT-243)
 

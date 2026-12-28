@@ -28,27 +28,91 @@ export interface CategoriaDoMapa {
     termos?: string[];
     /** Data do ano (Carnaval, Réveillon, Festa junina): também é tag, e tem cor própria na escolha. */
     sazonal?: boolean;
+    /**
+     * Frases que descrevem a categoria, para o embedding achar a mais parecida quando o texto não cita nenhum termo
+     * (28/12/2026, EVT-243 de eventos: a categoria não fica sem classificação). Frases, e não os termos soltos: com
+     * "show" e "ao vivo", "Samba do Quintal" saía Festivais.
+     */
+    perfil?: string[];
 }
 
 /** As 10 categorias do mapa do Grupo. Ids sem colisão com as candidatas da versão anterior, que podem estar no banco. */
 export const CATEGORIAS: CategoriaDoMapa[] = [
-    { id: "shows", nome: "Shows", ordem: 1, tipo: "show", termos: ["show", "ao vivo", "turnê", "acústico", "apresentação"] },
-    { id: "festivais", nome: "Festivais", ordem: 2, tipo: "show", termos: ["festival", "line-up", "lineup", "palcos"] },
-    { id: "festas-e-baladas", nome: "Festas e Baladas", ordem: 3, tipo: "show", termos: ["festa", "balada", "baile", "rave", "night", "noitada", "bloco", "open bar", "after", "pista"] },
-    { id: "universitario", nome: "Universitário", ordem: 4, tipo: "show", termos: ["universitária", "universitário", "atlética", "calourada", "intermed", "interfaculdades", "chopada", "faculdade"] },
+    {
+        id: "shows",
+        nome: "Shows",
+        ordem: 1,
+        tipo: "show",
+        termos: ["show", "ao vivo", "turnê", "acústico", "apresentação"],
+        perfil: ["show de música ao vivo", "show do cantor", "show da banda", "apresentação musical de um artista", "turnê de um cantor famoso", "roda de samba e pagode ao vivo"],
+    },
+    {
+        id: "festivais",
+        nome: "Festivais",
+        ordem: 2,
+        tipo: "show",
+        termos: ["festival", "line-up", "lineup", "palcos"],
+        perfil: ["festival de música com vários artistas e palcos", "festival com line-up de bandas"],
+    },
+    {
+        id: "festas-e-baladas",
+        nome: "Festas e Baladas",
+        ordem: 3,
+        tipo: "show",
+        termos: ["festa", "balada", "baile", "rave", "night", "noitada", "bloco", "open bar", "after", "pista"],
+        perfil: ["festa com DJ e pista de dança", "balada na boate", "baile funk", "festa de aniversário", "festa na noite com open bar"],
+    },
+    {
+        id: "universitario",
+        nome: "Universitário",
+        ordem: 4,
+        tipo: "show",
+        termos: ["universitária", "universitário", "atlética", "calourada", "intermed", "interfaculdades", "chopada", "faculdade"],
+        perfil: ["festa universitária da faculdade", "evento da atlética do curso"],
+    },
     { id: "futebol", nome: "Futebol", ordem: 5, tipo: "futebol" },
     { id: "esportes", nome: "Esportes", ordem: 6, tipo: "esportivo" },
-    { id: "artes-cenicas", nome: "Teatro", ordem: 7, tipo: "show", termos: ["teatro", "peça", "espetáculo", "espetáculo de dança", "balé"] },
-    { id: "humor", nome: "Stand-up", ordem: 8, tipo: "show", termos: ["stand-up", "stand up", "comédia", "humor", "comediante", "humorista"] },
-    { id: "kids-e-familia", nome: "Kids e Família", ordem: 9, tipo: "show", termos: ["infantil", "criança", "kids", "família", "crianças"] },
-    { id: "feiras-e-exposicoes", nome: "Feiras e Exposições", ordem: 10, tipo: "show", termos: ["feira", "exposição", "expo", "mostra", "convenção", "congresso"] },
+    {
+        id: "artes-cenicas",
+        nome: "Teatro",
+        ordem: 7,
+        tipo: "show",
+        termos: ["teatro", "peça", "espetáculo", "espetáculo de dança", "balé"],
+        perfil: ["peça de teatro", "espetáculo de teatro com atores", "musical da Broadway", "espetáculo de dança e balé", "concerto de orquestra"],
+    },
+    {
+        id: "humor",
+        nome: "Stand-up",
+        ordem: 8,
+        tipo: "show",
+        termos: ["stand-up", "stand up", "comédia", "humor", "comediante", "humorista"],
+        perfil: ["show de comédia stand-up", "humorista contando piadas"],
+    },
+    {
+        id: "kids-e-familia",
+        nome: "Kids e Família",
+        ordem: 9,
+        tipo: "show",
+        termos: ["infantil", "criança", "kids", "família", "crianças"],
+        perfil: ["evento infantil para crianças", "espetáculo para a família e as crianças", "personagens de desenho animado"],
+    },
+    {
+        id: "feiras-e-exposicoes",
+        nome: "Feiras e Exposições",
+        ordem: 10,
+        tipo: "show",
+        termos: ["feira", "exposição", "expo", "mostra", "convenção", "congresso"],
+        perfil: ["feira com expositores", "exposição de arte no museu", "congresso e convenção profissional", "encontro de colecionadores"],
+    },
+    // FORA DE USO desde 28/12/2026 (pedido do Victor: "Tira carnaval, festa junina e réveillon da lista de categorias";
+    // "Em aberto" no rules.md de eventos). As datas seguem como tag em "O que o público vai viver". Eram:
     // As três datas de destaque do ano também como categoria (21/12/2026, Design Weekly, Juliana: "o pessoal pediu
     // para criar já a categoria de carnaval"; Wander: "a gente replica ela como categoria e deixa ela também
     // considerando o que o público vai viver"). O id é o da tag da mesma data. Na coleção `categorias` só entram
     // quando SEED_VERSAO subir; até lá o Criar evento lê daqui.
-    { id: "carnaval", nome: "Carnaval", ordem: 11, tipo: "show", sazonal: true, termos: ["carnaval", "bloco de carnaval", "folia", "abadá", "pré-carnaval", "trio elétrico"] },
-    { id: "reveillon", nome: "Réveillon", ordem: 12, tipo: "show", sazonal: true, termos: ["réveillon", "virada do ano", "passagem de ano", "ano novo"] },
-    { id: "festa-junina", nome: "Festa junina", ordem: 13, tipo: "show", sazonal: true, termos: ["festa junina", "arraiá", "são joão", "quadrilha", "arraial"] },
+    // { id: "carnaval", nome: "Carnaval", ordem: 11, tipo: "show", sazonal: true, termos: ["carnaval", "bloco de carnaval", "folia", "abadá", "pré-carnaval", "trio elétrico"] },
+    // { id: "reveillon", nome: "Réveillon", ordem: 12, tipo: "show", sazonal: true, termos: ["réveillon", "virada do ano", "passagem de ano", "ano novo"] },
+    // { id: "festa-junina", nome: "Festa junina", ordem: 13, tipo: "show", sazonal: true, termos: ["festa junina", "arraiá", "são joão", "quadrilha", "arraial"] },
 ];
 
 /**
