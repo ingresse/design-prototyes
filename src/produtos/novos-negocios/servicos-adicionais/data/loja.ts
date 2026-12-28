@@ -111,7 +111,8 @@ export const LOJA = {
         // Banner da recarga (Meep) embaixo, depois da compra dos produtos
         recarga: {
             titulo: "Produtos garantidos. E a recarga?",
-            texto: "Compre antes de sair de casa e use pra comer e beber {noEvento}.",
+            // "|" marca a quebra de linha no desktop (pedido da designer)
+            texto: "Compre antes de sair de casa e use pra comer|e beber {noEvento}.",
             rotulo: "Produtos garantidos. E a recarga? Compre antes de sair de casa e use pra comer e beber {noEvento}. Abrir",
         },
     },

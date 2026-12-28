@@ -4,6 +4,7 @@ import { CheckCircle, ChevronRight } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { FeaturedIcon } from "@/components/foundations/featured-icon/featured-icon";
 import { useForceLightTheme } from "../../utils/use-force-light-theme";
+import fotoRecarga from "../assets/foto-recarga.jpg";
 import { FundoPagina } from "../components/fundo-pagina";
 import { SeloServico } from "../components/selo-servico";
 import { BASE_LOJA } from "../components/loja/pecas-loja";
@@ -80,7 +81,7 @@ export function LojaConfirmacao() {
                 </Button>
 
                 {/* Banner da recarga (Meep), como o atalho com imagem do Prepare seu rolê na Carteira: fundo escuro,
-                    um recorte do banner do evento (o céu com a aurora) e o degradê preto à esquerda para o texto em branco. A seta já diz que abre. */}
+                    a foto da oferta da recarga (amigos no festival com os lanches, do Figma) e o degradê preto à esquerda para o texto em branco. A seta já diz que abre. */}
                 {!recargaFeita && (
                     <button
                         type="button"
@@ -89,16 +90,30 @@ export function LojaConfirmacao() {
                         className="group relative isolate mt-2 flex w-full items-center gap-4 overflow-hidden rounded-2xl bg-black p-5 text-left ring-1 ring-black/10 outline-focus-ring transition duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98] lg:p-6 lg:hover:-translate-y-0.5 lg:hover:shadow-lg"
                     >
                         <img
-                            src={evento.poster}
+                            src={fotoRecarga}
                             alt=""
                             aria-hidden="true"
-                            className="absolute inset-0 -z-10 size-full object-cover object-[center_8%] transition duration-300 ease-out group-hover:scale-105"
+                            className="absolute inset-0 -z-10 size-full object-cover object-[center_40%] transition duration-300 ease-out group-hover:scale-105"
                         />
-                        <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/55 to-black/15" />
+                        <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/60 to-black/20" />
                         <SeloServico servico={meep} tamanho="md" />
                         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span className="text-md font-bold text-white">{textos.recarga.titulo}</span>
-                            <span className="text-sm text-white/80">{textoDoEvento(textos.recarga.texto, evento)}</span>
+                            <span className="text-sm text-white/80">
+                                {textoDoEvento(textos.recarga.texto, evento)
+                                    .split("|")
+                                    .map((parte, i) => (
+                                        <span key={i}>
+                                            {i > 0 && (
+                                                <>
+                                                    <br className="hidden sm:inline" />
+                                                    <span className="sm:hidden"> </span>
+                                                </>
+                                            )}
+                                            {parte}
+                                        </span>
+                                    ))}
+                            </span>
                         </span>
                         <ChevronRight className="size-5 shrink-0 text-white/80 transition duration-150 ease-out group-hover:translate-x-1" aria-hidden="true" />
                     </button>
