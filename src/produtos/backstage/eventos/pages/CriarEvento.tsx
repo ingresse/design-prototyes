@@ -77,7 +77,8 @@ import { AccordionDasAvancadas, LinhaDeConfiguracao } from "../components/config
 import { classeDaPilula, EscolhaDeIdade, GRUPO_DE_PILULAS, PilulasDeEscolha, PilulasDeVarias } from "../components/escolhas-da-ficha";
 import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
 import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
-import { SemanaAgrupada } from "../components/semana-agrupada";
+// import { SemanaAgrupada } from "../components/semana-agrupada"; // os dias agrupados (EVT-237), trocados em EVT-238
+import { HorariosDaSemana } from "../components/horarios-da-semana";
 import { CURVA, CURVA_CSS, DURACAO, Surgir, TextoQueTroca, emSegundos, useTransicao } from "../components/movimento";
 import { ResumoDaAbertura, textoDoQuando } from "../components/resumo-da-abertura";
 import { CampoTipoDeEvento, type TipoDeEvento } from "../components/tipo-de-evento";
@@ -2724,7 +2725,16 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 onMapaDoDia={f.mapaTipo === "assentos" && f.mapaId ? (d) => setMapaDoDia(d) : undefined}
                 bloqueiosDoDia={Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, (bloqueiosDoMapa[`dia-${d}`] ?? []).length]))}
             /> */}
+            {/* Os sete dias sempre, na vertical, com menos tinta (28/12/2026, EVT-238, direção 2 escolhida pelo Victor). Os dias
+                agrupados confundiam os dois "adicionar" ("esses adicionar horários no mesmo dia e outro dia que confundem"):
             <SemanaAgrupada
+                valor={f}
+                onChange={(regra) => setF((a) => ({ ...a, ...regra, horariosConfigurados: true }))}
+                mostrarErros={tentou}
+                onMapaDosDias={f.mapaTipo === "assentos" && f.mapaId ? (dias) => setMapaDoDia(dias) : undefined}
+                bloqueiosDoDia={Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, (bloqueiosDoMapa[`dia-${d}`] ?? []).length]))}
+            /> */}
+            <HorariosDaSemana
                 valor={f}
                 onChange={(regra) => setF((a) => ({ ...a, ...regra, horariosConfigurados: true }))}
                 mostrarErros={tentou}

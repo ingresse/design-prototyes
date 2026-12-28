@@ -32,9 +32,27 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### Mais de 8 dias: os sete dias na vertical, com menos tinta (28/12/2026, EVT-238)
+
+- **EVT-238** **Os sete dias voltam a ser uma linha cada, de domingo a sábado, e o + de cada linha só adiciona outro
+  horário naquele dia** (pedido do Victor, sobre os dias agrupados de EVT-237: "a ideia é boa, só esses adicionar
+  horários no mesmo dia e outro dia que confundem, por isso era vertical com os nomes dos dias da semana"; das duas
+  direções mostradas, "Segue com a 2: os sete dias sempre, com menos tinta").
+    - **Cada linha:** o nome do dia, os horários e as ações logo depois deles, sem borda: + (outro horário no dia, ou
+      abrir o dia fechado com o horário do primeiro aberto), fechar e, com mapa de assentos, o mapa do dia. Dia fechado:
+      a caixa "Fechado" no lugar dos campos e o nome apagado. Sai o copiar para os outros dias. Sem a contagem de
+      sessões; só "Termina no dia seguinte." quando o horário passa da meia-noite. _(components/horarios-da-semana.tsx
+      `HorariosDaSemana`)_
+    - **Datas fora da regra com as mesmas ações** (+, fechar, lixeira), no lugar do "+ Adicionar horário" escrito embaixo
+      dos campos. O nome dos dias e o das datas têm a mesma largura (5rem), e os horários das duas seções ficam na mesma
+      coluna. O resto das datas segue EVT-237.
+    - No celular, o nome e as ações em cima e os horários embaixo; o dia fechado guarda o lugar das ações que não tem,
+      para o + ficar na mesma coluna. O mapa abre um dia por vez (`onMapaDosDias([dia])`), como antes de EVT-237.
+    - Os dias agrupados ficam fora de uso em components/semana-agrupada.tsx, e o uso, comentado no Criar evento.
+
 ### Mais de 8 dias: os dias agrupados pelo horário e as datas fora da regra (28/12/2026, EVT-237)
 
-- **EVT-237** **Os dias com o mesmo horário ficam numa linha só, e as datas que fogem da regra têm a sua seção**
+- **EVT-237** _(os grupos saíram em EVT-238; as datas fora da regra ficam)_ **Os dias com o mesmo horário ficam numa linha só, e as datas que fogem da regra têm a sua seção**
   (pedido do Victor: "Esse layout para várias sessões pode ser otimizado, pesquise referências para melhorar a
   experiência de configurar e também adicionar datas que fogem a regra geral"; das três direções mostradas, "Seguir com
   a A"). Referências: as horas de trabalho do Google Agenda (dias marcados e um horário), os "date overrides" do Cal.com,
@@ -1529,8 +1547,6 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **O painel do calendário não edita as datas fora da regra na criação** (`semDatasEspeciais={!editando}` continua): o
   mês mostra o efeito delas, mas mudar uma data é na ficha. Abrir o "Mudar este dia" do painel na criação fica para
   combinar.
-- **Bloqueio do mapa por horário**: dias que tinham bloqueios diferentes e entram no mesmo horário abrem com o bloqueio
-  do primeiro e, ao salvar, ficam todos iguais.
 - **Várias datas de uma vez**: o Cal.com deixa escolher várias datas no calendário e dar o mesmo horário a todas (fechar
   24, 25 e 31/12). Aqui é uma data por vez, como no evento recorrente.
 

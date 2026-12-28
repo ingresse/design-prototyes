@@ -25,6 +25,8 @@ import { AdicionarOutroDia, diasEntre } from "./cronograma-de-sessoes";
 import { classeDaPilula } from "./escolhas-da-ficha";
 
 /* ------------------------------------------------------------------ */
+/*  FORA DE USO desde EVT-238 (horarios-da-semana.tsx): fica até a      */
+/*  decisão fechar.                                                    */
 /*  Os horários de mais de 8 dias no Criar evento (28/12/2026, EVT-237) */
 /*                                                                     */
 /*  Direção A, escolhida pelo Victor ("Seguir com a A"): os dias com o */
