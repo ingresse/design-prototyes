@@ -73,7 +73,7 @@ export function Sacola({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar: 
                 <TooltipTrigger
                     aria-label={rotulo}
                     onPress={() => setAberta(true)}
-                    className="relative flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg px-3 bg-primary text-fg-secondary shadow-xs-skeuomorphic ring-1 ring-primary outline-focus-ring ring-inset transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className={`relative flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg ${quantidade > 0 ? "px-4" : "px-3"} bg-primary text-fg-secondary shadow-xs-skeuomorphic ring-1 ring-primary outline-focus-ring ring-inset transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2`}
                 >
                     <span ref={bolsaRef} data-resumo-sacola className="flex">
                         <ShoppingBag02 className="size-5" aria-hidden="true" />
@@ -91,7 +91,7 @@ export function Sacola({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar: 
                                 transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
                                 className="overflow-hidden whitespace-nowrap"
                             >
-                                <span className="block pl-2 text-md font-semibold text-secondary tabular-nums">{brl(total)}</span>
+                                <span className="block pl-1.5 text-md font-semibold text-secondary tabular-nums">{brl(total)}</span>
                             </motion.span>
                         )}
                     </AnimatePresence>
