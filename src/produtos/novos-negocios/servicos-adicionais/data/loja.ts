@@ -105,6 +105,8 @@ export const LOJA = {
     confirmacao: {
         titulo: "Tudo certo com seus produtos",
         legenda: "Pra retirar, é só ir à loja oficial no dia do evento.",
+        // Passos depois do CTA, com título, como na confirmação do voucher Uber (copy do agente de Writing)
+        passosTitulo: "Retire direto na loja oficial",
         // Passos provisórios: a designer ainda vai definir o conteúdo
         passos: ["Procure a loja oficial {noEvento}", "Retire no dia do evento, enquanto a loja estiver aberta", "Mostre o QR code pela Carteira e pronto"],
         ctaCarteira: "Ver na Carteira",

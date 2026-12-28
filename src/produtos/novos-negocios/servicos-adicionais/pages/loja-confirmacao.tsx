@@ -66,20 +66,25 @@ export function LojaConfirmacao() {
                         </div>
                     </dl>
 
-                    {/* Passos de retirada (conteúdo provisório, a designer ainda define) */}
-                    <ol className="flex w-full flex-col gap-3 text-left">
-                        {textos.passos.map((p, i) => (
-                            <li key={p} className="flex gap-3">
-                                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-tertiary text-xs font-semibold text-primary">{i + 1}</span>
-                                <span className="text-md text-secondary">{textoDoEvento(p, evento)}</span>
-                            </li>
-                        ))}
-                    </ol>
-                </section>
+                    <Button size="xl" color="primary" className="w-full" onClick={() => navigate("/carteira-web")}>
+                        {textos.ctaCarteira}
+                    </Button>
 
-                <Button size="lg" color="primary" className="w-full" onClick={() => navigate("/carteira-web")}>
-                    {textos.ctaCarteira}
-                </Button>
+                    {/* Passos de retirada depois do CTA, com divisor e título, como na confirmação do voucher Uber
+                        (pedido da designer; conteúdo dos passos provisório, a designer ainda define) */}
+                    <div className="flex w-full flex-col gap-4 text-left">
+                        <span aria-hidden="true" className="-mx-6 mt-2 mb-1 border-t border-secondary lg:-mx-8" />
+                        <p className="text-md font-semibold text-primary">{textos.passosTitulo}</p>
+                        <ol className="flex w-full flex-col gap-3">
+                            {textos.passos.map((p, i) => (
+                                <li key={p} className="flex gap-3">
+                                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-tertiary text-xs font-semibold text-primary">{i + 1}</span>
+                                    <span className="text-md text-secondary">{textoDoEvento(p, evento)}</span>
+                                </li>
+                            ))}
+                        </ol>
+                    </div>
+                </section>
 
                 {/* Banner da recarga (Meep), como o atalho com imagem do Prepare seu rolê na Carteira: fundo escuro,
                     a foto da oferta da recarga (amigos no festival com os lanches, do Figma) e o degradê preto à esquerda para o texto em branco. A seta já diz que abre. */}
