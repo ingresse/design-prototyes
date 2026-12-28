@@ -94,11 +94,11 @@ function voarParaResumo(origem: HTMLImageElement | null, id: string, atraso = IN
 export function CartaoProdutoGrade({
     produto,
     linhas,
-    variante = "botao",
+    variante = "chegada",
 }: {
     produto: Produto;
     linhas: LinhaCompleta[];
-    /** TESTE: onde a cimática aparece no "Eu quero" (um jeito em cada um dos 3 primeiros cards). */
+    /** Onde a cimática aparece no "Eu quero". Escolhida no teste de 28/12/2026: "chegada" em todos os cards. */
     variante?: VarianteCimatica;
 }) {
     const noResumo = naSacola(linhas, produto.id) > 0;
