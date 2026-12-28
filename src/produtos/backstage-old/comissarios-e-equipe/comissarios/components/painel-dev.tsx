@@ -31,12 +31,15 @@ export function PainelDeDev({
     vazia,
     onVazia,
     onApresentacao,
+    onReabrirExplicacoes,
     respostas,
     cliques,
 }: {
     vazia: boolean;
     onVazia: (v: boolean) => void;
     onApresentacao: () => void;
+    /** Só quando há explicação fechada. */
+    onReabrirExplicacoes?: () => void;
     cliques: number;
     respostas: { data: string; interesse: boolean; comentario?: string }[];
 }) {
@@ -53,6 +56,11 @@ export function PainelDeDev({
                     <Button size="sm" color="secondary" onClick={onApresentacao}>
                         Rever o onboarding
                     </Button>
+                    {onReabrirExplicacoes && (
+                        <Button size="sm" color="secondary" onClick={onReabrirExplicacoes}>
+                            Trazer as explicações de volta
+                        </Button>
+                    )}
                     <div className="flex flex-col gap-2 border-t border-secondary pt-3">
                         <p className="text-sm font-medium text-secondary">
                             Busca na Ingresse: {cliques} {cliques === 1 ? "clique" : "cliques"}, {respostas.length} {respostas.length === 1 ? "resposta" : "respostas"}

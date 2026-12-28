@@ -8,7 +8,7 @@ import { Button } from "@/components/base/buttons/button";
 import { Select } from "@/components/base/select/select";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { lerDoc, salvar, useColecao } from "@/plataforma";
-import { CartoesDeExplicacao, ModalDeApresentacao } from "../components/apresentacao";
+import { CartoesDeExplicacao, ModalDeApresentacao, useExplicacoesFechadas } from "../components/apresentacao";
 import { ModalDaRedeIngresse } from "../components/rede-ingresse";
 import { PainelDeDev, useTelaVazia } from "../components/painel-dev";
 import { VisaoPorEvento } from "../components/visao-por-evento";
@@ -57,6 +57,7 @@ export function BaseDeComissarios() {
     const [decidindo, setDecidindo] = useState<{ pedido: ComissarioDaBase; decisao: "aprovar" | "reprovar" } | null>(null);
 
     const { ocultos, simular } = useTelaVazia();
+    const explicacoes = useExplicacoesFechadas();
     const visiveis = ocultos ? lista.filter((c) => !ocultos.has(c.id)) : lista;
     const modelosVisiveis = ocultos ? modelos.filter((m) => !ocultos.has(m.id)) : modelos;
     const org = organizacoes.find((o) => o.id === orgId);
@@ -145,7 +146,7 @@ export function BaseDeComissarios() {
                 ) : aba === "modelos" ? (
                     <div className="flex flex-col gap-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                            <p className="max-w-2xl text-sm text-tertiary">Modelo de proposta é o acordo pronto que você oferece a quem vende: comissão, desconto, pagamento e metas. Escolha um ao incluir comissários num evento. Mudar o modelo não altera evento já aplicado.</p>
+                            {explicacoes.fechadas.includes("modelos") ? <span /> : <p className="max-w-2xl text-sm text-tertiary">Modelo de proposta é o acordo pronto que você oferece a quem vende: comissão, desconto, pagamento e metas. Escolha um ao incluir comissários num evento. Mudar o modelo não altera evento já aplicado.</p>}
                             <Button size="md" color="secondary" iconLeading={Plus} onClick={() => setModeloAberto("novo")}>
                                 Criar modelo
                             </Button>
@@ -184,12 +185,14 @@ export function BaseDeComissarios() {
                     )
                 ) : aba === "inscricoes" ? (
                     <div className="flex flex-col gap-4">
+                    {!explicacoes.fechadas.includes("link") && (
                     <p className="max-w-2xl text-sm text-tertiary">
                         O link de inscrição é uma página pública onde a pessoa pede para vender os seus eventos. Aprove para ela entrar na base, ou recuse.{" "}
                         <Button color="link-gray" size="sm" onClick={() => window.open(linkDeInscricao(orgId), "_blank")}>
                             Ver a página
                         </Button>
                     </p>
+                    )}
                     {pendentes.length === 0 ? (
                         <VazioDaTabela
                             icone={Users01}
@@ -231,7 +234,7 @@ export function BaseDeComissarios() {
                     </div>
                 ) : aprovados.length === 0 ? (
                     <div className="flex flex-col gap-4">
-                    <CartoesDeExplicacao link={linkDeInscricao(orgId)} onCopiar={copiarLink} onCriarModelo={() => setModeloAberto("novo")} onVerModelos={() => setParams({ aba: "modelos" }, { replace: true })} modelos={modelosVisiveis.length} />
+                    <CartoesDeExplicacao link={linkDeInscricao(orgId)} onCopiar={copiarLink} onCriarModelo={() => setModeloAberto("novo")} onVerModelos={() => setParams({ aba: "modelos" }, { replace: true })} modelos={modelosVisiveis.length} fechadas={explicacoes.fechadas} onFechar={explicacoes.fechar} />
                     <VazioDaTabela
                         icone={Users01}
                         titulo="Sua base está vazia"
@@ -250,7 +253,7 @@ export function BaseDeComissarios() {
                     </div>
                 ) : (
                     <div className="flex flex-col gap-4">
-                        <CartoesDeExplicacao link={linkDeInscricao(orgId)} onCopiar={copiarLink} onCriarModelo={() => setModeloAberto("novo")} onVerModelos={() => setParams({ aba: "modelos" }, { replace: true })} modelos={modelosVisiveis.length} />
+                        <CartoesDeExplicacao link={linkDeInscricao(orgId)} onCopiar={copiarLink} onCriarModelo={() => setModeloAberto("novo")} onVerModelos={() => setParams({ aba: "modelos" }, { replace: true })} modelos={modelosVisiveis.length} fechadas={explicacoes.fechadas} onFechar={explicacoes.fechar} />
                         <Toggle
                             label="Exigir nota fiscal dos comissários"
                             hint="Vale para todos. Cada um informa o CPF ou CNPJ antes de vender."
@@ -334,6 +337,7 @@ export function BaseDeComissarios() {
                 vazia={!!ocultos}
                 onVazia={(v) => simular(v ? [...lista.map((c) => c.id), ...modelos.map((m) => m.id)] : null)}
                 onApresentacao={() => setApresentando(true)}
+                onReabrirExplicacoes={explicacoes.fechadas.length ? explicacoes.reabrir : undefined}
                 cliques={org?.redeIngresse?.cliques ?? 0}
                 respostas={org?.redeIngresse?.respostas ?? []}
             />
