@@ -3,7 +3,6 @@ import { useNavigate } from "react-router";
 import { ChevronRight } from "@untitledui/icons";
 import { AnimatePresence, motion } from "motion/react";
 import { Button } from "@/components/base/buttons/button";
-import { cx } from "@/utils/cx";
 import { useForceLightTheme } from "../../utils/use-force-light-theme";
 import { TopoEvento } from "../components/contexto-evento";
 import { FundoPagina } from "../components/fundo-pagina";
@@ -19,11 +18,11 @@ import { totalSacola, useSacola } from "../utils/sacola";
 /**
  * Loja oficial do evento numa página só: vitrine em grade com descrição e − 0 + embaixo de cada
  * produto (como a lista de ingressos). O resumo só aparece depois do primeiro item: no desktop, entra
- * à direita (a grade passa de 4 para 3 colunas); no celular, é a barra fixa do rodapé, que abre como
+ * na coluna da direita, já reservada (a grade não muda, o produto escolhido não sai do lugar); no celular, é a barra fixa do rodapé, que abre como
  * gaveta. A recarga fecha a grade e leva à oferta dela, com checkout próprio.
  */
-/** Mesma curva e duração para a coluna do resumo e os cards que mudam de lugar. */
-const MOVIMENTO = { duration: 0.35, ease: [0.4, 0, 0.2, 1] } as const;
+/** Entrada e saída do resumo. */
+const MOVIMENTO = { duration: 0.25, ease: [0.4, 0, 0.2, 1] } as const;
 
 export function Loja() {
     useForceLightTheme();
@@ -58,40 +57,35 @@ export function Loja() {
                         </div>
                     </header>
 
-                    {/* Desktop: a coluna do resumo abre devagar e os cards deslizam para o novo lugar (4 → 3 colunas) */}
+                    {/* Desktop: grade fixa em 3 colunas e a coluna do resumo já reservada. O resumo aparece no
+                        primeiro item sem mexer na grade: o produto que a pessoa escolheu nunca sai do lugar. */}
                     <div className="flex flex-col items-start lg:flex-row">
-                        <ul className={cx("grid w-full min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:gap-x-6 lg:gap-y-10", temItens ? "lg:grid-cols-3" : "lg:grid-cols-4")}>
+                        <ul className="grid w-full min-w-0 flex-1 grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:gap-x-6 lg:gap-y-10">
                             {PRODUTOS_VITRINE.filter((p) => !p.esgotado).map((p) => (
-                                <motion.li key={p.id} layout="position" transition={MOVIMENTO}>
+                                <li key={p.id}>
                                     <CartaoProdutoGrade produto={p} linhas={linhas} />
-                                </motion.li>
+                                </li>
                             ))}
-                            <motion.li layout="position" transition={MOVIMENTO}>
+                            <li>
                                 <CartaoRecarga />
-                            </motion.li>
+                            </li>
                             {/* Esgotados sempre no fim, depois até da recarga */}
                             {PRODUTOS_VITRINE.filter((p) => p.esgotado).map((p) => (
-                                <motion.li key={p.id} layout="position" transition={MOVIMENTO}>
+                                <li key={p.id}>
                                     <CartaoProdutoGrade produto={p} linhas={linhas} />
-                                </motion.li>
+                                </li>
                             ))}
                         </ul>
 
-                        <AnimatePresence initial={false}>
-                            {temItens && (
-                                <motion.div
-                                    key="resumo"
-                                    initial={{ width: 0, opacity: 0 }}
-                                    animate={{ width: 352, opacity: 1 }}
-                                    exit={{ width: 0, opacity: 0 }}
-                                    transition={MOVIMENTO}
-                                    className="hidden shrink-0 self-stretch lg:block"
-                                >
+                        <div className="hidden w-[352px] shrink-0 self-stretch lg:block">
+                            <AnimatePresence initial={false}>
+                                {temItens && (
                                     <motion.aside
                                         aria-label="Resumo da compra"
-                                        initial={{ x: 24 }}
-                                        animate={{ x: 0 }}
-                                        exit={{ x: 24 }}
+                                        key="resumo"
+                                        initial={{ opacity: 0, y: 12 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, y: 12 }}
                                         transition={MOVIMENTO}
                                         className="sticky top-6 ml-8 flex w-80 flex-col gap-1 rounded-2xl bg-primary p-5 shadow-xs ring-1 ring-secondary"
                                     >
@@ -106,9 +100,9 @@ export function Loja() {
                                             </Button>
                                         </div>
                                     </motion.aside>
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
+                                )}
+                            </AnimatePresence>
+                        </div>
                     </div>
                 </div>
             </main>
