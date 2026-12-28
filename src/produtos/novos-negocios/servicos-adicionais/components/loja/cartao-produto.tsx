@@ -12,7 +12,7 @@ import { SeletorQuantidade, SeloEstado } from "./pecas-loja";
 /**
  * Card da vitrine em grade: foto, nome, descrição, preço e um botão só, na largura do card. A
  * quantidade se ajusta no resumo ("Seus produtos"), então a grade não repete o − +.
- * - "Eu quero" põe uma unidade no resumo; aí o botão fica desabilitado como "Tá no resumo" (a
+ * - "Eu quero" põe uma unidade no resumo; aí o botão fica desabilitado como "Já tá levando" (a
  *   quantidade e o remover ficam em "Seus produtos"). Tirar do resumo libera o botão de novo.
  * - Cada item é um produto só, já com cor e tamanho no nome (a plataforma ainda não tem variações).
  * - Esgotado: foto apagada e selo, sem botão (fica sempre no fim da vitrine).
@@ -55,13 +55,13 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
             {/* Esgotado: só o selo e a foto apagada, sem botão */}
             {!esgotado && (
                 <>
-                    {/* No resumo: desabilitado (aria-disabled, continua focável e o leitor lê onde ajustar) */}
+                    {/* No resumo: desabilitado de verdade (DS: sem hover, sem cursor de clique); o anúncio do toque já disse onde ajustar */}
                     <Button
                         size="lg"
-                        color={noResumo ? "secondary" : "primary"}
-                        className={cx("w-full", noResumo && "cursor-not-allowed opacity-50")}
-                        aria-disabled={noResumo || undefined}
-                        aria-label={comNome(noResumo ? LOJA.botao.rotuloNoResumo : LOJA.botao.rotuloAdicionar)}
+                        color="secondary"
+                        className={cx("w-full", noResumo && "pointer-events-none")}
+                        isDisabled={noResumo}
+                        aria-label={noResumo ? undefined : comNome(LOJA.botao.rotuloAdicionar)}
                         onClick={quero}
                     >
                         <AnimatePresence mode="wait" initial={false}>
