@@ -2775,7 +2775,22 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             <PainelDeHorarios
                 aberto={!!horariosAbertos}
                 // Na criação, sem datas especiais por enquanto (21/12/2026, pedido do Victor: "nesse primeiro momento").
-                semDatasEspeciais={!editando}
+                // semDatasEspeciais={!editando}
+                // Desde 28/12/2026 (EVT-241), com as mesmas opções do cartão: as datas fora da regra, o "Mudar este dia" e o
+                // tirar uma sessão também na criação.
+                semDatasEspeciais={false}
+                // Os sete dias do cartão "Quando" no lugar do editor do evento recorrente (pedido do Victor: "replica isso no
+                // calendário, com as mesmas opções").
+                editor={({ valor, onChange, mostrarErros, diaEmFoco }) => (
+                    <HorariosDaSemana
+                        valor={valor}
+                        onChange={onChange}
+                        mostrarErros={mostrarErros}
+                        diaEmFoco={diaEmFoco}
+                        onMapaDosDias={f.mapaTipo === "assentos" && f.mapaId ? (dias) => setMapaDoDia(dias) : undefined}
+                        bloqueiosDoDia={Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, (bloqueiosDoMapa[`dia-${d}`] ?? []).length]))}
+                    />
+                )}
                 valor={f}
                 diaInicial={horariosAbertos?.dia}
                 onConcluir={(horarios) => {

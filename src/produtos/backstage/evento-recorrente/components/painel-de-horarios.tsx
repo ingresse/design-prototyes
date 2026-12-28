@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Clock, Edit05, ReverseLeft, Trash01, XClose } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { AnimatePresence, motion } from "motion/react";
@@ -138,7 +138,13 @@ export function PainelDeHorarios({
     onConcluir,
     onFechar,
     semDatasEspeciais = false,
+    editor,
 }: {
+    /**
+     * Outro editor no lugar do `CampoRecorrencia` (28/12/2026, EVT-241 de eventos): o Criar evento põe aqui os sete dias
+     * do cartão "Quando" (`HorariosDaSemana`), com as mesmas ações. Sem ele, o editor de sempre do evento recorrente.
+     */
+    editor?: (p: { valor: RegraNoFormulario; onChange: (v: RegraNoFormulario) => void; mostrarErros: boolean; diaEmFoco: string | null }) => ReactNode;
     /** Sem datas especiais: some a seção e o "Mudar este dia" da prévia (21/12/2026, pedido do Victor). */
     semDatasEspeciais?: boolean;
     aberto: boolean;
@@ -196,8 +202,13 @@ export function PainelDeHorarios({
 
                             {/* No desktop, esta caixa some (contents) e o editor e o cartão viram células da grade. */}
                             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:contents">
-                                <div className="shrink-0 px-4 py-4 sm:px-6 lg:col-start-1 lg:row-start-2 lg:min-h-0 lg:max-w-[48rem] lg:overflow-y-auto">
-                                    <CampoRecorrencia valor={rascunho} onChange={setRascunho} mostrarErros={tentou} periodo={false} comTotal={false} diaEmFoco={foco} semDatasEspeciais={semDatasEspeciais} />
+                                {/* Com outro editor, a coluna tem largura fixa: ele mede a si mesmo (`@container`) e não dá largura à coluna. */}
+                                <div className={cx("shrink-0 px-4 py-4 sm:px-6 lg:col-start-1 lg:row-start-2 lg:min-h-0 lg:max-w-[48rem] lg:overflow-y-auto", editor && "lg:w-[38rem]")}>
+                                    {editor ? (
+                                        editor({ valor: rascunho, onChange: setRascunho, mostrarErros: tentou, diaEmFoco: foco })
+                                    ) : (
+                                        <CampoRecorrencia valor={rascunho} onChange={setRascunho} mostrarErros={tentou} periodo={false} comTotal={false} diaEmFoco={foco} semDatasEspeciais={semDatasEspeciais} />
+                                    )}
                                 </div>
                                 <PreviaDoMes
                                     regra={regra}

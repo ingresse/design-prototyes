@@ -196,8 +196,11 @@ export function HorariosDaSemana({
     mostrarErros,
     onMapaDosDias,
     bloqueiosDoDia,
+    diaEmFoco,
 }: {
     valor: RegraNoFormulario;
+    /** No painel do calendário: o dia escolhido no mês. A data fora da regra dele fica marcada (como no evento recorrente). */
+    diaEmFoco?: string | null;
     onChange: (v: RegraNoFormulario) => void;
     mostrarErros: boolean;
     /** Com mapa de lugar marcado: os setores à venda no dia (21/12/2026). */
@@ -365,74 +368,82 @@ export function HorariosDaSemana({
                                     <motion.li
                                         key={x.id}
                                         data-data-id={x.id}
-                                        initial={{ opacity: 0, height: 0 }}
-                                        animate={{ opacity: 1, height: "auto" }}
-                                        exit={{ opacity: 0, height: 0 }}
+                                        // O corte só durante a entrada e a saída: parada, a marca do dia em foco passa da borda.
+                                        initial={{ opacity: 0, height: 0, overflow: "hidden" }}
+                                        animate={{ opacity: 1, height: "auto", transitionEnd: { overflow: "visible" } }}
+                                        exit={{ opacity: 0, height: 0, overflow: "hidden" }}
                                         transition={transicao}
-                                        className="overflow-hidden"
                                     >
                                         {/* O vão entre as datas fica dentro do item, para a altura animar sem pulo. */}
                                         <div className="pb-3">
-                                            <Linha
-                                                rotulo={
-                                                    <span className="w-20 text-sm font-medium whitespace-nowrap tabular-nums">
-                                                        <span className="text-primary">{`${p.semana}, ${p.numero}`}</span>
-                                                        <span className="font-normal text-tertiary">{` ${p.mes}`}</span>
-                                                    </span>
-                                                }
-                                                campos={
-                                                    <TrocaDosCampos aberto={aberta}>
-                                                        {aberta ? (
-                                                            <HorariosDoDia
-                                                                horarios={x.horarios}
-                                                                nome={dataPorExtenso(x.dia)}
-                                                                invalido={comErro}
-                                                                onChange={(h) => setData(x.id, { horarios: h })}
-                                                                tirarNaColunaDasAcoes
-                                                            />
-                                                        ) : (
-                                                            <DiaFechado semVaoNoFim />
-                                                        )}
-                                                    </TrocaDosCampos>
-                                                }
-                                                apoio={<Apoio erro={comErro ? erro?.texto : undefined} texto={apoioDoDia(x.horarios)} />}
-                                                acoes={
-                                                    <>
-                                                        <TrocaDasAcoes aberto={aberta}>
+                                            {/* O dia escolhido no mês do painel ganha a marca da marca, sem mexer no alinhamento. */}
+                                            <div
+                                                className={cx(
+                                                    "-mx-2 -my-1.5 rounded-lg px-2 py-1.5 ring-inset transition duration-200 ease-out",
+                                                    diaEmFoco && x.dia === diaEmFoco ? "ring-2 ring-brand" : "ring-0",
+                                                )}
+                                            >
+                                                <Linha
+                                                    rotulo={
+                                                        <span className="w-20 text-sm font-medium whitespace-nowrap tabular-nums">
+                                                            <span className="text-primary">{`${p.semana}, ${p.numero}`}</span>
+                                                            <span className="font-normal text-tertiary">{` ${p.mes}`}</span>
+                                                        </span>
+                                                    }
+                                                    campos={
+                                                        <TrocaDosCampos aberto={aberta}>
                                                             {aberta ? (
-                                                                <>
-                                                                    <ButtonUtility
-                                                                        size="sm"
-                                                                        color="secondary"
-                                                                        icon={SlashCircle01}
-                                                                        tooltip={`Fechar ${nome}`}
-                                                                        onClick={() => fecharData(x.id)}
-                                                                        className="p-2"
-                                                                    />
-                                                                    <ButtonUtility
-                                                                        size="sm"
-                                                                        color="secondary"
-                                                                        icon={ClockPlus}
-                                                                        tooltip={`Adicionar outro horário ${nome}`}
-                                                                        onClick={() => adicionarNaData(x)}
-                                                                        className="p-2"
-                                                                    />
-                                                                </>
+                                                                <HorariosDoDia
+                                                                    horarios={x.horarios}
+                                                                    nome={dataPorExtenso(x.dia)}
+                                                                    invalido={comErro}
+                                                                    onChange={(h) => setData(x.id, { horarios: h })}
+                                                                    tirarNaColunaDasAcoes
+                                                                />
                                                             ) : (
-                                                                <BotaoDeAbrir nome={nome} onClick={() => adicionarNaData(x)} />
+                                                                <DiaFechado semVaoNoFim />
                                                             )}
-                                                        </TrocaDasAcoes>
-                                                        <ButtonUtility
-                                                            size="sm"
-                                                            color="secondary"
-                                                            icon={Trash01}
-                                                            tooltip={`Tirar ${dataPorExtenso(x.dia)}`}
-                                                            onClick={() => setDatas(valor.datasEspeciais.filter((y) => y.id !== x.id))}
-                                                            className="p-2"
-                                                        />
-                                                    </>
-                                                }
-                                            />
+                                                        </TrocaDosCampos>
+                                                    }
+                                                    apoio={<Apoio erro={comErro ? erro?.texto : undefined} texto={apoioDoDia(x.horarios)} />}
+                                                    acoes={
+                                                        <>
+                                                            <TrocaDasAcoes aberto={aberta}>
+                                                                {aberta ? (
+                                                                    <>
+                                                                        <ButtonUtility
+                                                                            size="sm"
+                                                                            color="secondary"
+                                                                            icon={SlashCircle01}
+                                                                            tooltip={`Fechar ${nome}`}
+                                                                            onClick={() => fecharData(x.id)}
+                                                                            className="p-2"
+                                                                        />
+                                                                        <ButtonUtility
+                                                                            size="sm"
+                                                                            color="secondary"
+                                                                            icon={ClockPlus}
+                                                                            tooltip={`Adicionar outro horário ${nome}`}
+                                                                            onClick={() => adicionarNaData(x)}
+                                                                            className="p-2"
+                                                                        />
+                                                                    </>
+                                                                ) : (
+                                                                    <BotaoDeAbrir nome={nome} onClick={() => adicionarNaData(x)} />
+                                                                )}
+                                                            </TrocaDasAcoes>
+                                                            <ButtonUtility
+                                                                size="sm"
+                                                                color="secondary"
+                                                                icon={Trash01}
+                                                                tooltip={`Tirar ${dataPorExtenso(x.dia)}`}
+                                                                onClick={() => setDatas(valor.datasEspeciais.filter((y) => y.id !== x.id))}
+                                                                className="p-2"
+                                                            />
+                                                        </>
+                                                    }
+                                                />
+                                            </div>
                                         </div>
                                     </motion.li>
                                 );

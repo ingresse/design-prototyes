@@ -32,6 +32,20 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### Mais de 8 dias: o painel do calendário com os mesmos sete dias (28/12/2026, EVT-241)
+
+- **EVT-241** **O "Ver no calendário" edita com os mesmos sete dias do cartão** (pedido do Victor: "replica isso no
+  calendário, com as mesmas opções"): à esquerda do mês, `HorariosDaSemana` no lugar do editor do evento recorrente,
+  com Fechar, Adicionar horário, Abrir, Setores, o tirar com borda, as animações (EVT-238 a EVT-240) e as datas fora da
+  regra.
+    - **Datas fora da regra também na criação**, no painel: saem o `semDatasEspeciais={!editando}` e, com ele, a trava do
+      "Mudar este dia" e do tirar uma sessão no mês. O dia escolhido no mês marca a data dele na lista (`diaEmFoco`).
+    - **Setores de dentro do painel**: a gaveta dos setores abre por cima dele (z-50, como o painel), e o Esc fecha só
+      a gaveta.
+    - A coluna da esquerda tem 38rem no desktop: a semana mede a si mesma (`@container`) e não dá largura à coluna.
+    - O evento recorrente continua com o editor dele: o painel recebe o editor por `editor` e, sem ele, usa o
+      `CampoRecorrencia`. _(evento-recorrente/components/painel-de-horarios.tsx, pages/CriarEvento.tsx)_
+
 ### Mais de 8 dias: cada clique anima a troca (28/12/2026, EVT-240)
 
 - **EVT-240** **Todo botão dos dias e das datas anima o que muda** (pedido do Victor: "Anime a transição de cada botão
@@ -1569,11 +1583,11 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ### Da semana agrupada (28/12/2026, EVT-237)
 
-- **Dois nomes para a mesma coisa**: no Criar evento a seção se chama "Datas fora da regra" (a direção escolhida), e no
-  painel "Ver no calendário" e no evento recorrente, "Datas especiais" (REC-13). Falta escolher um nome só.
-- **O painel do calendário não edita as datas fora da regra na criação** (`semDatasEspeciais={!editando}` continua): o
-  mês mostra o efeito delas, mas mudar uma data é na ficha. Abrir o "Mudar este dia" do painel na criação fica para
-  combinar.
+- **Dois nomes para a mesma coisa**: no Criar evento (cartão e, desde EVT-241, painel "Ver no calendário") a seção se
+  chama "Datas fora da regra", e no evento recorrente, "Datas especiais" (REC-13); a legenda do mês do painel ainda diz
+  "Data especial". Falta escolher um nome só.
+- ~~**O painel do calendário não edita as datas fora da regra na criação**~~ Resolvido em EVT-241: o painel usa os
+  mesmos sete dias e as datas fora da regra do cartão.
 - **Várias datas de uma vez**: o Cal.com deixa escolher várias datas no calendário e dar o mesmo horário a todas (fechar
   24, 25 e 31/12). Aqui é uma data por vez, como no evento recorrente.
 
