@@ -17,14 +17,15 @@ export function SeloLoja({ tamanho = "md", className }: { tamanho?: "sm" | "md";
     );
 }
 
-/** Linha da marca: selo + "Loja oficial" + nome do evento (como a linha da marca das ofertas). */
-export function MarcaLoja({ evento }: { evento: Evento }) {
+/** Linha da marca: selo + "Loja oficial" + nome do evento (como a linha da marca das ofertas).
+ *  `semEvento`: só "Loja oficial", para telas em que o banner/card do evento já diz de qual evento é. */
+export function MarcaLoja({ evento, semEvento = false }: { evento: Evento; semEvento?: boolean }) {
     return (
         <div className="flex items-center gap-3">
             <SeloLoja />
-            {/* Uma linha só: "Loja oficial do Festival Aurora 2026" */}
+            {/* Uma linha só: "Loja oficial do Festival Aurora 2026" (ou só "Loja oficial") */}
             <span className="min-w-0 text-lg font-semibold text-primary">
-                {LOJA.marca} do {evento.nome}
+                {semEvento ? LOJA.marca : `${LOJA.marca} do ${evento.nome}`}
             </span>
         </div>
     );

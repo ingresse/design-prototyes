@@ -86,7 +86,7 @@ export function Loja() {
                     {/* Barra da loja: marca à esquerda e, no desktop, só a sacola à direita (em destaque, sem outra ação
                         disputando); presa no topo ao rolar */}
                     <div className="flex items-center justify-between gap-4 lg:sticky lg:top-0 lg:z-20 lg:-mx-3 lg:bg-secondary lg:px-3 lg:py-3">
-                        <MarcaLoja evento={evento} />
+                        <MarcaLoja evento={evento} semEvento />
                         <div className="hidden shrink-0 lg:block">
                             <Sacola linhas={linhas} onPagar={pagar} />
                         </div>
