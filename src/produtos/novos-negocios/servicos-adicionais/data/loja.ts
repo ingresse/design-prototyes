@@ -82,7 +82,16 @@ export const LOJA = {
         rotuloAdicionar: "Eu quero {produto}",
         anuncio: "{produto} foi pra Seus produtos. Total: {total}.",
     },
-    sacola: { cta: "Ir para o pagamento" },
+    sacola: {
+        cta: "Ir para o pagamento",
+        // V2 (desktop): bolsa no topo da coluna de produtos e painel lateral (agente de Writing)
+        tooltip: "Seus produtos",
+        rotuloCom: "Seus produtos: {quantidade}, total de {total}. Abrir",
+        rotuloVazia: "Seus produtos: nada por aqui ainda. Abrir",
+        vazioTitulo: "Nada por aqui ainda",
+        vazioTexto: 'Escolha o que você quer levar pro Aurora. É só tocar em "Eu quero".',
+        vazioBotao: "Ver produtos",
+    },
     checkout: { voltar: "Voltar para a loja" },
     confirmacao: {
         titulo: "Tudo certo com seu pedido",

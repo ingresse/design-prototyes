@@ -54,7 +54,9 @@ function voarParaResumo(origem: HTMLImageElement | null, id: string, atraso = IN
     window.setTimeout(() => {
         const lista = [...document.querySelectorAll<HTMLElement>("[data-resumo-lista]")].find((e) => e.offsetParent);
         if (!origem || reduzir) return chegou();
-        const alvo = lista?.querySelector<HTMLElement>(`[data-resumo-item="${id}"] img`) ?? document.querySelector<HTMLElement>("[data-resumo-celular]");
+        // Destino: o item na lista à vista (V1 desktop); se não houver, a bolsa da V2 ou a barra do celular
+        const visivel = (seletor: string) => [...document.querySelectorAll<HTMLElement>(seletor)].find((e) => e.getBoundingClientRect().width > 0);
+        const alvo = lista?.querySelector<HTMLElement>(`[data-resumo-item="${id}"] img`) ?? visivel("[data-resumo-sacola]") ?? visivel("[data-resumo-celular]");
         if (!alvo) return chegou();
         const a = origem.getBoundingClientRect();
         const copia = origem.cloneNode() as HTMLImageElement;
@@ -104,7 +106,16 @@ function voarParaResumo(origem: HTMLImageElement | null, id: string, atraso = IN
  * - Cada item é um produto só, já com cor e tamanho no nome (a plataforma ainda não tem variações).
  * - Esgotado: foto apagada e selo, sem botão (fica sempre no fim da vitrine).
  */
-export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linhas: LinhaCompleta[] }) {
+export function CartaoProdutoGrade({
+    produto,
+    linhas,
+    reorganizaNoPrimeiro = true,
+}: {
+    produto: Produto;
+    linhas: LinhaCompleta[];
+    /** V1: no primeiro item, a grade passa de 4 para 3 colunas e a comemoração espera. V2 não reorganiza. */
+    reorganizaNoPrimeiro?: boolean;
+}) {
     const noResumo = naSacola(linhas, produto.id) > 0;
     const esgotado = !!produto.esgotado;
     const idBase = `produto-${produto.id}`;
@@ -136,7 +147,7 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
         else {
             // Primeiro item no desktop: a grade passa de 4 para 3 colunas e o card desliza (500 ms).
             // A comemoração espera o card chegar, pra uma coisa acontecer de cada vez.
-            const reorganiza = linhas.length === 0 && window.matchMedia("(min-width: 1024px)").matches;
+            const reorganiza = reorganizaNoPrimeiro && linhas.length === 0 && window.matchMedia("(min-width: 1024px)").matches;
             const espera = reorganiza ? 550 : 0;
             timers.current.forEach((t) => window.clearTimeout(t));
             setFase(reorganiza ? "espera" : "festa");
@@ -210,7 +221,7 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
 }
 
 /** Tira tudo do resumo e mostra o aviso com "Desfazer" (devolve o resumo como estava). */
-function limparResumo(linhas: LinhaCompleta[]) {
+export function limparResumo(linhas: LinhaCompleta[]) {
     const antes = linhas.map(({ produto, quantidade }) => ({ produto, quantidade }));
     esvaziar();
     // O resumo some: o foco vai para o título da loja, pra não se perder
@@ -225,8 +236,11 @@ function limparResumo(linhas: LinhaCompleta[]) {
 export function ItensResumoEditaveis({
     linhas,
     comDivisor = false,
+    semCabecalho = false,
 }: {
     linhas: LinhaCompleta[];
+    /** Sacola da V2: o título e o "Limpar tudo" ficam no cabeçalho do painel. */
+    semCabecalho?: boolean;
     /** Card do desktop (padding 20): linha de ponta a ponta sob o título e lista com rolagem própria. */
     comDivisor?: boolean;
 }) {
@@ -255,6 +269,7 @@ export function ItensResumoEditaveis({
 
     return (
         <div className={cx("flex flex-col gap-4", comDivisor && "min-h-0 flex-1")}>
+            {!semCabecalho && (
             <div className={cx("flex items-center justify-between gap-3", comDivisor && "-mx-5 border-b border-secondary px-5 pb-4")}>
                 <p className="text-lg font-bold text-primary">{LOJA.lista.itensTitulo}</p>
                 {/* Limpa tudo de uma vez; o aviso deixa desfazer */}
@@ -262,6 +277,7 @@ export function ItensResumoEditaveis({
                     {LOJA.lista.limpar}
                 </Button>
             </div>
+            )}
             {/* 28px entre um produto e outro (8 + 12 + 8); o mais novo entra no fim e a lista rola até ele; no desktop, só a lista rola (título e total ficam sempre à vista) */}
             <ul ref={listaRef} data-resumo-lista className={cx("flex flex-col pb-2", comDivisor && "-mx-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5")}>
                 <AnimatePresence initial={false}>

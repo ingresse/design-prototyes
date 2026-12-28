@@ -43,6 +43,13 @@ export function ServicosAdicionais() {
                         titulo={`Loja oficial · ${EVENTO.nomeCurto}`}
                         descricao="Merch do evento: vitrine, resumo ao lado e retirada no dia."
                     />
+                    {/* Loja V2 (só muda o desktop): evento à esquerda, vitrine em 3 colunas e sacola em painel lateral */}
+                    <CartaoEntrada
+                        onPress={() => navigate("/novos-negocios/servicos-adicionais/loja-v2")}
+                        selos={<SeloLoja />}
+                        titulo={`Loja oficial · ${EVENTO.nomeCurto} (V2)`}
+                        descricao="Merch do evento: evento ao lado, vitrine e sacola."
+                    />
                     {/* Página com vários serviços: o hub do evento padrão (Gop Tun), com a capa dele */}
                     <CartaoEntrada
                         onPress={() => navigate(`/novos-negocios/servicos-adicionais/checklist?evento=${HUB_PADRAO}`)}

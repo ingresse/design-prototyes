@@ -1,0 +1,112 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
+import { Button } from "@/components/base/buttons/button";
+import { useForceLightTheme } from "../../utils/use-force-light-theme";
+import { CardEvento, TopoEvento } from "../components/contexto-evento";
+import { FundoPagina } from "../components/fundo-pagina";
+import { CartaoProdutoGrade, ItensResumoEditaveis, estaVoando } from "../components/loja/cartao-produto";
+import { BASE_LOJA, MarcaLoja } from "../components/loja/pecas-loja";
+import { SacolaV2 } from "../components/loja/sacola-v2";
+import { ResumoCelular } from "../components/moldura-checkout";
+import { Topo, TopoComImagem } from "../components/topo";
+import { EVENTO_LOJA, LOJA, PRODUTOS_VITRINE } from "../data/loja";
+import { textoDoEvento } from "../data/servicos";
+import { esvaziar, totalSacola, useSacola } from "../utils/sacola";
+
+/** Só para teste do protótipo: ao recarregar a página, a sacola volta ao estado zero. */
+let jaLimpouNoReload = false;
+function limparSeRecarregou() {
+    if (jaLimpouNoReload) return;
+    jaLimpouNoReload = true;
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (nav?.type === "reload") esvaziar();
+}
+
+/**
+ * Loja V2 (só muda o desktop; o celular é igual à V1). Como nas ofertas de evento, o card do evento
+ * fica à esquerda (preso ao rolar) e a loja à direita: marca, título e a vitrine em 3 colunas fixas.
+ * O resumo vira sacola: bolsa com contador e total numa barra presa no topo da coluna, e "Seus
+ * produtos" num painel lateral. Sem coluna de resumo, a grade nunca se reorganiza.
+ */
+export function LojaV2() {
+    useState(limparSeRecarregou);
+    useForceLightTheme();
+    const navigate = useNavigate();
+    const linhas = useSacola();
+    const evento = EVENTO_LOJA;
+    // Celular: o total só soma o item que voou quando a foto pousa (como na V1)
+    const [, atualizarTotal] = useState(0);
+    useEffect(() => {
+        const chegou = () => atualizarTotal((n) => n + 1);
+        window.addEventListener("loja:chegou", chegou);
+        return () => window.removeEventListener("loja:chegou", chegou);
+    }, []);
+    const total = totalSacola(linhas.filter((l) => !estaVoando(l.produto)));
+    const temItens = linhas.length > 0;
+    const pagar = () => navigate(`${BASE_LOJA}/checkout`);
+
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, []);
+
+    const vitrine = [...PRODUTOS_VITRINE.filter((p) => !p.esgotado), ...PRODUTOS_VITRINE.filter((p) => p.esgotado)];
+
+    return (
+        <FundoPagina className="lg:bg-secondary lg:pb-16">
+            {/* Celular: igual à V1 (imagem do evento no topo, card da loja por cima) */}
+            <TopoComImagem>
+                <TopoEvento evento={evento} />
+            </TopoComImagem>
+            <div className="hidden lg:block">
+                <Topo comEvento={false} />
+            </div>
+
+            <main className="relative z-10 mx-auto -mt-[208px] w-full max-w-[1264px] lg:mt-0 lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-12 lg:px-6 lg:pt-10">
+                {/* Desktop: o evento à esquerda, preso ao rolar */}
+                <div className="hidden lg:sticky lg:top-6 lg:block">
+                    <CardEvento evento={evento} />
+                </div>
+
+                <div className="flex min-h-[calc(100dvh-72px)] flex-col gap-8 rounded-t-3xl bg-primary px-4 pt-8 pb-8 lg:min-h-0 lg:gap-6 lg:rounded-none lg:bg-transparent lg:p-0">
+                    {/* Barra da loja: marca à esquerda e, no desktop, a sacola à direita; presa no topo ao rolar */}
+                    <div className="flex items-center justify-between gap-4 lg:sticky lg:top-0 lg:z-20 lg:-mx-3 lg:bg-secondary lg:px-3 lg:py-3">
+                        <MarcaLoja evento={evento} />
+                        <div className="hidden lg:block">
+                            <SacolaV2 linhas={linhas} onPagar={pagar} />
+                        </div>
+                    </div>
+                    <header className="-mt-2 flex flex-col gap-2 lg:mt-0">
+                        <h1 id="loja-titulo" tabIndex={-1} className="text-xl font-bold text-primary outline-none sm:text-display-xs lg:text-display-sm">
+                            {textoDoEvento(LOJA.titulo, evento)}
+                        </h1>
+                        <p className="text-md text-tertiary lg:text-lg">{LOJA.legenda}</p>
+                    </header>
+
+                    <ul className="grid w-full grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:mt-2 lg:gap-x-6 lg:gap-y-10">
+                        {vitrine.map((p) => (
+                            <li key={p.id} data-card-loja className="rounded-2xl">
+                                <CartaoProdutoGrade produto={p} linhas={linhas} reorganizaNoPrimeiro={false} />
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            </main>
+
+            {/* Celular: resumo no rodapé, igual à V1 */}
+            {temItens && (
+                <div className="lg:hidden" data-resumo-celular>
+                    <ResumoCelular
+                        marca={<p className="text-md font-bold text-primary">Resumo da compra</p>}
+                        itens={<ItensResumoEditaveis linhas={linhas} />}
+                        total={total}
+                        acao={
+                            <Button size="xl" color="primary" className="w-full" onClick={pagar}>
+                                {LOJA.sacola.cta}
+                            </Button>
+                        }
+                    />
+                </div>
+            )}
+        </FundoPagina>
+    );
+}
