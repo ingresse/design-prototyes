@@ -24,15 +24,28 @@ function useTempoRestante() {
  * produção: header, barra com voltar, nome do produto e ações, título com tempo restante, conteúdo
  * à esquerda e resumo à direita (antes do conteúdo no mobile).
  */
+/** Resumo montado por fora (loja oficial: vários itens), no lugar do resumo de um serviço. */
+export interface ResumoCustom {
+    /** Nome na barra do produto. */
+    nome: string;
+    marca: ReactNode;
+    itens: ReactNode;
+    total: number;
+    /** Bloco extra depois do total (ex.: onde retirar). */
+    extra?: ReactNode;
+}
+
 export function MolduraCheckout({
     pedido,
+    resumo,
     titulo,
     onVoltar,
     rotuloVoltar,
     rodapeResumo,
     children,
 }: {
-    pedido: ItemPedido;
+    pedido?: ItemPedido;
+    resumo?: ResumoCustom;
     titulo: string;
     onVoltar: () => void;
     rotuloVoltar: string;
@@ -41,9 +54,11 @@ export function MolduraCheckout({
     children: ReactNode;
 }) {
     const tempo = useTempoRestante();
-    const { servico } = pedido;
-    const nome = servico.marca?.nome ?? servico.item;
-    const total = totalPedido(pedido);
+    const servico = pedido?.servico;
+    const nome = resumo?.nome ?? servico?.marca?.nome ?? servico?.item ?? "";
+    const total = resumo?.total ?? (pedido ? totalPedido(pedido) : 0);
+    const marca = resumo?.marca ?? (servico && <MarcaServico servico={servico} semSelo />);
+    const itens = resumo?.itens ?? (pedido && <ItensResumo pedido={pedido} />);
     // Etapa com ação própria (endereço): no celular, resumo na barra do rodapé, como no checkout de
     // ingressos. O pagamento ("Finalizar pedido") segue como era: resumo em card antes dos métodos.
     const etapaComAcao = !!rodapeResumo;
@@ -93,18 +108,19 @@ export function MolduraCheckout({
                         aria-label="Resumo do pedido"
                         className={cx("rounded-2xl bg-primary p-4 shadow-xs ring-1 ring-secondary lg:sticky lg:top-6 lg:order-none lg:block", etapaComAcao ? "hidden" : "order-first")}
                     >
-                        <MarcaServico servico={servico} semSelo />
+                        {marca}
                         <div className="my-4 border-t border-secondary" />
-                        <ItensResumo pedido={pedido} />
+                        {itens}
                         <div className="my-4 border-t border-secondary" />
                         <TotalResumo total={total} />
+                        {resumo?.extra && <div className="mt-4">{resumo.extra}</div>}
                         {rodapeResumo && <div className="mt-4">{rodapeResumo}</div>}
                     </aside>
                 </div>
             </main>
 
             {/* Resumo do pedido no celular: barra fixa no rodapé que abre como gaveta, igual ao checkout de ingressos */}
-            {etapaComAcao && <ResumoCelular pedido={pedido} total={total} acao={rodapeResumo} />}
+            {etapaComAcao && <ResumoCelular marca={marca} itens={itens} extra={resumo?.extra} total={total} acao={rodapeResumo} />}
         </div>
     );
 }
@@ -149,7 +165,7 @@ function TotalResumo({ total }: { total: number }) {
  * a gaveta com a marca e os itens (fundo escurecido; toque fora ou na aba fecha). Igual ao checkout
  * de ingressos em produção.
  */
-function ResumoCelular({ pedido, total, acao }: { pedido: ItemPedido; total: number; acao?: ReactNode }) {
+function ResumoCelular({ marca, itens, extra, total, acao }: { marca: ReactNode; itens: ReactNode; extra?: ReactNode; total: number; acao?: ReactNode }) {
     const [aberto, setAberto] = useState(false);
     const barra = useRef<HTMLDivElement>(null);
     const [altura, setAltura] = useState(0);
@@ -203,9 +219,10 @@ function ResumoCelular({ pedido, total, acao }: { pedido: ItemPedido; total: num
                             className="overflow-hidden"
                         >
                             <div className="max-h-[50vh] overflow-y-auto border-b border-secondary p-4">
-                                <MarcaServico servico={pedido.servico} semSelo />
+                                {marca}
                                 <div className="my-4 border-t border-secondary" />
-                                <ItensResumo pedido={pedido} />
+                                {itens}
+                                {extra && <div className="mt-4">{extra}</div>}
                             </div>
                         </motion.div>
                     )}

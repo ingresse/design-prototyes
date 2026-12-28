@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { motion } from "motion/react";
 import { CheckCircle, ChevronRight } from "@untitledui/icons";
@@ -43,7 +44,7 @@ export const preencher = (texto: string, contratado?: { id: ServicoRole["id"]; v
  * a confirmação. Só aparecem os serviços disponíveis no evento (`servicos`); um momento sem
  * serviço some.
  */
-export function ChecklistServicos({ evento, servicos }: { evento: Evento; servicos: ServicoId[] }) {
+export function ChecklistServicos({ evento, servicos, extras = {} }: { evento: Evento; servicos: ServicoId[]; /** Cards que não são serviços (ex.: loja oficial), no fim de um momento. */ extras?: Partial<Record<string, ReactNode>> }) {
     const contratados = lerContratados();
     // Cada card usa o serviço principal ou um equivalente que o evento tenha (ex.: Uber geral)
     const momentos = ROLE.momentos
@@ -54,7 +55,7 @@ export function ChecklistServicos({ evento, servicos }: { evento: Evento; servic
                 return id ? [{ item: s, id }] : [];
             }),
         }))
-        .filter((m) => m.itens.length > 0);
+        .filter((m) => m.itens.length > 0 || extras[m.id]);
     return (
         <div className="flex flex-col gap-8">
             {momentos.map((momento, i) => (
@@ -80,6 +81,7 @@ export function ChecklistServicos({ evento, servicos }: { evento: Evento; servic
                                 <CartaoServico item={item} id={id} evento={evento} contratado={contratados[id]} />
                             </li>
                         ))}
+                        {extras[momento.id] && <li>{extras[momento.id]}</li>}
                     </ul>
                 </motion.section>
             ))}
