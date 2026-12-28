@@ -23,6 +23,7 @@ import {
     ShoppingCart01,
     Ticket01,
     Users01,
+    UserPlus01,
     UsersPlus,
     XClose,
 } from "@untitledui/icons";
@@ -61,7 +62,17 @@ import { ThemeToggle } from "./ThemeToggle";
 import { RemixDock } from "./remix/RemixShell";
 import { ROTA_ENTRADA } from "./rota-entrada";
 
+type EventoDoMenu = ReturnType<typeof useEventoAtual>;
+const EventoDoMenuContext = createContext<EventoDoMenu | null>(null);
+/** Comissários (BKO-08) tem a própria lista de eventos, a da plataforma: o card do evento mostra o evento de lá. */
+export const EventoDoMenuProvider = EventoDoMenuContext.Provider;
+function useEventoDoMenu(): EventoDoMenu {
+    const daCopia = useEventoAtual();
+    return useContext(EventoDoMenuContext) ?? daCopia;
+}
+
 export type BackstageSection =
+    | "equipe-e-comissarios"
     | "equipe-e-permissoes"
     | "informacoes-evento"
     | "itens"
@@ -79,6 +90,8 @@ export type BackstageSection =
 export type RailVariant = "gestao-operacao";
 
 export type BackstageItem =
+    | "equipe-e-comissarios"
+    | "relatorio-comissarios"
     | "informacoes-gerais"
     | "permissao-envio"
     | "catalogo-itens"
@@ -197,7 +210,7 @@ export function BackstageLayout({
     const mostrarSwitcher = useSwitcherVisivel();
     const [statusModalOpen, setStatusModalOpen] = useState(false);
     const [statusInicial, setStatusInicial] = useState<EventoStatus | undefined>(undefined);
-    const eventoAtual = useEventoAtual();
+    const eventoAtual = useEventoDoMenu();
 
     const abrirModalDeStatus = useCallback((status?: EventoStatus) => {
         setStatusInicial(status);
@@ -322,7 +335,7 @@ const LayoutSwitcher = ({ variant, onChange }: { variant: LayoutVariant; onChang
 /* ------------------------------------------------------------------ */
 
 const MobileTopBar = ({ onOpenMenu, showEventContext }: { onOpenMenu: () => void; showEventContext?: boolean }) => {
-    const evento = useEventoAtual();
+    const evento = useEventoDoMenu();
     const abrirModalDeStatus = useAbrirModalDeStatus();
     const compacto = useContext(CompactoAteXl);
     return (
@@ -364,7 +377,7 @@ const MobileTopBar = ({ onOpenMenu, showEventContext }: { onOpenMenu: () => void
 };
 
 const MobileEventCard = () => {
-    const evento = useEventoAtual();
+    const evento = useEventoDoMenu();
     const abrirModalDeStatus = useAbrirModalDeStatus();
     return (
         <div className="flex items-start gap-3 rounded-xl bg-secondary p-3">
@@ -493,6 +506,7 @@ const PRODUCER_NAV: Array<{
     children?: Array<{ id: string; label: string }>;
 }> = [
     { id: "eventos", icon: Calendar, label: "Eventos", href: "/backstage-old/eventos" },
+    { id: "comissarios", icon: UserPlus01, label: "Comissários", href: "/backstage-old/comissarios" },
     { id: "pedidos", icon: ShoppingCart01, label: "Pedidos", href: "/backstage-old/pedidos" },
     { id: "permissao", icon: UsersPlus, label: "Permissão", href: "/backstage-old/permissao-envio" },
     { id: "produtos", icon: Package, label: "Produtos" },
@@ -547,6 +561,7 @@ const EVENT_NAV: EventNavSection[] = [
         ],
     },
     { id: "equipe-de-operacao", label: "Equipe de operação", icon: UsersPlus, novo: true, items: [{ id: "grupos-operacao", label: "Grupos de operação", href: "/backstage-old/equipe-de-operacao" }] },
+    { id: "equipe-e-comissarios", label: "Equipe e comissários", icon: Users01, novo: true, items: [{ id: "equipe-e-comissarios", label: "Equipe e comissários", href: "/backstage-old/evento/equipe" }] },
     {
         id: "itens", label: "Itens", icon: ShoppingCart01, items: [
             { id: "catalogo-ingressos", label: "Ingressos", href: "/backstage-old/catalogo/ingressos" },
@@ -563,6 +578,7 @@ const EVENT_NAV: EventNavSection[] = [
     {
         id: "relatorios", label: "Relatórios", icon: File03, items: [
             { id: "vendas-por-grupo", label: "Vendas", href: "/backstage-old/relatorios/vendas-por-grupo" },
+            { id: "relatorio-comissarios", label: "Comissários", href: "/backstage-old/relatorios/comissarios", novo: true },
             { id: "transacoes", label: "Transações", href: "/backstage-old/relatorios/transacoes" },
             { id: "acesso", label: "Acesso", href: "/backstage-old/relatorios/acesso" },
             { id: "bordero", label: "Borderô", href: "/backstage-old/relatorios/bordero" },
@@ -890,6 +906,7 @@ const ProducerRail = ({ activeProducer }: { activeProducer?: string }) => {
             <nav className="flex flex-col items-center gap-1">
                 <ProducerRailItem icon={Calendar} label="Eventos" href="/backstage-old/eventos" isActive={activeProducer === "eventos" || !activeProducer} />
                 <ProducerRailItem icon={UsersPlus} label="Membros" href="/backstage-old/membros" isActive={activeProducer === "equipe"} />
+                <ProducerRailItem icon={UserPlus01} label="Comissários" href="/backstage-old/comissarios" isActive={activeProducer === "comissarios"} />
                 <ProducerRailItem icon={Bank} label="Finanças" />
                 <ProducerRailItem
                     icon={ShoppingCart01}
@@ -938,6 +955,7 @@ const EventRail = ({ activeSection, activeItem, railVariant }: EventRailProps) =
 const ORG_NAV: Array<{ id: string; icon: ComponentType<{ className?: string }>; label: string; href?: string }> = [
     { id: "eventos", icon: Calendar, label: "Eventos", href: "/backstage-old/eventos" },
     { id: "equipe", icon: UsersPlus, label: "Membros", href: "/backstage-old/membros" },
+    { id: "comissarios", icon: UserPlus01, label: "Comissários", href: "/backstage-old/comissarios" },
     { id: "financas", icon: Bank, label: "Finanças" },
     { id: "pedidos", icon: ShoppingCart01, label: "Pedidos", href: "/backstage-old/pedidos" },
     { id: "publico", icon: Users01, label: "Público" },
@@ -1020,7 +1038,7 @@ const STATUS_DESCRICAO_CURTA: Record<EventoStatus, string> = {
 };
 
 const EventDetailsCard = () => {
-    const evento = useEventoAtual();
+    const evento = useEventoDoMenu();
     const abrirModalDeStatus = useAbrirModalDeStatus();
     const encerrado = evento.status === "encerrado";
 
@@ -1282,6 +1300,12 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
                 </TreeView.ItemContent>
             </TreeView.Item>
 
+            <TreeView.Item id="equipe-e-comissarios" textValue="Equipe e comissários" href="/backstage-old/evento/equipe">
+                <TreeView.ItemContent icon={Users01} className={activeSection === "equipe-e-comissarios" ? ACTIVE_CLASS : undefined}>
+                    Equipe e comissários
+                </TreeView.ItemContent>
+            </TreeView.Item>
+
             <TreeView.Item id="itens" textValue="Itens">
                 <TreeView.ItemContent icon={ShoppingCart01}>Itens</TreeView.ItemContent>
                 <TreeView.Item id="catalogo-ingressos" textValue="Ingressos" href={hrefs["catalogo-ingressos"] ?? "/backstage-old/catalogo/ingressos"}>
@@ -1312,6 +1336,9 @@ const EventFunctionalitiesList = ({ activeSection, activeItem, railVariant }: Ev
                 <TreeView.ItemContent icon={File03}>Relatórios</TreeView.ItemContent>
                 <TreeView.Item id="vendas-por-grupo" textValue="Vendas" href="/backstage-old/relatorios/vendas-por-grupo">
                     <TreeView.ItemContent className={itemClass("vendas-por-grupo")}>Vendas</TreeView.ItemContent>
+                </TreeView.Item>
+                <TreeView.Item id="relatorio-comissarios" textValue="Comissários" href="/backstage-old/relatorios/comissarios">
+                    <TreeView.ItemContent className={itemClass("relatorio-comissarios")}>Comissários</TreeView.ItemContent>
                 </TreeView.Item>
                 <TreeView.Item id="transacoes" textValue="Transações" href="/backstage-old/relatorios/transacoes">
                     <TreeView.ItemContent className={itemClass("transacoes")}>Transações</TreeView.ItemContent>

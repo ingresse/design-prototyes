@@ -67,6 +67,22 @@ import { ControleDeEntradaV2Rota } from "../controle-de-entrada/pages/controle-d
 import { ExperimentoImportacao } from "../importacao-em-lote/components/ui-importacao";
 import { ImportarPlanilha } from "../importacao-em-lote/pages/importar-planilha";
 import { IngressosImportacao } from "../importacao-em-lote/pages/ingressos";
+import { BaseDeComissarios } from "../comissarios-e-equipe/comissarios/pages/base-de-comissarios";
+import { PerfilDoComissario } from "../comissarios-e-equipe/comissarios/pages/perfil-do-comissario";
+import { RelatorioComissarios } from "../comissarios-e-equipe/comissarios/pages/relatorio-comissarios";
+import { InscricaoDeComissario } from "../comissarios-e-equipe/comissarios/pages/inscricao";
+import { ConviteDoComissario } from "../comissarios-e-equipe/comissarios/pages/convite";
+import { ConviteDeMembro } from "../comissarios-e-equipe/comissarios/pages/convite-de-membro";
+import { CortesiaPorMeta } from "../comissarios-e-equipe/comissarios/pages/cortesia";
+import { EquipeEComissarios } from "../comissarios-e-equipe/equipe-e-comissarios/pages/equipe-e-comissarios";
+import { GrupoDaEquipe } from "../comissarios-e-equipe/equipe-e-comissarios/pages/grupo";
+import { CanalDoGrupo } from "../comissarios-e-equipe/equipe-e-comissarios/pages/canal-do-grupo";
+import { RedirecionarComissario } from "../comissarios-e-equipe/equipe-e-comissarios/pages/redirecionar-comissario";
+import { SelecionarDaBase } from "../comissarios-e-equipe/equipe-e-comissarios/pages/selecionar-da-base";
+import { MateriaisDeDivulgacao } from "../comissarios-e-equipe/equipe-e-comissarios/pages/materiais";
+import { EventosFreepass, InicioFreepass } from "../comissarios-e-equipe/freepass/pages/eventos";
+import { VendasNoEvento as FreepassVendasNoEvento } from "../comissarios-e-equipe/freepass/pages/vendas-no-evento";
+import { Recebimentos as FreepassRecebimentos } from "../comissarios-e-equipe/freepass/pages/recebimentos";
 import { RemixProvider } from "./remix/remix-context";
 
 /** Backstage antigo: o Backstage inteiro como estava em 30/10/2026 (`ff22ef8`), antes da troca de layout.
@@ -162,6 +178,30 @@ export function BackstageOldRotas() {
                                         <Route path="publico" element={<Publico />} />
                                         <Route path="publico/formularios" element={<FormulariosParticipacao />} />
                                         <Route path="publico/solicitacoes" element={<SolicitacoesParticipacao />} />
+                                        {/* Comissários e Equipe e comissários, copiados do Backstage atual em 28/12/2026 (BKO-08). */}
+                                        <Route path="evento/equipe" element={<EquipeEComissarios />} />
+                                        <Route path="evento/equipe/selecionar" element={<SelecionarDaBase />} />
+                                        <Route path="evento/equipe/materiais" element={<MateriaisDeDivulgacao />} />
+                                        <Route path="evento/equipe/:grupoId" element={<GrupoDaEquipe />} />
+                                        <Route path="evento/equipe/:grupoId/canal/:canal" element={<CanalDoGrupo />} />
+                                        <Route path="relatorios/comissarios" element={<RelatorioComissarios />} />
+                                        <Route path="comissarios" element={<BaseDeComissarios />} />
+                                        <Route path="comissarios/:comissarioId" element={<PerfilDoComissario />} />
+                                        <Route path="comissarios/inscricao/:organizacaoId" element={<InscricaoDeComissario />} />
+                                        <Route path="comissarios/convite/:grupoId" element={<ConviteDoComissario />} />
+                                        <Route path="comissarios/convite-membro/:comissarioId" element={<ConviteDeMembro />} />
+                                        <Route path="comissarios/cortesia/:ingressoId" element={<CortesiaPorMeta />} />
+                                        <Route path="evento/comissarios" element={<Navigate to="/backstage-old/evento/equipe" replace />} />
+                                        <Route path="evento/comissarios/:id" element={<RedirecionarComissario />} />
+                                        <Route path="freepass" element={<InicioFreepass />} />
+                                        <Route path="freepass/eventos" element={<EventosFreepass />} />
+                                        <Route path="freepass/vendas" element={<EventosFreepass funcao="vendas" />} />
+                                        <Route path="freepass/cortesias/eventos" element={<EventosFreepass funcao="cortesia" />} />
+                                        <Route path="freepass/bilheteria/eventos" element={<EventosFreepass funcao="bilheteria" />} />
+                                        <Route path="freepass/recebimentos" element={<FreepassRecebimentos />} />
+                                        <Route path="freepass/evento/vendas" element={<FreepassVendasNoEvento />} />
+                                        <Route path="freepass/cortesias" element={<Navigate to="/backstage-old/cortesias" replace />} />
+                                        <Route path="freepass/bilheteria" element={<Navigate to="/backstage-old/bilheteria" replace />} />
                                     </Routes>
                                 </EquipeV3Provider>
                             </EquipeV2Provider>
