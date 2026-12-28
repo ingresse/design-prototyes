@@ -1,5 +1,6 @@
 import { Trash01 } from "@untitledui/icons";
 import { AnimatePresence, motion } from "motion/react";
+import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { cx } from "@/utils/cx";
 import { LIMITE_POR_PEDIDO, LOJA, type Produto } from "../../data/loja";
 import { brl } from "../../data/servicos";
@@ -56,9 +57,10 @@ export function ItensResumoEditaveis({ linhas, comDivisor = false }: { linhas: L
             <p className={cx("text-lg font-bold text-primary", comDivisor && "-mx-5 border-b border-secondary px-5 pb-4")}>
                 {LOJA.lista.itensTitulo}
             </p>
-            <ul className="flex flex-col">
+            {/* 24px entre um produto e outro */}
+            <ul className="flex flex-col pb-4">
                 <AnimatePresence initial={false}>
-                    {linhas.map((l) => {
+                    {linhas.map((l, i) => {
                         const nome = nomeLinha(l);
                         return (
                             <motion.li
@@ -70,7 +72,7 @@ export function ItensResumoEditaveis({ linhas, comDivisor = false }: { linhas: L
                                 transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
                                 className="overflow-hidden"
                             >
-                                <div className="flex gap-3 pb-4">
+                                <div className={cx("flex gap-3", i > 0 && "pt-6")}>
                                     <img src={l.foto} alt="" className="size-12 shrink-0 rounded-lg bg-secondary object-cover ring-1 ring-secondary" />
                                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                                         <div className="flex items-start justify-between gap-3 text-sm">
@@ -79,14 +81,16 @@ export function ItensResumoEditaveis({ linhas, comDivisor = false }: { linhas: L
                                         </div>
                                         <div className="flex items-center justify-between gap-2">
                                             <SeletorQuantidade nome={nome} valor={l.quantidade} onChange={(q) => definirQuantidade(l.produto, q)} maximo={LIMITE_POR_PEDIDO} comApoio={false} tamanho="sm" />
-                                            <button
-                                                type="button"
-                                                onClick={() => definirQuantidade(l.produto, 0)}
+                                            {/* Button utility do DS, com 36px de altura, como o seletor ao lado */}
+                                            <ButtonUtility
+                                                color="secondary"
+                                                size="sm"
+                                                icon={Trash01}
+                                                tooltip="Remover"
                                                 aria-label={`Remover ${nome.replace(/ · /g, ", ")}`}
-                                                className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-fg-quaternary outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover hover:text-fg-quaternary_hover focus-visible:outline-2"
-                                            >
-                                                <Trash01 className="size-4" aria-hidden="true" />
-                                            </button>
+                                                onClick={() => definirQuantidade(l.produto, 0)}
+                                                className="size-9 rounded-lg"
+                                            />
                                         </div>
                                     </div>
                                 </div>
