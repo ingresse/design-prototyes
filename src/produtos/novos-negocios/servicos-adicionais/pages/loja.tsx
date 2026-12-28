@@ -6,7 +6,7 @@ import { cx } from "@/utils/cx";
 import { useForceLightTheme } from "../../utils/use-force-light-theme";
 import { TopoEvento } from "../components/contexto-evento";
 import { FundoPagina } from "../components/fundo-pagina";
-import { CartaoProdutoGrade, ItensResumoEditaveis } from "../components/loja/cartao-produto";
+import { CartaoProdutoGrade, ItensResumoEditaveis, estaVoando } from "../components/loja/cartao-produto";
 import { BASE_LOJA, MarcaLoja } from "../components/loja/pecas-loja";
 import { ResumoCelular } from "../components/moldura-checkout";
 import { Topo, TopoComImagem } from "../components/topo";
@@ -42,7 +42,14 @@ export function Loja() {
     const navigate = useNavigate();
     const linhas = useSacola();
     const evento = EVENTO_LOJA;
-    const total = totalSacola(linhas);
+    // O total só soma o item que voou quando a foto pousa (sequência do "Eu quero")
+    const [, atualizarTotal] = useState(0);
+    useEffect(() => {
+        const chegou = () => atualizarTotal((n) => n + 1);
+        window.addEventListener("loja:chegou", chegou);
+        return () => window.removeEventListener("loja:chegou", chegou);
+    }, []);
+    const total = totalSacola(linhas.filter((l) => !estaVoando(l.produto)));
     const temItens = linhas.length > 0;
     const pagar = () => navigate(`${BASE_LOJA}/checkout`);
 

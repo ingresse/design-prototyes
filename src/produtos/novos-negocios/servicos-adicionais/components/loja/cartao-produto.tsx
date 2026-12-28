@@ -12,13 +12,31 @@ import { DURACAO_FESTA_MS, EstouroConfete } from "./confete";
 import { SeletorQuantidade, SeloEstado } from "./pecas-loja";
 
 /**
+ * Itens que acabaram de entrar e esperam a foto chegar: no resumo, o espaço já existe (pra medir o
+ * destino do voo), mas as informações só aparecem quando a foto pousa ("loja:chegou").
+ */
+const aguardandoVoo = new Set<string>();
+
+/** O item ainda está voando até o resumo (o total também espera ele pousar). */
+export const estaVoando = (id: string) => aguardandoVoo.has(id);
+
+/**
+ * Sequência do "Eu quero", uma micro-interação depois da outra: 1) o botão fica vermelho com o
+ * confete (0 a ~0,7 s); 2) a foto sai do card e voa até "Seus produtos" (0,7 s); 3) ao pousar, as
+ * informações do item aparecem e ele pisca.
+ */
+const INICIO_VOO_MS = 650;
+
+/**
  * Voo do produto até "Seus produtos": uma cópia da foto sai do card em arco e encolhe até a miniatura
  * do item no resumo (desktop) ou até a barra do rodapé (celular). O item novo entra no fim da lista,
- * que rola até o fim (quem quiser ver os primeiros, sobe). Espera o item terminar de entrar (0,28 s)
- * para medir onde ele ficou. Ao chegar, avisa o resumo ("loja:chegou") para o item piscar.
+ * que rola até o fim (quem quiser ver os primeiros, sobe). Sai depois do confete (INICIO_VOO_MS). Ao chegar, avisa o resumo ("loja:chegou") para o item piscar.
  */
-function voarParaResumo(origem: HTMLImageElement | null, id: string) {
-    const chegou = () => window.dispatchEvent(new CustomEvent("loja:chegou", { detail: id }));
+function voarParaResumo(origem: HTMLImageElement | null, id: string, atraso = INICIO_VOO_MS) {
+    const chegou = () => {
+        aguardandoVoo.delete(id);
+        window.dispatchEvent(new CustomEvent("loja:chegou", { detail: id }));
+    };
     const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.setTimeout(() => {
         const lista = [...document.querySelectorAll<HTMLElement>("[data-resumo-lista]")].find((e) => e.offsetParent);
@@ -58,7 +76,7 @@ function voarParaResumo(origem: HTMLImageElement | null, id: string) {
             copia.remove();
             chegou();
         };
-    }, 280);
+    }, atraso);
 }
 
 /**
@@ -88,8 +106,9 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
 
     const quero = () => {
         if (noResumo) return;
+        aguardandoVoo.add(produto.id);
         definirQuantidade(produto.id, 1);
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) voarParaResumo(null, produto.id);
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) voarParaResumo(null, produto.id, 280);
         else {
             // Primeiro item no desktop: a grade passa de 4 para 3 colunas e o card desliza (500 ms).
             // A comemoração espera o card chegar, pra uma coisa acontecer de cada vez.
@@ -190,18 +209,21 @@ export function ItensResumoEditaveis({
     /** Card do desktop (padding 20): linha de ponta a ponta sob o título e lista com rolagem própria. */
     comDivisor?: boolean;
 }) {
-    // Quando o produto que voou do card chega, o item dele pisca em vermelho bem clarinho
+    // Quando a foto que voou do card pousa, as informações do item aparecem e ele pisca em vermelho
+    // bem clarinho (até lá, o item fica só com o espaço reservado)
     const listaRef = useRef<HTMLUListElement>(null);
+    const [, atualizar] = useState(0);
     useEffect(() => {
-        const piscar = (e: Event) => {
+        const chegou = (e: Event) => {
             const id = (e as CustomEvent<string>).detail;
+            atualizar((n) => n + 1);
             const linha = listaRef.current?.querySelector<HTMLElement>(`[data-resumo-item="${id}"] [data-resumo-linha]`);
             if (!linha || !linha.offsetParent) return;
             linha.animate([{ backgroundColor: "var(--color-bg-brand-primary)" }, { backgroundColor: "transparent" }], { duration: 1200, easing: "ease-out" });
             linha.querySelector("img")?.animate([{ transform: "scale(1)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 350, easing: "ease-out" });
         };
-        window.addEventListener("loja:chegou", piscar);
-        return () => window.removeEventListener("loja:chegou", piscar);
+        window.addEventListener("loja:chegou", chegou);
+        return () => window.removeEventListener("loja:chegou", chegou);
     }, []);
 
     return (
@@ -229,7 +251,13 @@ export function ItensResumoEditaveis({
                                 transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
                                 className="shrink-0 overflow-hidden"
                             >
-                                <div data-resumo-linha className={cx("flex gap-3 rounded-lg py-2", i > 0 && "mt-3")}>
+                                <motion.div
+                                    data-resumo-linha
+                                    className={cx("flex gap-3 rounded-lg py-2", i > 0 && "mt-3")}
+                                    initial={false}
+                                    animate={{ opacity: aguardandoVoo.has(l.produto) ? 0 : 1 }}
+                                    transition={{ duration: 0.2 }}
+                                >
                                     <img src={l.foto} alt="" className="size-12 shrink-0 rounded-lg bg-secondary object-cover ring-1 ring-secondary" />
                                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                                         <div className="flex items-start justify-between gap-3 text-sm">
@@ -250,7 +278,7 @@ export function ItensResumoEditaveis({
                                             />
                                         </div>
                                     </div>
-                                </div>
+                                </motion.div>
                             </motion.li>
                         );
                     })}

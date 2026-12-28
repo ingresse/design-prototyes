@@ -13,21 +13,21 @@ function sortear(qtd: number) {
             giro: (Math.random() > 0.5 ? 1 : -1) * (180 + Math.random() * 360),
             cor: CORES[i % CORES.length],
             redondo: i % 3 === 0,
-            atraso: 0.3 + Math.random() * 0.06,
+            atraso: 0.22 + Math.random() * 0.05,
         };
     });
 }
 
 /**
  * Comemoração do "Eu quero", dentro do CTA:
- * 1. o fundo se preenche com o vermelho da marca, do centro para as bordas (0,45 s);
+ * 1. o fundo se preenche com o vermelho da marca, do centro para as bordas (0,3 s);
  * 2. o 🎉 entra, recua como quem puxa o cordão e dá o tranco pra frente: no tranco, os papeizinhos
  *    estouram para os lados;
  * 3. tudo some e aparece o botão desabilitado ("Já tá levando").
  * Decorativo (aria-hidden), sem bloquear o clique. Com "reduzir movimento", só o preenchimento.
  * Troque a `key` a cada toque. Duração total: DURACAO_FESTA_MS.
  */
-export const DURACAO_FESTA_MS = 1300;
+export const DURACAO_FESTA_MS = 950;
 
 export function EstouroConfete() {
     const reduzir = useReducedMotion();
@@ -45,7 +45,7 @@ export function EstouroConfete() {
                 className="absolute inset-0 bg-brand-solid"
                 initial={{ scaleX: reduzir ? 1 : 0 }}
                 animate={{ scaleX: 1 }}
-                transition={{ duration: 0.45, ease: [0.4, 0, 0.2, 1] }}
+                transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
             />
             {papeis.map((p, i) => (
                 <motion.span
@@ -53,7 +53,7 @@ export function EstouroConfete() {
                     className={`absolute ${p.redondo ? "size-1.5 rounded-full" : "h-2.5 w-1 rounded-[1px]"} ${p.cor}`}
                     initial={{ x: 0, y: 0, opacity: 0, rotate: 0, scale: 0.5 }}
                     animate={{ x: p.x, y: [0, p.y, p.y + 8], opacity: [0, 1, 1, 0], rotate: p.giro, scale: 1 }}
-                    transition={{ duration: 0.8, delay: p.atraso, ease: [0.2, 0.7, 0.3, 1], times: [0, 0.1, 0.6, 1] }}
+                    transition={{ duration: 0.6, delay: p.atraso, ease: [0.2, 0.7, 0.3, 1], times: [0, 0.1, 0.6, 1] }}
                 />
             ))}
             {!reduzir && (
@@ -67,7 +67,7 @@ export function EstouroConfete() {
                         rotate: [0, 0, -28, 18, -8, 0],
                         x: [0, 0, -3, 4, -1, 0],
                     }}
-                    transition={{ duration: 0.9, delay: 0.1, times: [0, 0.18, 0.32, 0.45, 0.7, 1], ease: "easeOut" }}
+                    transition={{ duration: 0.65, delay: 0.05, times: [0, 0.18, 0.32, 0.45, 0.7, 1], ease: "easeOut" }}
                 >
                     🎉
                 </motion.span>
