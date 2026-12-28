@@ -13,7 +13,7 @@ import { ItensResumoEditaveis, estaVoando, limparResumo } from "./cartao-produto
 
 /**
  * Sacola da loja V2 (desktop): bolsa só de ícone, com contador, e o total ao lado, numa barra presa
- * no topo da coluna de produtos (mesmo tamanho do compartilhar, ao lado). O "Eu quero" faz a foto voar até a bolsa; quando ela pousa, o
+ * no topo da coluna de produtos. O "Eu quero" faz a foto voar até a bolsa; quando ela pousa, o
  * contador e o total atualizam e a bolsa dá um pulinho. Clicar abre "Seus produtos" num painel
  * lateral (slideout do DS) com a lista editável, o total e o pagamento.
  */
@@ -66,7 +66,7 @@ export function SacolaV2({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar
                 <TooltipTrigger
                     aria-label={rotulo}
                     onPress={() => setAberta(true)}
-                    className="relative flex size-9 cursor-pointer items-center justify-center rounded-lg bg-primary text-fg-secondary shadow-xs-skeuomorphic ring-1 ring-primary outline-focus-ring ring-inset transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="relative flex size-11 cursor-pointer items-center justify-center rounded-lg bg-primary text-fg-secondary shadow-xs-skeuomorphic ring-1 ring-primary outline-focus-ring ring-inset transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                     <span ref={bolsaRef} data-resumo-sacola className="flex">
                         <ShoppingBag02 className="size-5" aria-hidden="true" />
