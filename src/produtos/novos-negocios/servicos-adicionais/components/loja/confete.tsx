@@ -13,7 +13,7 @@ function sortear(qtd: number) {
             giro: (Math.random() > 0.5 ? 1 : -1) * (180 + Math.random() * 360),
             cor: CORES[i % CORES.length],
             redondo: i % 3 === 0,
-            atraso: 0.22 + Math.random() * 0.05,
+            atraso: 0.16 + Math.random() * 0.06,
         };
     });
 }
@@ -21,8 +21,7 @@ function sortear(qtd: number) {
 /**
  * Comemoração do "Eu quero", dentro do CTA:
  * 1. o fundo se preenche com o vermelho da marca, do centro para as bordas (0,3 s);
- * 2. o 🎉 entra, recua como quem puxa o cordão e dá o tranco pra frente: no tranco, os papeizinhos
- *    estouram para os lados;
+ * 2. no meio do preenchimento, os papeizinhos estouram do centro para os lados (sem emoji);
  * 3. tudo some e aparece o botão desabilitado ("Já tá levando").
  * Decorativo (aria-hidden), sem bloquear o clique. Com "reduzir movimento", só o preenchimento.
  * Troque a `key` a cada toque. Duração total: DURACAO_FESTA_MS.
@@ -31,7 +30,7 @@ export const DURACAO_FESTA_MS = 950;
 
 export function EstouroConfete() {
     const reduzir = useReducedMotion();
-    const papeis = reduzir ? [] : sortear(20);
+    const papeis = reduzir ? [] : sortear(26);
     return (
         <motion.span
             aria-hidden="true"
@@ -56,22 +55,6 @@ export function EstouroConfete() {
                     transition={{ duration: 0.6, delay: p.atraso, ease: [0.2, 0.7, 0.3, 1], times: [0, 0.1, 0.6, 1] }}
                 />
             ))}
-            {!reduzir && (
-                <motion.span
-                    className="relative text-xl leading-none select-none"
-                    initial={{ opacity: 0, scale: 0.3, rotate: 0, x: 0 }}
-                    // entra → recua (puxa o cordão) → tranco pra frente (estouro) → balança e assenta
-                    animate={{
-                        opacity: [0, 1, 1, 1, 1, 1],
-                        scale: [0.3, 1, 0.9, 1.35, 1.1, 1],
-                        rotate: [0, 0, -28, 18, -8, 0],
-                        x: [0, 0, -3, 4, -1, 0],
-                    }}
-                    transition={{ duration: 0.65, delay: 0.05, times: [0, 0.18, 0.32, 0.45, 0.7, 1], ease: "easeOut" }}
-                >
-                    🎉
-                </motion.span>
-            )}
         </motion.span>
     );
 }
