@@ -20,8 +20,12 @@ export function LojaCheckout() {
     const evento = EVENTO_LOJA;
     // Pagar esvazia a sacola: sem esta marca, a página voltaria para a loja antes de abrir a confirmação
     const pago = useRef(false);
+    // Só volta para a loja se a sacola já estava vazia ao abrir o pagamento. Na vista Mobile, o pagamento
+    // roda num iframe e esta página também fica aberta por fora: quando o Pix esvazia a sacola lá dentro,
+    // a de fora não pode voltar para a loja (isso recarregava o celular na loja, sem a confirmação)
+    const vaziaAoAbrir = useRef(linhas.length === 0);
 
-    if (!linhas.length && !pago.current) return <Navigate to={BASE_LOJA} replace />;
+    if (vaziaAoAbrir.current && !pago.current) return <Navigate to={BASE_LOJA} replace />;
 
     const pagar = (forma: "pix" | "cartao") => {
         pago.current = true;

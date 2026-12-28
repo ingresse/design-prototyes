@@ -62,6 +62,18 @@ export function Loja() {
         legenda: textoDoEvento(LOJA.compartilhar.legenda, evento),
         mensagem: textoDoEvento(LOJA.compartilhar.mensagem, evento),
     };
+    const botaoCompartilhar = (
+        <Compartilhar
+            textos={compartilhar}
+            url={link}
+            previa={
+                <>
+                    <SeloLoja tamanho="sm" />
+                    <PreviaTexto titulo={`${LOJA.marca} do ${evento.nome}`} url={link} />
+                </>
+            }
+        />
+    );
 
     const vitrine = [...PRODUTOS_VITRINE.filter((p) => !p.esgotado), ...PRODUTOS_VITRINE.filter((p) => p.esgotado)];
 
@@ -87,28 +99,21 @@ export function Loja() {
                         disputando); presa no topo ao rolar */}
                     <div className="flex items-center justify-between gap-4 lg:sticky lg:top-0 lg:z-20 lg:-mx-3 lg:bg-secondary lg:px-3 lg:py-3">
                         <MarcaLoja evento={evento} semEvento />
+                        {/* Celular: compartilhar na linha da marca, como nos outros serviços */}
+                        <div className="shrink-0 lg:hidden">{botaoCompartilhar}</div>
                         <div className="hidden shrink-0 lg:block">
                             <Sacola linhas={linhas} onPagar={pagar} />
                         </div>
                     </div>
                     {/* 24px entre a marca e o título, como nas ofertas (no desktop, a barra presa já tem 12px de respiro).
-                        Compartilhar à direita do título, como no Prepare seu rolê */}
+                        No desktop, compartilhar à direita do título, como no Prepare seu rolê */}
                     <header className="-mt-2 flex flex-col gap-2 lg:-mt-3">
                         <div className="flex items-start justify-between gap-4">
                             <h1 id="loja-titulo" tabIndex={-1} className="text-xl font-bold text-primary outline-none sm:text-display-xs lg:text-display-sm">
                                 {textoDoEvento(LOJA.titulo, evento)}
                             </h1>
-                            <Compartilhar
-                                textos={compartilhar}
-                                url={link}
-                                className="mt-0.5 shrink-0 lg:mt-1.5"
-                                previa={
-                                    <>
-                                        <SeloLoja tamanho="sm" />
-                                        <PreviaTexto titulo={`${LOJA.marca} do ${evento.nome}`} url={link} />
-                                    </>
-                                }
-                            />
+                            {/* Desktop: à direita do título (a linha da marca fica só para a sacola) */}
+                            <div className="mt-1.5 hidden shrink-0 lg:block">{botaoCompartilhar}</div>
                         </div>
                         <p className="text-md text-tertiary lg:text-lg">{LOJA.legenda}</p>
                     </header>
