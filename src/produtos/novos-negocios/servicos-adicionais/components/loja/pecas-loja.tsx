@@ -22,10 +22,10 @@ export function MarcaLoja({ evento }: { evento: Evento }) {
     return (
         <div className="flex items-center gap-3">
             <SeloLoja />
-            <div className="flex min-w-0 flex-col">
-                <span className="text-lg font-semibold text-primary">{LOJA.marca}</span>
-                <span className="truncate text-sm text-tertiary">{evento.nome}</span>
-            </div>
+            {/* Uma linha só: "Loja oficial do Festival Aurora 2026" */}
+            <span className="min-w-0 text-lg font-semibold text-primary">
+                {LOJA.marca} do {evento.nome}
+            </span>
         </div>
     );
 }

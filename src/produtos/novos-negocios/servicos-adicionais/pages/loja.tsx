@@ -10,10 +10,9 @@ import { FundoPagina } from "../components/fundo-pagina";
 import { CartaoProdutoGrade, ItensResumoEditaveis } from "../components/loja/cartao-produto";
 import { BASE_LOJA, MarcaLoja } from "../components/loja/pecas-loja";
 import { ResumoCelular } from "../components/moldura-checkout";
-import { SeloServico } from "../components/selo-servico";
 import { Topo, TopoComImagem } from "../components/topo";
 import { EVENTO_LOJA, LOJA, PRODUTOS_VITRINE } from "../data/loja";
-import { SERVICOS, brl, textoDoEvento } from "../data/servicos";
+import { brl, textoDoEvento } from "../data/servicos";
 import { totalSacola, useSacola } from "../utils/sacola";
 
 /**
@@ -89,9 +88,9 @@ export function Loja() {
                 { duration: 500, easing: "cubic-bezier(0.2, 0, 0, 1)" },
             );
         });
-        // Quando chega, o card tocado ganha um fundo um pouco mais escuro que a página (bg-tertiary),
+        // Quando chega, o card tocado ganha um fundo mais escuro que a página (bg-secondary_alt, neutral-200),
         // estendido em volta dele com a sombra da mesma cor, que acende e apaga devagar
-        const destaque = "var(--color-bg-tertiary)";
+        const destaque = "var(--color-bg-secondary_alt)";
         a.el.animate(
             [
                 { backgroundColor: "transparent", boxShadow: "0 0 0 12px transparent" },
@@ -190,7 +189,7 @@ export function Loja() {
     );
 }
 
-/** Recarga no fim da grade: mesmo formato dos produtos, com o selo da recarga; abre a oferta dela (checkout próprio). */
+/** Recarga no fim da grade: mesmo formato dos produtos, só com texto; abre a oferta dela (checkout próprio). */
 function CartaoRecarga() {
     const navigate = useNavigate();
     return (
@@ -200,7 +199,6 @@ function CartaoRecarga() {
             className="group flex w-full flex-col gap-3 rounded-2xl text-left outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-4"
         >
             <span className="flex aspect-square w-full flex-col items-center justify-center gap-3 rounded-2xl bg-secondary p-4 text-center ring-1 ring-secondary">
-                <SeloServico servico={SERVICOS.meep} tamanho="lg" className="transition duration-150 ease-out lg:group-hover:scale-105" />
                 <span className="text-sm font-semibold text-primary sm:text-md">{LOJA.recarga.titulo}</span>
                 <span className="text-xs text-tertiary sm:text-sm">{textoDoEvento(LOJA.recarga.apoio, EVENTO_LOJA)}</span>
             </span>
