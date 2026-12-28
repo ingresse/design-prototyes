@@ -8,6 +8,7 @@ import { cx } from "@/utils/cx";
 import { LIMITE_POR_PEDIDO, LOJA, type Produto } from "../../data/loja";
 import { brl } from "../../data/servicos";
 import { definirQuantidade, esvaziar, naSacola, nomeLinha, restaurar, type LinhaCompleta } from "../../utils/sacola";
+import { EstouroConfete } from "./confete";
 import { SeletorQuantidade, SeloEstado } from "./pecas-loja";
 
 /**
@@ -23,6 +24,7 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
     const esgotado = !!produto.esgotado;
     const idBase = `produto-${produto.id}`;
     const [anuncio, setAnuncio] = useState("");
+    const [estouro, setEstouro] = useState(0);
 
     // Para leitor de tela: "Camiseta Aurora Preta · M" vira "Camiseta Aurora Preta, tamanho M"
     const falado = produto.nome.replace(/ · /g, ", tamanho ");
@@ -31,6 +33,7 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
     const quero = () => {
         if (noResumo) return;
         definirQuantidade(produto.id, 1);
+        setEstouro((n) => n + 1);
         const total = brl(linhas.reduce((t, l) => t + l.subtotal, 0) + produto.preco);
         setAnuncio(comNome(LOJA.botao.anuncio).replace("{total}", total));
     };
@@ -56,6 +59,8 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
             {/* Esgotado: só o selo e a foto apagada, sem botão */}
             {!esgotado && (
                 <>
+                    {/* Confete estoura do botão no "Eu quero" */}
+                    <div className="relative">
                     {/* No resumo: desabilitado de verdade (DS: sem hover, sem cursor de clique); o anúncio do toque já disse onde ajustar */}
                     <Button
                         size="lg"
@@ -71,6 +76,8 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
                             </motion.span>
                         </AnimatePresence>
                     </Button>
+                        {estouro > 0 && <EstouroConfete key={estouro} />}
+                    </div>
                     <span className="sr-only" aria-live="polite">
                         {anuncio}
                     </span>
