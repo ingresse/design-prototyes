@@ -17,15 +17,37 @@ import { ItensResumoEditaveis, estaVoando } from "./cartao-produto";
  * contador e o total atualizam e a bolsa dá um pulinho. Clicar abre "Seus produtos" num painel
  * lateral (slideout do DS) com a lista editável, o total e o pagamento.
  */
+/** Já mostrou o painel aberto sozinho nesta sessão (o reload de teste da loja limpa). */
+export const CHAVE_APRESENTADA = "servicos-adicionais:sacola-apresentada";
+
 export function SacolaV2({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar: () => void }) {
     const [aberta, setAberta] = useState(false);
     const bolsaRef = useRef<HTMLSpanElement>(null);
+    // Primeira vez que algo pousa na sacola: o painel abre sozinho por 2 s, pra mostrar que a quantidade
+    // se ajusta ali, e fecha. Se a pessoa mexer nele nesse tempo, fica aberto (fecha só quando ela quiser).
+    const fecharSozinho = useRef<number | null>(null);
+    const cancelarFechamento = () => {
+        if (fecharSozinho.current) window.clearTimeout(fecharSozinho.current);
+        fecharSozinho.current = null;
+    };
+    useEffect(() => cancelarFechamento, []);
 
     // Só conta o que já pousou (a foto ainda voando entra quando chega)
     const [, atualizar] = useState(0);
     useEffect(() => {
         const chegou = () => {
             atualizar((n) => n + 1);
+            if (!sessionStorage.getItem(CHAVE_APRESENTADA)) {
+                sessionStorage.setItem(CHAVE_APRESENTADA, "1");
+                // Espera a bolsa dar o pulinho e abre; 2 s depois de terminar de abrir (0,3 s), fecha
+                window.setTimeout(() => {
+                    setAberta(true);
+                    fecharSozinho.current = window.setTimeout(() => {
+                        fecharSozinho.current = null;
+                        setAberta(false);
+                    }, 2300);
+                }, 350);
+            }
             bolsaRef.current?.animate([{ transform: "scale(1)" }, { transform: "scale(1.18)" }, { transform: "scale(0.96)" }, { transform: "scale(1)" }], {
                 duration: 420,
                 easing: "ease-out",
@@ -90,9 +112,17 @@ export function SacolaV2({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar
                 </TooltipTrigger>
             </Tooltip>
 
-            <SlideoutMenu isOpen={aberta} onOpenChange={setAberta} isDismissable>
+            <SlideoutMenu
+                isOpen={aberta}
+                onOpenChange={(v) => {
+                    cancelarFechamento();
+                    setAberta(v);
+                }}
+                isDismissable
+            >
                 {({ close }) => (
-                    <>
+                    // Mexeu no painel (mouse, toque ou teclado) durante a apresentação: ele não fecha sozinho
+                    <div className="flex size-full flex-col" onPointerEnter={cancelarFechamento} onPointerDown={cancelarFechamento} onKeyDown={cancelarFechamento}>
                         <header className="flex w-full items-center gap-3 border-b border-secondary px-6 py-5">
                             <AriaHeading slot="title" className="flex-1 text-lg font-bold text-primary">
                                 {LOJA.lista.itensTitulo}
@@ -132,7 +162,7 @@ export function SacolaV2({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar
                                 </Button>
                             </div>
                         )}
-                    </>
+                    </div>
                 )}
             </SlideoutMenu>
         </div>

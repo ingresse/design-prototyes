@@ -7,7 +7,7 @@ import { FundoPagina } from "../components/fundo-pagina";
 import { CartaoProdutoGrade, ItensResumoEditaveis, estaVoando } from "../components/loja/cartao-produto";
 import { Compartilhar, PreviaTexto } from "../components/compartilhar-oferta";
 import { BASE_LOJA, MarcaLoja, SeloLoja } from "../components/loja/pecas-loja";
-import { SacolaV2 } from "../components/loja/sacola-v2";
+import { CHAVE_APRESENTADA, SacolaV2 } from "../components/loja/sacola-v2";
 import { ResumoCelular } from "../components/moldura-checkout";
 import { Topo, TopoComImagem } from "../components/topo";
 import { EVENTO_LOJA, LOJA, PRODUTOS_VITRINE } from "../data/loja";
@@ -20,7 +20,10 @@ function limparSeRecarregou() {
     if (jaLimpouNoReload) return;
     jaLimpouNoReload = true;
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-    if (nav?.type === "reload") esvaziar();
+    if (nav?.type === "reload") {
+        esvaziar();
+        sessionStorage.removeItem(CHAVE_APRESENTADA);
+    }
 }
 
 /**
