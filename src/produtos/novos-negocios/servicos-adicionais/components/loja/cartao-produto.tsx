@@ -93,9 +93,16 @@ function limparResumo(linhas: LinhaCompleta[]) {
  * Itens do resumo da loja, editáveis e enxutos: título, foto pequena, nome em até duas
  * linhas, subtotal e, na mesma linha, − + compacto e remover.
  */
-export function ItensResumoEditaveis({ linhas, comDivisor = false }: { linhas: LinhaCompleta[]; /** Linha de ponta a ponta sob o título (card do desktop, padding 20). */ comDivisor?: boolean }) {
+export function ItensResumoEditaveis({
+    linhas,
+    comDivisor = false,
+}: {
+    linhas: LinhaCompleta[];
+    /** Card do desktop (padding 20): linha de ponta a ponta sob o título e lista com rolagem própria. */
+    comDivisor?: boolean;
+}) {
     return (
-        <div className="flex flex-col gap-4">
+        <div className={cx("flex flex-col gap-4", comDivisor && "min-h-0 flex-1")}>
             <div className={cx("flex items-center justify-between gap-3", comDivisor && "-mx-5 border-b border-secondary px-5 pb-4")}>
                 <p className="text-lg font-bold text-primary">{LOJA.lista.itensTitulo}</p>
                 {/* Limpa tudo de uma vez; o aviso deixa desfazer */}
@@ -103,8 +110,8 @@ export function ItensResumoEditaveis({ linhas, comDivisor = false }: { linhas: L
                     {LOJA.lista.limpar}
                 </Button>
             </div>
-            {/* 28px entre um produto e outro */}
-            <ul className="flex flex-col pb-4">
+            {/* 28px entre um produto e outro; no desktop, só a lista rola (título e total ficam sempre à vista) */}
+            <ul className={cx("flex flex-col pb-4", comDivisor && "-mx-5 min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1")}>
                 <AnimatePresence initial={false}>
                     {linhas.map((l, i) => {
                         const nome = nomeLinha(l);
@@ -116,7 +123,7 @@ export function ItensResumoEditaveis({ linhas, comDivisor = false }: { linhas: L
                                 animate={{ opacity: 1, height: "auto" }}
                                 exit={{ opacity: 0, height: 0 }}
                                 transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
-                                className="overflow-hidden"
+                                className="shrink-0 overflow-hidden"
                             >
                                 <div className={cx("flex gap-3", i > 0 && "pt-7")}>
                                     <img src={l.foto} alt="" className="size-12 shrink-0 rounded-lg bg-secondary object-cover ring-1 ring-secondary" />

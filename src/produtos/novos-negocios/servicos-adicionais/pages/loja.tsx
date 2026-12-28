@@ -147,7 +147,7 @@ export function Loja() {
                                         animate={{ opacity: 1, x: 0 }}
                                         exit={{ opacity: 0, x: 24 }}
                                         transition={{ ...MOVIMENTO, delay: 0.12 }}
-                                        className="sticky top-6 ml-8 flex w-80 flex-col gap-1 rounded-2xl bg-primary p-5 shadow-xs ring-1 ring-secondary"
+                                        className="sticky top-6 ml-8 flex max-h-[calc(100dvh-7.5rem)] w-80 flex-col gap-1 rounded-2xl bg-primary p-5 shadow-xs ring-1 ring-secondary"
                                     >
                                         <ItensResumoEditaveis linhas={linhas} comDivisor />
                                         <div className="-mx-5 flex flex-col gap-4 border-t border-secondary px-5 pt-4">
