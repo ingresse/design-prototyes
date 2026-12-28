@@ -52,8 +52,9 @@ export function LojaConfirmacao() {
 
                     <dl className="flex w-full flex-col gap-2 rounded-xl bg-secondary p-4 text-left text-md">
                         {linhas.map((l) => (
-                            <div key={l.produto} className="flex justify-between gap-3">
-                                <dt className="text-tertiary">
+                            <div key={l.produto} className="flex justify-between gap-4">
+                                {/* Nome numa linha só, com reticências: a pessoa já pagou e reconhece o produto pelo começo do nome (pedido da designer) */}
+                                <dt className="min-w-0 truncate text-tertiary" title={`${l.quantidade}× ${nomeLinha(l)}`}>
                                     {l.quantidade}× {nomeLinha(l)}
                                 </dt>
                                 <dd className="shrink-0 text-secondary tabular-nums">{brl(l.subtotal)}</dd>
