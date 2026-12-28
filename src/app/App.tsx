@@ -210,6 +210,9 @@ import { Oferta as ServicoOferta } from '../produtos/novos-negocios/servicos-adi
 import { CheckoutServico } from '../produtos/novos-negocios/servicos-adicionais/pages/checkout';
 import { EnderecoServico } from '../produtos/novos-negocios/servicos-adicionais/pages/endereco';
 import { ConfirmacaoServico } from '../produtos/novos-negocios/servicos-adicionais/pages/confirmacao';
+import { Loja } from '../produtos/novos-negocios/servicos-adicionais/pages/loja';
+import { LojaCheckout } from '../produtos/novos-negocios/servicos-adicionais/pages/loja-checkout';
+import { LojaConfirmacao } from '../produtos/novos-negocios/servicos-adicionais/pages/loja-confirmacao';
 import { RedirecionaRevenda } from '../produtos/novos-negocios/utils/redireciona-revenda';
 import { SolicitacoesInbox } from '../produtos/aprovacoes/solicitacoes/pages/SolicitacoesInbox';
 import { Publico } from '../produtos/backstage/publico/pages/Publico';
@@ -529,6 +532,13 @@ export default function App() {
         <Route path="/novos-negocios/:slug" element={<RevendaEvento />} />
         <Route path="/novos-negocios/servicos-adicionais" element={<ServicosAdicionais />} />
         <Route path="/novos-negocios/servicos-adicionais/checklist" element={<ServicosChecklist />} />
+        <Route path="/novos-negocios/servicos-adicionais/loja" element={<Loja />} />
+        <Route path="/novos-negocios/servicos-adicionais/loja-v2" element={<Navigate to="/novos-negocios/servicos-adicionais/loja" replace />} />
+        {/* Loja numa página só: produto e sacola antigos voltam para a loja */}
+        <Route path="/novos-negocios/servicos-adicionais/loja/sacola" element={<Navigate to="/novos-negocios/servicos-adicionais/loja" replace />} />
+        <Route path="/novos-negocios/servicos-adicionais/loja/checkout" element={<LojaCheckout />} />
+        <Route path="/novos-negocios/servicos-adicionais/loja/confirmacao" element={<LojaConfirmacao />} />
+        <Route path="/novos-negocios/servicos-adicionais/loja/:produto" element={<Navigate to="/novos-negocios/servicos-adicionais/loja" replace />} />
         <Route path="/novos-negocios/servicos-adicionais/:servico" element={<ServicoOferta />} />
         <Route path="/novos-negocios/servicos-adicionais/:servico/endereco" element={<EnderecoServico />} />
         <Route path="/novos-negocios/servicos-adicionais/:servico/checkout" element={<CheckoutServico />} />

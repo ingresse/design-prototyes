@@ -216,8 +216,8 @@ export const GOP_TUN: Evento = {
  * evento tem os seus; o hub só mostra os que estão aqui. Aberto pelo hub, todo serviço é do evento
  * (a página da oferta mostra o evento e os textos trocam {evento}, {proEvento} etc.).
  */
-export const HUBS: Record<string, { evento: Evento; servicos: ServicoId[] }> = {
-    "festival-aurora": { evento: EVENTO, servicos: ["protecao", "seguro", "uber-evento", "ressaca", "meep", "guarda-volumes", "fotos"] },
+export const HUBS: Record<string, { evento: Evento; servicos: ServicoId[]; /** Tem loja oficial (merch): card em "Antes do grande dia" (data/loja.ts). */ loja?: boolean }> = {
+    "festival-aurora": { evento: EVENTO, servicos: ["protecao", "seguro", "uber-evento", "ressaca", "meep", "guarda-volumes", "fotos"], loja: true },
     "gop-tun": { evento: GOP_TUN, servicos: ["protecao", "seguro", "uber-evento", "ressaca", "meep", "guarda-volumes", "fotos"] },
 };
 /** Evento do hub quando o endereço não diz qual: o Gop Tun (o Aurora segue em ?evento=festival-aurora). */

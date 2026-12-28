@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import { MotionConfig, motion } from "motion/react";
 import { useForceLightTheme } from "../../utils/use-force-light-theme";
 import { ChecklistServicos, preencher } from "../components/checklist-servicos";
+import { CartaoLojaHub } from "../components/loja/pecas-loja";
 import { Compartilhar, PreviaTexto } from "../components/compartilhar-oferta";
 import { CardEvento, TopoEvento } from "../components/contexto-evento";
 import { FundoPagina } from "../components/fundo-pagina";
@@ -22,7 +23,7 @@ export function Checklist() {
     const [params] = useSearchParams();
     // Hub do evento pedido pelo atalho da Carteira (?evento=gop-tun), ou o último aberto nesta sessão
     const hub = escolherHub(params.get("evento"), Object.keys(HUBS), HUB_PADRAO);
-    const { evento, servicos } = HUBS[hub];
+    const { evento, servicos, loja } = HUBS[hub];
     const titulo = preencher(ROLE.titulo, undefined, evento);
     // O link compartilhado abre o hub deste evento, sem outras marcações
     const link = `${window.location.origin}${window.location.pathname}?evento=${hub}`;
@@ -79,7 +80,7 @@ export function Checklist() {
                             </div>
                             <p className="text-md text-tertiary sm:text-lg">{preencher(ROLE.apoio, undefined, evento)}</p>
                         </motion.header>
-                        <ChecklistServicos evento={evento} servicos={servicos} />
+                        <ChecklistServicos evento={evento} servicos={servicos} extras={loja ? { antes: <CartaoLojaHub /> } : undefined} />
                     </div>
 
                     {/* Desktop: o card do evento à esquerda, como nas ofertas de evento */}

@@ -61,11 +61,12 @@ import { Popover } from "@/components/base/select/popover";
 import { Toggle } from "@/components/base/toggle/toggle";
 // import { Surgir, useTransicao } from "@/components/foundations/transicao";
 import { atualizarEvento, useColecao, useDoc, type AntesDeIr, type RespostaAntesDeIr, type CategoriaLimite, type ConfiguracoesAvancadas, type EntradaDoLocal, type Evento as EventoDoBanco, type Modalidade, type TipoEvento } from "@/plataforma";
-import { categoriaDoEvento, descreverImagem, doMapa, registrarCriacao, TAG_POR_ID, TAGS, tagsValidas } from "@/plataforma/categorias";
+import { categoriaDoEvento, descreverImagem, doMapa, LE_IMAGENS, registrarCriacao, TAG_POR_ID, TAGS, tagsValidas } from "@/plataforma/categorias";
 import { cx } from "@/utils/cx";
 import { BackstageLayout, prepararGuiaDoEventoNovo } from "../../components/Backstage";
 import { DescricaoRica, paragrafosDoHtml } from "../../components/descricao-rica";
-import { DividirEmSessoes, OpcaoDasSessoes } from "../components/dividir-em-sessoes";
+// import { DividirEmSessoes, OpcaoDasSessoes } from "../components/dividir-em-sessoes";  (o checkbox saiu em EVT-235)
+import { OpcaoDasSessoes } from "../components/dividir-em-sessoes";
 import { BotaoDeAprimorar } from "../components/botao-de-aprimorar";
 import { PontosQueGrudam } from "../components/pontos-que-grudam";
 import { useOrganizacaoAtual } from "../../organizacoes/data/organizacao-atual";
@@ -76,6 +77,8 @@ import { AccordionDasAvancadas, LinhaDeConfiguracao } from "../components/config
 import { classeDaPilula, EscolhaDeIdade, GRUPO_DE_PILULAS, PilulasDeEscolha, PilulasDeVarias } from "../components/escolhas-da-ficha";
 import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
 import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
+// import { SemanaAgrupada } from "../components/semana-agrupada"; // os dias agrupados (EVT-237), trocados em EVT-238
+import { HorariosDaSemana } from "../components/horarios-da-semana";
 import { CURVA, CURVA_CSS, DURACAO, Surgir, TextoQueTroca, emSegundos, useTransicao } from "../components/movimento";
 import { ResumoDaAbertura, textoDoQuando } from "../components/resumo-da-abertura";
 import { CampoTipoDeEvento, type TipoDeEvento } from "../components/tipo-de-evento";
@@ -261,7 +264,9 @@ const INICIAL: Omit<Formulario, "tipo"> = {
     // formato: "dia",
     // Desde EVT-217 (20/12/2026) não há escolha de datas: todo evento tem início e fim, com data e hora, num dia ou em
     // vários, e as sessões entram pelo "Dividir em sessões". "dia" ficou só para o futebol, que é de um dia.
-    formato: "continuo",
+    // formato: "continuo",
+    // Sem o "Dividir em sessões" desde EVT-235 (28/12/2026): todo evento nasce em sessões, e a primeira é o início.
+    formato: "sessoes",
     tipoDefinido: true,
     moeda: "BRL",
     idadeMinima: "0",
@@ -382,6 +387,23 @@ const primeiraSessaoDe = (f: Formulario): SessaoExtra[] =>
     f.sessoesExtras.length === 0 && /^\d{2}:\d{2}$/.test(f.inicio.slice(11, 16)) ? [{ id: Date.now(), valor: f.inicio.slice(0, 16), fim: "" }] : f.sessoesExtras;
 
 /**
+ * As sessões quando o início ou o fim mudam (EVT-235). A sessão que nasceu do início (a única, no início de antes)
+ * acompanha o início novo; com a lista vazia, o início dito, com data e hora, faz nascer a primeira sessão. Só quando o
+ * início muda: tirar o dia do início pela lixeira e mexer no fim não traz a sessão de volta. Com o intervalo inteiro e
+ * em ordem, as sessões fora dele saem (EVT-215: enquanto o ano do fim é digitado, ele passa por 0002 e 0202).
+ */
+const sessoesDoIntervalo = (sessoes: SessaoExtra[], inicio: string, fim: string, inicioAnterior: string): SessaoExtra[] => {
+    let novas = sessoes;
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(inicio) && inicio.slice(0, 16) !== inicioAnterior.slice(0, 16)) {
+        if (sessoes.length === 1 && sessoes[0].valor === inicioAnterior.slice(0, 16)) novas = [{ ...sessoes[0], valor: inicio.slice(0, 16) }];
+        else if (sessoes.length === 0) novas = [{ id: Date.now(), valor: inicio.slice(0, 16), fim: "" }];
+    }
+    const [d1, d2] = [inicio.slice(0, 10), fim.slice(0, 10)];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d1) || !/^\d{4}-\d{2}-\d{2}$/.test(d2) || d2 < d1) return novas;
+    return novas.filter((x) => x.valor.slice(0, 10) >= d1 && x.valor.slice(0, 10) <= d2);
+};
+
+/**
  * Ao dividir em sessões, cada dia do período nasce com uma sessão na hora de início de cima (21/12/2026, critique do
  * Wander: "a pessoa já preencheu, você só replica o que tá em cima"; Victor: "a informação não é perdida"). Só uma
  * vez, no clique, e só sem sessões: não é o efeito que recriava a sessão tirada (o de 20/12/2026, comentado abaixo).
@@ -402,9 +424,17 @@ const sessoesHerdadas = (f: Formulario): SessaoExtra[] => {
     return sessoes;
 };
 
+/**
+ * Uma sessão só, na data e na hora do início: é o evento de um horário (28/12/2026, EVT-235). Sem o "Dividir em
+ * sessões", todo evento mostra a lista de dias, que nasce com essa sessão; ela vale como o evento contínuo de antes,
+ * com o fim de cima, na validação, na prévia e no que se grava.
+ */
+const umHorarioSo = (f: Formulario) => f.formato === "sessoes" && f.sessoesExtras.length === 1 && f.sessoesExtras[0].valor === f.inicio.slice(0, 16);
+
 /** Evento em sessões (num dia só ou em vários): vale o horário das sessões, não o geral (EVT-98). */
 // Desde EVT-221 o futebol também se divide em sessões. Era `... && f.formato === "sessoes" && f.tipo !== "futebol"`.
-const emSessoes = (f: Formulario) => !!f.inicio && !!f.fim && f.formato === "sessoes";
+// Desde EVT-235, a sessão única no início não conta como sessões (`umHorarioSo`). Era `... && f.formato === "sessoes"`.
+const emSessoes = (f: Formulario) => !!f.inicio && !!f.fim && f.formato === "sessoes" && !umHorarioSo(f);
 
 /** Índices das sessões com problema (vazia ou fora dos dias do evento). */
 const sessoesInvalidas = (f: Formulario) =>
@@ -665,12 +695,14 @@ function camposDoRascunho(f: Formulario, categoria: string | undefined, escrito:
         nome: f.nome.trim(),
         onde: f.local ? [f.local.apelido?.trim() || f.local.nome, f.local.cidade].filter(Boolean).join(", ") : undefined,
         quando: d1 ? (d2 && d2 !== d1 ? `${dataCurta(d1)} a ${dataCurta(d2)}` : dataCurta(d1)) : undefined,
-        começa_às: (f.formato === "sessoes" ? primeiraSessao?.valor.slice(11, 16) : recorrente ? undefined : f.inicio.slice(11, 16)) || undefined,
-        termina_às: (f.formato === "continuo" || f.formato === "dia" ? f.fim.slice(11, 16) : undefined) || undefined,
-        sessões: f.formato === "sessoes" && f.sessoesExtras.length ? f.sessoesExtras.length : undefined,
+        // Com a sessão única no início valendo como horário só (EVT-235), o fim vai também. Era `f.formato === "sessoes"` no
+        // começo e nas sessões, e `f.formato === "continuo" || f.formato === "dia"` no fim.
+        começa_às: (emSessoes(f) ? primeiraSessao?.valor.slice(11, 16) : recorrente ? undefined : f.inicio.slice(11, 16)) || undefined,
+        termina_às: (!emSessoes(f) && !recorrente ? f.fim.slice(11, 16) : undefined) || undefined,
+        sessões: emSessoes(f) && f.sessoesExtras.length ? f.sessoesExtras.length : undefined,
         // "Ler tudo" (22/12/2026, Victor, na conversa com a Jana): o que o formulário tem e não ia para o modelo. Os horários
         // de cada sessão (ou da semana, no recorrente), a segunda categoria, o limite por pessoa e o lugar marcado.
-        horários_das_sessões: f.formato === "sessoes" ? horariosDasSessoes(f) : recorrente ? [...textoDaSemana(regraDoFormulario(f)), textoDaDuracao(f.duracao, f.intervalo)].join(" ") : undefined,
+        horários_das_sessões: emSessoes(f) ? horariosDasSessoes(f) : recorrente ? [...textoDaSemana(regraDoFormulario(f)), textoDaDuracao(f.duracao, f.intervalo)].join(" ") : undefined,
         categoria,
         segunda_categoria: subcategoria,
         limite_por_pessoa: Number(f.limitePorUsuario) > 0 ? `até ${f.limitePorUsuario} ingressos por pessoa` : undefined,
@@ -834,9 +866,16 @@ function formularioDoEvento(e: EventoDoBanco): Formulario {
         // formato: e.recorrencia ? "recorrente" : varias ? "sessoes" : (e.tipo ?? "show") === "futebol" ? "dia" : "continuo",
         // Desde EVT-221 o futebol também tem o fim com a data dele e pode ter sessões.
         fim: fimNoFormulario(primeira?.inicio ?? e.data.slice(0, 16), (e.fim ?? ultimaFim ?? primeira?.fim ?? "").slice(0, 16), true),
-        formato: e.recorrencia ? "recorrente" : varias ? "sessoes" : "continuo",
+        // formato: e.recorrencia ? "recorrente" : varias ? "sessoes" : "continuo",
+        // Desde EVT-235 o evento de um horário abre em sessões, com a única no início (vale como o contínuo de antes).
+        formato: e.recorrencia ? "recorrente" : "sessoes",
         tipoDefinido: true,
-        sessoesExtras: varias ? sessoes.map((s, i) => ({ id: i + 1, valor: s.inicio.slice(0, 16), fim: s.fim?.slice(11, 16) ?? "" })) : [],
+        // sessoesExtras: varias ? sessoes.map((s, i) => ({ id: i + 1, valor: s.inicio.slice(0, 16), fim: s.fim?.slice(11, 16) ?? "" })) : [],
+        sessoesExtras: varias
+            ? sessoes.map((s, i) => ({ id: i + 1, valor: s.inicio.slice(0, 16), fim: s.fim?.slice(11, 16) ?? "" }))
+            : e.recorrencia
+              ? []
+              : [{ id: 1, valor: (primeira?.inicio ?? e.data).slice(0, 16), fim: "" }],
         moeda: e.moeda ?? "BRL",
         idadeMinima: String(e.idadeMinima ?? 0),
         antesDeIr: e.antesDeIr ?? {},
@@ -987,7 +1026,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     /** Reserva de assento valendo em todas as sessões (21/12/2026). Ainda não vai gravada no evento. */
     const [compartilharReservas, setCompartilharReservas] = useState(false);
     /** O dia da semana com o mapa aberto, no evento recorrente com mapa de lugar marcado (21/12/2026). */
-    const [mapaDoDia, setMapaDoDia] = useState<number | null>(null);
+    const [mapaDoDia, setMapaDoDia] = useState<number[] | null>(null);
     /** O dia do cronograma com o mapa aberto, no evento em sessões com mapa de lugar marcado (21/12/2026). */
     const [mapaDaData, setMapaDaData] = useState<string | null>(null);
     // Cronograma fechado até a pessoa pedir; com sessões já marcadas, fica aberto (EVT-89).
@@ -1066,6 +1105,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
      */
     // Com mais de 8 dias, marcar entra na recorrência; desmarcar a recorrência volta ao período, com as horas de antes
     // (21/12/2026, pedido do Victor). Era só `ligado ? { …, formato: "sessoes" } : { …, formato: "continuo" }`.
+    // Sem uso desde EVT-235 (28/12/2026), com o "Dividir em sessões" fora: a lista e a recorrência abrem pelo intervalo.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const alternarSessoes = (ligado: boolean) =>
         setF((a) => {
             if (ligado && a.tipo === "show" && diasDoPeriodo(a.inicio, a.fim) > LIMITE_DO_CRONOGRAMA) {
@@ -1086,13 +1127,55 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         });
     // Já em sessões, esticar o fim para mais de 8 dias leva à recorrência; na recorrência, encurtar para 8 ou menos
     // volta ao cronograma. Só na criação: evento recorrente gravado continua recorrente na edição (REC-14).
+    // Desde EVT-235 (28/12/2026) é só assim que se entra na recorrência: sem o "Dividir em sessões", todo evento está em
+    // sessões, e passar de 8 dias entre o início e o fim já mostra os horários por dia da semana. A semana abre com o início
+    // e o fim de cima, se ainda é a de fábrica, como o checkbox fazia (critique de 21/12/2026). Era
+    // `setF((a) => diasDaRegraMudados({ ...a, formato: "recorrente" as const, horariosConfigurados: true }, …))`.
     useEffect(() => {
         if (editando || f.tipo !== "show") return;
-        if (f.formato === "sessoes" && diasDoPeriodo(f.inicio, f.fim) > LIMITE_DO_CRONOGRAMA)
-            setF((a) => diasDaRegraMudados({ ...a, formato: "recorrente" as const, horariosConfigurados: true }, a.inicio.slice(0, 10), a.fim.slice(0, 10)));
-        else if (f.formato === "recorrente" && f.periodoInicio && f.periodoFim && diasDoPeriodo(f.periodoInicio, f.periodoFim) <= LIMITE_DO_CRONOGRAMA)
-            setF((a) => ({ ...a, formato: "sessoes" as const, inicio: `${a.periodoInicio}${a.inicio.slice(10)}`, fim: `${a.periodoFim}${a.fim.slice(10)}` }));
+        // A troca desenha outro campo de datas (sem as horas, ou com elas): o foco que estava nas datas volta para a data
+        // do fim, onde a pessoa estava, em vez de se perder (EVT-235, agora que a troca é o caminho de todo evento longo).
+        const voltarFoco = () => {
+            if (!document.activeElement?.closest("#campo-quando")) return;
+            requestAnimationFrame(() =>
+                requestAnimationFrame(() => document.querySelectorAll<HTMLInputElement>('#campo-quando input[placeholder="DD/MM/AAAA"]')[1]?.focus({ preventScroll: true })),
+            );
+        };
+        if (f.formato === "sessoes" && diasDoPeriodo(f.inicio, f.fim) > LIMITE_DO_CRONOGRAMA) {
+            voltarFoco();
+            setF((a) => {
+                // A troca acontece quando a data do fim passa de 8 dias, quase sempre antes da hora do fim: sem ela, a
+                // semana fecha 4 h depois do início, a sugestão do Fim.
+                const hi = a.inicio.slice(11, 16);
+                const hf = /^\d{2}:\d{2}$/.test(a.fim.slice(11, 16)) ? a.fim.slice(11, 16) : /^\d{2}:\d{2}$/.test(hi) ? horaFimSugerida(hi, 4) : "";
+                const herdar = /^\d{2}:\d{2}$/.test(hi) && /^\d{2}:\d{2}$/.test(hf) && semanaIntocada(a.semana);
+                return diasDaRegraMudados(
+                    { ...a, formato: "recorrente" as const, horariosConfigurados: true, semana: herdar ? semanaCom({ inicio: hi, fim: hf }) : a.semana },
+                    a.inicio.slice(0, 10),
+                    a.fim.slice(0, 10),
+                );
+            });
+        } else if (f.formato === "recorrente" && f.periodoInicio && f.periodoFim && diasDoPeriodo(f.periodoInicio, f.periodoFim) <= LIMITE_DO_CRONOGRAMA) {
+            voltarFoco();
+            // As sessões seguem o intervalo da volta, como no campo de datas: a do início anda com ele, a fora do intervalo
+            // sai e, sem nenhuma, a primeira nasce no início (EVT-235). Era só `{ ...a, formato: "sessoes", inicio, fim }`.
+            setF((a) => {
+                const [inicio, fim] = [`${a.periodoInicio}${a.inicio.slice(10)}`, `${a.periodoFim}${a.fim.slice(10)}`];
+                return { ...a, formato: "sessoes" as const, inicio, fim, sessoesExtras: sessoesDoIntervalo(a.sessoesExtras, inicio, fim, a.inicio) };
+            });
+        }
     }, [editando, f.tipo, f.formato, f.inicio, f.fim, f.periodoInicio, f.periodoFim]);
+    // Um rascunho ou uma troca de tipo que traga o formato de antes ("continuo" ou "dia") entra em sessões, com a primeira
+    // no início (EVT-235): sem o "Dividir em sessões", não há outro caminho até a lista.
+    useEffect(() => {
+        if (f.formato === "continuo" || f.formato === "dia") setF((a) => ({ ...a, formato: "sessoes" as const, sessoesExtras: primeiraSessaoDe(a) }));
+    }, [f.formato]);
+    // O último início com data e hora: apagar a hora para escrever outra passa por um início sem hora, e a sessão que
+    // nasceu dele precisa continuar ligada a ele (EVT-235).
+    const ultimoInicioComHora = useRef(f.inicio);
+    useEffect(() => {
+        if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(f.inicio)) ultimoInicioComHora.current = f.inicio;
+    }, [f.inicio]);
     /**
      * Escolher o tipo de evento (EVT-213). É ele que diz como o campo de data abre: um dia (uma data e dois
      * horários), um período (início e fim) ou várias datas (o cronograma). Em "várias datas" a primeira sessão é o
@@ -1659,6 +1742,12 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // está sendo lido (EVT-190) e o texto novo entra revelado. O editor do DS não segue o conteúdo de fora:
     // cada texto novo remonta o editor.
     const [versaoDoRascunho, setVersaoDoRascunho] = useState(0);
+    // Na IA grátis (EVT-243), o modelo da descrição não classifica: o texto que entrou (ou o que voltou) vai para a
+    // leitura do embedding, que sugere categoria, gênero e o que o público vai viver pela regra de dono de cada campo.
+    useEffect(() => {
+        if (LE_IMAGENS || versaoDoRascunho === 0 || f.tipo !== "show") return;
+        void lerTagsRef.current();
+    }, [versaoDoRascunho]);
     // O último texto que saiu daqui e o que havia antes dele: um diz se o que está na tela ainda é nosso, o outro
     // é o caminho de volta.
     const ultimoRascunho = useRef<string | null>(null);
@@ -1730,7 +1819,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             (r) => (resposta = r),
             () => (resposta = null),
         );
-        const etapas = (modo === "gerar" ? ETAPAS_DE_GERAR : ETAPAS_DO_RASCUNHO).filter((e) => !e.comBanner || x.banner);
+        // Na IA grátis o cartaz não é lido (EVT-243): a etapa dele não aparece.
+        const etapas = (modo === "gerar" ? ETAPAS_DE_GERAR : ETAPAS_DO_RASCUNHO).filter((e) => !e.comBanner || (x.banner && LE_IMAGENS));
         const volta = Math.max(0, etapas.findIndex((e) => e.texto === VOLTA_DO_RASCUNHO));
         for (let i = 0; ; i++) {
             if (!valendo()) return;
@@ -1764,7 +1854,8 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
         setTextoMontado(!resposta);
         // A resposta também classifica, a partir do texto dela e da capa, pela regra de dono de cada campo
         // (EVT-189): campo mexido à mão não muda. Grupo que veio vazio não mexe no campo. Só no show ou festa,
-        // onde esses campos existem na tela.
+        // onde esses campos existem na tela. Na IA grátis (EVT-243) a resposta vem sem nada disso: quem classifica é o
+        // embedding, com o texto novo.
         if (resposta && fRef.current.tipo === "show")
             aplicarSugestao({
                 categorias: resposta.categorias.length ? resposta.categorias : undefined,
@@ -2626,6 +2717,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 pedia "Configurar horários" para abrir o painel:
             <ResumoDosHorarios valor={f} configurado={f.horariosConfigurados} mostrarErros={tentou} onEditar={(dia) => setHorariosAbertos({ dia })} /> */}
             {/* Sem o total e o aviso de que as sessões se geram em segundo plano (21/12/2026, pedido do Victor). */}
+            {/* Os dias com o mesmo horário numa linha só e as datas fora da regra (28/12/2026, EVT-237, direção A escolhida pelo
+                Victor: "Esse layout para várias sessões pode ser otimizado [...] e também adicionar datas que fogem a regra
+                geral"). Era uma linha por dia da semana, sem datas especiais:
             <CampoRecorrencia
                 valor={f}
                 onChange={(regra) => setF((a) => ({ ...a, ...regra, horariosConfigurados: true }))}
@@ -2638,24 +2732,42 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 sessoesEmCadaDia
                 onMapaDoDia={f.mapaTipo === "assentos" && f.mapaId ? (d) => setMapaDoDia(d) : undefined}
                 bloqueiosDoDia={Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, (bloqueiosDoMapa[`dia-${d}`] ?? []).length]))}
+            /> */}
+            {/* Os sete dias sempre, na vertical, com menos tinta (28/12/2026, EVT-238, direção 2 escolhida pelo Victor). Os dias
+                agrupados confundiam os dois "adicionar" ("esses adicionar horários no mesmo dia e outro dia que confundem"):
+            <SemanaAgrupada
+                valor={f}
+                onChange={(regra) => setF((a) => ({ ...a, ...regra, horariosConfigurados: true }))}
+                mostrarErros={tentou}
+                onMapaDosDias={f.mapaTipo === "assentos" && f.mapaId ? (dias) => setMapaDoDia(dias) : undefined}
+                bloqueiosDoDia={Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, (bloqueiosDoMapa[`dia-${d}`] ?? []).length]))}
+            /> */}
+            <HorariosDaSemana
+                valor={f}
+                onChange={(regra) => setF((a) => ({ ...a, ...regra, horariosConfigurados: true }))}
+                mostrarErros={tentou}
+                onMapaDosDias={f.mapaTipo === "assentos" && f.mapaId ? (dias) => setMapaDoDia(dias) : undefined}
+                bloqueiosDoDia={Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, (bloqueiosDoMapa[`dia-${d}`] ?? []).length]))}
             />
             <EditorDeSetores
+                // Os dias de um horário de uma vez (EVT-237): o bloqueio vale para todos eles e abre com o do primeiro. Era um dia
+                // só (`mapaDoDia: number`), uma linha por dia da semana.
                 aberto={mapaDoDia !== null}
-                titulo="Setores do dia"
+                titulo={mapaDoDia && mapaDoDia.length > 1 ? "Setores dos dias" : "Setores do dia"}
                 descricao={
                     mapaDoDia !== null
-                        ? `${DIAS_POR_EXTENSO[mapaDoDia]}, no mapa ${mapasDaOrg.find((m) => m.id === f.mapaId)?.label ?? "escolhido"}. Clique num setor ou num assento para bloquear em todas as sessões deste dia.`
+                        ? `${mapaDoDia.map((d, i) => (i ? DIAS_POR_EXTENSO[d].toLowerCase() : DIAS_POR_EXTENSO[d])).join(", ").replace(/, ([^,]*)$/, " e $1")}, no mapa ${mapasDaOrg.find((m) => m.id === f.mapaId)?.label ?? "escolhido"}. Clique num setor ou num assento para bloquear em todas as sessões ${mapaDoDia.length > 1 ? "destes dias" : "deste dia"}.`
                         : ""
                 }
-                rotuloDoBloqueio="Bloqueado neste dia"
-                salvar="Salvar setores do dia"
+                rotuloDoBloqueio={mapaDoDia && mapaDoDia.length > 1 ? "Bloqueado nestes dias" : "Bloqueado neste dia"}
+                salvar={mapaDoDia && mapaDoDia.length > 1 ? "Salvar setores dos dias" : "Salvar setores do dia"}
                 mapaId={f.mapaId}
-                bloqueados={mapaDoDia !== null ? (bloqueiosDoMapa[`dia-${mapaDoDia}`] ?? []) : []}
+                bloqueados={mapaDoDia !== null ? (bloqueiosDoMapa[`dia-${mapaDoDia[0]}`] ?? []) : []}
                 // "Usar em todos os dias da semana" grava o mesmo bloqueio nos sete (21/12/2026, Design Weekly).
                 rotuloDeTodos="Usar em todos os dias da semana"
                 onSalvar={(b, emTodos) => {
                     if (mapaDoDia !== null)
-                        setBloqueiosDoMapa((x) => ({ ...x, ...(emTodos ? Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [`dia-${d}`, b])) : { [`dia-${mapaDoDia}`]: b }) }));
+                        setBloqueiosDoMapa((x) => ({ ...x, ...Object.fromEntries((emTodos ? [0, 1, 2, 3, 4, 5, 6] : mapaDoDia).map((d) => [`dia-${d}`, b])) }));
                     setMapaDoDia(null);
                 }}
                 onFechar={() => setMapaDoDia(null)}
@@ -2671,7 +2783,22 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
             <PainelDeHorarios
                 aberto={!!horariosAbertos}
                 // Na criação, sem datas especiais por enquanto (21/12/2026, pedido do Victor: "nesse primeiro momento").
-                semDatasEspeciais={!editando}
+                // semDatasEspeciais={!editando}
+                // Desde 28/12/2026 (EVT-241), com as mesmas opções do cartão: as datas fora da regra, o "Mudar este dia" e o
+                // tirar uma sessão também na criação.
+                semDatasEspeciais={false}
+                // Os sete dias do cartão "Quando" no lugar do editor do evento recorrente (pedido do Victor: "replica isso no
+                // calendário, com as mesmas opções").
+                editor={({ valor, onChange, mostrarErros, diaEmFoco }) => (
+                    <HorariosDaSemana
+                        valor={valor}
+                        onChange={onChange}
+                        mostrarErros={mostrarErros}
+                        diaEmFoco={diaEmFoco}
+                        onMapaDosDias={f.mapaTipo === "assentos" && f.mapaId ? (dias) => setMapaDoDia(dias) : undefined}
+                        bloqueiosDoDia={Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, (bloqueiosDoMapa[`dia-${d}`] ?? []).length]))}
+                    />
+                )}
                 valor={f}
                 diaInicial={horariosAbertos?.dia}
                 onConcluir={(horarios) => {
@@ -2752,11 +2879,13 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                     // }
                     // Só com o período inteiro e em ordem (EVT-215): enquanto o ano do fim é digitado ele passa por 0002,
                     // 0020 e 0202, um período que acaba antes de começar, e a primeira sessão saía junto sem voltar.
+                    // A sessão que nasceu do início acompanha o início, e o início dito (data e hora) faz nascer a primeira
+                    // sessão quando a lista está vazia (EVT-235, print "intervalo selecionado"): `sessoesDoIntervalo`. Apagar
+                    // a hora para escrever outra passa por um início sem hora, e o de antes é o último com hora.
                     onChange={(inicio, fim) =>
                         setF((a) => {
-                            const [d1, d2] = [inicio.slice(0, 10), fim.slice(0, 10)];
-                            if (!d1 || !d2 || d2 < d1) return { ...a, inicio, fim };
-                            return { ...a, inicio, fim, sessoesExtras: a.sessoesExtras.filter((x) => x.valor.slice(0, 10) >= d1 && x.valor.slice(0, 10) <= d2) };
+                            const anterior = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(a.inicio) ? a.inicio : ultimoInicioComHora.current;
+                            return { ...a, inicio, fim, sessoesExtras: sessoesDoIntervalo(a.sessoesExtras, inicio, fim, anterior) };
                         })
                     }
                     erroInicio={erros.inicio}
@@ -3337,13 +3466,28 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                 {/* Na recorrência criada pelas sessões (mais de 8 dias), o "Dividir em sessões" continua marcado e
                                     mostra a repetição com o calendário no lugar do cronograma (21/12/2026). Era `{!ehRecorrente(f) && (`
                                     e `ligado={f.formato === "sessoes"}`. */}
-                                {(!ehRecorrente(f) || !editando) && (
+                                {/* Sem o "Dividir em sessões" desde EVT-235 (28/12/2026, pedido do Victor, com os prints "default",
+                                    "intervalo selecionado", "selecionando sessão" e "sessão adicionada": "tire o dividir em sessões,
+                                    mantenha as diferentes configurações de sessões"). Escolhido o intervalo, a lista de dias desliza
+                                    para baixo do Início e do Fim, na largura toda do Quando, e com mais de 8 dias (show ou festa) os
+                                    horários por dia da semana entram no lugar dela. Era o checkbox, com o conteúdo recuado:
                                     <DividirEmSessoes
                                         ligado={f.formato === "sessoes" || ehRecorrente(f)}
                                         esportivo={f.tipo === "esportivo"}
                                         onMudar={alternarSessoes}
                                         opcao={reservasEntreSessoes || undefined}
+                                    > */}
+                                {(!ehRecorrente(f) || !editando) && (
+                                    /* A lista só aparece com o início inteiro (data e hora) e a data do fim, para já nascer com a primeira sessão (28/12/2026,
+                                    pedido do Victor: "quando eu adicionar um intervalo até 8 dias, a primeira sessão já vem criada com a
+                                    data e horário inicial"). Antes bastavam as duas datas, e escolhê-las antes da hora mostrava o dia
+                                    do início sem sessão. */
+                                    <Surgir
+                                        visivel={ehRecorrente(f) || (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(f.inicio) && /^\d{4}-\d{2}-\d{2}/.test(f.fim))}
+                                        gap={16}
+                                        className="-mx-2 px-2"
                                     >
+                                        {reservasEntreSessoes && <div className="pb-3">{reservasEntreSessoes}</div>}
                                         {/* O compartilhar reservas logo abaixo do "Dividir em sessões", antes da lista ou dos horários (21/12/2026,
                                             pedido do Victor: "o checkbox de compartilhar reservas deve ficar abaixo do dividir em sessões quando
                                             esse for selecionado"), alinhado com ele, sem recuo ("pode ficar alinhado com o de cima"): vai em
@@ -3396,8 +3540,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                                           />
                                         </div>
                                         )}
-                                    </DividirEmSessoes>
+                                    </Surgir>
                                 )}
+                                {/* </DividirEmSessoes> */}
                                 {/* </div> (o fim do bloco do Quando) */}
                             </LinhaDaFicha>
                         </div>

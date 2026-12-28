@@ -10,7 +10,8 @@ export default defineConfig({
     // Tailwind is not being actively used – do not remove them
     react(),
     tailwindcss(),
-    // Só no `npm run dev`: /api/ia-local chama o `claude -p` logado nesta máquina (ver ia-local/plugin.ts).
+    // Só no `npm run dev`: /api/ia-local escreve a descrição do evento com um modelo grátis do OpenRouter, ou com o
+    // `claude -p` logado nesta máquina se `VITE_IA_DO_CADASTRO=claude` (ver ia-local/plugin.ts).
     iaLocal(),
   ],
   resolve: {

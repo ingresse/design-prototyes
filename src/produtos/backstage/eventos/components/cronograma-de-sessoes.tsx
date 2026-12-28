@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import { Check, Map01, Plus, XClose } from "@untitledui/icons";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Check, Map01, Plus, Trash01, XClose } from "@untitledui/icons";
 import { Dialog as AriaDialog, DialogTrigger as AriaDialogTrigger, Popover as AriaPopover } from "react-aria-components";
 import { parseDate } from "@internationalized/date";
 import { Calendar } from "@/components/application/date-picker/calendar";
@@ -32,7 +32,7 @@ export interface SessaoExtra {
     fim: string;
 }
 
-const diasEntre = (inicio: string, fim: string) => {
+export const diasEntre = (inicio: string, fim: string) => {
     const dias: string[] = [];
     const d = new Date(`${inicio.slice(0, 10)}T12:00`);
     const ultimo = new Date(`${fim.slice(0, 10)}T12:00`);
@@ -106,12 +106,163 @@ interface CronogramaProps {
 }
 
 /**
+ * Cronograma só com os dias que têm sessão (28/12/2026, EVT-235, pedido do Victor com os prints "default",
+ * "intervalo selecionado", "selecionando sessão" e "sessão adicionada"). Escolhido o intervalo, a lista nasce com o
+ * dia do início e a sessão na hora de começar; os outros dias entram por "Adicionar outro dia", num calendário só
+ * com os dias do intervalo, e saem pela lixeira da linha. Cada sessão é um campo de hora com o X dentro, e o
+ * "Adicionar horário" fica por extenso em toda linha. Antes, todo dia do intervalo era uma linha (a versão de
+ * baixo, `CronogramaComTodosOsDias`).
+ */
+export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item, onMapaDoDia, diasComBloqueio = [] }: CronogramaProps) {
+    const periodo = diasEntre(inicio, fim);
+    const plural = item === "sessão" ? "sessões" : "largadas";
+    const reduzir = useReducedMotion();
+    const [novo, setNovo] = useState<{ dia: string; id: number } | null>(null);
+    // Os dias que a pessoa abriu (pelo "Adicionar outro dia", ou que ficaram sem horário pelo X) e os que ela tirou
+    // pela lixeira. O dia do início aparece sozinho, a não ser que tenha sido tirado.
+    const [abertos, setAbertos] = useState<string[]>([]);
+    const [tirados, setTirados] = useState<string[]>([]);
+    const atuais = useRef(sessoes);
+    atuais.current = sessoes;
+    const lista = useRef<HTMLUListElement>(null);
+
+    const diaDe = (s: SessaoExtra) => s.valor.slice(0, 10);
+    const primeiroDia = inicio.slice(0, 10);
+    const visiveis = [...new Set([...(tirados.includes(primeiroDia) ? [] : [primeiroDia]), ...sessoes.map(diaDe), ...abertos])]
+        .filter((d) => periodo.includes(d))
+        .sort();
+    const livres = periodo.filter((d) => !visiveis.includes(d));
+
+    const mudarHora = (id: number, dia: string, hora: string) => {
+        const atual = atuais.current;
+        if (atual.some((s) => s.id === id)) onChange(atual.map((s) => (s.id === id ? { ...s, valor: `${dia}T${hora}` } : s)));
+        else {
+            onChange([...atual, { id, valor: `${dia}T${hora}`, fim: "" }]);
+            setNovo(null);
+        }
+    };
+    // Tirar o último horário de um dia deixa a linha, com o "Adicionar horário": quem tira o dia é a lixeira.
+    const remover = (ids: number[]) => {
+        const dias = atuais.current.filter((s) => ids.includes(s.id)).map(diaDe);
+        setAbertos((a) => [...new Set([...a, ...dias])]);
+        onChange(atuais.current.filter((s) => !ids.includes(s.id)));
+    };
+    const tirarDia = (d: string) => {
+        setAbertos((a) => a.filter((x) => x !== d));
+        setTirados((t) => [...new Set([...t, d])]);
+        setNovo((n) => (n?.dia === d ? null : n));
+        if (atuais.current.some((s) => diaDe(s) === d)) onChange(atuais.current.filter((s) => diaDe(s) !== d));
+        // O foco vai para o "Adicionar outro dia", que continua no mesmo lugar embaixo da lista.
+        requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-outro-dia] button")?.focus({ preventScroll: true }));
+    };
+    const adicionarDia = (d: string) => {
+        setTirados((t) => t.filter((x) => x !== d));
+        setAbertos((a) => [...new Set([...a, d])]);
+        // O foco vai para o "Adicionar horário" do dia que entrou, que é o próximo passo.
+        let tentativas = 0;
+        const focar = () => {
+            const alvo = lista.current?.querySelector<HTMLElement>(`[data-dia="${d}"] [data-adicionar] button`);
+            if (alvo) alvo.focus({ preventScroll: true });
+            else if (tentativas++ < 20) requestAnimationFrame(focar);
+        };
+        requestAnimationFrame(focar);
+    };
+    const primeiraHora = sessoes.map((s) => s.valor.slice(11, 16)).sort()[0];
+
+    return (
+        <div className="flex flex-col gap-2">
+            <ul ref={lista} className="flex flex-col" aria-label={`${plural.charAt(0).toUpperCase()}${plural.slice(1)} por dia`}>
+                <AnimatePresence initial={false}>
+                    {visiveis.map((d, i) => (
+                        <LinhaDoDia
+                            key={d}
+                            d={d}
+                            item={item}
+                            ultima={i === visiveis.length - 1}
+                            horarios={sessoes.filter((s) => diaDe(s) === d)}
+                            novo={novo?.dia === d ? novo.id : null}
+                            horaDosOutrosDias={primeiraHora}
+                            onMudarHora={(id, hora) => mudarHora(id, d, hora)}
+                            onRemover={remover}
+                            onNovo={() => setNovo((n) => (n?.dia === d ? n : { dia: d, id: Date.now() }))}
+                            onDescartarNovo={() => setNovo((n) => (n?.dia === d ? null : n))}
+                            onMapa={onMapaDoDia && (() => onMapaDoDia(d))}
+                            comBloqueio={diasComBloqueio.includes(d)}
+                            onTirarDia={() => tirarDia(d)}
+                            maisPorExtenso
+                            xDentro
+                            animar={!reduzir}
+                        />
+                    ))}
+                </AnimatePresence>
+            </ul>
+            {livres.length > 0 && (
+                <AdicionarOutroDia
+                    periodo={periodo}
+                    ocupados={visiveis}
+                    item={item}
+                    rotulo={visiveis.length ? "Adicionar outro dia" : "Adicionar dia"}
+                    onEscolher={adicionarDia}
+                />
+            )}
+        </div>
+    );
+}
+
+/**
+ * "Adicionar outro dia" (28/12/2026, EVT-235): o calendário do DS num popover, só com os dias do intervalo; os que
+ * já estão na lista ficam marcados e indisponíveis. Abre acima do botão e desce quando não cabe.
+ * Também o "Adicionar data" das datas fora da regra (semana-agrupada.tsx, EVT-237).
+ */
+export function AdicionarOutroDia({ periodo, ocupados, item, rotulo, onEscolher }: { periodo: string[]; ocupados: string[]; item: string; rotulo: string; onEscolher: (d: string) => void }) {
+    const [aberto, setAberto] = useState(false);
+    const livres = periodo.filter((d) => !ocupados.includes(d));
+    return (
+        <span data-outro-dia className="flex">
+            <AriaDialogTrigger isOpen={aberto} onOpenChange={setAberto}>
+                <Button size="sm" color="link-gray" iconLeading={Plus} className="h-9">
+                    {rotulo}
+                </Button>
+                <AriaPopover
+                    placement="top start"
+                    offset={8}
+                    className={({ isEntering, isExiting }) =>
+                        cx("z-50 will-change-transform", isEntering && "duration-150 ease-out animate-in fade-in", isExiting && "duration-100 ease-in animate-out fade-out")
+                    }
+                >
+                    {/* A mesma caixa do calendário do campo de data (CampoData), sem a linha da data digitada e o "Hoje". */}
+                    <AriaDialog aria-label={`Dia da nova ${item}`} className="rounded-2xl bg-primary p-4 shadow-xl ring ring-secondary_alt outline-hidden">
+                        <Calendar
+                            aria-label={`Dia da nova ${item}`}
+                            minValue={parseDate(periodo[0])}
+                            maxValue={parseDate(periodo[periodo.length - 1])}
+                            defaultFocusedValue={parseDate(livres[0] ?? periodo[0])}
+                            isDateUnavailable={(v) => ocupados.includes(v.toString())}
+                            highlightedDates={ocupados.map((d) => parseDate(d))}
+                            onChange={(v) => {
+                                if (!v) return;
+                                onEscolher(v.toString());
+                                setAberto(false);
+                            }}
+                        >
+                            <></>
+                        </Calendar>
+                    </AriaDialog>
+                </AriaPopover>
+            </AriaDialogTrigger>
+        </span>
+    );
+}
+
+/**
  * Cronograma com cada horário sempre editável (20/12/2026, EVT-219, pedido do Victor: "essa interação para
  * adicionar e editar horário ainda não me pegou" e "o tamanho do campo durante a edição e do badge após a edição
  * me incomoda"). Como no Calendly e no Cal.com, cada sessão é o mesmo campo de hora do Início e do Fim, do mesmo
  * tamanho antes e depois de mexer: sem etiqueta para ler e campo para mudar (dois modos, NN/g), sem confirmar.
+ * Uma linha por dia do intervalo, todos eles. Trocado pelo de cima em 28/12/2026 (EVT-235).
  */
-export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item, onMapaDoDia, diasComBloqueio = [] }: CronogramaProps) {
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+function CronogramaComTodosOsDias({ inicio, fim, sessoes, onChange, item, onMapaDoDia, diasComBloqueio = [] }: CronogramaProps) {
     const dias = diasEntre(inicio, fim);
     const plural = item === "sessão" ? "sessões" : "largadas";
     // O horário novo: o dia e o id que a sessão vai ter, para o campo continuar o mesmo (com o cursor) quando valer.
@@ -186,9 +337,21 @@ function LinhaDoDia({
     onDescartarNovo,
     onMapa,
     comBloqueio = false,
+    onTirarDia,
+    maisPorExtenso = false,
+    xDentro = false,
+    animar = false,
 }: {
     onMapa?: () => void;
     comBloqueio?: boolean;
+    /** A lixeira no fim da linha: tira o dia e os horários dele (EVT-235). */
+    onTirarDia?: () => void;
+    /** "Adicionar horário" por extenso mesmo com horários no dia (EVT-235). Antes, só o "+". */
+    maisPorExtenso?: boolean;
+    /** O X de cada horário dentro do campo, depois de uma linha (EVT-235). Antes, ao lado. */
+    xDentro?: boolean;
+    /** A linha entra e sai deslizando a altura (dentro de um AnimatePresence). */
+    animar?: boolean;
     d: string;
     item: string;
     horarios: SessaoExtra[];
@@ -246,17 +409,31 @@ function LinhaDoDia({
 
     const p = partes(d);
     const vazio = campos.length === 0;
+    const comAcoes = !!onMapa || !!onTirarDia;
+    const tirar = (c: { id: number; hora: string }) => {
+        vazios.current.delete(c.id);
+        if (c.id === novo) onDescartarNovo();
+        else onRemover([c.id]);
+        focarNoMais();
+    };
+    // A linha desliza a altura ao entrar e sair (UI-VIS-008); o recorte só vale durante o movimento, para não cortar
+    // o anel de foco da lixeira.
+    const movimento = animar
+        ? {
+              initial: { height: 0, opacity: 0, overflow: "hidden" as const },
+              animate: { height: "auto", opacity: 1, transitionEnd: { overflow: "visible" as const } },
+              exit: { height: 0, opacity: 0, overflow: "hidden" as const },
+              transition: { duration: emSegundos(DURACAO.base), ease: CURVA.entrada },
+          }
+        : {};
     return (
-        <li
-            ref={linha}
-            onFocus={entrou}
-            onBlur={saiu}
+        <motion.li ref={linha} onFocus={entrou} onBlur={saiu} data-dia={d} aria-label={porExtenso(d)} {...movimento}>
+        <div
             className={cx(
                 "grid items-start gap-4 py-3",
-                onMapa ? "grid-cols-[6.5rem_minmax(0,1fr)_auto]" : "grid-cols-[6.5rem_minmax(0,1fr)]",
+                comAcoes ? "grid-cols-[6.5rem_minmax(0,1fr)_auto]" : "grid-cols-[6.5rem_minmax(0,1fr)]",
                 !ultima && "border-b border-secondary",
             )}
-            aria-label={porExtenso(d)}
         >
             <span className="flex h-10 items-center tabular-nums" aria-hidden="true">
                 <span className={cx("text-md", vazio ? "text-tertiary" : "text-primary")}>{`${p.semana}, ${p.numero}`}</span>
@@ -286,20 +463,16 @@ function LinhaDoDia({
                                 isInvalid={!!c.hora && c.hora === repetida}
                                 abrirAoMontar={c.id === novo}
                                 perto={ultimaHora}
-                                className="w-28"
+                                className={xDentro ? "w-38" : "w-28"}
+                                acaoNoFim={
+                                    xDentro ? (
+                                        <ButtonUtility icon={XClose} size="xs" color="tertiary" tooltip={c.hora ? `Tirar a ${item} das ${c.hora}` : "Descartar"} onClick={() => tirar(c)} />
+                                    ) : undefined
+                                }
                             />
-                            <ButtonUtility
-                                icon={XClose}
-                                size="xs"
-                                color="tertiary"
-                                tooltip={c.hora ? `Tirar a ${item} das ${c.hora}` : "Descartar"}
-                                onClick={() => {
-                                    vazios.current.delete(c.id);
-                                    if (c.id === novo) onDescartarNovo();
-                                    else onRemover([c.id]);
-                                    focarNoMais();
-                                }}
-                            />
+                            {!xDentro && (
+                                <ButtonUtility icon={XClose} size="xs" color="tertiary" tooltip={c.hora ? `Tirar a ${item} das ${c.hora}` : "Descartar"} onClick={() => tirar(c)} />
+                            )}
                         </motion.div>
                     ))}
                     {/* Com um horário novo ainda sem hora, o "+" some até ele valer ou sair (pedido do Victor: "se eu não
@@ -307,7 +480,7 @@ function LinhaDoDia({
                         ele ficava, e clicar nele só voltava para o campo novo. */}
                     {novo == null && (
                     <span data-adicionar className="flex">
-                        {vazio ? (
+                        {vazio || maisPorExtenso ? (
                             // Sem moldura (link-gray), para começar na mesma coluna dos campos das linhas de cima.
                             <Button size="sm" color="link-gray" iconLeading={Plus} onClick={onNovo} className="h-10">
                                 Adicionar horário
@@ -322,10 +495,10 @@ function LinhaDoDia({
             </div>
             {/* O mapa do dia no fim da linha, como no evento recorrente (21/12/2026, pedido do Victor, com as referências
                 do Fanbase e do Eventbrite: o ajuste de uma data fica na própria data). Só no dia com sessão. */}
-            {onMapa && (
-                <span className="flex h-10 items-center">
+            {comAcoes && (
+                <span className="flex h-10 items-center gap-2">
                     {/* Com um ponto no canto quando o dia tem bloqueio (21/12/2026, Design Weekly). Antes, só o botão secundário. */}
-                    {horarios.length > 0 && (
+                    {onMapa && horarios.length > 0 && (
                         <span className="relative inline-flex">
                             <ButtonUtility
                                 icon={Map01}
@@ -337,9 +510,12 @@ function LinhaDoDia({
                             {comBloqueio && <span aria-hidden="true" className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-fg-primary ring-[1.5px] ring-bg-primary" />}
                         </span>
                     )}
+                    {/* A lixeira tira o dia inteiro, com os horários dele (EVT-235). */}
+                    {onTirarDia && <ButtonUtility icon={Trash01} size="sm" color="tertiary" tooltip={`Tirar ${porExtenso(d)}`} onClick={onTirarDia} />}
                 </span>
             )}
-        </li>
+        </div>
+        </motion.li>
     );
 }
 

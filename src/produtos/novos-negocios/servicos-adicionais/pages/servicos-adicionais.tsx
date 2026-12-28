@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { ArrowLeft, ChevronRight } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
+import { SeloLoja } from "../components/loja/pecas-loja";
 import { SeloServico } from "../components/selo-servico";
 import { EVENTO, HUBS, HUB_PADRAO, INDIVIDUAIS, SERVICOS, servicoNoEvento } from "../data/servicos";
 
@@ -35,6 +36,13 @@ export function ServicosAdicionais() {
                             />
                         );
                     })}
+                    {/* Loja oficial do evento (merch): arquitetura própria, com vitrine e sacola */}
+                    <CartaoEntrada
+                        onPress={() => navigate("/novos-negocios/servicos-adicionais/loja")}
+                        selos={<SeloLoja />}
+                        titulo={`Loja oficial · ${EVENTO.nomeCurto}`}
+                        descricao="Merch do evento: evento ao lado, vitrine e sacola."
+                    />
                     {/* Página com vários serviços: o hub do evento padrão (Gop Tun), com a capa dele */}
                     <CartaoEntrada
                         onPress={() => navigate(`/novos-negocios/servicos-adicionais/checklist?evento=${HUB_PADRAO}`)}

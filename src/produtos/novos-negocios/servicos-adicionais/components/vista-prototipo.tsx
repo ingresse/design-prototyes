@@ -118,11 +118,14 @@ function Moldura() {
 
 function Controles({ vista }: { vista: Vista }) {
     const navigate = useNavigate();
+    const { pathname } = useLocation();
     const seg = "flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold transition duration-100 ease-linear";
+    // Na loja, os controles ficam à esquerda: à direita, cobririam o "Ir para o pagamento" do painel da sacola
+    const naLoja = pathname.startsWith("/novos-negocios/servicos-adicionais/loja");
 
     // Escondido em celular de verdade: lá o protótipo já é o mobile
     return (
-        <div className="fixed right-6 bottom-6 z-[60] hidden sm:block">
+        <div className={`fixed bottom-6 z-[60] hidden sm:block ${naLoja ? "left-6" : "right-6"}`}>
             <div className="flex items-center gap-1 rounded-xl bg-primary p-1 shadow-lg ring-1 ring-border-secondary">
                 <button
                     type="button"

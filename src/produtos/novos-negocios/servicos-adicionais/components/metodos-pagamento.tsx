@@ -11,6 +11,7 @@ export function MetodoPagamento({ icone, rotulo, destaque, onPress }: { icone: R
     return (
         <button
             type="button"
+            data-metodo={rotulo}
             onClick={onPress}
             className={cx(
                 "flex w-full cursor-pointer items-center gap-3 rounded-xl bg-primary px-4 py-3.5 text-left shadow-xs outline-focus-ring transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2",

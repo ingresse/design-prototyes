@@ -32,6 +32,228 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### Sem as datas do ano na lista de categorias (28/12/2026, EVT-244)
+
+- **EVT-244** Carnaval, Réveillon e Festa junina saem da lista de categorias (pedido do Victor: "Tira carnaval, festa
+  junina e réveillon da lista de categorias"). Continuam como tag em "O que o público vai viver" (grupo sazonal, só
+  perto da data, CAT-18). Valia desde a Design Weekly de 21/12/2026 ("Datas do ano como categoria", mais abaixo). As
+  três entradas ficaram comentadas no catálogo, e também saem da lista de categorias dos comissários, que lê o mesmo
+  catálogo. _(../../../plataforma/categorias-catalogo.ts `CATEGORIAS`)_
+
+### IA grátis no cadastro, para o teste de usabilidade (28/12/2026, EVT-243)
+
+- **EVT-243** Nada do Criar evento chama o Claude (pedido do Victor: "não vamos mais usar a foto do evento para
+  categorizar e vamos usar embedding grátis para categorizar e classificar e uma api do open router para gerar a
+  descrição, assim levo o custo a 0"). É reversível: `VITE_IA_DO_CADASTRO=claude` no `.env.local` volta tudo como era
+  (o Vite reinicia sozinho); sem a variável, vale a IA grátis.
+    - **Categoria, gênero e o que o público vai viver** saem só do embedding no navegador (o modelo do Hugging Face de
+      EVT-97), com o nome e a descrição. A capa não é lida: trocar o banner não muda a leitura, e a etapa "Extraindo
+      texto da imagem do evento…" sai das etapas da descrição. Quando a descrição gerada (ou a volta ao texto anterior)
+      entra, o embedding lê de novo, pela regra de dono de cada campo de EVT-189.
+    - **A categoria nunca fica sem classificação** (pedido do Victor: "faça de uma forma que a categoria não fica sem
+      classificação"). Com uma categoria citada no nome ou na descrição, vale ela, como antes. Sem nenhuma, vale a do
+      perfil mais parecido pelo embedding (frases que descrevem cada categoria, como "peça de teatro" ou "feira com
+      expositores"), só quando ele está seguro: nota de 0,45 ou mais e folga de 0,06 sobre a segunda. Senão, **Shows**,
+      a mais ampla. Calibrado com 22 nomes: só pelo nome, o modelo não sabe que "Ivete Sangalo" é cantora nem que
+      "Afonso Padilha" é humorista; com a regra, Hamlet sai Teatro, Expo Noivas e Bienal do Livro saem Feiras, e o
+      resto cai em Shows. A descrição gerada costuma citar a categoria ("um show de samba"), e a leitura depois dela
+      corrige o palpite. Vale nas duas IAs (grátis e Claude). _(../../../plataforma/categorias.ts `categoriaPeloPerfil`,
+      ../../../plataforma/categorias-catalogo.ts `perfil`)_
+    - **A descrição** (gerar e aprimorar) vai para um modelo grátis do OpenRouter, com o mesmo prompt de EVT-194, sem
+      o cartaz e sem pedir marcações nem categorias. A chave é a `VITE_OPENROUTER_API_KEY` do `.env.local` (a mesma do
+      relatório), lida só pela ponte local. Os modelos são tentados em ordem: **Particle-1** (o único que seguiu todas
+      as regras do prompt no teste do dia, de 16 a 34 s), **Nemotron 3.5 Super VL** sem raciocínio (6 s, mas quebra
+      regras: fez bloco de regras de entrada e pôs a hora de início no line-up) e **Gemma 4 31B** (no limite de uso o
+      dia inteiro). O que dá limite de uso (429) passa a vez em menos de 1 s; cada um tem até 50 s, e o pedido inteiro
+      cabe nos 2 minutos. Trocar a lista: `VITE_OPENROUTER_MODELOS_DA_DESCRICAO`. O console da página diz qual modelo
+      escreveu.
+    - **Texto alternativo** das imagens (capa, galeria, imagem na descrição): desligado; a imagem fica sem descrição,
+      para a pessoa escrever.
+    - Sem resposta de nenhum modelo, vale o que já valia sem a ponte: no gerar, o texto montado dos campos; no
+      aprimorar, o texto da pessoa intacto, com o aviso (EVT-204).
+    - Continua só no `npm run dev`, como a ponte de antes. _(ia-local/plugin.ts, src/plataforma/categorias.ts
+      `IA_DO_CADASTRO`, data/tags-do-evento.ts, data/descricao-do-modelo.ts, pages/CriarEvento.tsx)_
+
+### Mais de 8 dias: o mês do painel com a gaveta do dia (28/12/2026, EVT-242)
+
+- **EVT-242** **O mês ocupa o cartão inteiro e o dia abre numa gaveta por cima dele** (pedido do Victor: "melhore o
+  layout do calendário"; das três direções mostradas, a do dia ao lado do mês, que depois virou gaveta: "quando clico
+  na data abre um slideout por cima do calendário mesmo que pode ser fechado", "slideout sem efeito de blur e escurecer
+  o fundo"; "use o componentes de calendário do untitled para ocupar o container todo"; "o slidout empurra o
+  calendário, não passa por cima"; e "faça abrir por baixo do calendário e sobrepondo o calendário").
+    - **A visão de mês do calendário do DS** (`CalendarColumnHeader`, `CalendarMonthViewCell`), colada nas laterais e
+      embaixo do cartão, sem recuo nem moldura própria; só o título tem margem (Victor: "pode grudar nas laterais e em
+      baixo, mantendo a margem do título"). O cartão também cola nas bordas do painel, sem cantos, com só uma linha
+      entre ele e o editor (à esquerda no desktop, em cima no celular); os cantos de fora são os do painel (Victor:
+      "remover esse padding do modal inteiro e o border radius do container com o calendário"). Cada dia aberto diz só quantas sessões tem ("16 sessões"), sem o horário
+      da primeira (Victor: "só coloque o texto de quantidade de sessões dentro dos dias"; eram até dois eventos do DS,
+      `CalendarMonthViewEvent`, e "+N"). Dia fechado diz "Fechado". Hoje e o dia escolhido usam os estados da célula do
+      DS (o azul de hoje e o contorno do escolhido saíram). Calendário abaixo de 36rem (o celular): só o número e um
+      ponto por sessão, até três.
+    - **Dias do mês vizinho**: os de janeiro que aparecem em dezembro (e os de dezembro em janeiro) valem como os do
+      mês: dentro do período, com as sessões, e dá para escolher sem trocar de mês (Victor: "eu devo conseguir
+      selecionar dias de janeiro em dezembro").
+    - **Cores dos dias**: o bloqueado (fora do período) tem o fundo mais escuro (`bg-primary_alt`, que escurece nos dois
+      temas; o do DS clareava no escuro) e o número apagado. O dia com sessões, que se escolhe, tem um
+      fundo azul claro (azul a 10%, como as sessões da gaveta), com o número, os eventos e os pontos em azul, como na
+      direção C mostrada antes. O dia fechado fica no fundo do calendário. A data fora da regra é o ponto amarelo no canto do dia, com a legenda à direita do nome do mês. Sempre seis
+      semanas, para a grade não mudar de altura. As setas ficam ao lado do nome do mês, sem o total do mês embaixo
+      (Victor: "remova o 32 sessões").
+    - **Ajustes no componente do DS, por fora dele**: a célula ganha papel de botão, foco e Enter ou espaço; o botão
+      "Add event" que ela mostra no hover fica escondido; os textos de 12 px sobem para 14 px.
+    - **A gaveta do dia**: clicar num dia abre uma gaveta que sobe da borda de baixo do calendário e fica por cima das
+      últimas linhas dele, sem escurecer nem desfocar nada e sem travar o editor, com uma linha em cima. Nela, a data,
+      quantas sessões (ou "Fechado", "Fora do período"), as sessões uma ao lado da outra, quebrando a linha (Victor: "no
+      lugar dessa listona, as sessões ficam uma do lado da outra"), cada uma com o horário exato e a lixeira, e o
+      "Mudar este dia" ou o "Voltar ao padrão". Fecha no X ou no Esc, que não fecha o painel, e o foco volta ao dia;
+      trocar para um mês em que o dia não aparece também fecha. Com ela aberta, outro dia troca o conteúdo. O dia
+      escolhido numa das últimas linhas fica embaixo dela; o título diz qual é.
+    - **"Mudar este dia" põe o foco na linha da data**, marcada, e não mais no primeiro horário, que abria a lista de
+      horas por cima de tudo (Victor: "o focus é só na hora inicial"). Tab entra nos campos dela. Vale também no evento
+      recorrente.
+    - **Movimento**: o mês novo entra deslizando pelo lado da seta, a gaveta sobe de baixo e o conteúdo troca com um fade
+      curto. Com movimento reduzido, só o fade.
+    - A versão anterior (o dia embaixo da grade) fica no código, fora de uso (`PreviaDoMesEmBaixo`). O resumo do cartão
+      "Quando" continua com a grade antiga (`MesDoResumo`). _(evento-recorrente/components/painel-de-horarios.tsx)_
+
+### Mais de 8 dias: o painel do calendário com os mesmos sete dias (28/12/2026, EVT-241)
+
+- **EVT-241** **O "Ver no calendário" edita com os mesmos sete dias do cartão** (pedido do Victor: "replica isso no
+  calendário, com as mesmas opções"): à esquerda do mês, `HorariosDaSemana` no lugar do editor do evento recorrente,
+  com Fechar, Adicionar horário, Abrir, Setores, o tirar com borda, as animações (EVT-238 a EVT-240) e as datas fora da
+  regra.
+    - **Datas fora da regra também na criação**, no painel: saem o `semDatasEspeciais={!editando}` e, com ele, a trava do
+      "Mudar este dia" e do tirar uma sessão no mês. O dia escolhido no mês marca a data dele na lista (`diaEmFoco`).
+    - **Setores de dentro do painel**: a gaveta dos setores abre por cima dele (z-50, como o painel), e o Esc fecha só
+      a gaveta.
+    - A coluna da esquerda tem 38rem no desktop: a semana mede a si mesma (`@container`) e não dá largura à coluna.
+    - O evento recorrente continua com o editor dele: o painel recebe o editor por `editor` e, sem ele, usa o
+      `CampoRecorrencia`. _(evento-recorrente/components/painel-de-horarios.tsx, pages/CriarEvento.tsx)_
+
+### Mais de 8 dias: cada clique anima a troca (28/12/2026, EVT-240)
+
+- **EVT-240** **Todo botão dos dias e das datas anima o que muda** (pedido do Victor: "Anime a transição de cada botão
+  clicado"), em 200 ms com a curva de `useTransicao`; com prefers-reduced-motion, só um fade curto.
+    - **Fechar e Abrir:** os campos e o "Fechado" trocam, um encolhendo enquanto o outro cresce, e as ações trocam no
+      lugar (fade com leve escala). O nome do dia muda de cor junto. O foco vai para o botão que entra: o "Abrir" depois
+      de fechar e o primeiro campo depois de abrir.
+    - **Adicionar e tirar horário:** a linha cresce ou encolhe e o resto desliza, sem o pulo de 8 px do vão da lista.
+      A correção é em `HorariosDoDia` (evento-recorrente), e vale também para o editor do evento recorrente.
+    - **"Termina no dia seguinte." e o erro:** aparecem e somem deslizando. O ponto de bloqueio do Setores cresce.
+    - **O tirar do segundo horário em diante** ganha borda e fica na coluna das ações, embaixo do fechar, como no painel
+      do calendário (`tirarNaColunaDasAcoes`). No celular, ao lado dos campos. Faltou em EVT-239.
+    - Datas: entrar (Adicionar data) e sair (lixeira) já animavam desde EVT-237.
+
+### Mais de 8 dias: as ações com borda, como no calendário (28/12/2026, EVT-239)
+
+- **EVT-239** **As ações dos dias e das datas usam o botão com borda do painel "Ver no calendário"** (pedido do Victor:
+  "veja o botão que usamos no calendário e passe para essa visão, além de usar botões melhores para adicionar horário,
+  abrir uma data que foi fechada e alterar o mapa"). Troca as ações sem borda de EVT-238.
+    - **Adicionar horário:** o relógio com + (`ClockPlus`), não o + solto, que servia também para abrir.
+    - **Abrir o dia ou a data fechada:** botão escrito "Abrir", da largura do fechar e do adicionar juntos, para a ação
+      seguinte (Setores ou lixeira) ficar na mesma coluna das outras linhas.
+    - **Mapa:** botão escrito "Setores", com o ícone do mapa e o ponto no canto quando o dia tem bloqueio. Abre os setores
+      daquele dia. No dia fechado ele não aparece, e o lugar dele fica guardado para as linhas não mudarem de largura.
+    - Ordem: fechar, adicionar horário, Setores (dias) ou lixeira (datas). _(components/horarios-da-semana.tsx
+      `BotaoDeAbrir`, `BotaoDosSetores`)_
+
+### Mais de 8 dias: os sete dias na vertical, com menos tinta (28/12/2026, EVT-238)
+
+- **EVT-238** **Os sete dias voltam a ser uma linha cada, de domingo a sábado, e o + de cada linha só adiciona outro
+  horário naquele dia** (pedido do Victor, sobre os dias agrupados de EVT-237: "a ideia é boa, só esses adicionar
+  horários no mesmo dia e outro dia que confundem, por isso era vertical com os nomes dos dias da semana"; das duas
+  direções mostradas, "Segue com a 2: os sete dias sempre, com menos tinta").
+    - **Cada linha:** o nome do dia, os horários e as ações logo depois deles (24 px entre o nome e os campos desde
+      28/12/2026, pedido do Victor; era a coluna de 80 px), sem borda (com borda desde EVT-239): + (outro horário no dia, ou
+      abrir o dia fechado com o horário do primeiro aberto), fechar e, com mapa de assentos, o mapa do dia. Dia fechado:
+      a caixa "Fechado" no lugar dos campos e o nome apagado. Sai o copiar para os outros dias. Sem a contagem de
+      sessões; só "Termina no dia seguinte." quando o horário passa da meia-noite. _(components/horarios-da-semana.tsx
+      `HorariosDaSemana`)_
+    - **Datas fora da regra com as mesmas ações** (+, fechar, lixeira), no lugar do "+ Adicionar horário" escrito embaixo
+      dos campos. O nome dos dias e o das datas têm a mesma largura (5rem), e os horários das duas seções ficam na mesma
+      coluna. O resto das datas segue EVT-237.
+    - No celular, o nome e as ações em cima e os horários embaixo; o dia fechado guarda o lugar das ações que não tem,
+      para o + ficar na mesma coluna. O mapa abre um dia por vez (`onMapaDosDias([dia])`), como antes de EVT-237.
+    - Os dias agrupados ficam fora de uso em components/semana-agrupada.tsx, e o uso, comentado no Criar evento.
+
+### Mais de 8 dias: os dias agrupados pelo horário e as datas fora da regra (28/12/2026, EVT-237)
+
+- **EVT-237** _(os grupos saíram em EVT-238; as datas fora da regra ficam)_ **Os dias com o mesmo horário ficam numa linha só, e as datas que fogem da regra têm a sua seção**
+  (pedido do Victor: "Esse layout para várias sessões pode ser otimizado, pesquise referências para melhorar a
+  experiência de configurar e também adicionar datas que fogem a regra geral"; das três direções mostradas, "Seguir com
+  a A"). Referências: as horas de trabalho do Google Agenda (dias marcados e um horário), os "date overrides" do Cal.com,
+  as "date-specific hours" do Calendly e o "Override hours for specific days" do Acuity.
+    - **Horários de funcionamento por grupo.** Cada linha é um horário com as bolinhas dos dias, de domingo a sábado
+      (D S T Q Q S S, com o nome inteiro para o leitor de tela), na pílula da ficha (`classeDaPilula`). A semana herdada
+      do Início abre numa linha só, com os sete dias. Marcar um dia num horário tira o dia de onde ele estava; desmarcar
+      fecha o dia, e embaixo aparece "Fechado no sábado." "+ Outro horário para alguns dias" abre uma linha sem dias e
+      com o horário da última. A lixeira (com mais de um horário) devolve os dias à primeira linha que sobra, em vez de
+      fechá-los. Sem a contagem de sessões embaixo dos horários ("16 sessões, a última às 17:30.", pedido do Victor: "Essa mensagem
+      [...] pode tirar"); fica só o "Termina no dia seguinte." quando o horário passa da meia-noite.
+      Antes era uma linha por dia da semana, com fechar, adicionar e copiar com borda em cada uma (o `CampoRecorrencia`,
+      comentado no Criar evento). _(components/semana-agrupada.tsx `SemanaAgrupada`)_
+    - **Os grupos não se juntam no meio da digitação.** Ficam guardados no componente; só se refazem pela semana quando
+      ela muda por fora (a troca de sessões para recorrente, o painel do calendário). Dois horários iguais continuam em
+      duas linhas até a próxima vez que o cadastro abrir.
+    - **Datas fora da regra.** "+ Adicionar data" abre o mesmo calendário de "Adicionar outro dia" (EVT-235), só com os
+      dias do intervalo e os já escolhidos marcados. A data chega com o horário do dia da semana dela (ou o da primeira
+      linha, se o dia é fechado) e o foco no primeiro campo. Cada linha: "Qui, 31 Dez", os horários, "+ Adicionar
+      horário", fechar e lixeira; fechada, a caixa "Fechado" no lugar dos campos e o "+ Adicionar horário" para abrir.
+      É o modelo das datas especiais (REC-13), que estavam fora da criação desde 21/12/2026 ("nesse primeiro momento").
+    - **Ações sem borda, logo depois dos horários** (o "buraquinho" da Jana, 22/12/2026), como a lixeira da lista de até
+      8 dias. No celular, as bolinhas em cima, os horários embaixo e as ações na linha do "Adicionar horário"; a troca é
+      pela largura do Quando (`@container`, 42rem), não pela da tela.
+    - **O mapa por horário.** Com mapa de assentos, o mapa da linha abre os setores dos dias dela de uma vez ("Setores dos
+      dias"), começa com o bloqueio do primeiro dia e grava o mesmo bloqueio em todos. Era um dia por vez. _(pages/
+      CriarEvento.tsx `mapaDoDia`, agora uma lista de dias)_
+
+### A lista nasce com a primeira sessão (28/12/2026, EVT-236)
+
+- **EVT-236** **Até 8 dias, a lista só aparece com a primeira sessão já criada** (pedido do Victor: "quando eu adicionar
+  um intervalo até 8 dias, a primeira sessão já vem criada com a data e horário inicial").
+    - A lista espera o Início inteiro (data e hora) e a data do Fim. Antes bastavam as duas datas, e quem escolhia as
+      datas antes da hora via o dia do início sem sessão, com só "+ Adicionar horário". _(pages/CriarEvento.tsx, o
+      `visivel` do `Surgir` da lista)_
+    - Voltar de mais de 8 dias para 8 ou menos também refaz a lista: a sessão do início anda com ele, a que ficou fora do
+      intervalo sai e, sem nenhuma, a primeira nasce no início. Antes a volta mantinha as sessões de antes da troca, sem
+      olhar o intervalo novo. _(pages/CriarEvento.tsx `sessoesDoIntervalo`, usado pelo campo de datas e pela volta)_
+
+### Os dias do evento sem o "Dividir em sessões" (28/12/2026, EVT-235)
+
+- **EVT-235** **Escolhido o intervalo, a lista de dias aparece sozinha** (pedido do Victor, com quatro prints na
+  ordem "default", "intervalo selecionado", "selecionando sessão" e "sessão adicionada": "Mantém o botão para
+  adicionar horário dos portões, tire o dividir em sessões, mantenha as diferentes configurações de sessões, para
+  menos de 9 sessões (igual os prints) e mais de 9 sessões").
+    - **Sem o checkbox "Dividir em sessões"** (EVT-219). Vazio, o Quando tem só o Início e o Fim, com a data e a
+      hora, e o "+ Adicionar horário dos portões" embaixo. Com a data do início e a do fim escritas (e a hora do início,
+      desde EVT-236), a lista desliza
+      para baixo dos portões, na largura toda do Quando, sem o recuo de antes. O checkbox fica comentado no código
+      (`DividirEmSessoes`), e o `alternarSessoes`, sem uso. _(pages/CriarEvento.tsx)_
+    - **Até 8 dias entre o início e o fim, a lista só com os dias que têm sessão** ("intervalo selecionado"). Ela nasce
+      com o dia do início e uma sessão na hora de começar ("Qui, 31 Dez", 00:30); a sessão acompanha a hora do Início
+      enquanto for a única e estiver nela, mesmo passando por um Início sem hora durante a edição. Cada sessão é o
+      campo de hora com o X dentro, depois de uma linha; "+ Adicionar horário" fica por extenso em toda linha (antes,
+      só o "+" quando o dia já tinha horário); a lixeira no fim da linha tira o dia e os horários dele. Dia sem horário
+      fica com a data apagada ("Qua, 6 Jan"). Tirar o último horário pelo X deixa a linha; quem tira o dia é a
+      lixeira. Antes, todo dia do intervalo era uma linha (`CronogramaComTodosOsDias`, fora de uso).
+      _(components/cronograma-de-sessoes.tsx `CronogramaDeSessoes`, `LinhaDoDia`;
+      ../components/campos-de-data-e-hora.tsx `SeletorDeHora acaoNoFim`)_
+    - **"+ Adicionar outro dia" abre o calendário do DS** ("selecionando sessão"), acima do botão e embaixo quando
+      não cabe, só com os dias do intervalo; os que já estão na lista ficam marcados com o ponto e indisponíveis. É a
+      caixa do calendário do campo de data, sem a data digitada e o "Hoje". O dia escolhido entra deslizando ("sessão
+      adicionada"), e o foco vai para o "Adicionar horário" dele. Sem dia livre no intervalo, o botão some; sem
+      nenhum dia na lista, ele diz "Adicionar dia". _(components/cronograma-de-sessoes.tsx `AdicionarOutroDia`)_
+    - **Mais de 8 dias, no show ou festa, os horários por dia da semana**, como antes com o checkbox marcado (a regra
+      de REC-10 a REC-13, `LIMITE_DO_CRONOGRAMA`): a troca acontece quando a data do fim passa de 8 dias. A semana abre
+      com a hora do Início e a do Fim; como a troca vem quase sempre antes da hora do fim, sem ela a semana fecha 4 h
+      depois do início, a sugestão do Fim (22:00 às 02:00, "Termina no dia seguinte."). Na troca o campo de datas é
+      outro, e o foco volta para a data do fim. Futebol e esportivo seguem com a lista em qualquer duração.
+      "Menos de 9 sessões" do pedido foi lido como os 8 dias que já separavam as duas configurações.
+    - **A sessão única no início vale como o horário só de antes** (`umHorarioSo`): na validação (o Início e o Fim
+      com hora são cobrados), na prévia, no contexto da descrição e no que se grava, o evento de uma sessão continua
+      sendo do início ao fim de cima. Todo evento nasce em sessões (`formato: "sessoes"`), e a edição abre o evento de
+      um horário com essa sessão, sem marcar alteração. Rascunho com o formato antigo entra em sessões sozinho.
+
 ### A prévia com a página da main e o line-up sempre (22/12/2026, EVT-233)
 
 - **EVT-233** **A prévia mostra a página de evento da main do site, com a capa e as Regras de entrada** (pedidos do
@@ -521,7 +743,7 @@ Apresentação do Victor para Wander, Juliana e David. Transcrição: "Design We
   "Shows é a ~~principal~~ categoria principal (22/12/2026) e vai ~~no endereço~~ na URL do evento." com **Trocar a principal** (link com o ícone de troca), que inverte
   a ordem sem desmarcar nada. Wander: "a gente já perde a referência de qual é a primeira"; trocar pedia desmarcar e
   marcar de novo. A linha entra e sai deslizando. Com uma só, nada: ela é a principal. _(pages/CriarEvento.tsx)_
-- **Datas do ano como categoria.** Carnaval, Réveillon e Festa junina entram no fim das pílulas, com cor própria
+- **Datas do ano como categoria.** (Fora da lista desde 28/12/2026, EVT-244.) Carnaval, Réveillon e Festa junina entram no fim das pílulas, com cor própria
   (~~fúcsia da paleta utilitária: fundo, contorno, texto e ícone~~ contorno da marca desde o critique do mesmo dia)
   enquanto não estão marcadas; marcadas, ficam como as
   outras. Juliana: "o pessoal pediu para criar já a categoria de carnaval"; Wander: "elas deveriam ficar com uma
@@ -1176,7 +1398,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 
 ### Sessões como campos (20/12/2026, EVT-219)
 
-- **EVT-219** **"Dividir em sessões" é um checkbox, e cada sessão é um campo de hora** (pedidos do Victor em
+- **EVT-219** **"Dividir em sessões" é um checkbox, e cada sessão é um campo de hora** _(o checkbox saiu em EVT-235: a lista
+  aparece com o intervalo)_ (pedidos do Victor em
   20/12/2026: "use um checkbox onde a caixa fica alinhada com as bolinhas de início e fim", "essa interação para
   adicionar e editar horário ainda não me pegou", "o tamanho do campo durante a edição e do badge após a edição
   me incomoda" e "se eu não posso criar um horário durante a edição, pode tirar o botão de adição nesse meio
@@ -1442,6 +1665,32 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Afeta:** site (só lista publicados, via `apareceNoSite`); link de compra `/e/<slug>` e seleção (`/comprar/:id`) só vendem em privado ou publicado (`vendeNoLink`); checkout e carteiras recebem pedidos só desses eventos. O evento em contexto escolhido aqui alimenta Ingressos, Informações do evento e o cartão do menu do evento.
 
 ## Em aberto
+
+### Das datas do ano (28/12/2026, EVT-244)
+
+- **Carnaval, Réveillon e Festa junina como categoria**: saíram da lista a pedido do Victor, depois de entrarem a
+  pedido da Design Weekly de 21/12 (Juliana e Wander). O código está comentado no catálogo; a cor própria das pílulas
+  sazonais e a tag que acompanhava a categoria (`comTagsSazonais`) ficaram sem uso. Falta decidir se voltam.
+
+### Da IA grátis (28/12/2026, EVT-243)
+
+- **Voltar ou não ao Claude depois do teste de usabilidade.** A IA grátis escreve pior que o Sonnet (blocos com um
+  item só, inferências como "os portões abrem no horário de início"), demora mais (de 16 a 50 s, contra 7 a 10 s) e
+  não lê o cartaz, então o line-up que vinha da arte some. O plano grátis do OpenRouter também tem limite diário de
+  pedidos. Para voltar: `VITE_IA_DO_CADASTRO=claude`.
+
+### Da semana agrupada (28/12/2026, EVT-237)
+
+- **Dois nomes para a mesma coisa**: no Criar evento (cartão e, desde EVT-241, painel "Ver no calendário") a seção se
+  chama "Datas fora da regra", e no evento recorrente, "Datas especiais" (REC-13); desde EVT-242 a legenda do mês do
+  painel segue o editor de cada um. Falta escolher um nome só.
+- ~~**O painel do calendário não edita as datas fora da regra na criação**~~ Resolvido em EVT-241: o painel usa os
+  mesmos sete dias e as datas fora da regra do cartão.
+- **A forma da gaveta do dia** (EVT-242): em 28/12/2026 foram três, nesta ordem: por cima do mês, à direita; ao lado,
+  empurrando o mês, com uma linha vertical (commit f250f8cc, o código está comentado em `painel-de-horarios.tsx`); e a
+  atual, subindo de baixo por cima do mês. Falta o Victor fechar.
+- **Várias datas de uma vez**: o Cal.com deixa escolher várias datas no calendário e dar o mesmo horário a todas (fechar
+  24, 25 e 31/12). Aqui é uma data por vez, como no evento recorrente.
 
 ### Da prévia com a página da main (22/12/2026, EVT-233 e EVT-234)
 
