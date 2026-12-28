@@ -100,16 +100,14 @@ export const LOJA = {
         vazioBotao: "Ver produtos",
     },
     checkout: { voltar: "Voltar para a loja" },
-    // Confirmação sem QR code (o QR fica só na Carteira; na hora, pareceria um ingresso): mesma estrutura
-    // da confirmação de compra de ingresso, adaptada a produtos (pedido da designer; copy do agente de Writing)
+    // Confirmação sem QR code (o QR fica só na Carteira; na hora, pareceria um ingresso), no mesmo desenho
+    // e tom das confirmações dos serviços (pedido da designer; copy do agente de Writing)
     confirmacao: {
-        titulo: "Pronto, já tá levando!",
-        legenda: "Seu pedido já tá na Carteira. É só retirar na loja oficial {doEvento}, no dia do evento.",
-        selo: "Retirar no dia",
+        titulo: "Tudo certo com seus produtos",
+        legenda: "Seus produtos {doEvento} estão garantidos. Pra retirar, é só ir à loja oficial no dia do evento.",
         // Passos provisórios: a designer ainda vai definir o conteúdo
         passos: ["Procure a loja oficial {noEvento}", "Retire no dia do evento, enquanto a loja estiver aberta", "Mostre o QR code pela Carteira e pronto"],
         ctaCarteira: "Ver na Carteira",
-        ctaServicos: "Ver outros serviços",
         // Banner da recarga (Meep) embaixo, depois da compra dos produtos
         recarga: {
             titulo: "Produtos garantidos. E a recarga?",
