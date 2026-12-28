@@ -41,7 +41,7 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
             setFesta(true);
             window.clearTimeout(timerFesta.current);
-            timerFesta.current = window.setTimeout(() => setFesta(false), 800);
+            timerFesta.current = window.setTimeout(() => setFesta(false), 750);
         }
         const total = brl(linhas.reduce((t, l) => t + l.subtotal, 0) + produto.preco);
         setAnuncio(comNome(LOJA.botao.anuncio).replace("{total}", total));
