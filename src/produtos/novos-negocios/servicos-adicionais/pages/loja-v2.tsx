@@ -62,8 +62,9 @@ export function LojaV2() {
             </div>
 
             <main className="relative z-10 mx-auto -mt-[208px] w-full max-w-[1264px] lg:mt-0 lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-12 lg:px-6 lg:pt-10">
-                {/* Desktop: o evento à esquerda, preso ao rolar */}
-                <div className="hidden lg:sticky lg:top-6 lg:block">
+                {/* Desktop: o evento à esquerda, sempre no meio da altura da tela, acompanhando a rolagem. A faixa
+                    tem a altura da tela e sobe 112px (topo de 72 + respiro de 40) para o card já nascer centralizado */}
+                <div className="hidden lg:sticky lg:top-0 lg:-mt-[112px] lg:flex lg:h-dvh lg:items-center">
                     <CardEvento evento={evento} />
                 </div>
 
