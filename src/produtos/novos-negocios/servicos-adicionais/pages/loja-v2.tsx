@@ -5,7 +5,8 @@ import { useForceLightTheme } from "../../utils/use-force-light-theme";
 import { CardEvento, TopoEvento } from "../components/contexto-evento";
 import { FundoPagina } from "../components/fundo-pagina";
 import { CartaoProdutoGrade, ItensResumoEditaveis, estaVoando } from "../components/loja/cartao-produto";
-import { BASE_LOJA, MarcaLoja } from "../components/loja/pecas-loja";
+import { Compartilhar, PreviaTexto } from "../components/compartilhar-oferta";
+import { BASE_LOJA, MarcaLoja, SeloLoja } from "../components/loja/pecas-loja";
 import { SacolaV2 } from "../components/loja/sacola-v2";
 import { ResumoCelular } from "../components/moldura-checkout";
 import { Topo, TopoComImagem } from "../components/topo";
@@ -49,6 +50,15 @@ export function LojaV2() {
         window.scrollTo(0, 0);
     }, []);
 
+    // Compartilhar a loja: o link é o da página, sem marcações de teste (?x=)
+    const link = window.location.href.split("?")[0];
+    const compartilhar = {
+        rotulo: LOJA.compartilhar.rotulo,
+        titulo: LOJA.compartilhar.titulo,
+        legenda: textoDoEvento(LOJA.compartilhar.legenda, evento),
+        mensagem: textoDoEvento(LOJA.compartilhar.mensagem, evento),
+    };
+
     const vitrine = [...PRODUTOS_VITRINE.filter((p) => !p.esgotado), ...PRODUTOS_VITRINE.filter((p) => p.esgotado)];
 
     return (
@@ -72,11 +82,25 @@ export function LojaV2() {
                     {/* Barra da loja: marca à esquerda e, no desktop, a sacola à direita; presa no topo ao rolar */}
                     <div className="flex items-center justify-between gap-4 lg:sticky lg:top-0 lg:z-20 lg:-mx-3 lg:bg-secondary lg:px-3 lg:py-3">
                         <MarcaLoja evento={evento} />
-                        <div className="hidden lg:block">
-                            <SacolaV2 linhas={linhas} onPagar={pagar} />
+                        {/* Ações discretas à direita, como na linha da marca das ofertas: sacola (só desktop) e compartilhar */}
+                        <div className="flex shrink-0 items-center gap-3">
+                            <div className="hidden lg:block">
+                                <SacolaV2 linhas={linhas} onPagar={pagar} />
+                            </div>
+                            <Compartilhar
+                                textos={compartilhar}
+                                url={link}
+                                previa={
+                                    <>
+                                        <SeloLoja tamanho="sm" />
+                                        <PreviaTexto titulo={`${LOJA.marca} do ${evento.nome}`} url={link} />
+                                    </>
+                                }
+                            />
                         </div>
                     </div>
-                    <header className="-mt-2 flex flex-col gap-2 lg:mt-0">
+                    {/* 24px entre a marca e o título, como nas ofertas (no desktop, a barra presa já tem 12px de respiro) */}
+                    <header className="-mt-2 flex flex-col gap-2 lg:-mt-3">
                         <h1 id="loja-titulo" tabIndex={-1} className="text-xl font-bold text-primary outline-none sm:text-display-xs lg:text-display-sm">
                             {textoDoEvento(LOJA.titulo, evento)}
                         </h1>

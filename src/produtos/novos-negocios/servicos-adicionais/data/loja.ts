@@ -82,6 +82,13 @@ export const LOJA = {
         rotuloAdicionar: "Eu quero {produto}",
         anuncio: "{produto} foi pra Seus produtos. Total: {total}.",
     },
+    // Compartilhar a loja (agente de Writing; título neutro porque cada evento lista os seus produtos)
+    compartilhar: {
+        rotulo: "Compartilhar com a galera",
+        titulo: "Passa a dica pra galera",
+        legenda: "Manda pra quem vai com você. Cada um escolhe o seu e retira na loja oficial {noEvento}.",
+        mensagem: "Olha a loja oficial {proEvento}: dá pra pagar agora e retirar lá, no dia. Vê aí 👇",
+    },
     sacola: {
         cta: "Ir para o pagamento",
         // V2 (desktop): bolsa no topo da coluna de produtos e painel lateral (agente de Writing)
