@@ -104,7 +104,7 @@ export function Sacola({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar: 
                                 animate={{ scale: 1, opacity: 1 }}
                                 exit={{ scale: 0.4, opacity: 0 }}
                                 transition={{ type: "spring", stiffness: 500, damping: 22 }}
-                                className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-xs font-bold text-white tabular-nums ring-2 ring-bg-secondary"
+                                className="absolute -top-2 -right-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-brand-solid px-2 text-xs font-bold text-white tabular-nums ring-2 ring-bg-secondary"
                             >
                                 {quantidade}
                             </motion.span>
@@ -194,7 +194,7 @@ export function TituloResumoCelular({ linhas }: { linhas: LinhaCompleta[] }) {
             <span ref={bolsaRef} data-resumo-celular-alvo className="relative flex text-fg-secondary">
                 <ShoppingBag02 className="size-5" aria-hidden="true" />
                 {quantidade > 0 && (
-                    <span className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-solid px-1 text-[10px] leading-none font-semibold text-white tabular-nums">
+                    <span className="absolute -top-2 -right-2.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-solid px-1.5 text-[11px] leading-none font-semibold text-white tabular-nums">
                         {quantidade}
                     </span>
                 )}
