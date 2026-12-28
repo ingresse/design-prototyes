@@ -74,6 +74,15 @@ export const LOJA = {
     recarga: { titulo: "Faça sua recarga", apoio: "Saldo pra comer e beber {noEvento}", acao: "Fazer recarga" },
     produto: { limite: "Até 4 por pedido", limiteAtingido: "Você chegou ao limite de 4 por pedido" },
     lista: { itensTitulo: "Seus produtos" },
+    // Botão do card: "Eu quero" (pedido da designer: clima de festival, não de e-commerce); depois do
+    // toque, desabilitado como "Tá no resumo" (agente de Writing), porque a quantidade se ajusta lá
+    botao: {
+        adicionar: "Eu quero",
+        noResumo: "Tá no resumo",
+        rotuloAdicionar: "Eu quero {produto}",
+        rotuloNoResumo: "{produto} tá no resumo. A quantidade se ajusta em Seus produtos.",
+        anuncio: "{produto}, foi pra Seus produtos. Total: {total}.",
+    },
     sacola: { cta: "Ir para o pagamento" },
     checkout: { voltar: "Voltar para a loja" },
     confirmacao: {
