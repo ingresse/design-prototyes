@@ -37,6 +37,24 @@ export function Loja() {
         window.scrollTo(0, 0);
     }, []);
 
+    // Altura do resumo: a que cabe no início da página (do topo da coluna, abaixo do título, até o fim
+    // da tela, com folga para a barra do protótipo). Fica fixa ao rolar: o card acompanha a rolagem
+    // sem crescer (pedido da designer). O total e o CTA ficam sempre à vista; só a lista rola.
+    const resumoRef = useRef<HTMLElement | null>(null);
+    useEffect(() => {
+        if (!temItens) return;
+        const ajustar = () => {
+            const el = resumoRef.current;
+            const coluna = el?.parentElement;
+            if (!el || !coluna) return;
+            const topoNoInicio = coluna.getBoundingClientRect().top + window.scrollY;
+            el.style.maxHeight = `${Math.max(window.innerHeight - topoNoInicio - 96, 280)}px`;
+        };
+        ajustar();
+        window.addEventListener("resize", ajustar);
+        return () => window.removeEventListener("resize", ajustar);
+    }, [temItens]);
+
     // Âncora de rolagem: quando o resumo entra ou sai, a grade muda de 4 para 3 colunas (e volta).
     // Guarda onde estava o card que a pessoa tocou (ou o primeiro visível) e, depois da troca,
     // rola a diferença para ele continuar na mesma altura da tela. Os cards deslizam da posição antiga
@@ -147,7 +165,8 @@ export function Loja() {
                                         animate={{ opacity: 1, x: 0 }}
                                         exit={{ opacity: 0, x: 24 }}
                                         transition={{ ...MOVIMENTO, delay: 0.12 }}
-                                        className="sticky top-6 ml-8 flex max-h-[calc(100dvh-7.5rem)] w-80 flex-col gap-1 rounded-2xl bg-primary p-5 shadow-xs ring-1 ring-secondary"
+                                        ref={resumoRef}
+                                        className="sticky top-6 ml-8 flex w-80 flex-col gap-1 rounded-2xl bg-primary p-5 shadow-xs ring-1 ring-secondary"
                                     >
                                         <ItensResumoEditaveis linhas={linhas} comDivisor />
                                         <div className="-mx-5 flex flex-col gap-4 border-t border-secondary px-5 pt-4">
