@@ -30,6 +30,10 @@ function textoDaComissao(p: PedidoDoGrupo) {
     return moeda(comissaoDaVenda(p.venda));
 }
 
+/** A regra aplicada, ao lado do valor (BAS-84). */
+const regraDaVenda = (p: PedidoDoGrupo) =>
+    !p.venda ? "" : p.venda.comissaoAplicada === 0 ? ", categoria fora da regra" : p.venda.tipoAplicado === "percentual" ? ` (${String(p.venda.comissaoAplicada).replace(".", ",")}%)` : ` (${moeda(p.venda.comissaoAplicada)} por ingresso)`;
+
 /** Valor do pedido e, em grupo com comissário, a comissão logo abaixo (ECO-74, ECO-75). */
 function ValorDoPedido({ p, comComissao }: { p: PedidoDoGrupo; comComissao: boolean }) {
     return (
@@ -44,7 +48,7 @@ function ValorDoPedido({ p, comComissao }: { p: PedidoDoGrupo; comComissao: bool
             )}
             {comComissao && (
                 <span className={cx("block whitespace-nowrap text-tertiary", p.venda && p.venda.status !== "cancelada" && p.venda.canal !== "cortesia" && "text-secondary")}>
-                    {p.venda && p.venda.status !== "cancelada" && p.venda.canal !== "cortesia" ? `${textoDaComissao(p)} de comissão` : textoDaComissao(p)}
+                    {p.venda && p.venda.status !== "cancelada" && p.venda.canal !== "cortesia" ? `${textoDaComissao(p)} de comissão${regraDaVenda(p)}` : textoDaComissao(p)}
                 </span>
             )}
         </>

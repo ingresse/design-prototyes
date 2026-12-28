@@ -8,7 +8,7 @@ import { Input } from "@/components/base/input/input";
 import { Select } from "@/components/base/select/select";
 import { Toggle } from "@/components/base/toggle/toggle";
 import { TextArea } from "@/components/base/textarea/textarea";
-import { comProposta, gravarModelos, temVendaNoGrupo, termosDoGrupo, ROTULO_PAGAMENTO, SEM_META, temMeta, textoDasMetas, termosDoModelo, diferencasDoModelo, type FormaDePagamento, type ModeloDeProposta, type PropostaNoGrupo, type TermosDaProposta } from "@/plataforma/base-de-comissarios";
+import { comProposta, gravarModelos, temVendaNoGrupo, termosDoGrupo, DICA_PAGAMENTO, ROTULO_PAGAMENTO, SEM_META, temMeta, textoDasMetas, termosDoModelo, diferencasDoModelo, type FormaDePagamento, type ModeloDeProposta, type PropostaNoGrupo, type TermosDaProposta } from "@/plataforma/base-de-comissarios";
 import { alterarGrupo, useEstadoComissarios, type IngressoPlano } from "@/plataforma/comissarios";
 import type { GrupoEquipe } from "@/plataforma/equipe";
 import { useColecao } from "@/plataforma";
@@ -32,6 +32,10 @@ export const linhasDaProposta = (t: TermosDaProposta): [string, string][] => [
         ? ([["Comissão por setor", Object.entries(t.condicoes.porSetor!).map(([setor, v]) => `${setor}: ${textoComissao({ tipo: t.condicoes.tipo, comissao: v })}`).join("; ")]] as [string, string][])
         : []),
     ["Desconto para quem compra", textoDesconto(t.condicoes)],
+    ...(Object.keys(t.condicoes.descontoPorSetor ?? {}).length
+        ? ([["Desconto por setor", Object.entries(t.condicoes.descontoPorSetor!).map(([setor, v]) => `${setor}: ${String(v).replace(".", ",")}%`).join("; ")]] as [string, string][])
+        : []),
+    ["O que conta para a comissão", t.condicoes.categorias ? `Só ${new Intl.ListFormat("pt-BR").format(t.condicoes.categorias)}. Produtos e combos não contam.` : "Todos os ingressos. Produtos e combos não contam."],
     ["Formas de pagamento", t.pagamento.map((f) => ROTULO_PAGAMENTO[f]).join(", ") || "A combinar"],
     ["Contrato", t.contrato || "Sem contrato"],
     ["Taxas e combinações", t.taxas || "Nenhuma"],
@@ -71,10 +75,12 @@ export function EditorDeTermos({ valor, onChange, mostrarErros, ingressos }: { v
         <div className="flex flex-col gap-5">
             <EditorDeCondicoes valor={valor.condicoes} onChange={(condicoes) => onChange({ ...valor, condicoes })} erros={validarCondicoes(valor.condicoes)} mostrarErros={mostrarErros} />
             <ComissaoPorSetor valor={valor} onChange={onChange} setores={[...new Set(ingressos.map((i) => i.setor))]} />
+            <DescontoPorSetor valor={valor} onChange={onChange} setores={[...new Set(ingressos.map((i) => i.setor))]} />
+            <CategoriasQueContam valor={valor} onChange={onChange} categorias={[...new Set(ingressos.map((i) => i.nome))]} />
             <fieldset className="flex flex-col gap-3 border-t border-secondary pt-5">
                 <legend className="float-left mb-1.5 w-full text-sm font-medium text-secondary">Formas de pagamento</legend>
                 {(Object.keys(ROTULO_PAGAMENTO) as FormaDePagamento[]).map((f) => (
-                    <Checkbox key={f} label={ROTULO_PAGAMENTO[f]} isSelected={valor.pagamento.includes(f)} onChange={(v) => onChange({ ...valor, pagamento: v ? [...valor.pagamento, f] : valor.pagamento.filter((p) => p !== f) })} />
+                    <Checkbox key={f} label={ROTULO_PAGAMENTO[f]} hint={DICA_PAGAMENTO[f]} isSelected={valor.pagamento.includes(f)} onChange={(v) => onChange({ ...valor, pagamento: v ? [...valor.pagamento, f] : valor.pagamento.filter((p) => p !== f) })} />
                 ))}
                 {mostrarErros && valor.pagamento.length === 0 && <p className="text-sm text-error-primary">Marque ao menos uma forma de pagamento.</p>}
             </fieldset>
@@ -134,6 +140,67 @@ function ComissaoPorSetor({ valor, onChange, setores }: { valor: TermosDaPropost
                 </div>
             )}
         </div>
+    );
+}
+
+/** Desconto de quem compra, diferente em cada setor do evento (BAS-78). */
+function DescontoPorSetor({ valor, onChange, setores }: { valor: TermosDaProposta; onChange: (t: TermosDaProposta) => void; setores: string[] }) {
+    const c = valor.condicoes;
+    const [ligado, setLigado] = useState(!!c.descontoPorSetor);
+    if (setores.length < 2 || c.desconto === null || c.tipo === "acrescimo") return null;
+    const mudar = (porSetor: Record<string, number> | undefined) => onChange({ ...valor, condicoes: { ...c, descontoPorSetor: porSetor && Object.keys(porSetor).length ? porSetor : undefined } });
+    return (
+        <div className="flex flex-col gap-4 border-t border-secondary pt-5">
+            <Toggle
+                label="Desconto diferente por setor"
+                hint="Setor em branco usa o desconto acima."
+                isSelected={ligado}
+                onChange={(v) => {
+                    setLigado(v);
+                    if (!v) mudar(undefined);
+                }}
+            />
+            {ligado && (
+                <div className="grid gap-4 md:grid-cols-2">
+                    {setores.map((s) => (
+                        <CampoPercentual
+                            key={s}
+                            label={`Desconto, ${s}`}
+                            valor={c.descontoPorSetor?.[s] ?? null}
+                            onChange={(v) => {
+                                const { [s]: _, ...resto } = c.descontoPorSetor ?? {};
+                                mudar(v > 0 && v < 100 ? { ...resto, [s]: v } : resto);
+                            }}
+                        />
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+/** Quais categorias de ingresso geram comissão. O modelo não tem evento: escolhe ao aplicar (BAS-77). */
+function CategoriasQueContam({ valor, onChange, categorias }: { valor: TermosDaProposta; onChange: (t: TermosDaProposta) => void; categorias: string[] }) {
+    const c = valor.condicoes;
+    const marcadas = c.categorias ?? categorias;
+    return (
+        <fieldset className="flex flex-col gap-3 border-t border-secondary pt-5">
+            <legend className="float-left mb-1.5 w-full text-sm font-medium text-secondary">Categorias que contam para a comissão</legend>
+            {categorias.map((nome) => (
+                <Checkbox
+                    key={nome}
+                    label={nome}
+                    isSelected={marcadas.includes(nome)}
+                    // A última marcada não sai: sem categoria não haveria comissão.
+                    isDisabled={marcadas.length === 1 && marcadas[0] === nome}
+                    onChange={(v) => {
+                        const novas = v ? [...marcadas, nome] : marcadas.filter((x) => x !== nome);
+                        onChange({ ...valor, condicoes: { ...c, categorias: categorias.every((x) => novas.includes(x)) ? undefined : novas } });
+                    }}
+                />
+            ))}
+            <p className="text-sm text-tertiary">{categorias.length ? "Produtos e combos não geram comissão." : "Ao ajustar a proposta num evento, você escolhe as categorias de ingresso. Produtos e combos não geram comissão."}</p>
+        </fieldset>
     );
 }
 
@@ -213,7 +280,8 @@ function FormularioDoModelo({ organizacaoId, modelo, onFechar }: { organizacaoId
     const salvar = () => {
         if (!d.nome.trim() || !termosValidos(d)) return setTentou(true);
         const pronto = { ...d, nome: d.nome.trim(), id: d.id || `modelo-${Date.now().toString(36)}` };
-        gravarModelos(organizacaoId, (ms) => (modelo ? ms.map((m) => (m.id === pronto.id ? pronto : m)) : [...ms, pronto]));
+        // Só um modelo é o padrão (BAS-80).
+        gravarModelos(organizacaoId, (ms) => (modelo ? ms.map((m) => (m.id === pronto.id ? pronto : m)) : [...ms, pronto]).map((m) => (pronto.padrao && m.id !== pronto.id ? { ...m, padrao: undefined } : m)));
         toast.success(modelo ? "Modelo salvo. Os eventos em que ele já foi aplicado não mudam." : "Modelo criado.");
         onFechar();
     };
@@ -237,6 +305,7 @@ function FormularioDoModelo({ organizacaoId, modelo, onFechar }: { organizacaoId
             }
         >
             <Input label="Nome do modelo" isRequired value={d.nome} onChange={(nome) => setD((x) => ({ ...x, nome }))} isInvalid={tentou && !d.nome.trim()} hint={tentou && !d.nome.trim() ? "Dê um nome ao modelo." : "Só você vê o nome. O comissário vê as condições."} />
+            <Toggle label="Modelo padrão" hint="Vem escolhido ao incluir comissários. Um evento pode usar outro." isSelected={!!d.padrao} onChange={(v) => setD((x) => ({ ...x, padrao: v || undefined }))} />
             <EditorDeTermos valor={d} onChange={(t) => setD((x) => ({ ...x, ...t }))} mostrarErros={tentou} ingressos={[]} />
         </Casca>
     );

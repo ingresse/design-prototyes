@@ -118,8 +118,9 @@ export function EditorDeSetores({
         setEmTodos(false);
     }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // z-50, como o painel "Ver no calendário": aberto de dentro dele (EVT-241), o editor vem por cima e não atrás.
     return (
-        <ModalOverlay isOpen={aberto} onOpenChange={(a) => !a && onFechar()} isDismissable>
+        <ModalOverlay isOpen={aberto} onOpenChange={(a) => !a && onFechar()} isDismissable className="z-50">
             <Modal className="max-w-[1040px]">
                 <Dialog aria-labelledby="titulo-editor-de-setores">
                     <SlideoutMenu.Header onClose={onFechar} className="flex flex-col gap-1 pr-14 pb-5 md:pr-16">

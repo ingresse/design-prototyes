@@ -183,6 +183,11 @@ interface SeletorDeHoraProps {
     abrirAoMontar?: boolean;
     /** Sem hora no campo, a lista abre rolada até esta (`HH:mm`), em vez do começo do dia. */
     perto?: string;
+    /**
+     * Uma ação dentro da caixa, depois da hora, separada por uma linha (28/12/2026, o X de tirar a sessão no
+     * cronograma, pedido do Victor com o print). Tocar nela não abre a lista de horários.
+     */
+    acaoNoFim?: ReactNode;
 }
 
 /**
@@ -661,7 +666,7 @@ const combina = (h: string, texto: string) => h.startsWith(texto) || (/^\d$/.tes
  * tocar fora fecham. Ao sair, o que foi digitado se completa ("20" é 20:00); hora que não existe fica com a borda
  * de erro. Composto do DS: Label, HintText, o Popover e o SelectItem do Select.
  */
-export function SeletorDeHora({ label, valor, onChange, isRequired, isInvalid, hint, rotuloOculto, tamanho = "md", className, abrirAoMontar, perto }: SeletorDeHoraProps) {
+export function SeletorDeHora({ label, valor, onChange, isRequired, isInvalid, hint, rotuloOculto, tamanho = "md", className, abrirAoMontar, perto, acaoNoFim }: SeletorDeHoraProps) {
     const grupo = useRef<HTMLDivElement>(null);
     const idDaLista = useId();
     // O Popover do DS não repassa a ref: a caixa da lista se acha pelo id da lista dentro dela.
@@ -774,6 +779,8 @@ export function SeletorDeHora({ label, valor, onChange, isRequired, isInvalid, h
             <div
                 ref={grupo}
                 onPointerDown={(e) => {
+                    // A ação do fim (o X da sessão) é dela: não abre a lista nem puxa o foco para a hora.
+                    if ((e.target as HTMLElement).closest("[data-acao-no-fim]")) return;
                     abrirInteira();
                     if (e.target !== entrada.current) {
                         e.preventDefault();
@@ -840,6 +847,11 @@ export function SeletorDeHora({ label, valor, onChange, isRequired, isInvalid, h
                         tamanho === "sm" ? "pr-2 text-sm" : "pr-3 text-md",
                     )}
                 />
+                {acaoNoFim && (
+                    <span data-acao-no-fim className="flex shrink-0 items-center self-stretch border-l border-primary px-1">
+                        {acaoNoFim}
+                    </span>
+                )}
             </div>
             {hint && <HintText isInvalid={invalido}>{hint}</HintText>}
             {/* Sem foco preso: o foco fica no campo para digitar; a seta para baixo leva à lista. */}

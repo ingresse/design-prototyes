@@ -6,7 +6,7 @@ import { TabList, Tabs } from "@/components/application/tabs/tabs";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { Input } from "@/components/base/input/input";
-import { contaNaMeta, cortesiasGanhas, grupoDoComissario, mudarComissario, ROTULO_CONTAGEM, somaPorRecorte, temMeta, useBaseDeComissarios, type ComissarioDaBase } from "@/plataforma/base-de-comissarios";
+import { contaNaMeta, cortesiasGanhas, grupoDoComissario, mudarComissario, DICA_CONTAGEM, ROTULO_CONTAGEM, somaPorRecorte, temMeta, useBaseDeComissarios, type ComissarioDaBase } from "@/plataforma/base-de-comissarios";
 import { alterarGrupo, diasDosIngressos } from "@/plataforma/comissarios";
 import { ModalDeDecisaoDeMembro } from "./modal-de-membro";
 import type { Participacao } from "../data/minhas-vendas";
@@ -93,7 +93,7 @@ export function QuantoFalta({ p }: { p: Participacao }) {
     const recortes = [...new Set([...(responsavel ? doGrupo.keys() : []), ...minhas.keys()])].sort((a, b) => a.localeCompare(b, "pt-BR"));
     const lista = recortes.length ? recortes : [metas.contagem === "evento" ? "Evento todo" : "Nenhuma venda ainda"];
     return (
-        <Cartao titulo="Quanto falta" apoio={`Regras de ${p.organizacao} para este evento, contando ${ROTULO_CONTAGEM[metas.contagem].toLowerCase()}. Cortesias e pedidos cancelados não contam.`}>
+        <Cartao titulo="Quanto falta" apoio={`Regras de ${p.organizacao} para este evento, contando ${ROTULO_CONTAGEM[metas.contagem].toLowerCase()}. ${DICA_CONTAGEM[metas.contagem]} Cortesias e pedidos cancelados não contam.`}>
             {metas.minimo !== null && !responsavel && (
                 <p className="text-sm text-secondary">A comissão vale a partir de {plural(metas.minimo, "ingresso vendido", "ingressos vendidos")} pelo grupo todo.</p>
             )}

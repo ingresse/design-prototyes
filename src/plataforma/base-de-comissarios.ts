@@ -59,6 +59,17 @@ export interface ComissarioDaBase {
 
 export type FormaDePagamento = "plataforma" | "pix" | "transferencia";
 export const ROTULO_PAGAMENTO: Record<FormaDePagamento, string> = { plataforma: "Pela Ingresse", pix: "Pix por fora", transferencia: "Transferência por fora" };
+export const DICA_PAGAMENTO: Record<FormaDePagamento, string> = {
+    plataforma: "A produtora aprova na Ingresse e o valor sai do saldo dela.",
+    pix: "A produtora paga por Pix, fora da Ingresse, e marca como pago.",
+    transferencia: "A produtora transfere pelo banco, fora da Ingresse, e marca como pago.",
+};
+export const DICA_CONTAGEM: Record<ContagemDaMeta, string> = {
+    evento: "Soma todas as vendas do evento, de qualquer dia ou setor.",
+    setor: "Cada setor tem a própria soma.",
+    dia: "Cada dia de evento tem a própria soma. Vale o dia da sessão do ingresso, não o dia da compra.",
+    "dia-setor": "Cada setor, em cada dia de evento, tem a própria soma.",
+};
 export const ROTULO_TIPO: Record<TipoDeComissario, string> = { organizacao: "Organização", individual: "Individual" };
 export const ROTULO_ORIGEM: Record<OrigemNaBase, string> = { cadastro: "Cadastro", planilha: "Planilha", inscricao: "Inscrição", evento: "Venda em evento" };
 export const OPCOES_DE_CATEGORIA = [...CATEGORIAS].sort((a, b) => a.ordem - b.ordem).map((c) => ({ id: c.id, label: c.nome }));
@@ -179,7 +190,11 @@ export interface TermosDaProposta {
 export interface ModeloDeProposta extends TermosDaProposta {
     id: string;
     nome: string;
+    /** Com dois modelos ou mais, o que já vem escolhido. Sem marca, o primeiro (BAS-80). */
+    padrao?: boolean;
 }
+
+export const modeloPadrao = (modelos: ModeloDeProposta[], doEvento?: string) => modelos.find((m) => m.id === doEvento) ?? modelos.find((m) => m.padrao) ?? modelos[0];
 
 /** Troca de proposta à espera do aceite, em evento à venda (BAS-71). Até lá vale a anterior. */
 export interface TrocaDeProposta {
@@ -259,6 +274,8 @@ export function diferencasDoModelo(original: TermosDaProposta, atual: TermosDaPr
             ["comissão", c.tipo !== d.tipo || c.comissao !== d.comissao],
             ["comissão por setor", JSON.stringify(Object.entries(c.porSetor ?? {}).sort()) !== JSON.stringify(Object.entries(d.porSetor ?? {}).sort())],
             ["desconto", c.desconto !== d.desconto],
+            ["desconto por setor", JSON.stringify(Object.entries(c.descontoPorSetor ?? {}).sort()) !== JSON.stringify(Object.entries(d.descontoPorSetor ?? {}).sort())],
+            ["categorias que contam", JSON.stringify([...(c.categorias ?? [])].sort()) !== JSON.stringify([...(d.categorias ?? [])].sort())],
             ["pagamento", [...original.pagamento].sort().join() !== [...atual.pagamento].sort().join()],
             ["contrato", (original.contrato ?? "") !== (atual.contrato ?? "")],
             ["taxas", (original.taxas ?? "") !== (atual.taxas ?? "")],

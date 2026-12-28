@@ -19,7 +19,7 @@ Backstage (cria evento, ingressos, publica)
 | `vendidos.ts` | `useVendidos()`: vendidos por lote de todo o banco (emitidos + histórico). Use sempre este, para todo produto contar o mesmo estoque |
 | `sessao.ts` | Quem está logado como comprador neste navegador (o e-mail é a chave da carteira) |
 | `carteira.ts` | Ingressos de quem está logado, agrupados por evento (base das duas carteiras) |
-| `categorias.ts` | Categorias e tags de evento: as 10 categorias do mapa do Grupo (`categorias-catalogo.ts`, coleção `categorias` pela seed), tags por embedding (Hugging Face, no navegador) com citação no texto, e leitura do banner pelo Claude local (`ia-local/plugin.ts`). Coleções `categorias` e `criacoes` |
+| `categorias.ts` | Categorias e tags de evento: as 10 categorias do mapa do Grupo (`categorias-catalogo.ts`, coleção `categorias` pela seed), tags por embedding (Hugging Face, no navegador) com citação no texto, e leitura do banner pelo Claude local (`ia-local/plugin.ts`), desligada desde 28/12/2026 sem `VITE_IA_DO_CADASTRO=claude` (`IA_DO_CADASTRO`, EVT-243 de eventos). Coleções `categorias` e `criacoes` |
 | `db/index.ts` | Cliente do banco: `useColecao`, `useDoc`, `salvar`, `resetarBanco` |
 | `db/seed.ts` | Mundo inicial: eventos do Backstage e do novo site, cada um com catálogo gerado, e o histórico de vendas dos eventos publicados do Backstage |
 | `db/eventos-ingresse.ts` | 18 eventos reais do ingresse.com (raspagem leve de 24/11/2026: nome, capa, local, datas, descrição) com ingressos, lotes e vendas do protótipo, cada um com um tipo de data e uma condição de compra diferente |

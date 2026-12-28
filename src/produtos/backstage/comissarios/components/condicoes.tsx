@@ -72,7 +72,7 @@ export function validarCondicoes(c: Condicoes): ErrosDasCondicoes {
 
 export function EditorDeCondicoes({ valor, onChange, erros, mostrarErros }: { valor: Condicoes; onChange: (c: Condicoes) => void; erros: ErrosDasCondicoes; mostrarErros: boolean }) {
     // Com valor a mais, o ingresso já sai mais caro: não há desconto (COM-16).
-    const mudarTipo = (tipo: TipoComissao) => onChange({ ...valor, tipo, comissao: 0, porSetor: undefined, desconto: tipo === "acrescimo" ? null : valor.desconto });
+    const mudarTipo = (tipo: TipoComissao) => onChange({ ...valor, tipo, comissao: 0, porSetor: undefined, descontoPorSetor: undefined, desconto: tipo === "acrescimo" ? null : valor.desconto });
     return (
         <div className="flex flex-col gap-5">
             <RadioGroup aria-label="Como a comissão é calculada" value={valor.tipo} onChange={(v) => mudarTipo(v as TipoComissao)} className="gap-3">

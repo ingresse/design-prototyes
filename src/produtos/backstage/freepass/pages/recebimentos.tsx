@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 import { BackstageLayout } from "../../components/Backstage";
 import { CabecalhoDaPagina } from "../../components/cabecalho-da-pagina";
+import { SeloDeVisao } from "../../components/selo-de-visao";
 import { Metrica } from "../components/comuns";
 import { abrirEventoNoPainel, useMinhasVendas } from "../data/minhas-vendas";
 import { dia, moeda } from "../utils/formato";
@@ -41,6 +42,7 @@ export function Recebimentos() {
             <div className="flex w-full min-w-0 flex-1 flex-col gap-6">
                 <CabecalhoDaPagina
                     titulo="Recebimentos"
+                    selo={<SeloDeVisao de="comissario" />}
                     subtitulo={
                         <span className="block max-w-[60ch]">
                             Cada organizador paga a sua comissão pela Ingresse ou direto para você. Aqui você confere o que já recebeu e o que falta. Você vê só o que é das suas vendas.
@@ -57,7 +59,7 @@ export function Recebimentos() {
                 ) : (
                     <>
                         <section aria-label="Resumo" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-                            <Metrica rotulo="A receber" valor={moeda(geral.aRepassar)} />
+                            <Metrica rotulo="Comissão a receber" valor={moeda(geral.aRepassar)} apoio="Sobre vendas já feitas" />
                             <Metrica rotulo="Já recebido" valor={moeda(geral.repassado)} />
                             <Metrica rotulo="Comissão gerada" valor={moeda(geral.comissao)} apoio={geral.estornado > 0 ? `${moeda(geral.estornado)} estornados` : undefined} />
                         </section>
