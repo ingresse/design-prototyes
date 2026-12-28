@@ -54,9 +54,9 @@ function voarParaResumo(origem: HTMLImageElement | null, id: string, atraso = IN
     window.setTimeout(() => {
         const lista = [...document.querySelectorAll<HTMLElement>("[data-resumo-lista]")].find((e) => e.offsetParent);
         if (!origem || reduzir) return chegou();
-        // Destino: o item numa lista à vista (se o painel ou a gaveta estiverem abertos); se não, a bolsa (desktop) ou a barra do rodapé (celular)
+        // Destino: o item numa lista à vista (se o painel ou a gaveta estiverem abertos); se não, a bolsa da sacola (desktop) ou a bolsa da dobra "Seus produtos" (celular)
         const visivel = (seletor: string) => [...document.querySelectorAll<HTMLElement>(seletor)].find((e) => e.getBoundingClientRect().width > 0);
-        const alvo = lista?.querySelector<HTMLElement>(`[data-resumo-item="${id}"] img`) ?? visivel("[data-resumo-sacola]") ?? visivel("[data-resumo-celular]");
+        const alvo = lista?.querySelector<HTMLElement>(`[data-resumo-item="${id}"] img`) ?? visivel("[data-resumo-sacola]") ?? visivel("[data-resumo-celular-alvo]");
         if (!alvo) return chegou();
         const a = origem.getBoundingClientRect();
         const copia = origem.cloneNode() as HTMLImageElement;
@@ -214,7 +214,7 @@ export function ItensResumoEditaveis({
     semCabecalho = false,
 }: {
     linhas: LinhaCompleta[];
-    /** Painel da sacola (desktop): só os itens; o título fica no cabeçalho do painel, sem "Limpar tudo". */
+    /** Painel da sacola (desktop) e gaveta do celular: só os itens; o título fica no cabeçalho ou na dobra, sem "Limpar tudo". */
     semCabecalho?: boolean;
 }) {
     // Quando a foto que voou do card pousa, as informações do item aparecem e ele pisca em vermelho

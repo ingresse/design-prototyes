@@ -7,7 +7,7 @@ import { FundoPagina } from "../components/fundo-pagina";
 import { CartaoProdutoGrade, ItensResumoEditaveis, estaVoando } from "../components/loja/cartao-produto";
 import { Compartilhar, PreviaTexto } from "../components/compartilhar-oferta";
 import { BASE_LOJA, MarcaLoja, SeloLoja } from "../components/loja/pecas-loja";
-import { CHAVE_APRESENTADA, Sacola } from "../components/loja/sacola";
+import { CHAVE_APRESENTADA, Sacola, TituloResumoCelular } from "../components/loja/sacola";
 import { ResumoCelular } from "../components/moldura-checkout";
 import { Topo, TopoComImagem } from "../components/topo";
 import { EVENTO_LOJA, LOJA, PRODUTOS_VITRINE } from "../data/loja";
@@ -125,10 +125,12 @@ export function Loja() {
 
             {/* Celular: resumo no rodapé, como no checkout de ingressos (só depois do primeiro item) */}
             {temItens && (
-                <div className="lg:hidden" data-resumo-celular>
+                <div className="lg:hidden">
+                    {/* Dobra "Seus produtos" com a bolsa (destino do voo); aberta, só a lista */}
                     <ResumoCelular
-                        marca={<p className="text-md font-bold text-primary">Resumo da compra</p>}
-                        itens={<ItensResumoEditaveis linhas={linhas} />}
+                        titulo={<TituloResumoCelular linhas={linhas} />}
+                        entrar
+                        itens={<ItensResumoEditaveis linhas={linhas} semCabecalho />}
                         total={total}
                         acao={
                             <Button size="xl" color="primary" className="w-full" onClick={pagar}>

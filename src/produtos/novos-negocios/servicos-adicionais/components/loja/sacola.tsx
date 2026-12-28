@@ -37,7 +37,8 @@ export function Sacola({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar: 
     useEffect(() => {
         const chegou = () => {
             atualizar((n) => n + 1);
-            if (!sessionStorage.getItem(CHAVE_APRESENTADA)) {
+            // Só no desktop: no celular, o resumo já fica à vista no rodapé (pedido da designer)
+            if (window.matchMedia("(min-width: 1024px)").matches && !sessionStorage.getItem(CHAVE_APRESENTADA)) {
                 sessionStorage.setItem(CHAVE_APRESENTADA, "1");
                 // Espera a bolsa dar o pulinho e abre; 2 s depois de terminar de abrir (0,3 s), fecha
                 window.setTimeout(() => {
@@ -166,5 +167,39 @@ export function Sacola({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar: 
                 )}
             </SlideoutMenu>
         </div>
+    );
+}
+
+/**
+ * Dobra do resumo no celular: a bolsa com o contador e "Seus produtos". A foto do "Eu quero" voa até a
+ * bolsa (data-resumo-celular-alvo) e, quando pousa, o contador atualiza e a bolsa dá um pulinho.
+ */
+export function TituloResumoCelular({ linhas }: { linhas: LinhaCompleta[] }) {
+    const bolsaRef = useRef<HTMLSpanElement>(null);
+    const [, atualizar] = useState(0);
+    useEffect(() => {
+        const chegou = () => {
+            atualizar((n) => n + 1);
+            bolsaRef.current?.animate([{ transform: "scale(1)" }, { transform: "scale(1.3)" }, { transform: "scale(0.94)" }, { transform: "scale(1)" }], {
+                duration: 420,
+                easing: "ease-out",
+            });
+        };
+        window.addEventListener("loja:chegou", chegou);
+        return () => window.removeEventListener("loja:chegou", chegou);
+    }, []);
+    const quantidade = linhas.filter((l) => !estaVoando(l.produto)).reduce((t, l) => t + l.quantidade, 0);
+    return (
+        <span className="flex items-center gap-3">
+            <span ref={bolsaRef} data-resumo-celular-alvo className="relative flex text-fg-secondary">
+                <ShoppingBag02 className="size-5" aria-hidden="true" />
+                {quantidade > 0 && (
+                    <span className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-solid px-1 text-[10px] leading-none font-semibold text-white tabular-nums">
+                        {quantidade}
+                    </span>
+                )}
+            </span>
+            {LOJA.lista.itensTitulo}
+        </span>
     );
 }

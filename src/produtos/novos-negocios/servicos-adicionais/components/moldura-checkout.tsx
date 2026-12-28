@@ -165,7 +165,26 @@ function TotalResumo({ total }: { total: number }) {
  * a gaveta com a marca e os itens (fundo escurecido; toque fora ou na aba fecha). Igual ao checkout
  * de ingressos em produção.
  */
-export function ResumoCelular({ marca, itens, extra, total, acao }: { marca: ReactNode; itens: ReactNode; extra?: ReactNode; total: number; acao?: ReactNode }) {
+export function ResumoCelular({
+    marca,
+    titulo = "Resumo da compra",
+    itens,
+    extra,
+    total,
+    acao,
+    entrar = false,
+}: {
+    /** Sobe do rodapé ao aparecer (loja: a barra nasce com o primeiro produto, antes da foto pousar). */
+    entrar?: boolean;
+    /** Marca no topo da gaveta aberta (com divisor); a loja não usa, a gaveta abre direto na lista. */
+    marca?: ReactNode;
+    /** Rótulo da dobra (padrão "Resumo da compra"; a loja usa a bolsa com "Seus produtos"). */
+    titulo?: ReactNode;
+    itens: ReactNode;
+    extra?: ReactNode;
+    total: number;
+    acao?: ReactNode;
+}) {
     const [aberto, setAberto] = useState(false);
     const barra = useRef<HTMLDivElement>(null);
     const [altura, setAltura] = useState(0);
@@ -198,14 +217,20 @@ export function ResumoCelular({ marca, itens, extra, total, acao }: { marca: Rea
                 )}
             </AnimatePresence>
 
-            <div ref={barra} className="fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl bg-primary shadow-xl ring-1 ring-secondary lg:hidden">
+            <motion.div
+                ref={barra}
+                initial={entrar ? { y: "100%" } : false}
+                animate={{ y: 0 }}
+                transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                className="fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-2xl bg-primary shadow-xl ring-1 ring-secondary lg:hidden"
+            >
                 <button
                     type="button"
                     onClick={() => setAberto((a) => !a)}
                     aria-expanded={aberto}
                     className="flex items-center justify-between gap-3 border-b border-secondary px-4 py-3 text-sm font-semibold text-primary outline-focus-ring focus-visible:outline-2"
                 >
-                    Resumo da compra
+                    {titulo}
                     <ChevronUp className={cx("size-5 text-fg-quaternary transition-transform duration-300", aberto && "rotate-180")} aria-hidden="true" />
                 </button>
 
@@ -219,8 +244,12 @@ export function ResumoCelular({ marca, itens, extra, total, acao }: { marca: Rea
                             className="overflow-hidden"
                         >
                             <div className="max-h-[50vh] overflow-y-auto border-b border-secondary p-4">
-                                {marca}
-                                <div className="my-4 border-t border-secondary" />
+                                {marca && (
+                                    <>
+                                        {marca}
+                                        <div className="my-4 border-t border-secondary" />
+                                    </>
+                                )}
                                 {itens}
                                 {extra && <div className="mt-4">{extra}</div>}
                             </div>
@@ -232,7 +261,7 @@ export function ResumoCelular({ marca, itens, extra, total, acao }: { marca: Rea
                     <TotalResumo total={total} />
                     {acao}
                 </div>
-            </div>
+            </motion.div>
         </>
     );
 }
