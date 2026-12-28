@@ -32,7 +32,7 @@ export interface SessaoExtra {
     fim: string;
 }
 
-const diasEntre = (inicio: string, fim: string) => {
+export const diasEntre = (inicio: string, fim: string) => {
     const dias: string[] = [];
     const d = new Date(`${inicio.slice(0, 10)}T12:00`);
     const ultimo = new Date(`${fim.slice(0, 10)}T12:00`);
@@ -212,8 +212,9 @@ export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item, onMa
 /**
  * "Adicionar outro dia" (28/12/2026, EVT-235): o calendário do DS num popover, só com os dias do intervalo; os que
  * já estão na lista ficam marcados e indisponíveis. Abre acima do botão e desce quando não cabe.
+ * Também o "Adicionar data" das datas fora da regra (semana-agrupada.tsx, EVT-237).
  */
-function AdicionarOutroDia({ periodo, ocupados, item, rotulo, onEscolher }: { periodo: string[]; ocupados: string[]; item: string; rotulo: string; onEscolher: (d: string) => void }) {
+export function AdicionarOutroDia({ periodo, ocupados, item, rotulo, onEscolher }: { periodo: string[]; ocupados: string[]; item: string; rotulo: string; onEscolher: (d: string) => void }) {
     const [aberto, setAberto] = useState(false);
     const livres = periodo.filter((d) => !ocupados.includes(d));
     return (

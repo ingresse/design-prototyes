@@ -63,7 +63,7 @@ export interface RegraNoFormulario {
     datasEspeciais: DataEspecial[];
 }
 
-const HORARIO_PADRAO = { inicio: "10:00", fim: "18:00" };
+export const HORARIO_PADRAO = { inicio: "10:00", fim: "18:00" };
 // Exportada desde 21/12/2026: o Criar evento abre a semana com o horário de cima ao dividir em sessões (critique do Wander).
 export const semanaCom = (horario: { inicio: string; fim: string }): SemanaDaAgenda =>
     Object.fromEntries(DIAS_DA_SEMANA.map((d) => [d.id, [{ id: `hor_inicial_${d.id}`, ...horario }]])) as unknown as SemanaDaAgenda;
@@ -166,16 +166,16 @@ export function tirarSessao(f: RegraNoFormulario, s: { dia: string; inicio: stri
     return { ...f, datasEspeciais };
 }
 
-const somarHoras = (hora: string, horas: number) => {
+export const somarHoras = (hora: string, horas: number) => {
     const [h, m] = hora.split(":").map(Number);
     return `${String(Math.min(23, h + horas)).padStart(2, "0")}:${String(h + horas > 23 ? 59 : m).padStart(2, "0")}`;
 };
-const comIdsNovos = (horarios: HorarioDaRecorrencia[]) => horarios.map((h) => ({ ...h, id: novoId("hor") }));
+export const comIdsNovos = (horarios: HorarioDaRecorrencia[]) => horarios.map((h) => ({ ...h, id: novoId("hor") }));
 const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const focar = (seletor: string) => requestAnimationFrame(() => document.querySelector<HTMLElement>(seletor)?.focus());
 
 /** Só a virada da madrugada: quanto cada dia gera aparece na prévia do mês, não embaixo de cada dia. */
-const apoioDoDia = (horarios: HorarioDaRecorrencia[]) => (horarios.filter(horarioCompleto).some((h) => h.fim < h.inicio) ? "Termina no dia seguinte." : "");
+export const apoioDoDia = (horarios: HorarioDaRecorrencia[]) => (horarios.filter(horarioCompleto).some((h) => h.fim < h.inicio) ? "Termina no dia seguinte." : "");
 
 const horaDosMinutos = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const listaDeHoras = (h: string[]) => (h.length < 2 ? (h[0] ?? "") : `${h.slice(0, -1).join(", ")} e ${h.at(-1)}`);
@@ -236,8 +236,11 @@ function Hora({ rotulo, valor, onChange, invalido }: { rotulo: string; valor: st
     return <SeletorDeHora label={rotulo} rotuloOculto tamanho="sm" valor={valor} onChange={onChange} isInvalid={invalido} className="min-w-0 flex-1 sm:w-26 sm:flex-none" />;
 }
 
-/** Os horários de um dia (ou de uma data especial): cada um com início e fim; do segundo em diante, remover. */
-function HorariosDoDia({
+/**
+ * Os horários de um dia (ou de uma data especial): cada um com início e fim; do segundo em diante, remover. Exportado
+ * para a semana agrupada do Criar evento (eventos/components/semana-agrupada.tsx, EVT-237).
+ */
+export function HorariosDoDia({
     horarios,
     nome,
     invalido,
@@ -308,7 +311,7 @@ function HorariosDoDia({
  * caixinha igual ao outro, só que desabilitado, escrito fechado"). O vão do fim guarda o lugar do remover, como nas
  * linhas abertas, para a caixa terminar onde termina o segundo campo.
  */
-function DiaFechado({ semVaoNoFim = false }: { semVaoNoFim?: boolean }) {
+export function DiaFechado({ semVaoNoFim = false }: { semVaoNoFim?: boolean }) {
     return (
         <div className="flex items-center gap-2">
             {/* A medida vem de uma cópia invisível da linha de horário (hora, "às", hora): a caixa cobre exatamente os dois
@@ -478,7 +481,7 @@ const INTERVALOS = [0, 5, 10, 15, 20, 30];
  * minutinhos ali para limpar a sala"). À parte da duração para a sessão não parecer mais longa do que é ("a pessoa vai
  * achar que a sessão dura 1 hora e meia"). Era só a duração, com `({ valor, onChange })`.
  */
-function CampoDuracao({ valor, onChange, intervalo, onIntervalo }: { valor: number; onChange: (minutos: number) => void; intervalo: number; onIntervalo: (minutos: number) => void }) {
+export function CampoDuracao({ valor, onChange, intervalo, onIntervalo }: { valor: number; onChange: (minutos: number) => void; intervalo: number; onIntervalo: (minutos: number) => void }) {
     return (
         <Secao icone={Clock} titulo="Duração de cada sessão">
             <SeletorDeDuracao valor={valor} onChange={(m) => onChange(m ?? 0)} rotulo="Duração de cada sessão" />
@@ -513,7 +516,7 @@ function BotaoDeAdicionar({ children, onClick, "aria-label": rotulo }: { childre
  * Uma seção do painel, como as do Google Agenda: o ícone e o título numa linha e o conteúdo embaixo, a partir
  * da borda do ícone, sem recuo (pedido do Victor).
  */
-function Secao({ icone: Icone, titulo, erro, children }: { icone: FC<{ className?: string }>; titulo: string; erro?: boolean; children: ReactNode }) {
+export function Secao({ icone: Icone, titulo, erro, children }: { icone: FC<{ className?: string }>; titulo: string; erro?: boolean; children: ReactNode }) {
     return (
         <section className="flex flex-col gap-3" data-erro={erro ? "" : undefined}>
             <div className="flex items-center gap-3">

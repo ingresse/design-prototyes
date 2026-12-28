@@ -73,6 +73,7 @@ em centenas de sessões roda em segundo plano, com progresso e aviso ao terminar
 ## Depende de / afeta
 
 - **Depende de:** criação e edição de evento (`eventos/`, EVT-50, EVT-163, EVT-170), aba Ingressos (`itens/`, ITM-170), `BackstageLayout` (`components/Backstage.tsx`).
+- **Afeta também:** o Criar evento de mais de 8 dias (`eventos/components/semana-agrupada.tsx`, EVT-237) usa `HorariosDoDia`, `DiaFechado`, `CampoDuracao`, `Secao`, `HORARIO_PADRAO`, `somarHoras`, `comIdsNovos` e `apoioDoDia`, exportados de `campo-recorrencia.tsx` em 28/12/2026 sem mudar o comportamento daqui.
 - **Afeta:** lista de Eventos e Visão geral (data da próxima sessão, REC-02), guia de configuração (passos pelo modelo e pela venda, GDC-79), atalhos de Ingressos e produtos (sem Lotes sincronizados; Abertura de vendas abre a venda das sessões), aviso no layout do Backstage (BKS-138).
 
 ## Em aberto

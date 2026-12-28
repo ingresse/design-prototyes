@@ -77,6 +77,7 @@ import { AccordionDasAvancadas, LinhaDeConfiguracao } from "../components/config
 import { classeDaPilula, EscolhaDeIdade, GRUPO_DE_PILULAS, PilulasDeEscolha, PilulasDeVarias } from "../components/escolhas-da-ficha";
 import { ModalDeConfirmacao } from "../../components/modal-de-confirmacao";
 import { CronogramaDeSessoes, type SessaoExtra } from "../components/cronograma-de-sessoes";
+import { SemanaAgrupada } from "../components/semana-agrupada";
 import { CURVA, CURVA_CSS, DURACAO, Surgir, TextoQueTroca, emSegundos, useTransicao } from "../components/movimento";
 import { ResumoDaAbertura, textoDoQuando } from "../components/resumo-da-abertura";
 import { CampoTipoDeEvento, type TipoDeEvento } from "../components/tipo-de-evento";
@@ -1024,7 +1025,7 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     /** Reserva de assento valendo em todas as sessões (21/12/2026). Ainda não vai gravada no evento. */
     const [compartilharReservas, setCompartilharReservas] = useState(false);
     /** O dia da semana com o mapa aberto, no evento recorrente com mapa de lugar marcado (21/12/2026). */
-    const [mapaDoDia, setMapaDoDia] = useState<number | null>(null);
+    const [mapaDoDia, setMapaDoDia] = useState<number[] | null>(null);
     /** O dia do cronograma com o mapa aberto, no evento em sessões com mapa de lugar marcado (21/12/2026). */
     const [mapaDaData, setMapaDaData] = useState<string | null>(null);
     // Cronograma fechado até a pessoa pedir; com sessões já marcadas, fica aberto (EVT-89).
@@ -2707,6 +2708,9 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 pedia "Configurar horários" para abrir o painel:
             <ResumoDosHorarios valor={f} configurado={f.horariosConfigurados} mostrarErros={tentou} onEditar={(dia) => setHorariosAbertos({ dia })} /> */}
             {/* Sem o total e o aviso de que as sessões se geram em segundo plano (21/12/2026, pedido do Victor). */}
+            {/* Os dias com o mesmo horário numa linha só e as datas fora da regra (28/12/2026, EVT-237, direção A escolhida pelo
+                Victor: "Esse layout para várias sessões pode ser otimizado [...] e também adicionar datas que fogem a regra
+                geral"). Era uma linha por dia da semana, sem datas especiais:
             <CampoRecorrencia
                 valor={f}
                 onChange={(regra) => setF((a) => ({ ...a, ...regra, horariosConfigurados: true }))}
@@ -2719,24 +2723,33 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
                 sessoesEmCadaDia
                 onMapaDoDia={f.mapaTipo === "assentos" && f.mapaId ? (d) => setMapaDoDia(d) : undefined}
                 bloqueiosDoDia={Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, (bloqueiosDoMapa[`dia-${d}`] ?? []).length]))}
+            /> */}
+            <SemanaAgrupada
+                valor={f}
+                onChange={(regra) => setF((a) => ({ ...a, ...regra, horariosConfigurados: true }))}
+                mostrarErros={tentou}
+                onMapaDosDias={f.mapaTipo === "assentos" && f.mapaId ? (dias) => setMapaDoDia(dias) : undefined}
+                bloqueiosDoDia={Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, (bloqueiosDoMapa[`dia-${d}`] ?? []).length]))}
             />
             <EditorDeSetores
+                // Os dias de um horário de uma vez (EVT-237): o bloqueio vale para todos eles e abre com o do primeiro. Era um dia
+                // só (`mapaDoDia: number`), uma linha por dia da semana.
                 aberto={mapaDoDia !== null}
-                titulo="Setores do dia"
+                titulo={mapaDoDia && mapaDoDia.length > 1 ? "Setores dos dias" : "Setores do dia"}
                 descricao={
                     mapaDoDia !== null
-                        ? `${DIAS_POR_EXTENSO[mapaDoDia]}, no mapa ${mapasDaOrg.find((m) => m.id === f.mapaId)?.label ?? "escolhido"}. Clique num setor ou num assento para bloquear em todas as sessões deste dia.`
+                        ? `${mapaDoDia.map((d, i) => (i ? DIAS_POR_EXTENSO[d].toLowerCase() : DIAS_POR_EXTENSO[d])).join(", ").replace(/, ([^,]*)$/, " e $1")}, no mapa ${mapasDaOrg.find((m) => m.id === f.mapaId)?.label ?? "escolhido"}. Clique num setor ou num assento para bloquear em todas as sessões ${mapaDoDia.length > 1 ? "destes dias" : "deste dia"}.`
                         : ""
                 }
-                rotuloDoBloqueio="Bloqueado neste dia"
-                salvar="Salvar setores do dia"
+                rotuloDoBloqueio={mapaDoDia && mapaDoDia.length > 1 ? "Bloqueado nestes dias" : "Bloqueado neste dia"}
+                salvar={mapaDoDia && mapaDoDia.length > 1 ? "Salvar setores dos dias" : "Salvar setores do dia"}
                 mapaId={f.mapaId}
-                bloqueados={mapaDoDia !== null ? (bloqueiosDoMapa[`dia-${mapaDoDia}`] ?? []) : []}
+                bloqueados={mapaDoDia !== null ? (bloqueiosDoMapa[`dia-${mapaDoDia[0]}`] ?? []) : []}
                 // "Usar em todos os dias da semana" grava o mesmo bloqueio nos sete (21/12/2026, Design Weekly).
                 rotuloDeTodos="Usar em todos os dias da semana"
                 onSalvar={(b, emTodos) => {
                     if (mapaDoDia !== null)
-                        setBloqueiosDoMapa((x) => ({ ...x, ...(emTodos ? Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [`dia-${d}`, b])) : { [`dia-${mapaDoDia}`]: b }) }));
+                        setBloqueiosDoMapa((x) => ({ ...x, ...Object.fromEntries((emTodos ? [0, 1, 2, 3, 4, 5, 6] : mapaDoDia).map((d) => [`dia-${d}`, b])) }));
                     setMapaDoDia(null);
                 }}
                 onFechar={() => setMapaDoDia(null)}

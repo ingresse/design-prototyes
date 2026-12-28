@@ -32,6 +32,36 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### Mais de 8 dias: os dias agrupados pelo horário e as datas fora da regra (28/12/2026, EVT-237)
+
+- **EVT-237** **Os dias com o mesmo horário ficam numa linha só, e as datas que fogem da regra têm a sua seção**
+  (pedido do Victor: "Esse layout para várias sessões pode ser otimizado, pesquise referências para melhorar a
+  experiência de configurar e também adicionar datas que fogem a regra geral"; das três direções mostradas, "Seguir com
+  a A"). Referências: as horas de trabalho do Google Agenda (dias marcados e um horário), os "date overrides" do Cal.com,
+  as "date-specific hours" do Calendly e o "Override hours for specific days" do Acuity.
+    - **Horários de funcionamento por grupo.** Cada linha é um horário com as bolinhas dos dias, de domingo a sábado
+      (D S T Q Q S S, com o nome inteiro para o leitor de tela), na pílula da ficha (`classeDaPilula`). A semana herdada
+      do Início abre numa linha só, com os sete dias. Marcar um dia num horário tira o dia de onde ele estava; desmarcar
+      fecha o dia, e embaixo aparece "Fechado no sábado." "+ Outro horário para alguns dias" abre uma linha sem dias e
+      com o horário da última. A lixeira (com mais de um horário) devolve os dias à primeira linha que sobra, em vez de
+      fechá-los. A contagem de sessões ("16 sessões, a última às 17:30.") aparece uma vez por horário, não sete.
+      Antes era uma linha por dia da semana, com fechar, adicionar e copiar com borda em cada uma (o `CampoRecorrencia`,
+      comentado no Criar evento). _(components/semana-agrupada.tsx `SemanaAgrupada`)_
+    - **Os grupos não se juntam no meio da digitação.** Ficam guardados no componente; só se refazem pela semana quando
+      ela muda por fora (a troca de sessões para recorrente, o painel do calendário). Dois horários iguais continuam em
+      duas linhas até a próxima vez que o cadastro abrir.
+    - **Datas fora da regra.** "+ Adicionar data" abre o mesmo calendário de "Adicionar outro dia" (EVT-235), só com os
+      dias do intervalo e os já escolhidos marcados. A data chega com o horário do dia da semana dela (ou o da primeira
+      linha, se o dia é fechado) e o foco no primeiro campo. Cada linha: "Qui, 31 Dez", os horários, "+ Adicionar
+      horário", fechar e lixeira; fechada, a caixa "Fechado" no lugar dos campos e o "+ Adicionar horário" para abrir.
+      É o modelo das datas especiais (REC-13), que estavam fora da criação desde 21/12/2026 ("nesse primeiro momento").
+    - **Ações sem borda, logo depois dos horários** (o "buraquinho" da Jana, 22/12/2026), como a lixeira da lista de até
+      8 dias. No celular, as bolinhas em cima, os horários embaixo e as ações na linha do "Adicionar horário"; a troca é
+      pela largura do Quando (`@container`, 42rem), não pela da tela.
+    - **O mapa por horário.** Com mapa de assentos, o mapa da linha abre os setores dos dias dela de uma vez ("Setores dos
+      dias"), começa com o bloqueio do primeiro dia e grava o mesmo bloqueio em todos. Era um dia por vez. _(pages/
+      CriarEvento.tsx `mapaDoDia`, agora uma lista de dias)_
+
 ### A lista nasce com a primeira sessão (28/12/2026, EVT-236)
 
 - **EVT-236** **Até 8 dias, a lista só aparece com a primeira sessão já criada** (pedido do Victor: "quando eu adicionar
@@ -1490,6 +1520,18 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **Afeta:** site (só lista publicados, via `apareceNoSite`); link de compra `/e/<slug>` e seleção (`/comprar/:id`) só vendem em privado ou publicado (`vendeNoLink`); checkout e carteiras recebem pedidos só desses eventos. O evento em contexto escolhido aqui alimenta Ingressos, Informações do evento e o cartão do menu do evento.
 
 ## Em aberto
+
+### Da semana agrupada (28/12/2026, EVT-237)
+
+- **Dois nomes para a mesma coisa**: no Criar evento a seção se chama "Datas fora da regra" (a direção escolhida), e no
+  painel "Ver no calendário" e no evento recorrente, "Datas especiais" (REC-13). Falta escolher um nome só.
+- **O painel do calendário não edita as datas fora da regra na criação** (`semDatasEspeciais={!editando}` continua): o
+  mês mostra o efeito delas, mas mudar uma data é na ficha. Abrir o "Mudar este dia" do painel na criação fica para
+  combinar.
+- **Bloqueio do mapa por horário**: dias que tinham bloqueios diferentes e entram no mesmo horário abrem com o bloqueio
+  do primeiro e, ao salvar, ficam todos iguais.
+- **Várias datas de uma vez**: o Cal.com deixa escolher várias datas no calendário e dar o mesmo horário a todas (fechar
+  24, 25 e 31/12). Aqui é uma data por vez, como no evento recorrente.
 
 ### Da prévia com a página da main (22/12/2026, EVT-233 e EVT-234)
 
