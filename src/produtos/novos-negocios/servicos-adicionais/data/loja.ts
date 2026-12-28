@@ -1,25 +1,18 @@
 import bonePretoFrente from "../assets/loja/bone-preto-frente.svg";
-import bonePretoLado from "../assets/loja/bone-preto-lado.svg";
 import boneAreiaFrente from "../assets/loja/bone-areia-frente.svg";
-import boneAreiaLado from "../assets/loja/bone-areia-lado.svg";
 import bucketPreto from "../assets/loja/bucket-preto.svg";
-import camisetaOffCostas from "../assets/loja/camiseta-off-costas.svg";
-import camisetaOffDetalhe from "../assets/loja/camiseta-off-detalhe.svg";
 import camisetaOffFrente from "../assets/loja/camiseta-off-frente.svg";
-import camisetaPretaCostas from "../assets/loja/camiseta-preta-costas.svg";
-import camisetaPretaDetalhe from "../assets/loja/camiseta-preta-detalhe.svg";
 import camisetaPretaFrente from "../assets/loja/camiseta-preta-frente.svg";
 import copo from "../assets/loja/copo.svg";
 import ecobagCru from "../assets/loja/ecobag-cru.svg";
-import moletomPretoCostas from "../assets/loja/moletom-preto-costas.svg";
 import moletomPretoFrente from "../assets/loja/moletom-preto-frente.svg";
 import { EVENTO, type Evento } from "./servicos";
 
 /**
  * Loja oficial do evento (merchandising) — Checkout de Adicionais, fase 02 (POR-405).
  *
- * Arquitetura própria, separada dos serviços (Uber, recarga, seguro): vitrine com vários produtos,
- * variações (cor e tamanho), quantidade e sacola com um pagamento só. A retirada é na loja oficial,
+ * Arquitetura própria, separada dos serviços (Uber, recarga, seguro): vitrine em grade com a
+ * quantidade embaixo de cada produto e o resumo ao lado, que vai se montando (um pagamento só). A retirada é na loja oficial,
  * no dia do evento, com o QR code da confirmação (e da Carteira).
  *
  * TUDO aqui é ILUSTRATIVO: produtos, preços, estoque, limite por pedido e fotos (desenhos feitos
@@ -29,105 +22,44 @@ import { EVENTO, type Evento } from "./servicos";
 /** Limite de unidades de cada produto por pedido (premissa do protótipo, a confirmar com Produto). */
 export const LIMITE_POR_PEDIDO = 4;
 
-export interface Cor {
-    id: string;
-    nome: string;
-    /** Amostra da cor no seletor (CSS). */
-    amostra: string;
-    fotos: string[];
-}
-
+/**
+ * Cada item é um produto próprio, já com cor e tamanho no nome ("Camiseta Aurora Preta · M"): a
+ * plataforma ainda não tem variações num mesmo item (designer, 28/12/2026).
+ */
 export interface Produto {
     id: string;
     nome: string;
     preco: number;
     descricao: string;
-    /** Detalhes curtos abaixo da descrição (tecido, medidas). */
-    detalhes: string[];
-    cores: Cor[];
-    /** Sem tamanhos: tamanho único (boné, copo, ecobag). */
-    tamanhos?: string[];
-    /** Variações esgotadas: "cor:tamanho" (ex.: "preta:G"). */
-    esgotadas?: string[];
-    /** Produto inteiro esgotado. */
+    foto: string;
+    /** Esgotado: foto apagada, selo e sem seletor de quantidade. */
     esgotado?: boolean;
-    /** Pouco estoque: mostra "Últimas unidades" (no real, depende de um limite de estoque definido). */
+    /** Pouco estoque: "Últimas unidades" (no real, depende de um limite de estoque definido). */
     ultimas?: boolean;
 }
 
-const PRETA = "#17161c";
+const CAMISETA = "Camiseta 100% algodão, modelagem reta, com a aurora no peito e o line-up nas costas.";
 
 export const PRODUTOS: Produto[] = [
-    {
-        id: "camiseta",
-        nome: "Camiseta Aurora",
-        preco: 120,
-        descricao: "A camiseta oficial do Festival Aurora 2026, com a aurora no peito e o line-up nas costas.",
-        detalhes: ["100% algodão", "Modelagem reta, unissex"],
-        cores: [
-            { id: "preta", nome: "Preta", amostra: PRETA, fotos: [camisetaPretaFrente, camisetaPretaCostas, camisetaPretaDetalhe] },
-            { id: "off", nome: "Off-white", amostra: "#f4efe6", fotos: [camisetaOffFrente, camisetaOffCostas, camisetaOffDetalhe] },
-        ],
-        tamanhos: ["P", "M", "G", "GG"],
-        // Estado de variação esgotada: G na cor preta
-        esgotadas: ["preta:G"],
-    },
-    {
-        id: "moletom",
-        nome: "Moletom Aurora",
-        preco: 260,
-        descricao: "Moletom com capuz pra quando o sol se pôr no Villa-Lobos.",
-        detalhes: ["Algodão e poliéster, felpado por dentro", "Bolso canguru"],
-        cores: [{ id: "preto", nome: "Preto", amostra: PRETA, fotos: [moletomPretoFrente, moletomPretoCostas] }],
-        tamanhos: ["P", "M", "G", "GG"],
-        ultimas: true,
-    },
-    {
-        id: "bone",
-        nome: "Boné Aurora",
-        preco: 90,
-        descricao: "Boné de aba curva com a aurora bordada na frente.",
-        detalhes: ["Tamanho único, com regulagem"],
-        cores: [
-            { id: "preto", nome: "Preto", amostra: PRETA, fotos: [bonePretoFrente, bonePretoLado] },
-            { id: "areia", nome: "Areia", amostra: "#d8c7a6", fotos: [boneAreiaFrente, boneAreiaLado] },
-        ],
-    },
-    {
-        id: "copo",
-        nome: "Copo Aurora 500 ml",
-        preco: 35,
-        descricao: "Copo reutilizável pra usar nos bares do festival e levar de lembrança.",
-        detalhes: ["500 ml", "Plástico reutilizável, sem BPA"],
-        cores: [{ id: "unica", nome: "Transparente", amostra: "#ffffff", fotos: [copo] }],
-    },
-    {
-        id: "ecobag",
-        nome: "Ecobag Aurora",
-        preco: 60,
-        descricao: "Ecobag de algodão cru pra carregar o essencial no dia.",
-        detalhes: ["Algodão cru", "40 x 38 cm"],
-        cores: [{ id: "cru", nome: "Cru", amostra: "#e6dcc6", fotos: [ecobagCru] }],
-    },
-    {
-        id: "bucket",
-        nome: "Bucket Aurora",
-        preco: 95,
-        descricao: "Chapéu bucket preto com a aurora bordada.",
-        detalhes: ["Tamanho único"],
-        cores: [{ id: "preto", nome: "Preto", amostra: PRETA, fotos: [bucketPreto] }],
-        // Estado de produto esgotado
-        esgotado: true,
-    },
+    { id: "camiseta-preta-p", nome: "Camiseta Aurora Preta · P", preco: 120, descricao: CAMISETA, foto: camisetaPretaFrente },
+    { id: "camiseta-preta-m", nome: "Camiseta Aurora Preta · M", preco: 120, descricao: CAMISETA, foto: camisetaPretaFrente },
+    // Estado de esgotado
+    { id: "camiseta-preta-g", nome: "Camiseta Aurora Preta · G", preco: 120, descricao: CAMISETA, foto: camisetaPretaFrente, esgotado: true },
+    { id: "camiseta-off-m", nome: "Camiseta Aurora Off-white · M", preco: 120, descricao: CAMISETA, foto: camisetaOffFrente },
+    // Estado de últimas unidades
+    { id: "moletom-preto-m", nome: "Moletom Aurora Preto · M", preco: 260, descricao: "Moletom com capuz, felpado por dentro, pra quando o sol se pôr no Villa-Lobos.", foto: moletomPretoFrente, ultimas: true },
+    { id: "bone-preto", nome: "Boné Aurora Preto", preco: 90, descricao: "Aba curva, aurora bordada na frente e regulagem atrás.", foto: bonePretoFrente },
+    { id: "bone-areia", nome: "Boné Aurora Areia", preco: 90, descricao: "Aba curva, aurora bordada na frente e regulagem atrás.", foto: boneAreiaFrente },
+    { id: "copo", nome: "Copo Aurora 500 ml", preco: 35, descricao: "Reutilizável, pra usar nos bares do festival e levar de lembrança.", foto: copo },
+    { id: "ecobag", nome: "Ecobag Aurora", preco: 60, descricao: "Algodão cru, 40 x 38 cm, pra carregar o essencial no dia.", foto: ecobagCru },
+    { id: "bucket-preto", nome: "Bucket Aurora Preto", preco: 95, descricao: "Chapéu bucket com a aurora bordada.", foto: bucketPreto },
 ];
 
+/** Ordem da vitrine: últimas unidades primeiro, esgotados sempre no fim (o resto mantém a ordem do cadastro). */
+const peso = (p: Produto) => (p.ultimas ? 0 : p.esgotado ? 2 : 1);
+export const PRODUTOS_VITRINE = [...PRODUTOS].sort((a, b) => peso(a) - peso(b));
+
 export const produtoPorId = (id: string | undefined) => PRODUTOS.find((p) => p.id === id);
-
-export const varianteEsgotada = (produto: Produto, cor: string, tamanho?: string) =>
-    !!produto.esgotado || (tamanho != null && (produto.esgotadas ?? []).includes(`${cor}:${tamanho}`));
-
-/** Cor sem nenhum tamanho disponível conta como esgotada. */
-export const corEsgotada = (produto: Produto, cor: string) => !!produto.esgotado || (!!produto.tamanhos && produto.tamanhos.every((t) => varianteEsgotada(produto, cor, t)));
 
 /** Evento da loja no protótipo. */
 export const EVENTO_LOJA: Evento = EVENTO;
@@ -140,28 +72,10 @@ export const LOJA = {
     esgotado: "Esgotado",
     ultimas: "Últimas unidades",
     recarga: { titulo: "Faça sua recarga", apoio: "Saldo pra comer e beber {noEvento}", acao: "Fazer recarga" },
-    produto: {
-        cor: "Cor",
-        tamanho: "Tamanho",
-        quantidade: "Quantidade",
-        limite: `Até ${LIMITE_POR_PEDIDO} por pedido`,
-        limiteAtingido: `Você chegou ao limite de ${LIMITE_POR_PEDIDO} por pedido`,
-        retirada: "Retire na loja oficial, no dia do evento",
-        cta: "Adicionar à sacola",
-        ctaEsgotado: "Produto esgotado",
-        escolhaTamanho: "Escolha um tamanho pra continuar",
-        naSacola: "{produto} na sacola",
-        voltar: "Voltar para a loja",
-    },
-    barra: { verSacola: "Ver sacola" },
-    sacola: {
-        titulo: "Sua sacola",
-        vazia: { titulo: "Sua sacola tá vazia", legenda: "Escolha um produto da loja pra começar.", cta: "Ver produtos" },
-        cta: "Ir para o pagamento",
-        voltar: "Voltar para a loja",
-        aviso: "Você retira tudo na loja oficial, no dia do evento, com o QR code da Carteira.",
-    },
-    checkout: { voltar: "Voltar para a sacola", retiradaRotulo: "Onde retirar", retiradaValor: "Loja oficial · {evento}", retiradaApoio: "No dia do evento" },
+    produto: { limite: "Até 4 por pedido", limiteAtingido: "Você chegou ao limite de 4 por pedido" },
+    lista: { itensTitulo: "Seus produtos" },
+    sacola: { cta: "Ir para o pagamento" },
+    checkout: { voltar: "Voltar para a loja" },
     confirmacao: {
         titulo: "Tudo certo com seu pedido",
         legenda: "É só mostrar o QR code na loja oficial, no dia do evento. Ele também fica salvo na sua Carteira.",

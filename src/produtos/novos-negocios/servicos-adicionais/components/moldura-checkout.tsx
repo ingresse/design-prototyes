@@ -165,7 +165,7 @@ function TotalResumo({ total }: { total: number }) {
  * a gaveta com a marca e os itens (fundo escurecido; toque fora ou na aba fecha). Igual ao checkout
  * de ingressos em produção.
  */
-function ResumoCelular({ marca, itens, extra, total, acao }: { marca: ReactNode; itens: ReactNode; extra?: ReactNode; total: number; acao?: ReactNode }) {
+export function ResumoCelular({ marca, itens, extra, total, acao }: { marca: ReactNode; itens: ReactNode; extra?: ReactNode; total: number; acao?: ReactNode }) {
     const [aberto, setAberto] = useState(false);
     const barra = useRef<HTMLDivElement>(null);
     const [altura, setAltura] = useState(0);

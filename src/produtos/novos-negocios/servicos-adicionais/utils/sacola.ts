@@ -2,19 +2,16 @@ import { useSyncExternalStore } from "react";
 import { LIMITE_POR_PEDIDO, produtoPorId, type Produto } from "../data/loja";
 
 /**
- * Sacola da loja oficial, só nesta sessão do protótipo (sessionStorage): fechar a aba esvazia.
- * Uma linha por variação (produto + cor + tamanho). O limite vale por produto, somando as variações.
+ * Resumo da loja oficial (o que a pessoa vai adicionando), só nesta sessão do protótipo
+ * (sessionStorage): fechar a aba esvazia. Uma linha por produto; o limite vale por produto.
  */
 export interface LinhaSacola {
     produto: string;
-    cor: string;
-    tamanho?: string;
     quantidade: number;
 }
 
 export interface LinhaCompleta extends LinhaSacola {
     dados: Produto;
-    nomeCor: string;
     foto: string;
     subtotal: number;
 }
@@ -51,27 +48,16 @@ function gravar(linhas: LinhaSacola[]) {
     ouvintes.forEach((f) => f());
 }
 
-const mesma = (a: LinhaSacola, b: Omit<LinhaSacola, "quantidade">) => a.produto === b.produto && a.cor === b.cor && a.tamanho === b.tamanho;
+/** Quantas unidades do produto já estão no resumo. */
+export const naSacola = (linhas: LinhaSacola[], produto: string) => linhas.find((l) => l.produto === produto)?.quantidade ?? 0;
 
-/** Quantas unidades do produto já estão na sacola (todas as variações). */
-export const naSacola = (linhas: LinhaSacola[], produto: string) => linhas.filter((l) => l.produto === produto).reduce((t, l) => t + l.quantidade, 0);
-
-export function adicionar(item: LinhaSacola) {
+/** Quantidade do produto no resumo (0 tira; até o limite por pedido). A linha nova entra no fim. */
+export function definirQuantidade(produto: string, quantidade: number) {
+    const q = Math.max(0, Math.min(quantidade, LIMITE_POR_PEDIDO));
     const linhas = ler();
-    const livre = LIMITE_POR_PEDIDO - naSacola(linhas, item.produto);
-    const qtd = Math.min(item.quantidade, livre);
-    if (qtd <= 0) return 0;
-    const existe = linhas.find((l) => mesma(l, item));
-    gravar(existe ? linhas.map((l) => (l === existe ? { ...l, quantidade: l.quantidade + qtd } : l)) : [...linhas, { ...item, quantidade: qtd }]);
-    return qtd;
-}
-
-export function alterarQuantidade(item: Omit<LinhaSacola, "quantidade">, quantidade: number) {
-    gravar(ler().map((l) => (mesma(l, item) ? { ...l, quantidade } : l)));
-}
-
-export function remover(item: Omit<LinhaSacola, "quantidade">) {
-    gravar(ler().filter((l) => !mesma(l, item)));
+    const existe = linhas.some((l) => l.produto === produto);
+    if (q === 0) gravar(linhas.filter((l) => l.produto !== produto));
+    else gravar(existe ? linhas.map((l) => (l.produto === produto ? { ...l, quantidade: q } : l)) : [...linhas, { produto, quantidade: q }]);
 }
 
 export function esvaziar() {
@@ -81,14 +67,13 @@ export function esvaziar() {
 export function completar(linhas: LinhaSacola[]): LinhaCompleta[] {
     return linhas.flatMap((l) => {
         const dados = produtoPorId(l.produto);
-        const cor = dados?.cores.find((c) => c.id === l.cor);
-        if (!dados || !cor) return [];
-        return [{ ...l, dados, nomeCor: cor.nome, foto: cor.fotos[0], subtotal: dados.preco * l.quantidade }];
+        if (!dados) return [];
+        return [{ ...l, dados, foto: dados.foto, subtotal: dados.preco * l.quantidade }];
     });
 }
 
-/** "Camiseta Aurora · Preta · M" (sem a cor quando o produto tem uma só). */
-export const nomeLinha = (l: LinhaCompleta) => [l.dados.nome, l.dados.cores.length > 1 ? l.nomeCor : null, l.tamanho].filter(Boolean).join(" · ");
+/** Nome do produto, já com cor e tamanho ("Camiseta Aurora Preta · M"). */
+export const nomeLinha = (l: LinhaCompleta) => l.dados.nome;
 
 export const totalSacola = (linhas: LinhaCompleta[]) => linhas.reduce((t, l) => t + l.subtotal, 0);
 export const unidades = (linhas: LinhaSacola[]) => linhas.reduce((t, l) => t + l.quantidade, 0);

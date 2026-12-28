@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { useForceLightTheme } from "../../utils/use-force-light-theme";
-import { BASE_LOJA, ItensResumoLoja, MarcaLoja, RetiradaResumo } from "../components/loja/pecas-loja";
+import { BASE_LOJA, ItensResumoLoja, MarcaLoja } from "../components/loja/pecas-loja";
 import { IconeCartao, IconeClickToPay, IconeGoogle, IconePix, MetodoPagamento } from "../components/metodos-pagamento";
 import { MolduraCheckout } from "../components/moldura-checkout";
 import { VistaPrototipo } from "../components/vista-prototipo";
@@ -33,14 +33,13 @@ export function LojaCheckout() {
         <VistaPrototipo>
             <MolduraCheckout
                 titulo="Finalizar pedido"
-                onVoltar={() => navigate(`${BASE_LOJA}/sacola`)}
+                onVoltar={() => navigate(BASE_LOJA)}
                 rotuloVoltar={LOJA.checkout.voltar}
                 resumo={{
                     nome: LOJA.marca,
                     marca: <MarcaLoja evento={evento} />,
                     itens: <ItensResumoLoja linhas={linhas} />,
                     total: totalSacola(linhas),
-                    extra: <RetiradaResumo evento={evento} />,
                 }}
             >
                 <h2 className="text-md font-bold text-primary">Escolha como pagar</h2>

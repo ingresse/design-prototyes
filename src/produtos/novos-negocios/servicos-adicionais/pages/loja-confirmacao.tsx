@@ -54,7 +54,7 @@ export function LojaConfirmacao() {
 
                     <dl className="flex w-full flex-col gap-2 rounded-xl bg-secondary p-4 text-left text-md">
                         {linhas.map((l) => (
-                            <div key={`${l.produto}-${l.cor}-${l.tamanho ?? ""}`} className="flex justify-between gap-3">
+                            <div key={l.produto} className="flex justify-between gap-3">
                                 <dt className="text-tertiary">
                                     {l.quantidade}× {nomeLinha(l)}
                                 </dt>

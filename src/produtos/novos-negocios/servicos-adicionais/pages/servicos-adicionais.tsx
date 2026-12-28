@@ -36,12 +36,12 @@ export function ServicosAdicionais() {
                             />
                         );
                     })}
-                    {/* Loja oficial do evento (merch): arquitetura própria, com vitrine e sacola */}
+                    {/* Loja oficial do evento (merch): arquitetura própria, com vitrine e resumo ao lado */}
                     <CartaoEntrada
                         onPress={() => navigate("/novos-negocios/servicos-adicionais/loja")}
                         selos={<SeloLoja />}
                         titulo={`Loja oficial · ${EVENTO.nomeCurto}`}
-                        descricao="Merch do evento: vitrine, sacola e retirada no dia."
+                        descricao="Merch do evento: vitrine, resumo ao lado e retirada no dia."
                     />
                     {/* Página com vários serviços: o hub do evento padrão (Gop Tun), com a capa dele */}
                     <CartaoEntrada

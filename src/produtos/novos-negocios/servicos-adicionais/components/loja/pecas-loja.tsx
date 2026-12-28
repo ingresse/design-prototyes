@@ -1,12 +1,10 @@
 import { useNavigate } from "react-router";
 import { CheckCircle, ChevronRight, Minus, Plus, ShoppingBag02 } from "@untitledui/icons";
-import { AnimatePresence, motion } from "motion/react";
 import { Badge } from "@/components/base/badges/badges";
-import { Button } from "@/components/base/buttons/button";
 import { cx } from "@/utils/cx";
 import { LIMITE_POR_PEDIDO, LOJA, type Produto } from "../../data/loja";
-import { brl, textoDoEvento, type Evento } from "../../data/servicos";
-import { lerPedidoLoja, nomeLinha, rotuloItens, totalSacola, unidades, type LinhaCompleta } from "../../utils/sacola";
+import { brl, type Evento } from "../../data/servicos";
+import { lerPedidoLoja, nomeLinha, rotuloItens, unidades, type LinhaCompleta } from "../../utils/sacola";
 
 export const BASE_LOJA = "/novos-negocios/servicos-adicionais/loja";
 
@@ -32,7 +30,7 @@ export function MarcaLoja({ evento }: { evento: Evento }) {
     );
 }
 
-/** Selo de estado do produto, sobre a foto (vitrine e produto). */
+/** Selo de estado do produto, ao lado do nome no card. */
 export function SeloEstado({ produto, className }: { produto: Produto; className?: string }) {
     if (produto.esgotado)
         return (
@@ -49,32 +47,6 @@ export function SeloEstado({ produto, className }: { produto: Produto; className
     return null;
 }
 
-/** Card da vitrine: foto 1:1, nome e preço. Esgotado continua clicável (a página explica), com a foto apagada. */
-export function CartaoProduto({ produto }: { produto: Produto }) {
-    const navigate = useNavigate();
-    return (
-        <button
-            type="button"
-            onClick={() => navigate(`${BASE_LOJA}/${produto.id}`)}
-            aria-label={`${produto.nome}, ${brl(produto.preco)}${produto.esgotado ? `, ${LOJA.esgotado.toLowerCase()}` : produto.ultimas ? `, ${LOJA.ultimas.toLowerCase()}` : ""}`}
-            className="group flex flex-col gap-3 rounded-2xl text-left outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-4"
-        >
-            <span className="relative block overflow-hidden rounded-2xl bg-secondary ring-1 ring-secondary">
-                <img
-                    src={produto.cores[0].fotos[0]}
-                    alt=""
-                    className={cx("aspect-square w-full object-cover transition duration-300 ease-out lg:group-hover:scale-105", produto.esgotado && "opacity-50 grayscale")}
-                />
-                <SeloEstado produto={produto} className="absolute top-3 left-3" />
-            </span>
-            <span className="flex flex-col gap-0.5 px-0.5">
-                <span className={cx("text-sm font-medium sm:text-md", produto.esgotado ? "text-tertiary" : "text-primary")}>{produto.nome}</span>
-                <span className={cx("text-md font-semibold tabular-nums", produto.esgotado ? "text-tertiary" : "text-primary")}>{brl(produto.preco)}</span>
-            </span>
-        </button>
-    );
-}
-
 /**
  * Quantidade com − e +: o + desabilita no limite por pedido (somando o que já está na sacola) e o apoio
  * muda para avisar. Uma região viva anuncia o número a cada mudança.
@@ -86,6 +58,8 @@ export function SeletorQuantidade({
     maximo,
     comApoio = true,
     tamanho = "md",
+    minimo = 1,
+    larguraTotal = false,
 }: {
     nome: string;
     valor: number;
@@ -94,6 +68,10 @@ export function SeletorQuantidade({
     maximo: number;
     comApoio?: boolean;
     tamanho?: "sm" | "md";
+    /** Menor valor (0 na grade: tirar do resumo pelo −). */
+    minimo?: number;
+    /** Ocupa a largura toda (card da grade: mesma largura da foto, número no meio). */
+    larguraTotal?: boolean;
 }) {
     const noLimite = valor >= maximo;
     const id = `limite-${nome.replace(/\W+/g, "-").toLowerCase()}`;
@@ -103,8 +81,8 @@ export function SeletorQuantidade({
     );
     return (
         <div className="flex flex-col gap-1.5">
-            <div className={cx("inline-flex w-fit items-center gap-1 rounded-xl bg-primary p-1 ring-1 ring-primary ring-inset", tamanho === "sm" && "rounded-lg p-0.5")}>
-                <button type="button" className={botao} onClick={() => onChange(valor - 1)} disabled={valor <= 1} aria-label={`Diminuir quantidade de ${nome}`}>
+            <div className={cx("items-center gap-1 rounded-xl", larguraTotal ? "flex w-full justify-between" : "inline-flex w-fit", "bg-primary p-1 ring-1 ring-primary ring-inset", tamanho === "sm" && "rounded-lg p-0.5")}>
+                <button type="button" className={botao} onClick={() => onChange(valor - 1)} disabled={valor <= minimo} aria-label={`Diminuir quantidade de ${nome}`}>
                     <Minus className="size-5" aria-hidden="true" />
                 </button>
                 <span className={cx("min-w-8 text-center font-semibold text-primary tabular-nums", tamanho === "md" ? "text-md" : "text-sm")} aria-hidden="true">
@@ -133,46 +111,6 @@ export function SeletorQuantidade({
     );
 }
 
-/**
- * Barra da sacola no celular (fixa no rodapé): quantidade de itens, total e "Ver sacola". Entra com um
- * deslize quando o primeiro item é adicionado.
- */
-export function BarraSacola({ linhas }: { linhas: LinhaCompleta[] }) {
-    const navigate = useNavigate();
-    const n = unidades(linhas);
-    return (
-        <AnimatePresence>
-            {n > 0 && (
-                <motion.div
-                    initial={{ y: "100%" }}
-                    animate={{ y: 0 }}
-                    exit={{ y: "100%" }}
-                    transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-                    className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-secondary bg-primary px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden"
-                >
-                    <p className="text-md font-semibold text-primary tabular-nums">
-                        {rotuloItens(n)} · {brl(totalSacola(linhas))}
-                    </p>
-                    <Button size="lg" color="primary" iconLeading={ShoppingBag02} onClick={() => navigate(`${BASE_LOJA}/sacola`)}>
-                        {LOJA.barra.verSacola}
-                    </Button>
-                </motion.div>
-            )}
-        </AnimatePresence>
-    );
-}
-
-/** Botão da sacola no desktop (topo da vitrine e do produto), com a contagem. */
-export function BotaoSacola({ linhas }: { linhas: LinhaCompleta[] }) {
-    const navigate = useNavigate();
-    const n = unidades(linhas);
-    return (
-        <Button size="md" color="secondary" iconLeading={ShoppingBag02} onClick={() => navigate(`${BASE_LOJA}/sacola`)} aria-label={`${LOJA.barra.verSacola}, ${rotuloItens(n)}`}>
-            {n > 0 ? `${LOJA.barra.verSacola} · ${rotuloItens(n)}` : LOJA.barra.verSacola}
-        </Button>
-    );
-}
-
 /** Itens no resumo do checkout: "2× Camiseta Aurora · Preta · M" e o valor da linha. */
 export function ItensResumoLoja({ linhas }: { linhas: LinhaCompleta[] }) {
     return (
@@ -180,7 +118,7 @@ export function ItensResumoLoja({ linhas }: { linhas: LinhaCompleta[] }) {
             <p className="text-md font-bold text-primary">Itens</p>
             <ul className="mt-3 flex flex-col gap-2 text-sm">
                 {linhas.map((l) => (
-                    <li key={`${l.produto}-${l.cor}-${l.tamanho ?? ""}`} className="flex items-start justify-between gap-3">
+                    <li key={l.produto} className="flex items-start justify-between gap-3">
                         <p className="flex gap-2 text-secondary">
                             <span className="font-semibold text-primary tabular-nums">{l.quantidade}×</span>
                             <span>{nomeLinha(l)}</span>
@@ -193,16 +131,6 @@ export function ItensResumoLoja({ linhas }: { linhas: LinhaCompleta[] }) {
     );
 }
 
-/** Onde retirar, no fim do resumo (sacola e pagamento). */
-export function RetiradaResumo({ evento }: { evento: Evento }) {
-    return (
-        <div className="flex flex-col gap-0.5 rounded-xl bg-secondary p-3 text-sm">
-            <span className="text-tertiary">{LOJA.checkout.retiradaRotulo}</span>
-            <span className="font-semibold text-primary">{textoDoEvento(LOJA.checkout.retiradaValor, evento)}</span>
-            <span className="text-tertiary">{LOJA.checkout.retiradaApoio}</span>
-        </div>
-    );
-}
 
 /**
  * Card da loja no Prepare seu rolê (mesmo desenho dos cards de serviço). Depois da compra, vira status
