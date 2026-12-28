@@ -89,8 +89,9 @@ export function Loja() {
         });
         // Quando chega, o card tocado ganha um fundo mais escuro que a página (bg-secondary_alt, neutral-200),
         // estendido em volta dele com a sombra da mesma cor, que acende e apaga devagar
+        // Só quando o resumo aparece (veio de um "Eu quero"); ao limpar, não há card a destacar
         const destaque = "var(--color-bg-secondary_alt)";
-        a.el.animate(
+        if (temItens) a.el.animate(
             [
                 { backgroundColor: "transparent", boxShadow: "0 0 0 12px transparent" },
                 { backgroundColor: destaque, boxShadow: `0 0 0 12px ${destaque}`, offset: 0.3 },
@@ -115,7 +116,7 @@ export function Loja() {
                     <header className="flex flex-col gap-6">
                         <MarcaLoja evento={evento} />
                         <div className="flex flex-col gap-2">
-                            <h1 className="text-xl font-bold text-primary sm:text-display-xs lg:text-display-sm">{textoDoEvento(LOJA.titulo, evento)}</h1>
+                            <h1 id="loja-titulo" tabIndex={-1} className="text-xl font-bold text-primary outline-none sm:text-display-xs lg:text-display-sm">{textoDoEvento(LOJA.titulo, evento)}</h1>
                             <p className="text-md text-tertiary lg:text-lg">{LOJA.legenda}</p>
                         </div>
                     </header>

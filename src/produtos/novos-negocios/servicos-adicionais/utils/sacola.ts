@@ -64,6 +64,11 @@ export function esvaziar() {
     gravar([]);
 }
 
+/** Devolve o resumo como estava (desfazer do "limpar"). */
+export function restaurar(linhas: LinhaSacola[]) {
+    gravar(linhas.map(({ produto, quantidade }) => ({ produto, quantidade })));
+}
+
 export function completar(linhas: LinhaSacola[]): LinhaCompleta[] {
     return linhas.flatMap((l) => {
         const dados = produtoPorId(l.produto);

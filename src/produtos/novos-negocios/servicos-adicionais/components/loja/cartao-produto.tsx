@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Trash01 } from "@untitledui/icons";
 import { AnimatePresence, motion } from "motion/react";
+import { toast } from "sonner";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { cx } from "@/utils/cx";
 import { LIMITE_POR_PEDIDO, LOJA, type Produto } from "../../data/loja";
 import { brl } from "../../data/servicos";
-import { definirQuantidade, naSacola, nomeLinha, type LinhaCompleta } from "../../utils/sacola";
+import { definirQuantidade, esvaziar, naSacola, nomeLinha, restaurar, type LinhaCompleta } from "../../utils/sacola";
 import { SeletorQuantidade, SeloEstado } from "./pecas-loja";
 
 /**
@@ -79,6 +80,15 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
     );
 }
 
+/** Tira tudo do resumo e mostra o aviso com "Desfazer" (devolve o resumo como estava). */
+function limparResumo(linhas: LinhaCompleta[]) {
+    const antes = linhas.map(({ produto, quantidade }) => ({ produto, quantidade }));
+    esvaziar();
+    // O resumo some: o foco vai para o título da loja, pra não se perder
+    document.getElementById("loja-titulo")?.focus();
+    toast(LOJA.lista.limpo, { action: { label: LOJA.lista.desfazer, onClick: () => restaurar(antes) }, duration: 8000 });
+}
+
 /**
  * Itens do resumo da loja, editáveis e enxutos: título, foto pequena, nome em até duas
  * linhas, subtotal e, na mesma linha, − + compacto e remover.
@@ -86,9 +96,13 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
 export function ItensResumoEditaveis({ linhas, comDivisor = false }: { linhas: LinhaCompleta[]; /** Linha de ponta a ponta sob o título (card do desktop, padding 20). */ comDivisor?: boolean }) {
     return (
         <div className="flex flex-col gap-4">
-            <p className={cx("text-lg font-bold text-primary", comDivisor && "-mx-5 border-b border-secondary px-5 pb-4")}>
-                {LOJA.lista.itensTitulo}
-            </p>
+            <div className={cx("flex items-center justify-between gap-3", comDivisor && "-mx-5 border-b border-secondary px-5 pb-4")}>
+                <p className="text-lg font-bold text-primary">{LOJA.lista.itensTitulo}</p>
+                {/* Limpa tudo de uma vez; o aviso deixa desfazer */}
+                <Button size="sm" color="link-gray" aria-label={LOJA.lista.limparRotulo} onClick={() => limparResumo(linhas)}>
+                    {LOJA.lista.limpar}
+                </Button>
+            </div>
             {/* 28px entre um produto e outro */}
             <ul className="flex flex-col pb-4">
                 <AnimatePresence initial={false}>

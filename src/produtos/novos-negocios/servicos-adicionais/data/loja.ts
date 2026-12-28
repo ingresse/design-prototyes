@@ -72,7 +72,7 @@ export const LOJA = {
     esgotado: "Esgotado",
     ultimas: "Últimas unidades",
     produto: { limite: "Até 4 por pedido", limiteAtingido: "Você chegou ao limite de 4 por pedido" },
-    lista: { itensTitulo: "Seus produtos" },
+    lista: { itensTitulo: "Seus produtos", limpar: "Limpar tudo", limparRotulo: "Limpar tudo: tirar todos os produtos de Seus produtos", limpo: "Você tirou todos os produtos.", desfazer: "Desfazer" },
     // Botão do card: "Eu quero" (pedido da designer: clima de festival, não de e-commerce); depois do
     // toque, desabilitado como "Já tá levando" (agente de Writing, resposta natural ao "Eu quero"), porque a quantidade se ajusta lá
     botao: {
