@@ -15,14 +15,14 @@ export function ServicosAdicionais() {
 
     return (
         <div className="min-h-screen bg-primary px-4 py-12 md:px-6">
-            <div className="mx-auto w-full max-w-3xl">
+            <div className="mx-auto w-full max-w-5xl">
                 <Button size="sm" color="link-gray" iconLeading={ArrowLeft} onClick={() => navigate("/novos-negocios")}>
                     Novos negócios
                 </Button>
 
                 <h1 className="mt-5 text-3xl font-bold text-primary">Serviços adicionais</h1>
 
-                <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                     {INDIVIDUAIS.map((id) => {
                         // Ofertas das comunicações: textos do Festival Aurora
                         const s = servicoNoEvento(SERVICOS[id], EVENTO);

@@ -1,7 +1,7 @@
 # Serviços adicionais: regras
 
 > **Rotas:** `/novos-negocios/servicos-adicionais`, `/novos-negocios/servicos-adicionais/checklist`, `/novos-negocios/servicos-adicionais/:servico`, `/novos-negocios/servicos-adicionais/:servico/endereco` (só Bolso Protegido), `/novos-negocios/servicos-adicionais/:servico/checkout`, `/novos-negocios/servicos-adicionais/:servico/confirmacao`; loja oficial: `/loja`, `/loja/checkout`, `/loja/confirmacao` (`/loja/:produto` e `/loja/sacola` antigos voltam para `/loja`)
-> **No menu:** fora do menu; cada oferta abre pelo link de uma comunicação (push, WhatsApp, e-mail). A lista em `/novos-negocios/servicos-adicionais` é só a entrada do protótipo.
+> **No menu:** fora do menu; cada oferta abre pelo link de uma comunicação (push, WhatsApp, e-mail). A lista em `/novos-negocios/servicos-adicionais` é só a entrada do protótipo (grade de 3 colunas no desktop, 2 no tablet e 1 no celular, porque a lista cresceu; pedido da designer, 28/12/2026).
 > **Revisado em:** 2026-12-17
 
 Este arquivo é a fonte da verdade do comportamento da feature. Mudou uma regra no código, mude
