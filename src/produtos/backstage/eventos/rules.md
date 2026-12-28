@@ -32,6 +32,20 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### Mais de 8 dias: cada clique anima a troca (28/12/2026, EVT-240)
+
+- **EVT-240** **Todo botão dos dias e das datas anima o que muda** (pedido do Victor: "Anime a transição de cada botão
+  clicado"), em 200 ms com a curva de `useTransicao`; com prefers-reduced-motion, só um fade curto.
+    - **Fechar e Abrir:** os campos e o "Fechado" trocam, um encolhendo enquanto o outro cresce, e as ações trocam no
+      lugar (fade com leve escala). O nome do dia muda de cor junto. O foco vai para o botão que entra: o "Abrir" depois
+      de fechar e o primeiro campo depois de abrir.
+    - **Adicionar e tirar horário:** a linha cresce ou encolhe e o resto desliza, sem o pulo de 8 px do vão da lista.
+      A correção é em `HorariosDoDia` (evento-recorrente), e vale também para o editor do evento recorrente.
+    - **"Termina no dia seguinte." e o erro:** aparecem e somem deslizando. O ponto de bloqueio do Setores cresce.
+    - **O tirar do segundo horário em diante** ganha borda e fica na coluna das ações, embaixo do fechar, como no painel
+      do calendário (`tirarNaColunaDasAcoes`). No celular, ao lado dos campos. Faltou em EVT-239.
+    - Datas: entrar (Adicionar data) e sair (lixeira) já animavam desde EVT-237.
+
 ### Mais de 8 dias: as ações com borda, como no calendário (28/12/2026, EVT-239)
 
 - **EVT-239** **As ações dos dias e das datas usam o botão com borda do painel "Ver no calendário"** (pedido do Victor:

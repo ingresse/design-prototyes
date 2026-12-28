@@ -270,9 +270,11 @@ export function HorariosDoDia({
                     <motion.li
                         key={h.id}
                         data-horario-id={h.id}
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        exit={{ opacity: 0, height: 0 }}
+                        // `marginTop: -8` desconta o vão da lista (gap-2) enquanto a linha cresce ou encolhe: sem ele, o vão
+                        // entrava inteiro no primeiro quadro e os horários de baixo pulavam 8 px (28/12/2026, EVT-240).
+                        initial={{ opacity: 0, height: 0, marginTop: i > 0 ? -8 : 0 }}
+                        animate={{ opacity: 1, height: "auto", marginTop: 0 }}
+                        exit={{ opacity: 0, height: 0, marginTop: i > 0 ? -8 : 0 }}
                         transition={transicao}
                         className={cx("flex items-center gap-2", tirarNaColunaDasAcoes && "relative")}
                     >

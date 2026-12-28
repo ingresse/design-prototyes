@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CalendarDate, CalendarPlus01, ClockPlus, Map01, SlashCircle01, Trash01 } from "@untitledui/icons";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
-import { useTransicao } from "@/components/foundations/transicao";
+import { Surgir, useTransicao } from "@/components/foundations/transicao";
 import { novoId, type DiaDaSemana, type HorarioDaRecorrencia } from "@/plataforma";
 import { cx } from "@/utils/cx";
 import {
@@ -47,7 +47,11 @@ const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const partesDaData = (iso: string) => {
     const data = new Date(`${iso}T12:00`);
     const curto = (o: Intl.DateTimeFormatOptions) => maiuscula(new Intl.DateTimeFormat("pt-BR", o).format(data).replace(".", ""));
-    return { semana: curto({ weekday: "short" }), numero: data.getDate(), mes: curto({ month: "short" }) };
+    return {
+        semana: curto({ weekday: "short" }),
+        numero: data.getDate(),
+        mes: curto({ month: "short" }),
+    };
 };
 const dataPorExtenso = (iso: string) => new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long" }).format(new Date(`${iso}T12:00`));
 
@@ -64,13 +68,81 @@ function Linha({ rotulo, campos, apoio, acoes }: { rotulo: ReactNode; campos: Re
                 {campos}
                 {apoio}
             </div>
-            <div className="col-start-3 row-start-1 flex h-9 items-center gap-2 justify-self-end @[30rem]:justify-self-start">{acoes}</div>
+            {/* `relative`: o grupo de ações que sai fica por cima, no mesmo lugar, enquanto o que entra aparece (popLayout). */}
+            <div className="relative col-start-3 row-start-1 flex h-9 items-center gap-2 justify-self-end @[30rem]:justify-self-start">{acoes}</div>
         </div>
     );
 }
 
-const Apoio = ({ erro, texto }: { erro?: string; texto: string }) =>
-    erro ? <p className="text-sm text-error-primary contain-inline-size">{erro}</p> : texto ? <p className="text-sm text-tertiary contain-inline-size">{texto}</p> : null;
+/*
+ * Cada clique anima a troca (28/12/2026, pedido do Victor: "Anime a transição de cada botão clicado"), na duração e na
+ * curva de `useTransicao` (200 ms, ou só um fade curto com prefers-reduced-motion):
+ * - fechar e abrir: os campos e o "Fechado" trocam, um encolhendo enquanto o outro cresce, e as ações trocam no lugar;
+ * - adicionar e tirar horário: a linha do horário cresce ou encolhe (em `HorariosDoDia`, sem o pulo do vão);
+ * - o "Termina no dia seguinte." e o erro aparecem e somem deslizando; o ponto de bloqueio do Setores cresce.
+ * Antes, fechar e abrir trocavam tudo de uma vez.
+ */
+
+/** O apoio embaixo dos horários. Guarda o último texto para ele sumir deslizando, em vez de sumir e só depois fechar o vão. */
+function Apoio({ erro, texto }: { erro?: string; texto: string }) {
+    const atual = erro ? { erro: true, texto: erro } : texto ? { erro: false, texto } : null;
+    const [ultimo, setUltimo] = useState(atual);
+    if (atual && (atual.texto !== ultimo?.texto || atual.erro !== ultimo?.erro)) setUltimo(atual);
+    const mostrar = atual ?? ultimo;
+    return (
+        <Surgir visivel={!!atual} gap={6}>
+            {mostrar && <p className={cx("text-sm contain-inline-size", mostrar.erro ? "text-error-primary" : "text-tertiary")}>{mostrar.texto}</p>}
+        </Surgir>
+    );
+}
+
+/**
+ * Os campos do dia, trocando entre os horários e o "Fechado": o que sai encolhe enquanto o que entra cresce, e a linha
+ * desliza de uma altura para a outra. O corte (`overflow: hidden`) só vale durante a troca: parado, o tirar do segundo
+ * horário fica fora da caixa, na coluna das ações.
+ */
+function TrocaDosCampos({ aberto, children }: { aberto: boolean; children: ReactNode }) {
+    const transicao = useTransicao();
+    return (
+        // A div junta os dois durante a troca: soltos na coluna, ganhavam o vão dela (gap-1.5) e a linha pulava 6 px no fim.
+        <div>
+            <AnimatePresence initial={false}>
+                <motion.div
+                    key={aberto ? "aberto" : "fechado"}
+                    initial={{ opacity: 0, height: 0, overflow: "hidden" }}
+                    animate={{
+                        opacity: 1,
+                        height: "auto",
+                        transitionEnd: { overflow: "visible" },
+                    }}
+                    exit={{ opacity: 0, height: 0, overflow: "hidden" }}
+                    transition={transicao}
+                >
+                    {children}
+                </motion.div>
+            </AnimatePresence>
+        </div>
+    );
+}
+
+/** As ações do dia, trocando no lugar entre fechar e adicionar e o "Abrir" (os dois grupos têm a mesma largura). */
+function TrocaDasAcoes({ aberto, children }: { aberto: boolean; children: ReactNode }) {
+    const transicao = useTransicao();
+    return (
+        <AnimatePresence initial={false} mode="popLayout">
+            <motion.div
+                key={aberto ? "aberto" : "fechado"}
+                initial={{ opacity: 0, scale: 0.94 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.94 }}
+                transition={transicao}
+                className="flex items-center gap-2"
+            >
+                {children}
+            </motion.div>
+        </AnimatePresence>
+    );
+}
 
 /*
  * As ações com borda, como no painel "Ver no calendário" (28/12/2026, pedido do Victor: "Nos ícones, veja o botão que usamos
@@ -90,12 +162,30 @@ function BotaoDeAbrir({ nome, onClick }: { nome: string; onClick: () => void }) 
 
 /** Os setores e assentos à venda no dia, com o ponto no canto quando o dia tem bloqueio (21/12/2026, Design Weekly). */
 function BotaoDosSetores({ nome, comBloqueio, onClick }: { nome: string; comBloqueio: boolean; onClick: () => void }) {
+    const transicao = useTransicao();
     return (
         <span className="relative inline-flex">
-            <Button size="sm" color="secondary" iconLeading={Map01} aria-label={comBloqueio ? `Setores e assentos ${nome}, com bloqueio` : `Setores e assentos ${nome}`} onClick={onClick}>
+            <Button
+                size="sm"
+                color="secondary"
+                iconLeading={Map01}
+                aria-label={comBloqueio ? `Setores e assentos ${nome}, com bloqueio` : `Setores e assentos ${nome}`}
+                onClick={onClick}
+            >
                 Setores
             </Button>
-            {comBloqueio && <span aria-hidden="true" className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-fg-primary ring-[1.5px] ring-bg-primary" />}
+            <AnimatePresence initial={false}>
+                {comBloqueio && (
+                    <motion.span
+                        aria-hidden="true"
+                        initial={{ scale: 0, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0, opacity: 0 }}
+                        transition={transicao}
+                        className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-fg-primary ring-[1.5px] ring-bg-primary"
+                    />
+                )}
+            </AnimatePresence>
         </span>
     );
 }
@@ -131,6 +221,12 @@ export function HorariosDaSemana({
         focar(`[data-horario-id="${novos.at(-1)!.id}"] input`);
     };
 
+    /** Fechar tira o botão do lugar: o foco vai para o "Abrir" que entra no lugar dele, e não se perde na página. */
+    const fecharDia = (d: DiaDaSemana) => {
+        setDia(d, []);
+        focar(`[data-dia-da-semana="${d}"] button[aria-label^="Abrir"]`);
+    };
+
     /* as datas fora da regra */
     const datas = [...valor.datasEspeciais].sort((a, b) => a.dia.localeCompare(b.dia));
     const periodo = valor.periodoInicio && valor.periodoFim && valor.periodoFim >= valor.periodoInicio ? diasEntre(valor.periodoInicio, valor.periodoFim) : [];
@@ -140,8 +236,19 @@ export function HorariosDaSemana({
     const adicionarData = (dia: string) => {
         const doDia = valor.semana[new Date(`${dia}T12:00`).getDay() as DiaDaSemana];
         const id = novoId("data");
-        setDatas([...valor.datasEspeciais, { id, dia, horarios: doDia.length ? comIdsNovos(doDia) : horariosParaAbrir() }]);
+        setDatas([
+            ...valor.datasEspeciais,
+            {
+                id,
+                dia,
+                horarios: doDia.length ? comIdsNovos(doDia) : horariosParaAbrir(),
+            },
+        ]);
         focar(`[data-data-id="${id}"] input`);
+    };
+    const fecharData = (id: string) => {
+        setData(id, { horarios: [] });
+        focar(`[data-data-id="${id}"] button[aria-label^="Abrir"]`);
     };
     const adicionarNaData = (x: DataEspecial) => {
         const novos = x.horarios.length ? [...x.horarios, novoHorario(x.horarios)] : horariosParaAbrir();
@@ -172,26 +279,68 @@ export function HorariosDaSemana({
                             <li key={d.id} data-dia-da-semana={d.id}>
                                 <Linha
                                     rotulo={
-                                        <span aria-label={maiuscula(d.longo)} className={cx("w-20 text-sm font-medium", aberto ? "text-primary" : "text-quaternary")}>
+                                        <span
+                                            aria-label={maiuscula(d.longo)}
+                                            className={cx(
+                                                "w-20 text-sm font-medium transition-colors duration-200 ease-out",
+                                                aberto ? "text-primary" : "text-quaternary",
+                                            )}
+                                        >
                                             {d.curto}
                                         </span>
                                     }
-                                    campos={aberto ? <HorariosDoDia horarios={horarios} nome={d.longo} invalido={comErro} onChange={(h) => setDia(d.id, h)} /> : <DiaFechado />}
+                                    campos={
+                                        <TrocaDosCampos aberto={aberto}>
+                                            {aberto ? (
+                                                <HorariosDoDia
+                                                    horarios={horarios}
+                                                    nome={d.longo}
+                                                    invalido={comErro}
+                                                    onChange={(h) => setDia(d.id, h)}
+                                                    tirarNaColunaDasAcoes
+                                                />
+                                            ) : (
+                                                <DiaFechado semVaoNoFim />
+                                            )}
+                                        </TrocaDosCampos>
+                                    }
                                     apoio={<Apoio erro={comErro ? erro?.texto : undefined} texto={apoioDoDia(horarios)} />}
                                     acoes={
-                                        aberto ? (
-                                            <>
-                                                <ButtonUtility size="sm" color="secondary" icon={SlashCircle01} tooltip={`Fechar ${nome}`} onClick={() => setDia(d.id, [])} className="p-2" />
-                                                <ButtonUtility size="sm" color="secondary" icon={ClockPlus} tooltip={`Adicionar outro horário ${nome}`} onClick={() => adicionarNoDia(d.id)} className="p-2" />
-                                                {onMapaDosDias && <BotaoDosSetores nome={nome} comBloqueio={comBloqueio} onClick={() => onMapaDosDias([d.id])} />}
-                                            </>
-                                        ) : (
-                                            <>
-                                                <BotaoDeAbrir nome={nome} onClick={() => adicionarNoDia(d.id)} />
-                                                {/* No celular as ações encostam na direita: o dia fechado guarda o lugar dos Setores. */}
-                                                {onMapaDosDias && <span aria-hidden="true" className="invisible"><BotaoDosSetores nome="" comBloqueio={false} onClick={() => {}} /></span>}
-                                            </>
-                                        )
+                                        <TrocaDasAcoes aberto={aberto}>
+                                            {aberto ? (
+                                                <>
+                                                    <ButtonUtility
+                                                        size="sm"
+                                                        color="secondary"
+                                                        icon={SlashCircle01}
+                                                        tooltip={`Fechar ${nome}`}
+                                                        onClick={() => fecharDia(d.id)}
+                                                        className="p-2"
+                                                    />
+                                                    <ButtonUtility
+                                                        size="sm"
+                                                        color="secondary"
+                                                        icon={ClockPlus}
+                                                        tooltip={`Adicionar outro horário ${nome}`}
+                                                        onClick={() => adicionarNoDia(d.id)}
+                                                        className="p-2"
+                                                    />
+                                                    {onMapaDosDias && (
+                                                        <BotaoDosSetores nome={nome} comBloqueio={comBloqueio} onClick={() => onMapaDosDias([d.id])} />
+                                                    )}
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <BotaoDeAbrir nome={nome} onClick={() => adicionarNoDia(d.id)} />
+                                                    {/* No celular as ações encostam na direita: o dia fechado guarda o lugar dos Setores. */}
+                                                    {onMapaDosDias && (
+                                                        <span aria-hidden="true" className="invisible">
+                                                            <BotaoDosSetores nome="" comBloqueio={false} onClick={() => {}} />
+                                                        </span>
+                                                    )}
+                                                </>
+                                            )}
+                                        </TrocaDasAcoes>
                                     }
                                 />
                             </li>
@@ -232,23 +381,47 @@ export function HorariosDaSemana({
                                                     </span>
                                                 }
                                                 campos={
-                                                    aberta ? (
-                                                        <HorariosDoDia horarios={x.horarios} nome={dataPorExtenso(x.dia)} invalido={comErro} onChange={(h) => setData(x.id, { horarios: h })} />
-                                                    ) : (
-                                                        <DiaFechado />
-                                                    )
+                                                    <TrocaDosCampos aberto={aberta}>
+                                                        {aberta ? (
+                                                            <HorariosDoDia
+                                                                horarios={x.horarios}
+                                                                nome={dataPorExtenso(x.dia)}
+                                                                invalido={comErro}
+                                                                onChange={(h) => setData(x.id, { horarios: h })}
+                                                                tirarNaColunaDasAcoes
+                                                            />
+                                                        ) : (
+                                                            <DiaFechado semVaoNoFim />
+                                                        )}
+                                                    </TrocaDosCampos>
                                                 }
                                                 apoio={<Apoio erro={comErro ? erro?.texto : undefined} texto={apoioDoDia(x.horarios)} />}
                                                 acoes={
                                                     <>
-                                                        {aberta ? (
-                                                            <>
-                                                                <ButtonUtility size="sm" color="secondary" icon={SlashCircle01} tooltip={`Fechar ${nome}`} onClick={() => setData(x.id, { horarios: [] })} className="p-2" />
-                                                                <ButtonUtility size="sm" color="secondary" icon={ClockPlus} tooltip={`Adicionar outro horário ${nome}`} onClick={() => adicionarNaData(x)} className="p-2" />
-                                                            </>
-                                                        ) : (
-                                                            <BotaoDeAbrir nome={nome} onClick={() => adicionarNaData(x)} />
-                                                        )}
+                                                        <TrocaDasAcoes aberto={aberta}>
+                                                            {aberta ? (
+                                                                <>
+                                                                    <ButtonUtility
+                                                                        size="sm"
+                                                                        color="secondary"
+                                                                        icon={SlashCircle01}
+                                                                        tooltip={`Fechar ${nome}`}
+                                                                        onClick={() => fecharData(x.id)}
+                                                                        className="p-2"
+                                                                    />
+                                                                    <ButtonUtility
+                                                                        size="sm"
+                                                                        color="secondary"
+                                                                        icon={ClockPlus}
+                                                                        tooltip={`Adicionar outro horário ${nome}`}
+                                                                        onClick={() => adicionarNaData(x)}
+                                                                        className="p-2"
+                                                                    />
+                                                                </>
+                                                            ) : (
+                                                                <BotaoDeAbrir nome={nome} onClick={() => adicionarNaData(x)} />
+                                                            )}
+                                                        </TrocaDasAcoes>
                                                         <ButtonUtility
                                                             size="sm"
                                                             color="secondary"
