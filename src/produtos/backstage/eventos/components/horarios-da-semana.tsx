@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarDate, CalendarPlus01, Map01, Plus, SlashCircle01, Trash01 } from "@untitledui/icons";
+import { CalendarDate, CalendarPlus01, ClockPlus, Map01, SlashCircle01, Trash01 } from "@untitledui/icons";
+import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
 import { useTransicao } from "@/components/foundations/transicao";
 import { novoId, type DiaDaSemana, type HorarioDaRecorrencia } from "@/plataforma";
@@ -63,7 +64,7 @@ function Linha({ rotulo, campos, apoio, acoes }: { rotulo: ReactNode; campos: Re
                 {campos}
                 {apoio}
             </div>
-            <div className="col-start-3 row-start-1 flex h-9 items-center gap-1 justify-self-end @[30rem]:justify-self-start">{acoes}</div>
+            <div className="col-start-3 row-start-1 flex h-9 items-center gap-2 justify-self-end @[30rem]:justify-self-start">{acoes}</div>
         </div>
     );
 }
@@ -71,8 +72,33 @@ function Linha({ rotulo, campos, apoio, acoes }: { rotulo: ReactNode; campos: Re
 const Apoio = ({ erro, texto }: { erro?: string; texto: string }) =>
     erro ? <p className="text-sm text-error-primary contain-inline-size">{erro}</p> : texto ? <p className="text-sm text-tertiary contain-inline-size">{texto}</p> : null;
 
-/** Guarda o lugar de uma ação que a linha não tem, para as outras ficarem na mesma coluna em todas as linhas. */
-const LugarDeAcao = () => <span aria-hidden="true" className="size-8 shrink-0" />;
+/*
+ * As ações com borda, como no painel "Ver no calendário" (28/12/2026, pedido do Victor: "Nos ícones, veja o botão que usamos
+ * no calendário e passe para essa visão, além de usar botões melhores para adicionar horário, abrir uma data que foi
+ * fechada e alterar o mapa"). Adicionar horário é o relógio com +, não o + solto; abrir o dia fechado e os setores do mapa
+ * vão escritos. Eram ícones sem borda (`color="tertiary"`), o + servindo para os dois casos e o mapa só no ícone.
+ */
+
+/** "Abrir" no dia ou na data fechada, da largura do fechar e do adicionar juntos: a ação seguinte fica na mesma coluna. */
+function BotaoDeAbrir({ nome, onClick }: { nome: string; onClick: () => void }) {
+    return (
+        <Button size="sm" color="secondary" aria-label={`Abrir ${nome}`} onClick={onClick} className="w-20 justify-center">
+            Abrir
+        </Button>
+    );
+}
+
+/** Os setores e assentos à venda no dia, com o ponto no canto quando o dia tem bloqueio (21/12/2026, Design Weekly). */
+function BotaoDosSetores({ nome, comBloqueio, onClick }: { nome: string; comBloqueio: boolean; onClick: () => void }) {
+    return (
+        <span className="relative inline-flex">
+            <Button size="sm" color="secondary" iconLeading={Map01} aria-label={comBloqueio ? `Setores e assentos ${nome}, com bloqueio` : `Setores e assentos ${nome}`} onClick={onClick}>
+                Setores
+            </Button>
+            {comBloqueio && <span aria-hidden="true" className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-fg-primary ring-[1.5px] ring-bg-primary" />}
+        </span>
+    );
+}
 
 export function HorariosDaSemana({
     valor,
@@ -153,38 +179,19 @@ export function HorariosDaSemana({
                                     campos={aberto ? <HorariosDoDia horarios={horarios} nome={d.longo} invalido={comErro} onChange={(h) => setDia(d.id, h)} /> : <DiaFechado />}
                                     apoio={<Apoio erro={comErro ? erro?.texto : undefined} texto={apoioDoDia(horarios)} />}
                                     acoes={
-                                        <>
-                                            <ButtonUtility
-                                                size="sm"
-                                                color="tertiary"
-                                                icon={Plus}
-                                                tooltip={aberto ? `Adicionar outro horário ${nome}` : `Abrir ${nome}`}
-                                                onClick={() => adicionarNoDia(d.id)}
-                                            />
-                                            {aberto ? (
-                                                <ButtonUtility size="sm" color="tertiary" icon={SlashCircle01} tooltip={`Fechar ${nome}`} onClick={() => setDia(d.id, [])} />
-                                            ) : (
-                                                // No celular as ações encostam na direita: o dia fechado guarda o lugar das que não tem.
-                                                <>
-                                                    <LugarDeAcao />
-                                                    {onMapaDosDias && <LugarDeAcao />}
-                                                </>
-                                            )}
-                                            {aberto && onMapaDosDias && (
-                                                <span className="relative inline-flex">
-                                                    <ButtonUtility
-                                                        size="sm"
-                                                        color="tertiary"
-                                                        icon={Map01}
-                                                        tooltip={comBloqueio ? `Setores e assentos ${nome}, com bloqueio` : `Setores e assentos ${nome}`}
-                                                        onClick={() => onMapaDosDias([d.id])}
-                                                    />
-                                                    {comBloqueio && (
-                                                        <span aria-hidden="true" className="pointer-events-none absolute top-0.5 right-0.5 size-2 rounded-full bg-fg-primary ring-[1.5px] ring-bg-primary" />
-                                                    )}
-                                                </span>
-                                            )}
-                                        </>
+                                        aberto ? (
+                                            <>
+                                                <ButtonUtility size="sm" color="secondary" icon={SlashCircle01} tooltip={`Fechar ${nome}`} onClick={() => setDia(d.id, [])} className="p-2" />
+                                                <ButtonUtility size="sm" color="secondary" icon={ClockPlus} tooltip={`Adicionar outro horário ${nome}`} onClick={() => adicionarNoDia(d.id)} className="p-2" />
+                                                {onMapaDosDias && <BotaoDosSetores nome={nome} comBloqueio={comBloqueio} onClick={() => onMapaDosDias([d.id])} />}
+                                            </>
+                                        ) : (
+                                            <>
+                                                <BotaoDeAbrir nome={nome} onClick={() => adicionarNoDia(d.id)} />
+                                                {/* No celular as ações encostam na direita: o dia fechado guarda o lugar dos Setores. */}
+                                                {onMapaDosDias && <span aria-hidden="true" className="invisible"><BotaoDosSetores nome="" comBloqueio={false} onClick={() => {}} /></span>}
+                                            </>
+                                        )
                                     }
                                 />
                             </li>
@@ -234,24 +241,21 @@ export function HorariosDaSemana({
                                                 apoio={<Apoio erro={comErro ? erro?.texto : undefined} texto={apoioDoDia(x.horarios)} />}
                                                 acoes={
                                                     <>
-                                                        <ButtonUtility
-                                                            size="sm"
-                                                            color="tertiary"
-                                                            icon={Plus}
-                                                            tooltip={aberta ? `Adicionar outro horário ${nome}` : `Abrir ${nome}`}
-                                                            onClick={() => adicionarNaData(x)}
-                                                        />
                                                         {aberta ? (
-                                                            <ButtonUtility size="sm" color="tertiary" icon={SlashCircle01} tooltip={`Fechar ${nome}`} onClick={() => setData(x.id, { horarios: [] })} />
+                                                            <>
+                                                                <ButtonUtility size="sm" color="secondary" icon={SlashCircle01} tooltip={`Fechar ${nome}`} onClick={() => setData(x.id, { horarios: [] })} className="p-2" />
+                                                                <ButtonUtility size="sm" color="secondary" icon={ClockPlus} tooltip={`Adicionar outro horário ${nome}`} onClick={() => adicionarNaData(x)} className="p-2" />
+                                                            </>
                                                         ) : (
-                                                            <LugarDeAcao />
+                                                            <BotaoDeAbrir nome={nome} onClick={() => adicionarNaData(x)} />
                                                         )}
                                                         <ButtonUtility
                                                             size="sm"
-                                                            color="tertiary"
+                                                            color="secondary"
                                                             icon={Trash01}
                                                             tooltip={`Tirar ${dataPorExtenso(x.dia)}`}
                                                             onClick={() => setDatas(valor.datasEspeciais.filter((y) => y.id !== x.id))}
+                                                            className="p-2"
                                                         />
                                                     </>
                                                 }

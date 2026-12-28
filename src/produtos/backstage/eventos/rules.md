@@ -32,13 +32,26 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### Mais de 8 dias: as ações com borda, como no calendário (28/12/2026, EVT-239)
+
+- **EVT-239** **As ações dos dias e das datas usam o botão com borda do painel "Ver no calendário"** (pedido do Victor:
+  "veja o botão que usamos no calendário e passe para essa visão, além de usar botões melhores para adicionar horário,
+  abrir uma data que foi fechada e alterar o mapa"). Troca as ações sem borda de EVT-238.
+    - **Adicionar horário:** o relógio com + (`ClockPlus`), não o + solto, que servia também para abrir.
+    - **Abrir o dia ou a data fechada:** botão escrito "Abrir", da largura do fechar e do adicionar juntos, para a ação
+      seguinte (Setores ou lixeira) ficar na mesma coluna das outras linhas.
+    - **Mapa:** botão escrito "Setores", com o ícone do mapa e o ponto no canto quando o dia tem bloqueio. Abre os setores
+      daquele dia. No dia fechado ele não aparece, e o lugar dele fica guardado para as linhas não mudarem de largura.
+    - Ordem: fechar, adicionar horário, Setores (dias) ou lixeira (datas). _(components/horarios-da-semana.tsx
+      `BotaoDeAbrir`, `BotaoDosSetores`)_
+
 ### Mais de 8 dias: os sete dias na vertical, com menos tinta (28/12/2026, EVT-238)
 
 - **EVT-238** **Os sete dias voltam a ser uma linha cada, de domingo a sábado, e o + de cada linha só adiciona outro
   horário naquele dia** (pedido do Victor, sobre os dias agrupados de EVT-237: "a ideia é boa, só esses adicionar
   horários no mesmo dia e outro dia que confundem, por isso era vertical com os nomes dos dias da semana"; das duas
   direções mostradas, "Segue com a 2: os sete dias sempre, com menos tinta").
-    - **Cada linha:** o nome do dia, os horários e as ações logo depois deles, sem borda: + (outro horário no dia, ou
+    - **Cada linha:** o nome do dia, os horários e as ações logo depois deles, sem borda (com borda desde EVT-239): + (outro horário no dia, ou
       abrir o dia fechado com o horário do primeiro aberto), fechar e, com mapa de assentos, o mapa do dia. Dia fechado:
       a caixa "Fechado" no lugar dos campos e o nome apagado. Sai o copiar para os outros dias. Sem a contagem de
       sessões; só "Termina no dia seguinte." quando o horário passa da meia-noite. _(components/horarios-da-semana.tsx
