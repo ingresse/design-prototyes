@@ -37,26 +37,32 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 - **EVT-242** **O mês ocupa o cartão inteiro e o dia abre numa gaveta por cima dele** (pedido do Victor: "melhore o
   layout do calendário"; das três direções mostradas, a do dia ao lado do mês, que depois virou gaveta: "quando clico
   na data abre um slideout por cima do calendário mesmo que pode ser fechado", "slideout sem efeito de blur e escurecer
-  o fundo"; e "use o componentes de calendário do untitled para ocupar o container todo").
+  o fundo"; "use o componentes de calendário do untitled para ocupar o container todo"; e "o slidout empurra o
+  calendário, não passa por cima, tendo só uma barra vertical separando os dois").
     - **A visão de mês do calendário do DS** (`CalendarColumnHeader`, `CalendarMonthViewCell`, `CalendarMonthViewEvent`),
       com a moldura dele, preenchendo o cartão até embaixo. Cada sessão é um evento cinza do mês ("10h às 14h"), até
-      dois; com mais, o primeiro e "+N". Dia fechado diz "Fechado"; dia de outro mês e fora do período ficam
-      desabilitados, como no DS. Hoje e o dia escolhido usam os estados da célula do DS (o azul de hoje e o contorno do
-      escolhido saíram). Cartão abaixo de 44rem (a tela de 1280 px e o celular): um ponto por sessão no lugar dos
-      eventos. A data fora da regra é o ponto amarelo no canto do dia, com a legenda embaixo. Sempre seis semanas, para
+      dois; com mais, o primeiro e "+N". Dia fechado diz "Fechado". Hoje e o dia escolhido usam os estados da célula do
+      DS (o azul de hoje e o contorno do escolhido saíram). Calendário abaixo de 44rem (com a gaveta aberta, na tela de
+      1280 px e no celular): um ponto por sessão no lugar dos eventos.
+    - **Cores dos dias**: o bloqueado (de outro mês ou fora do período) tem o fundo mais escuro (`bg-primary_alt`, que
+      escurece nos dois temas; o do DS clareava no escuro) e o número apagado. O dia com sessões, que se escolhe, tem um
+      fundo azul claro (azul a 10%, como as sessões da gaveta), com o número, os eventos e os pontos em azul, como na
+      direção C mostrada antes. O dia fechado fica no fundo do calendário. A data fora da regra é o ponto amarelo no canto do dia, com a legenda embaixo. Sempre seis semanas, para
       a grade não mudar de altura. As setas ficam ao lado do nome do mês, com o total embaixo.
     - **Ajustes no componente do DS, por fora dele**: a célula ganha papel de botão, foco e Enter ou espaço; o botão
       "Add event" que ela mostra no hover fica escondido; os textos de 12 px sobem para 14 px.
-    - **A gaveta do dia**: clicar num dia abre uma gaveta da direita, presa ao cartão do mês, sem escurecer nem desfocar
-      o fundo e sem travar o editor, que continua à vista ao lado. Nela, a data, quantas sessões (ou "Fechado", "Fora
-      do período"), cada sessão com o horário exato e a lixeira, e o "Mudar este dia" ou o "Voltar ao padrão". Fecha no
-      X ou no Esc, que não fecha o painel, e o foco volta ao dia; trocar de mês também fecha. Com ela aberta, outro dia
-      troca o conteúdo. No celular, cobre o cartão inteiro.
+    - **A gaveta do dia**: clicar num dia abre uma coluna de 16rem à direita do mês, que **empurra** o calendário (ele
+      encolhe, não fica coberto), com só uma linha vertical entre os dois: sem fundo, sombra ou moldura próprios, sem
+      escurecer nem desfocar nada e sem travar o editor. Em cartão abaixo de 40rem (a tela de 1280 px e o celular), a
+      gaveta desce para baixo do mês, com a linha na horizontal, e a tela rola até ela. Nela, a data, quantas sessões
+      (ou "Fechado", "Fora do período"), cada sessão com o horário exato e a lixeira, e o "Mudar este dia" ou o "Voltar
+      ao padrão". Fecha no X ou no Esc, que não fecha o painel, e o foco volta ao dia; trocar de mês também fecha. Com
+      ela aberta, outro dia troca o conteúdo. Até a versão anterior desta rodada, a gaveta vinha por cima do mês.
     - **"Mudar este dia" põe o foco na linha da data**, marcada, e não mais no primeiro horário, que abria a lista de
       horas por cima de tudo (Victor: "o focus é só na hora inicial"). Tab entra nos campos dela. Vale também no evento
       recorrente.
-    - **Movimento**: o mês novo entra deslizando pelo lado da seta, a gaveta desliza da direita e o conteúdo troca com
-      um fade curto. Com movimento reduzido, só o fade.
+    - **Movimento**: o mês novo entra deslizando pelo lado da seta, a gaveta abre crescendo (na largura ao lado, na
+      altura embaixo) e o conteúdo troca com um fade curto. Com movimento reduzido, só o fade.
     - A versão anterior (o dia embaixo da grade) fica no código, fora de uso (`PreviaDoMesEmBaixo`). O resumo do cartão
       "Quando" continua com a grade antiga (`MesDoResumo`). _(evento-recorrente/components/painel-de-horarios.tsx)_
 

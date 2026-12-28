@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronLeft, ChevronRight, Clock, Edit05, ReverseLeft, Trash01, XClose } from "@untitledui/icons";
 import { Dialog, Modal, ModalOverlay } from "@/components/application/modals/modal";
 import { CalendarColumnHeader } from "@/components/application/calendar/base-components/calendar-column-header";
 import { CalendarMonthViewCell } from "@/components/application/calendar/base-components/calendar-month-view-cell";
 import { CalendarMonthViewEvent } from "@/components/application/calendar/base-components/calendar-month-view-event";
-import { SlideoutMenu } from "@/components/application/slideout-menus/slideout-menu";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Badge } from "@/components/base/badges/badges";
 import { Button } from "@/components/base/buttons/button";
 import { ButtonUtility } from "@/components/base/buttons/button-utility";
+import { CloseButton } from "@/components/base/buttons/close-button";
 import { useTransicao } from "@/components/foundations/transicao";
 import { cx } from "@/utils/cx";
 import { contarSessoes, DIAS_NA_TELA, LIMITES, formatarDuracao, sessoesEntre, type RegraDaAgenda, type SessaoRecorrente } from "../data/recorrencia";
@@ -666,16 +666,20 @@ function PreviaDoMesEmBaixo({
  * - A grade é a visão de mês do calendário do DS (Untitled UI: `CalendarColumnHeader`, `CalendarMonthViewCell`,
  *   `CalendarMonthViewEvent`) e ocupa o cartão inteiro (pedido do Victor: "use o componentes de calendário do untitled
  *   para ocupar o container todo"; a versão anterior desta rodada era só o número e pontos, e sobrava meio cartão).
- *   Cada sessão é um evento do mês ("10h às 14h"), até duas, e "+N" depois; fechado diz "Fechado"; o dia de outro mês e
- *   o fora do período ficam desabilitados, como no DS. Hoje e o dia escolhido usam os estados da célula do DS. A data
- *   fora da regra tem o ponto amarelo no canto, explicado na legenda. Cartão estreito (abaixo de 44rem): um ponto por
- *   sessão no lugar dos eventos.
- * - Clicar num dia abre a gaveta por cima do calendário, presa ao cartão, sem escurecer nem desfocar nada: o editor dos
- *   horários continua à vista e funcionando ao lado. Na gaveta: a data, quantas sessões, cada sessão com o horário
- *   exato e a lixeira, e o "Mudar este dia" ou o "Voltar ao padrão". Fecha no X ou no Esc (o Esc não fecha o painel);
- *   trocar de mês também fecha. Com a gaveta aberta, clicar noutro dia troca o conteúdo dela.
- * - Sempre seis semanas, para a grade não mudar de altura; o mês novo entra deslizando pelo lado da seta, a gaveta
- *   desliza da direita e o conteúdo troca com um fade curto (UI-VIS-008). Com movimento reduzido, só o fade.
+ *   Cada sessão é um evento do mês ("10h às 14h"), até duas, e "+N" depois; fechado diz "Fechado". A data fora da regra
+ *   tem o ponto amarelo no canto, explicado na legenda. Calendário estreito (abaixo de 44rem): um ponto por sessão no
+ *   lugar dos eventos. Hoje e o dia escolhido usam os estados da célula do DS.
+ * - Cores dos dias (pedido do Victor, 28/12/2026): o dia bloqueado (de outro mês ou fora do período) tem o fundo mais
+ *   escuro (`bg-primary_alt`, que escurece nos dois temas) e o número apagado; o dia com sessões, que se escolhe, tem um
+ *   fundo azul claro, como na direção C mostrada antes; o dia fechado fica no fundo do calendário.
+ * - Clicar num dia abre a gaveta do dia, que **empurra** o calendário em vez de passar por cima, com só uma linha
+ *   vertical entre os dois (pedido do Victor: "o slideout empurra o calendário, não passa por cima, tendo só uma barra
+ *   vertical separando os dois"; antes ela vinha por cima, presa ao cartão). Em cartão estreito (abaixo de 40rem: a
+ *   tela de 1280 px e o celular), a gaveta desce para baixo do mês, com a linha na horizontal. Na gaveta: a data,
+ *   quantas sessões, cada sessão com o horário exato e a lixeira, e o "Mudar este dia" ou o "Voltar ao padrão". Fecha
+ *   no X ou no Esc (o Esc não fecha o painel); trocar de mês também fecha. Com ela aberta, outro dia troca o conteúdo.
+ * - Sempre seis semanas, para a grade não mudar de altura; o mês novo entra deslizando pelo lado da seta, a gaveta abre
+ *   crescendo e o conteúdo troca com um fade curto (UI-VIS-008). Com movimento reduzido, só o fade.
  */
 
 /** A troca do mês e do dia: com movimento reduzido, só o fade, sem deslizar. */
@@ -741,6 +745,11 @@ function GradeDoCalendario({
                         }}
                         className={cx(
                             "min-w-0 overflow-hidden outline-hidden focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset [&>div.z-10]:hidden!",
+                            // Bloqueado: o fundo mais escuro e o número apagado (no DS, `bg-secondary_alt`, que clareia no tema escuro).
+                            desabilitado && "bg-primary_alt [&>span]:text-quaternary",
+                            // Com sessões, escolhível: o fundo azul claro, com o número em azul (fora o escolhido e o de hoje, que têm o círculo do DS).
+                            e === "aberto" && "bg-utility-blue-500/10 hover:bg-utility-blue-500/15",
+                            e === "aberto" && d !== emFoco && d !== m.hoje && "[&>span]:text-utility-blue-700",
                             i >= 35 && "before:border-b-0",
                             (i + 1) % 7 === 0 && "before:border-r-0",
                         )}
@@ -757,13 +766,13 @@ function GradeDoCalendario({
                                 {/* Cartão largo: os eventos do DS. Estreito: um ponto por sessão, até três. */}
                                 <div className="hidden min-w-0 flex-col gap-1 @[44rem]:flex">
                                     {visiveis.map((s) => (
-                                        <CalendarMonthViewEvent key={s.id} label={`${horaCurta(s.inicio)} às ${horaCurta(s.fim)}`} color="gray" />
+                                        <CalendarMonthViewEvent key={s.id} label={`${horaCurta(s.inicio)} às ${horaCurta(s.fim)}`} color="blue" />
                                     ))}
-                                    {resto > 0 && <span className="truncate text-sm font-semibold text-utility-neutral-500">+{resto}</span>}
+                                    {resto > 0 && <span className="truncate text-sm font-semibold text-utility-blue-700">+{resto}</span>}
                                 </div>
                                 <span aria-hidden="true" className="flex items-center gap-0.5 pl-1.5 @[44rem]:hidden">
                                     {Array.from({ length: Math.min(doDia.length, 3) }, (_, k) => (
-                                        <span key={k} className="size-1.5 rounded-full bg-fg-quaternary" />
+                                        <span key={k} className="size-1.5 rounded-full bg-utility-blue-500" />
                                     ))}
                                 </span>
                             </>
@@ -774,6 +783,22 @@ function GradeDoCalendario({
         </div>
     );
 }
+
+/** A largura do conteúdo de um elemento, acompanhada. */
+function useLargura(ref: RefObject<HTMLElement | null>) {
+    const [largura, setLargura] = useState(0);
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        const observador = new ResizeObserver(([entrada]) => setLargura(entrada.contentRect.width));
+        observador.observe(el);
+        return () => observador.disconnect();
+    }, [ref]);
+    return largura;
+}
+
+/** A partir desta largura do cartão (40rem; a tela de 1440 px tem 740 px), a gaveta fica ao lado do mês; abaixo, embaixo dele. */
+const LARGURA_DA_GAVETA_AO_LADO = 640;
 
 function PreviaDoMes({
     regra,
@@ -800,6 +825,7 @@ function PreviaDoMes({
     const { mes, porDia, estado } = m;
     const secao = useRef<HTMLElement>(null);
     const gaveta = useRef<HTMLDivElement>(null);
+    const aoLado = useLargura(secao) >= LARGURA_DA_GAVETA_AO_LADO;
     // O dia da gaveta; sem dia, a gaveta está fechada. Aberto pelo resumo num dia, o painel já vem com ele.
     const [aberto, setAberto] = useState<string | null>(diaInicial ?? null);
     const especial = (d: string) => !!regra.excecoes?.[d];
@@ -822,18 +848,25 @@ function PreviaDoMes({
 
     const sessoesDoDia = aberto ? (porDia.get(aberto) ?? []) : [];
     const estadoDoDia = aberto ? estado(aberto) : null;
-    const deslizeDaGaveta = reduzir ? { fora: { opacity: 0 }, dentro: { opacity: 1 } } : { fora: { x: "100%" }, dentro: { x: "0%" } };
+    // A gaveta cresce na largura (ao lado) ou na altura (embaixo) e empurra o mês; com movimento reduzido, só o fade.
+    const eixo = aoLado ? "width" : "height";
+    const aberturaDaGaveta = { fora: { [eixo]: 0, opacity: 0 }, dentro: { [eixo]: "auto", opacity: 1 } };
+    const transicaoDaGaveta = reduzir ? { ...transicao, width: { duration: 0 }, height: { duration: 0 } } : transicao;
 
     return (
         <section
             ref={secao}
             aria-label="Prévia do mês"
-            className="@container relative mx-4 mb-4 flex min-w-0 shrink-0 flex-col overflow-x-hidden rounded-2xl bg-primary p-4 shadow-xs ring-1 ring-secondary sm:mx-6 sm:p-6 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:m-3 lg:ml-0 lg:min-h-0 lg:overflow-y-auto"
+            className={cx(
+                "mx-4 mb-4 flex min-w-0 shrink-0 rounded-2xl bg-primary p-4 shadow-xs ring-1 ring-secondary sm:mx-6 sm:p-6 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:m-3 lg:ml-0 lg:min-h-0 lg:overflow-y-auto",
+                aoLado ? "flex-row" : "flex-col",
+            )}
         >
-            <div className="flex min-h-full min-w-0 flex-1 flex-col gap-4">
+            {/* `@container`: as células medem o calendário, que encolhe quando a gaveta abre ao lado. */}
+            <div className="@container flex min-w-0 flex-1 flex-col gap-4">
                 <CabecalhoDoMes m={m} comTotal setasJuntas className="text-lg" />
                 {/* O calendário do DS, com a moldura dele, preenchendo o resto do cartão. `[&_.text-xs]`: nada abaixo de 14 px. */}
-                <div className="flex min-h-[30rem] flex-1 flex-col overflow-hidden rounded-xl bg-primary shadow-xs ring-1 ring-secondary [&_.text-xs]:text-sm">
+                <div className="flex min-h-[24rem] flex-1 flex-col overflow-hidden rounded-xl bg-primary shadow-xs ring-1 ring-secondary [&_.text-xs]:text-sm">
                     <div className="grid grid-cols-7">
                         {DIAS_NA_TELA.map((d) => (
                             <CalendarColumnHeader key={d.id} weekDay={d.curto} className="before:border-b" />
@@ -865,54 +898,61 @@ function PreviaDoMes({
                 )}
             </div>
 
-            {/* A gaveta do dia: por cima do calendário, presa ao cartão, sem escurecer o fundo. Não é modal: o editor ao
-                lado continua funcionando. O Esc fecha só ela. A lixeira tira uma sessão desta data (REC-26). */}
-            <AnimatePresence>
+            {/* A gaveta do dia: empurra o mês, com só uma linha entre os dois; sem fundo, sombra ou moldura próprios. O Esc
+                fecha só ela. A lixeira tira uma sessão desta data (REC-26). */}
+            <AnimatePresence initial={false}>
                 {aberto && (
                     <motion.div
-                        key="gaveta"
+                        key={`gaveta-${eixo}`}
                         ref={gaveta}
-                        role="dialog"
+                        role="region"
                         aria-labelledby="titulo-do-dia-na-gaveta"
                         tabIndex={-1}
-                        variants={deslizeDaGaveta}
+                        variants={aberturaDaGaveta}
                         initial="fora"
                         animate="dentro"
                         exit="fora"
-                        transition={transicao}
+                        transition={transicaoDaGaveta}
+                        onAnimationComplete={(fase) => {
+                            // Embaixo do mês, a gaveta pode abrir fora da vista: rola até ela.
+                            if (fase === "dentro" && !aoLado) gaveta.current?.scrollIntoView({ behavior: reduzir ? "auto" : "smooth", block: "nearest" });
+                        }}
                         onKeyDown={(e) => {
                             if (e.key !== "Escape") return;
                             e.stopPropagation();
                             fechar();
                         }}
-                        className="absolute inset-y-0 right-0 z-10 flex w-full max-w-sm flex-col overflow-y-auto bg-primary shadow-xl ring-1 ring-secondary_alt outline-hidden"
+                        className={cx("shrink-0 overflow-hidden outline-hidden", aoLado && "min-h-0 self-stretch")}
                     >
-                        <div aria-live="polite" className="relative">
-                            <AnimatePresence initial={false} mode="popLayout">
-                                <motion.div
-                                    key={aberto}
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: 1 }}
-                                    exit={{ opacity: 0 }}
-                                    transition={transicao}
-                                    className="flex flex-col gap-5 pb-6"
-                                >
-                                    <SlideoutMenu.Header onClose={fechar} className="flex flex-col gap-0.5 pt-5 pr-14">
-                                        <h3 id="titulo-do-dia-na-gaveta" className="flex items-center gap-2 text-lg font-semibold text-primary">
-                                            <span className="first-letter:uppercase">{diaLongo.format(dataDoDia(aberto))}</span>
-                                            {especial(aberto) && (
-                                                <span aria-label={nomeDaData} className="size-2 shrink-0 rounded-full bg-fg-warning-secondary" />
-                                            )}
-                                        </h3>
-                                        <p className="text-sm text-tertiary">
-                                            {estadoDoDia === "aberto"
-                                                ? plural(sessoesDoDia.length, "sessão", "sessões")
-                                                : estadoDoDia === "fechado"
-                                                  ? "Fechado"
-                                                  : "Fora do período"}
-                                        </p>
-                                    </SlideoutMenu.Header>
-                                    <div className="flex flex-col gap-5 px-4 md:px-6">
+                        <div className={cx(aoLado ? "ml-6 h-full w-64 overflow-y-auto border-l border-secondary pl-6" : "mt-5 border-t border-secondary pt-5")}>
+                            <div aria-live="polite" className="relative">
+                                <AnimatePresence initial={false} mode="popLayout">
+                                    <motion.div
+                                        key={aberto}
+                                        initial={{ opacity: 0 }}
+                                        animate={{ opacity: 1 }}
+                                        exit={{ opacity: 0 }}
+                                        transition={transicao}
+                                        className="flex flex-col gap-5"
+                                    >
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="flex min-w-0 flex-col gap-0.5">
+                                                <h3 id="titulo-do-dia-na-gaveta" className="flex items-center gap-2 text-lg font-semibold text-primary">
+                                                    <span className="first-letter:uppercase">{diaLongo.format(dataDoDia(aberto))}</span>
+                                                    {especial(aberto) && (
+                                                        <span aria-label={nomeDaData} className="size-2 shrink-0 rounded-full bg-fg-warning-secondary" />
+                                                    )}
+                                                </h3>
+                                                <p className="text-sm text-tertiary">
+                                                    {estadoDoDia === "aberto"
+                                                        ? plural(sessoesDoDia.length, "sessão", "sessões")
+                                                        : estadoDoDia === "fechado"
+                                                          ? "Fechado"
+                                                          : "Fora do período"}
+                                                </p>
+                                            </div>
+                                            <CloseButton size="sm" label="Fechar o dia" onPress={fechar} className="-mt-1.5 shrink-0" />
+                                        </div>
                                         {sessoesDoDia.length > 0 && (
                                             <ul className="flex flex-col items-start gap-2">
                                                 <AnimatePresence initial={false}>
@@ -961,9 +1001,9 @@ function PreviaDoMes({
                                                 )}
                                             </div>
                                         )}
-                                    </div>
-                                </motion.div>
-                            </AnimatePresence>
+                                    </motion.div>
+                                </AnimatePresence>
+                            </div>
                         </div>
                     </motion.div>
                 )}
