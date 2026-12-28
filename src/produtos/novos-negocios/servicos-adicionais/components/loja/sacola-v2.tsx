@@ -12,7 +12,7 @@ import { type LinhaCompleta } from "../../utils/sacola";
 import { ItensResumoEditaveis, estaVoando } from "./cartao-produto";
 
 /**
- * Sacola da loja V2 (desktop): bolsa só de ícone, com contador, e o total ao lado, numa barra presa
+ * Sacola da loja V2 (desktop): botão da bolsa com contador e o total dentro (só o ícone quando vazia), numa barra presa
  * no topo da coluna de produtos. O "Eu quero" faz a foto voar até a bolsa; quando ela pousa, o
  * contador e o total atualizam e a bolsa dá um pulinho. Clicar abre "Seus produtos" num painel
  * lateral (slideout do DS) com a lista editável, o total e o pagamento.
@@ -46,31 +46,32 @@ export function SacolaV2({ linhas, onPagar }: { linhas: LinhaCompleta[]; onPagar
 
     return (
         <div className="flex items-center gap-3">
-            {/* Total ao lado da bolsa (some quando está vazia; o leitor de tela ouve pelo rótulo da bolsa) */}
-            <AnimatePresence initial={false}>
-                {quantidade > 0 && (
-                    <motion.span
-                        key="total"
-                        aria-hidden="true"
-                        initial={{ opacity: 0, x: 8 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: 8 }}
-                        transition={{ duration: 0.2 }}
-                        className="text-md font-bold text-primary tabular-nums"
-                    >
-                        {brl(total)}
-                    </motion.span>
-                )}
-            </AnimatePresence>
             <Tooltip title={LOJA.sacola.tooltip} placement="bottom">
                 <TooltipTrigger
                     aria-label={rotulo}
                     onPress={() => setAberta(true)}
-                    className="relative flex size-11 cursor-pointer items-center justify-center rounded-lg bg-primary text-fg-secondary shadow-xs-skeuomorphic ring-1 ring-primary outline-focus-ring ring-inset transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="relative flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg px-3 bg-primary text-fg-secondary shadow-xs-skeuomorphic ring-1 ring-primary outline-focus-ring ring-inset transition duration-100 ease-linear hover:bg-primary_hover focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                     <span ref={bolsaRef} data-resumo-sacola className="flex">
                         <ShoppingBag02 className="size-5" aria-hidden="true" />
                     </span>
+                    {/* Total dentro do botão (pedido da designer): com itens, o botão fica mais largo; vazio, só o ícone.
+                        O leitor de tela ouve o total pelo rótulo */}
+                    <AnimatePresence initial={false}>
+                        {quantidade > 0 && (
+                            <motion.span
+                                key="total"
+                                aria-hidden="true"
+                                initial={{ width: 0, opacity: 0 }}
+                                animate={{ width: "auto", opacity: 1 }}
+                                exit={{ width: 0, opacity: 0 }}
+                                transition={{ duration: 0.25, ease: [0.4, 0, 0.2, 1] }}
+                                className="overflow-hidden whitespace-nowrap"
+                            >
+                                <span className="block pl-2 text-md font-semibold text-secondary tabular-nums">{brl(total)}</span>
+                            </motion.span>
+                        )}
+                    </AnimatePresence>
                     <AnimatePresence>
                         {quantidade > 0 && (
                             <motion.span
