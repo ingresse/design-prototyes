@@ -128,7 +128,7 @@ export function Loja() {
                 { backgroundColor: destaque, boxShadow: `0 0 0 12px ${destaque}`, offset: 0.3 },
                 { backgroundColor: "transparent", boxShadow: "0 0 0 12px transparent" },
             ],
-            { duration: 1600, delay: 250, easing: "ease-in-out" },
+            { duration: 1000, delay: 300, easing: "ease-in-out" },
         );
     }, [temItens]);
 

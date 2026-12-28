@@ -8,7 +8,7 @@ import { cx } from "@/utils/cx";
 import { LIMITE_POR_PEDIDO, LOJA, type Produto } from "../../data/loja";
 import { brl } from "../../data/servicos";
 import { definirQuantidade, esvaziar, naSacola, nomeLinha, restaurar, type LinhaCompleta } from "../../utils/sacola";
-import { EstouroConfete } from "./confete";
+import { DURACAO_FESTA_MS, EstouroConfete } from "./confete";
 import { SeletorQuantidade, SeloEstado } from "./pecas-loja";
 
 /**
@@ -25,10 +25,11 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
     const idBase = `produto-${produto.id}`;
     const [anuncio, setAnuncio] = useState("");
     const [estouro, setEstouro] = useState(0);
-    // Durante o estouro (0,8 s) o botão fica só com o confete; depois entra "Já tá levando"
-    const [festa, setFesta] = useState(false);
-    const timerFesta = useRef<number | undefined>(undefined);
-    useEffect(() => () => window.clearTimeout(timerFesta.current), []);
+    // Fases do toque: "espera" (a grade está se reorganizando: o botão segue "Eu quero" enquanto o card
+    // desliza) → "festa" (comemoração dentro do CTA) → fim (desabilitado "Já tá levando")
+    const [fase, setFase] = useState<"espera" | "festa" | null>(null);
+    const timers = useRef<number[]>([]);
+    useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
 
     // Para leitor de tela: "Camiseta Aurora Preta · M" vira "Camiseta Aurora Preta, tamanho M"
     const falado = produto.nome.replace(/ · /g, ", tamanho ");
@@ -37,17 +38,33 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
     const quero = () => {
         if (noResumo) return;
         definirQuantidade(produto.id, 1);
-        setEstouro((n) => n + 1);
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-            setFesta(true);
-            window.clearTimeout(timerFesta.current);
-            timerFesta.current = window.setTimeout(() => setFesta(false), 750);
+            // Primeiro item no desktop: a grade passa de 4 para 3 colunas e o card desliza (500 ms).
+            // A comemoração espera o card chegar, pra uma coisa acontecer de cada vez.
+            const reorganiza = linhas.length === 0 && window.matchMedia("(min-width: 1024px)").matches;
+            const espera = reorganiza ? 550 : 0;
+            timers.current.forEach((t) => window.clearTimeout(t));
+            setFase(reorganiza ? "espera" : "festa");
+            if (!reorganiza) setEstouro((n) => n + 1);
+            timers.current = [
+                ...(reorganiza
+                    ? [
+                          window.setTimeout(() => {
+                              setFase("festa");
+                              setEstouro((n) => n + 1);
+                          }, espera),
+                      ]
+                    : []),
+                window.setTimeout(() => setFase(null), espera + DURACAO_FESTA_MS - 100),
+            ];
         }
         const total = brl(linhas.reduce((t, l) => t + l.subtotal, 0) + produto.preco);
         setAnuncio(comNome(LOJA.botao.anuncio).replace("{total}", total));
     };
 
-    const rotulo = festa ? "\u00a0" : noResumo ? LOJA.botao.noResumo : LOJA.botao.adicionar;
+    const rotulo = fase === "festa" ? "\u00a0" : fase === "espera" || !noResumo ? LOJA.botao.adicionar : LOJA.botao.noResumo;
+    // Desabilitado só depois da comemoração (na espera e na festa o botão mantém o visual ativo)
+    const desabilitado = noResumo && fase === null;
 
     return (
         <article aria-labelledby={`${idBase}-nome`} className="flex h-full flex-col gap-3">
@@ -75,7 +92,7 @@ export function CartaoProdutoGrade({ produto, linhas }: { produto: Produto; linh
                         size="lg"
                         color="secondary"
                         className={cx("w-full", noResumo && "pointer-events-none")}
-                        isDisabled={noResumo}
+                        isDisabled={desabilitado}
                         aria-label={noResumo ? undefined : comNome(LOJA.botao.rotuloAdicionar)}
                         onClick={quero}
                     >
