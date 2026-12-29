@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { loadEnv, type Plugin } from "vite";
 import { lerRespostaDaDescricao, promptDaDescricao, type PedidoDaDescricao } from "./descricao-do-evento";
+import { escreverDescricaoGratis, MODELOS_DA_DESCRICAO, TEMPO_LIMITE_MS } from "./openrouter";
 
 /* ------------------------------------------------------------------ */
 /*  IA local: o Claude logado nesta máquina lê o banner do evento      */
@@ -34,29 +35,20 @@ import { lerRespostaDaDescricao, promptDaDescricao, type PedidoDaDescricao } fro
  *  grátis do OpenRouter, com a chave `VITE_OPENROUTER_API_KEY` do .env.local, o mesmo prompt e sem o cartaz. As
  *  categorias e as marcações saem do embedding no navegador (src/plataforma/categorias.ts). Para voltar ao Claude:
  *  `VITE_IA_DO_CADASTRO=claude` no .env.local (o Vite reinicia sozinho).
+ *
+ *  No site (29/12/2026, pedido do Victor: "Fazer funcionar na Vercel"): esta ponte só roda no `npm run dev`; lá quem
+ *  responde em /api/ia-local é a função `api/ia-local.ts`, só com a IA grátis e só a descrição, com a chave
+ *  `OPENROUTER_API_KEY` das variáveis do projeto na Vercel. As duas usam o mesmo `openrouter.ts`.
  */
 
 /** "gratis" (OpenRouter, padrão desde 28/12/2026) ou "claude" (o `claude -p` logado, como era até então). */
 type Provedor = "gratis" | "claude";
 let provedor: Provedor = "gratis";
 let chaveDoOpenRouter = "";
-/**
- * Modelos grátis do OpenRouter, tentados em ordem: o que falha (limite de uso do provedor, 429, ou demora) passa a vez
- * ao próximo. Escolhidos em 28/12/2026 na lista de grátis do OpenRouter (pedido do Victor: "escolha o melhor modelo"),
- * com o prompt do gerar:
- * - Particle-1 (DeepSeek V4.1 Flash): 16 a 20 s e o único que seguiu todas as regras do prompt (sem a hora de início,
- *   sem bloco de regras de entrada, perguntas frequentes certas). O principal.
- * - Nemotron 3.5 Super VL, sem raciocínio: 6 s e sempre disponível, mas quebrou regras (fez o bloco de regras de
- *   entrada, pôs a hora de início no line-up, inventou "pagode"). A reserva.
- * - Gemma 4 31B: multilíngue, mas no limite de uso em todas as tentativas do dia. Por último.
- * Fora: GLM 5.3 e INTELLECT-4 (no limite e com raciocínio sempre ligado, lentos), Flint e Nemotron Lightning (mais de
- * 90 s), LFM3 1.7B e `openrouter/free` (gastam a resposta inteira pensando). Trocar:
- * `VITE_OPENROUTER_MODELOS_DA_DESCRICAO`, separados por vírgula.
- */
-let modelosDaDescricao = ["particle-ai/particle-1:free", "nvidia/nemotron-3.5-super-vl:free", "google/gemma-4-31b-it:free"];
+/** Os modelos grátis da descrição, em ordem (a escolha está em `openrouter.ts`); o .env.local pode trocar a lista. */
+let modelosDaDescricao = MODELOS_DA_DESCRICAO;
 
 const MODELO = "sonnet";
-const TEMPO_LIMITE_MS = 120_000;
 
 /** Uma mensagem para o `claude -p`, com imagem opcional. Devolve o texto da resposta. */
 function perguntarAoClaude(sistema: string, texto: string, imagem?: { tipo: string; base64: string }, sinal?: AbortSignal): Promise<string> {
@@ -124,53 +116,7 @@ function perguntarAoClaude(sistema: string, texto: string, imagem?: { tipo: stri
 
 /* ---------------- OpenRouter (IA grátis, EVT-243) ---------------- */
 
-const URL_DO_OPENROUTER = "https://openrouter.ai/api/v1/chat/completions";
-/** Cada modelo tem até 50 s; somados, o pedido inteiro cabe nos 2 min que a página espera. */
-const TEMPO_POR_MODELO_MS = 50_000;
-
-/** A mensagem para o primeiro modelo grátis que responder. Devolve o texto da resposta e o modelo que respondeu. */
-async function perguntarAoOpenRouter(sistema: string, texto: string, sinal?: AbortSignal): Promise<{ texto: string; modelo: string }> {
-    if (!chaveDoOpenRouter) throw new Error("Falta VITE_OPENROUTER_API_KEY no .env.local.");
-    const inicio = Date.now();
-    const erros: string[] = [];
-    // Duas voltas pela lista: o limite de uso dos grátis costuma passar em segundos.
-    for (let volta = 0; volta < 2; volta++) {
-        if (volta) await new Promise((r) => setTimeout(r, 3000));
-        for (const model of modelosDaDescricao) {
-            if (sinal?.aborted) throw new Error("A página cancelou o pedido.");
-            const resto = TEMPO_LIMITE_MS - 5000 - (Date.now() - inicio);
-            if (resto < 10_000) break;
-            const relogio = AbortSignal.timeout(Math.min(TEMPO_POR_MODELO_MS, resto));
-            try {
-                const res = await fetch(URL_DO_OPENROUTER, {
-                    method: "POST",
-                    headers: { Authorization: `Bearer ${chaveDoOpenRouter}`, "content-type": "application/json", "X-Title": "Ingresse - Criar evento" },
-                    body: JSON.stringify({
-                        model,
-                        messages: [
-                            { role: "system", content: sistema },
-                            { role: "user", content: texto },
-                        ],
-                        temperature: 0.4,
-                        // Sem raciocínio longo: um modelo que pensa demais estoura o limite e não escreve nada. O Nemotron
-                        // desliga de vez (com raciocínio, passou de 90 s).
-                        reasoning: model.includes("nemotron") ? { enabled: false } : { effort: "low", exclude: true },
-                        max_tokens: 6000,
-                    }),
-                    signal: sinal ? AbortSignal.any([sinal, relogio]) : relogio,
-                });
-                const dados = (await res.json().catch(() => null)) as { choices?: { message?: { content?: string } }[]; error?: { code?: number; message?: string } } | null;
-                const resposta = dados?.choices?.[0]?.message?.content?.trim();
-                if (res.ok && resposta) return { texto: resposta, modelo: model };
-                erros.push(`${model}: ${dados?.error?.code ?? res.status} ${dados?.error?.message ?? "sem texto"}`);
-            } catch (e) {
-                if (sinal?.aborted) throw new Error("A página cancelou o pedido.");
-                erros.push(`${model}: ${e instanceof Error ? e.message : String(e)}`);
-            }
-        }
-    }
-    throw new Error(`Nenhum modelo grátis respondeu (${erros.slice(-4).join("; ")}).`);
-}
+// Desde 29/12/2026 em `openrouter.ts`, que a função da Vercel (`api/ia-local.ts`) também usa. Sem mudança no que faz.
 
 /* ---------------- leitura do banner ---------------- */
 
@@ -206,8 +152,9 @@ async function descreverParaAlt(dataUrl: string) {
 /* ---------------- rascunho da descrição (EVT-194) ---------------- */
 
 async function escreverDescricao(pedido: Omit<PedidoDaDescricao, "temCartaz"> & { cartaz?: string }, sinal: AbortSignal) {
-    // Na IA grátis o cartaz não vai (EVT-243): a descrição sai só dos campos.
-    const m = pedido.cartaz && provedor === "claude" ? /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(pedido.cartaz) : null;
+    // Na IA grátis o cartaz não vai (EVT-243): a descrição sai só dos campos, em `openrouter.ts`.
+    if (provedor !== "claude") return escreverDescricaoGratis(pedido, { chave: chaveDoOpenRouter, modelos: modelosDaDescricao, sinal });
+    const m = pedido.cartaz ? /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(pedido.cartaz) : null;
     const prompt = promptDaDescricao({
         campos: pedido.campos ?? {},
         temCartaz: !!m,
@@ -215,14 +162,11 @@ async function escreverDescricao(pedido: Omit<PedidoDaDescricao, "temCartaz"> & 
         categorias: pedido.categorias ?? [],
         modo: pedido.modo === "gerar" ? "gerar" : "aprimorar",
     });
-    const { texto: resposta, modelo } =
-        provedor === "claude"
-            ? { texto: await perguntarAoClaude("Siga à risca as instruções da mensagem.", prompt, m ? { tipo: m[1], base64: m[2] } : undefined, sinal), modelo: MODELO }
-            : await perguntarAoOpenRouter("Siga à risca as instruções da mensagem.", prompt, sinal);
+    const resposta = await perguntarAoClaude("Siga à risca as instruções da mensagem.", prompt, m ? { tipo: m[1], base64: m[2] } : undefined, sinal);
     const lido = lerRespostaDaDescricao(resposta);
     if (!lido.html) throw new Error("O modelo não devolveu a descrição.");
-    // Quem escreveu, para o console da página: no teste dá para saber se foi o principal ou a reserva.
-    return { ...lido, modelo };
+    // Quem escreveu, para o console da página.
+    return { ...lido, modelo: MODELO };
 }
 
 /* ---------------- HTTP ---------------- */
