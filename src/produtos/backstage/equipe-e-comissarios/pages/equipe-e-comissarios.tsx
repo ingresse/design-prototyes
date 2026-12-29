@@ -19,6 +19,7 @@ import { RodapeDePaginacao, usePaginacao } from "../../components/rodape-de-pagi
 import { BarraDaLista, CabecalhoDaTabela, CarregandoTabela, CartaoDaTabela, Celula, SemResultados, TituloDaLinha, VazioDaTabela } from "../../components/tabela";
 import { FaixaDeMetricas, Metrica, moeda, numero } from "../../comissarios/components/comuns";
 import { CAMINHO_CRIAR_INGRESSOS, eventoSemItens } from "../components/formulario-canal";
+import { ComoOPublicoCompra } from "../components/como-o-publico-compra";
 import { ModalCriarGrupo } from "../components/modal-criar-grupo";
 import { ModalDesativar } from "../components/modal-desativar";
 import { BadgeInativo, TemaCotas } from "../components/ui-cotas";
@@ -117,7 +118,7 @@ export function EquipeEComissarios() {
                     subtitulo="Comissários vendem pelo próprio link e ganham comissão. A equipe interna opera PDV, bilheteria e cortesias."
                 />
                 <AvisoDeEscala />
-                {trocandoVarios && <ModalTrocarProposta grupos={daAba.map((x) => x.grupo).filter((g) => g.ativo)} modelos={modelos} onFechar={() => setTrocandoVarios(false)} />}
+                {trocandoVarios && <ModalTrocarProposta grupos={(daAba.length ? daAba : comComissarios).map((x) => x.grupo).filter((g) => g.ativo)} modelos={modelos} onFechar={() => setTrocandoVarios(false)} />}
 
                 {carregando ? (
                     <CarregandoTabela linhas={5} rotulo="Carregando grupos" />
@@ -193,6 +194,10 @@ export function EquipeEComissarios() {
                                 <Metrica rotulo="Comissão gerada" valor={moeda(geral.comissao)} apoio={geral.estornado > 0 ? `${moeda(geral.estornado)} estornados em cancelamentos` : undefined} />
                                 <Metrica rotulo="Comissão a pagar" valor={moeda(geral.aRepassar)} apoio={`Sobre vendas já feitas. ${moeda(geral.repassado)} já pagos`} />
                             </FaixaDeMetricas>
+                        )}
+
+                        {aba !== "equipe" && comComissarios.length > 0 && (
+                            <ComoOPublicoCompra eventoId={evento.id} grupos={comComissarios.map((x) => x.grupo)} onTrocarProposta={() => setTrocandoVarios(true)} />
                         )}
 
                         <div className="flex flex-col gap-4">
@@ -304,6 +309,7 @@ function LinhaGrupo({ dados, onToggle, onAbrir }: { dados: DadosDoGrupo; onToggl
     const canais = ligados.length ? ligados.map((c) => ROTULO_CANAL[c]).join(", ") : "Nenhum canal ligado";
     const selos = !grupo.ativo || comissario;
 
+    const desconto = comissario ? termosDoGrupo(grupo).condicoes.desconto : null;
     const excecao = !!grupo.proposta && diferencasDoModelo(grupo.proposta.original, termosDoGrupo(grupo)).length > 0;
     const reduzir = useReducedMotion();
     return (
@@ -339,6 +345,11 @@ function LinhaGrupo({ dados, onToggle, onAbrir }: { dados: DadosDoGrupo; onToggl
                                     <BadgeWithIcon size="sm" type="pill-color" color="brand" iconLeading={CoinsHand}>
                                         Comissário {comissario.codigo}
                                     </BadgeWithIcon>
+                                )}
+                                {!!desconto && (
+                                    <Badge size="sm" type="pill-color" color="success">
+                                        {desconto}% de desconto
+                                    </Badge>
                                 )}
                                 {excecao && (
                                     <Badge size="sm" type="pill-color" color="warning">
