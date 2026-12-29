@@ -158,7 +158,11 @@ Recorte do primeiro teste de Comissários (estudo "materiais de divulgação", c
 - **Depende de:** peças de `../comissarios/` (condições, métricas, repasse), grupos de Membros, catálogo do evento.
 - **Afeta:** Freepass (funcionalidades e cota por evento), Membros (cargo Comissário), PDV e portal de cortesia fora do Backstage (não implementados).
 
+- **ECO-111** Nas abas com comissário, o bloco "Como o público compra" reúne o que muda para o comprador: o link com o desconto do grupo (quantos, entre os ativos com o link ligado, dão desconto, e "Trocar proposta") e a chave "Listar comissários na página do evento", desligada de início, gravada no evento (`listarComissarios`), com toast e "Desfazer". Com a chave ligada, o comprador pode escolher um comissário antes do ingresso. A linha do comissário mostra o desconto. _(components/como-o-publico-compra.tsx, pages/equipe-e-comissarios.tsx)_
+
 ## Em aberto
+
+- ECO-111: a página de compra ainda não aplica o desconto pelo link nem lista os comissários; a chave só fica gravada. A lista prevista traz todos os comissários ativos, sem o produtor escolher quem aparece (premissa a confirmar).
 
 - Materiais: os arquivos enviados ficam no navegador de quem enviou; em outro aparelho aparecem como indisponíveis. No produto, precisa de armazenamento, formatos e tamanhos (não informados pelos produtores).
 - Materiais: nada impede link geral dentro da arte, que venderia sem código; hoje só há a orientação na tela.
