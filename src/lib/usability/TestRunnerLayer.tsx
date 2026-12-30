@@ -414,8 +414,11 @@ function CamadaDoTeste() {
                 )}
             </AnimatePresence>
 
-            {/* Barra única no topo: tarefa à esquerda, "Concluir tarefa" à direita */}
-            {!briefingAberto && declaracaoVisivel && !mostrandoSucesso && !sucessoPendente && bloco.criterios.some((c) => c.tipo === "auto") && (
+            {/* Barra única no topo: tarefa à esquerda, "Concluir tarefa" à direita. Na pré-visualização ela aparece
+                em toda tarefa, na hora, para quem monta o teste pular etapas (30/12/2026, pedido do Victor: "deixe o
+                botão de concluir tarefa sempre visível, só para eu poder pular as etapas"). O participante continua só
+                com a conclusão do critério da tarefa. */}
+            {!briefingAberto && (declaracaoVisivel || run?.preview) && !mostrandoSucesso && !sucessoPendente && (run?.preview || bloco.criterios.some((c) => c.tipo === "auto")) && (
                 <BarraTarefa enunciado={bloco.enunciado} dado={bloco.dadoParaCopiar} onConcluir={() => concluirAtividade("sucesso", "auto")} />
             )}
         </TopLayer>
