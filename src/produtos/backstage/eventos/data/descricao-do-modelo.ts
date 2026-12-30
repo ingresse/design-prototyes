@@ -39,7 +39,10 @@ export interface RascunhoDoModelo {
 const comparavel = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
 
 export async function pedirRascunhoAoModelo({ campos, cartaz, marcacoes, categorias, modo = "aprimorar" }: PedidoDoRascunho, sinal: AbortSignal): Promise<RascunhoDoModelo | null> {
-    if (!import.meta.env.DEV) return null;
+    // No site também desde 29/12/2026 (pedido do Victor: "Fazer funcionar na Vercel"): lá responde a função
+    // `api/ia-local.ts`, com a IA grátis. Sem resposta dela (sem a chave, ou num deploy antigo), vale o texto montado
+    // na página, como antes. Era só no `npm run dev`:
+    // if (!import.meta.env.DEV) return null;
     try {
         const res = await fetch("/api/ia-local", {
             method: "POST",

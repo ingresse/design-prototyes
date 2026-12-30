@@ -71,7 +71,20 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       para a pessoa escrever.
     - Sem resposta de nenhum modelo, vale o que já valia sem a ponte: no gerar, o texto montado dos campos; no
       aprimorar, o texto da pessoa intacto, com o aviso (EVT-204).
-    - Continua só no `npm run dev`, como a ponte de antes. _(ia-local/plugin.ts, src/plataforma/categorias.ts
+    - ~~Continua só no `npm run dev`, como a ponte de antes.~~ **No site também desde 29/12/2026** (pedido do Victor:
+      "Fazer funcionar na Vercel", para o teste de usabilidade). Lá quem responde em /api/ia-local é a função
+      `api/ia-local.ts`, só com a IA grátis e só a descrição (o banner e o alt seguem desligados), com o mesmo código
+      da ponte local (`ia-local/openrouter.ts`). A chave é a variável `OPENROUTER_API_KEY` do projeto na Vercel, sem
+      o prefixo VITE_: com ele, o relatório de IA lê a chave no navegador e o build a põe no JavaScript público. A
+      lista de modelos troca com `OPENROUTER_MODELOS_DA_DESCRICAO`. Sem a chave, a página monta o texto com os campos,
+      como antes. **A chave pode vir do banco** (30/12/2026): ninguém do time por perto tem acesso às variáveis da
+      Vercel (Wander: "num tenho acesso"), e o repositório é público, então a chave não vai para o código. Sem
+      `OPENROUTER_API_KEY`, a função lê a chave guardada numa linha de `links_curtos`, cujo id sai da chave secreta
+      do Supabase (só o servidor sabe qual é). Para guardar: `POST /api/ia-local { tipo: "guardar-chave", chave }`.
+      Só entra chave que o OpenRouter reconhece, outra chave válida substitui a anterior, e a chave nunca volta em
+      resposta nenhuma; o GET diz `comChave`. A função responde na hora e manda espaços a cada 10 s enquanto o modelo escreve, porque a função
+      edge da Vercel precisa começar a responder em 25 s. Pedido de outro site é recusado, para não gastar o limite
+      diário da chave. _(ia-local/plugin.ts, ia-local/openrouter.ts, api/ia-local.ts, src/plataforma/categorias.ts
       `IA_DO_CADASTRO`, data/tags-do-evento.ts, data/descricao-do-modelo.ts, pages/CriarEvento.tsx)_
 
 ### Mais de 8 dias: o mês do painel com a gaveta do dia (28/12/2026, EVT-242)
@@ -1678,6 +1691,11 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
   item só, inferências como "os portões abrem no horário de início"), demora mais (de 16 a 50 s, contra 7 a 10 s) e
   não lê o cartaz, então o line-up que vinha da arte some. O plano grátis do OpenRouter também tem limite diário de
   pedidos. Para voltar: `VITE_IA_DO_CADASTRO=claude`.
+- **A IA grátis no site** (29/12/2026): a chave do plano grátis é uma só para todos os participantes do teste, e o
+  limite diário de pedidos vale para o site inteiro. No mesmo dia o Particle-1 respondeu limite de uso (429) num
+  teste e 35 s no outro; o Nemotron cobriu. Depois do teste, decidir se a função sai do site ou se a chave ganha
+  créditos. A chave guardada no banco (30/12) é um atalho para o teste: com acesso às variáveis da Vercel, passar
+  para `OPENROUTER_API_KEY` e apagar a linha de `links_curtos`.
 
 ### Da semana agrupada (28/12/2026, EVT-237)
 
