@@ -189,6 +189,8 @@ export function CronogramaDeSessoes({ inicio, fim, sessoes, onChange, item, onMa
                             onMapa={onMapaDoDia && (() => onMapaDoDia(d))}
                             comBloqueio={diasComBloqueio.includes(d)}
                             onTirarDia={() => tirarDia(d)}
+                            // O dia único fica: a lixeira só aparece com dois dias ou mais (30/12/2026, EVT-246).
+                            podeTirarDia={visiveis.length > 1}
                             maisPorExtenso
                             xDentro
                             animar={!reduzir}
@@ -338,6 +340,7 @@ function LinhaDoDia({
     onMapa,
     comBloqueio = false,
     onTirarDia,
+    podeTirarDia = true,
     maisPorExtenso = false,
     xDentro = false,
     animar = false,
@@ -346,6 +349,8 @@ function LinhaDoDia({
     comBloqueio?: boolean;
     /** A lixeira no fim da linha: tira o dia e os horários dele (EVT-235). */
     onTirarDia?: () => void;
+    /** Sem ela, a lixeira some: o dia único da lista não sai, só os horários dele (EVT-246). */
+    podeTirarDia?: boolean;
     /** "Adicionar horário" por extenso mesmo com horários no dia (EVT-235). Antes, só o "+". */
     maisPorExtenso?: boolean;
     /** O X de cada horário dentro do campo, depois de uma linha (EVT-235). Antes, ao lado. */
@@ -510,8 +515,24 @@ function LinhaDoDia({
                             {comBloqueio && <span aria-hidden="true" className="pointer-events-none absolute -top-0.5 -right-0.5 size-2 rounded-full bg-fg-primary ring-[1.5px] ring-bg-primary" />}
                         </span>
                     )}
-                    {/* A lixeira tira o dia inteiro, com os horários dele (EVT-235). */}
-                    {onTirarDia && <ButtonUtility icon={Trash01} size="sm" color="tertiary" tooltip={`Tirar ${porExtenso(d)}`} onClick={onTirarDia} />}
+                    {/* A lixeira tira o dia inteiro, com os horários dele (EVT-235). Com um dia só na lista, ela some com um
+                        fade e volta quando entra o segundo dia (30/12/2026, EVT-246, pedido do Victor: "A lixeira não deve
+                        tirar o item único"). Era:
+                    {onTirarDia && <ButtonUtility icon={Trash01} size="sm" color="tertiary" tooltip={`Tirar ${porExtenso(d)}`} onClick={onTirarDia} />} */}
+                    <AnimatePresence initial={false}>
+                        {onTirarDia && podeTirarDia && (
+                            <motion.span
+                                key="lixeira"
+                                className="inline-flex"
+                                initial={reduzir ? false : { opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={reduzir ? undefined : { opacity: 0 }}
+                                transition={{ duration: emSegundos(DURACAO.base), ease: CURVA.entrada }}
+                            >
+                                <ButtonUtility icon={Trash01} size="sm" color="tertiary" tooltip={`Tirar ${porExtenso(d)}`} onClick={onTirarDia} />
+                            </motion.span>
+                        )}
+                    </AnimatePresence>
                 </span>
             )}
         </div>

@@ -32,6 +32,19 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### O dia único não sai pela lixeira (30/12/2026, EVT-246)
+
+- **Até 8 dias, com um dia só na lista, a lixeira some** (pedido do Victor: "A lixeira não deve tirar o item único,
+  esse é o novo comportamento"). O dia único fica; quem sai são os horários dele, pelo X de cada um (sem horário, a
+  linha fica com a data apagada e o "Adicionar horário", como antes). A lixeira aparece, com um fade, em todas as
+  linhas quando entra o segundo dia, e some da que sobrar quando a lista volta a ter um. Antes, a lixeira tirava
+  também o dia único, e a lista ficava vazia, só com o "+ Adicionar dia". _(components/cronograma-de-sessoes.tsx
+  `podeTirarDia`)_
+- **O erro pede o horário** (pedido do Victor no mesmo dia: "a mensagem de erro deveria ser para adicionar um
+  horário, porque sessão já tem"). Com o dia na lista e nenhum horário, o "Criar evento" mostra embaixo da lista
+  "Adicione ao menos um horário.", no esportivo também. Era "Adicione ao menos uma sessão." ("uma largada." no
+  esportivo). _(pages/CriarEvento.tsx `validar`, `e.sessoes`)_
+
 ### Programa de membros sempre à vista (30/12/2026, EVT-245)
 
 - **Sem o "+"** (pedido do Victor: "Deixe o programa de membros sempre visível, sem depender de clique"). No
@@ -254,7 +267,7 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       com o dia do início e uma sessão na hora de começar ("Qui, 31 Dez", 00:30); a sessão acompanha a hora do Início
       enquanto for a única e estiver nela, mesmo passando por um Início sem hora durante a edição. Cada sessão é o
       campo de hora com o X dentro, depois de uma linha; "+ Adicionar horário" fica por extenso em toda linha (antes,
-      só o "+" quando o dia já tinha horário); a lixeira no fim da linha tira o dia e os horários dele. Dia sem horário
+      só o "+" quando o dia já tinha horário); a lixeira no fim da linha tira o dia e os horários dele (desde EVT-246, só com dois dias ou mais). Dia sem horário
       fica com a data apagada ("Qua, 6 Jan"). Tirar o último horário pelo X deixa a linha; quem tira o dia é a
       lixeira. Antes, todo dia do intervalo era uma linha (`CronogramaComTodosOsDias`, fora de uso).
       _(components/cronograma-de-sessoes.tsx `CronogramaDeSessoes`, `LinhaDoDia`;

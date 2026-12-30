@@ -536,7 +536,10 @@ function validar(f: Formulario, inicial?: Formulario): Erros {
                     : "Escolha um fim depois do início.";
     }
     const ruins = sessoesInvalidas(f);
-    if (emSessoes(f) && f.sessoesExtras.length === 0) e.sessoes = f.tipo === "esportivo" ? "Adicione ao menos uma largada." : "Adicione ao menos uma sessão.";
+    // O erro pede o horário, e não a sessão: o dia já está na lista e a lixeira não o tira (30/12/2026, EVT-246, pedido
+    // do Victor: "a mensagem de erro deveria ser para adicionar um horário, porque sessão já tem"). Era:
+    // if (emSessoes(f) && f.sessoesExtras.length === 0) e.sessoes = f.tipo === "esportivo" ? "Adicione ao menos uma largada." : "Adicione ao menos uma sessão.";
+    if (emSessoes(f) && f.sessoesExtras.length === 0) e.sessoes = "Adicione ao menos um horário.";
     else if (ruins.size > 0) {
         e.sessoes = f.sessoesExtras.some((s) => !s.valor)
             ? "Preencha a data das sessões destacadas ou remova as vazias."
