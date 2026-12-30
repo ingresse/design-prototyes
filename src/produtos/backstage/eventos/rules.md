@@ -77,7 +77,12 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
       da ponte local (`ia-local/openrouter.ts`). A chave é a variável `OPENROUTER_API_KEY` do projeto na Vercel, sem
       o prefixo VITE_: com ele, o relatório de IA lê a chave no navegador e o build a põe no JavaScript público. A
       lista de modelos troca com `OPENROUTER_MODELOS_DA_DESCRICAO`. Sem a chave, a página monta o texto com os campos,
-      como antes. A função responde na hora e manda espaços a cada 10 s enquanto o modelo escreve, porque a função
+      como antes. **A chave pode vir do banco** (30/12/2026): ninguém do time por perto tem acesso às variáveis da
+      Vercel (Wander: "num tenho acesso"), e o repositório é público, então a chave não vai para o código. Sem
+      `OPENROUTER_API_KEY`, a função lê a chave guardada numa linha de `links_curtos`, cujo id sai da chave secreta
+      do Supabase (só o servidor sabe qual é). Para guardar: `POST /api/ia-local { tipo: "guardar-chave", chave }`.
+      Só entra chave que o OpenRouter reconhece, outra chave válida substitui a anterior, e a chave nunca volta em
+      resposta nenhuma; o GET diz `comChave`. A função responde na hora e manda espaços a cada 10 s enquanto o modelo escreve, porque a função
       edge da Vercel precisa começar a responder em 25 s. Pedido de outro site é recusado, para não gastar o limite
       diário da chave. _(ia-local/plugin.ts, ia-local/openrouter.ts, api/ia-local.ts, src/plataforma/categorias.ts
       `IA_DO_CADASTRO`, data/tags-do-evento.ts, data/descricao-do-modelo.ts, pages/CriarEvento.tsx)_
@@ -1689,7 +1694,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
 - **A IA grátis no site** (29/12/2026): a chave do plano grátis é uma só para todos os participantes do teste, e o
   limite diário de pedidos vale para o site inteiro. No mesmo dia o Particle-1 respondeu limite de uso (429) num
   teste e 35 s no outro; o Nemotron cobriu. Depois do teste, decidir se a função sai do site ou se a chave ganha
-  créditos.
+  créditos. A chave guardada no banco (30/12) é um atalho para o teste: com acesso às variáveis da Vercel, passar
+  para `OPENROUTER_API_KEY` e apagar a linha de `links_curtos`.
 
 ### Da semana agrupada (28/12/2026, EVT-237)
 
