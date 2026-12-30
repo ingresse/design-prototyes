@@ -32,6 +32,14 @@ Antes do banco carregar, a lista mostra o mock de `data/eventos.ts`; depois pass
 
 ## Regras
 
+### Programa de membros sempre à vista (30/12/2026, EVT-245)
+
+- **Sem o "+"** (pedido do Victor: "Deixe o programa de membros sempre visível, sem depender de clique"). No
+  entretenimento e no esportivo, a linha **Programa de membros (Opcional)** já aparece aberta logo depois do nome,
+  com o ícone e a ajuda no rótulo, como quando a pessoa clicava em "+ Programa de membros" (EVT-222). O botão "+"
+  não aparece mais. No futebol nada muda: o campo continua com os times (EVT-176). O resto dos opcionais (mapa do
+  lugar, categoria secundária) continua atrás do "+". _(pages/CriarEvento.tsx `programaAberto`)_
+
 ### Sem as datas do ano na lista de categorias (28/12/2026, EVT-244)
 
 - **EVT-244** Carnaval, Réveillon e Festa junina saem da lista de categorias (pedido do Victor: "Tira carnaval, festa
@@ -1862,8 +1870,8 @@ da reunião de produto de 16/12. O protótipo é usado em teste de usabilidade c
   formulário é um cartão e que o opcional recolhe no Accordion do DS. A ficha contínua tira o cartão e usa o "+". Vale
   a decisão do Victor; a régua muda pelo PR em `ingresse/ingresse-design-skills`
   (`skills/ingresse-design/references/formularios.md`, "Um nível de contêiner"), que ainda não foi aberto.
-- **Hipótese sem dado: o que fica atrás do "+" é raro.** Programa de membros, mapa do lugar e categoria secundária
-  ficam escondidos porque se supõe que poucos eventos os usam. Para confirmar: a parte dos eventos criados nos
+- **Hipótese sem dado: o que fica atrás do "+" é raro.** ~~Programa de membros,~~ Mapa do lugar e categoria secundária
+  ficam escondidos porque se supõe que poucos eventos os usam (o programa de membros ficou à vista em 30/12/2026, EVT-245). Para confirmar: a parte dos eventos criados nos
   últimos 12 meses que tem cada um, no banco. Se algum passar de metade, ele volta a ficar à vista.
 - **Os atalhos de tag seguem o catálogo, não o uso**: o pedido era "as mais usadas na categoria", mas o protótipo
   não sabe quantos eventos usam cada tag. Falta o dado do banco.

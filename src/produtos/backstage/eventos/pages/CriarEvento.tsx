@@ -2459,7 +2459,10 @@ function FormularioDeEvento({ tipo, titulo, evento, cabecalho }: { tipo: TipoEve
     // fechava sem a pessoa fazer nada. Abre quando a leitura a preenche.
     const secundariaAberta = abertos.secundaria || !!f.subcategoriaId;
     // const instagramAberto = abertos.instagram || !!f.instagram || !!erros.instagram;  (o Instagram saiu, ver o Sobre)
-    const programaAberto = abertos.programa || f.programasMembrosIds.length > 0;
+    // O programa de membros fica sempre à vista, sem o "+" (30/12/2026, EVT-245, pedido do Victor: "Deixe o programa de
+    // membros sempre visível, sem depender de clique"). Era:
+    // const programaAberto = abertos.programa || f.programasMembrosIds.length > 0;
+    const programaAberto = true;
     const mapaAberto = abertos.mapa || !!f.mapaImagem || !!f.mapaId || !!erros.mapa;
     // Esportivo não tem limite nem quantidade: fica sem a Venda.
     const temVenda = comLimite(f.tipo) || comQuantidade(f.tipo);
